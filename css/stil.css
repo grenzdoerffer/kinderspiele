@@ -104,6 +104,17 @@ html, body {
   color: rgba(90, 60, 130, 0.5); font-size: 0.85rem;
 }
 
+/* Kleiner Knopf unten rechts: App neu laden (Home-Bildschirm-App aktualisieren) */
+#neu-laden {
+  position: fixed; right: max(14px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom));
+  display: flex; align-items: center; gap: 0.5rem; min-height: 52px; padding: 0.4rem 1.1rem 0.4rem 0.9rem;
+  border: none; border-radius: 26px; font: inherit; font-size: 1.05rem; font-weight: 700; cursor: pointer;
+  color: #6a4fc0; background: rgba(255,255,255,0.85); box-shadow: 0 3px 0 rgba(120,90,190,0.25), 0 6px 14px rgba(120,90,190,0.15);
+  touch-action: manipulation;
+}
+#neu-laden:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(120,90,190,0.25); }
+#neu-laden:disabled { opacity: 0.8; }
+
 @media (prefers-reduced-motion: reduce) {
   .z, #titel span, .symbol { animation: none; }
 }
