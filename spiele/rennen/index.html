@@ -20,11 +20,14 @@
   <a id="zurueck" href="../../index.html?v=1.3">Zurück</a>
 
   <div id="anzeige">
+    <div id="platz"></div>
     <div id="runde"></div>
     <div id="zeit"></div>
   </div>
   <div id="tempo"><span id="tempo-zahl">0</span><span class="einheit">km/h</span></div>
+  <div id="sterne"><div id="sterne-punkte"></div><div id="sterne-text"></div></div>
   <div id="fps" data-klick>Bilder/s</div>
+  <div id="zaehler"></div>
   <div id="meldung"></div>
 
   <div id="lenkpad">
@@ -38,9 +41,20 @@
 
   <div id="startschirm" class="schirm">
     <h1>Rennen</h1>
+    <p class="hinweis-rennen">8 Autos, 2 Runden. Sammle Sterne: 10 Sterne geben Turbo!</p>
     <p class="hinweis-pc">Am Computer: Pfeiltasten. Hoch ist Gas, runter ist Bremse.</p>
     <p class="hinweis-ipad">Am iPad: links lenken, rechts Gas und Bremse. Du kannst alles gleichzeitig drücken.</p>
     <button id="los" class="gross">Los</button>
+  </div>
+
+  <div id="zielschirm" class="schirm">
+    <h1 id="ziel-platz"></h1>
+    <p id="ziel-zeit"></p>
+    <p id="ziel-sterne"></p>
+    <div class="knoepfe">
+      <button id="nochmal" class="gross">Nochmal</button>
+      <a id="ziel-zurueck" class="gross" href="../../index.html?v=1.3">Zurück</a>
+    </div>
   </div>
 
   <div id="drehen" class="schirm">
@@ -50,10 +64,14 @@
 </div>
 
 <script src="werkzeug.js?v=1.3"></script>
+<script src="schwierigkeit.js?v=1.3"></script>
 <script src="strecke-daten.js?v=1.3"></script>
 <script src="strecke.js?v=1.3"></script>
 <script src="fahren.js?v=1.3"></script>
+<script src="inhalte.js?v=1.3"></script>
 <script src="objekte.js?v=1.3"></script>
+<script src="gegner.js?v=1.3"></script>
+<script src="rennlauf.js?v=1.3"></script>
 <script src="zeichnen.js?v=1.3"></script>
 <script src="steuerung.js?v=1.3"></script>
 <script src="spiel.js?v=1.3"></script>
