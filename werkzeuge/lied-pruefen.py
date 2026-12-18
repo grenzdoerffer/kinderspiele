@@ -177,7 +177,10 @@ def melodie_lesen(text):
         noten.append((ton, laenge, spur))
     return noten, probleme
 
+def hinweis_warn(t): hinweis('(fertiges Lied, keine Warnung) ' + t)
+
 def lied_pruefen(l, args):
+    warn = hinweis_warn if args.lied else globals()['warn']  # fertige, abgenommene Lieder: Spielbarkeit nur als Hinweis
     unbekannt = set(l.keys()) - ERLAUBT
     fehlend = ERLAUBT - set(l.keys())
     if unbekannt: fehler('Unbekannte Felder im Eintrag: %s' % ', '.join(sorted(unbekannt)))
@@ -295,7 +298,7 @@ def lied_pruefen(l, args):
                         warn('Note %d (%s) und Note %d (%s) liegen beide auf Spur %d, nur %s Sekunden auseinander (%s Tipps pro Sekunde, mehr als %d)'
                              % (letzte[s] + 1, noten[letzte[s]][0], i + 1, noten[i][0], s, zahlfmt(abst), zahlfmt(1 / abst), round(1 / MIN_ABSTAND)))
                 letzte[s] = i
-            if not schnell and all(spuren.count(s) / gesamt <= MAX_ANTEIL for s in range(SPUREN)):
+            if not zaehle('HINWEIS: (fertiges') and not schnell and all(spuren.count(s) / gesamt <= MAX_ANTEIL for s in range(SPUREN)):
                 ok('Spielbarkeit: keine Spur über %d %% der Noten, keine Taste schneller als %d-mal pro Sekunde' % (round(MAX_ANTEIL * 100), round(1 / MIN_ABSTAND)))
     return noten
 

@@ -37,5 +37,5 @@ Anleitung für die Zeichnungen: `C:\SPIELE-LAUFMAPPE\grafik\begleiter-anleitung.
 Die lokale KI zählt unzuverlässig und meldet Vorgaben als erfüllt, die sie nicht erfüllt hat. Deshalb beurteilt sie ihre Liedeinträge nicht selbst, sondern prüft sie mit `python werkzeuge/lied-pruefen.py DATEI` (Optionen: `--soll "Ton:Länge ..."` oder `--soll-datei` für eine vorgegebene Melodie, `--bericht DATEI.md` für den Berichtsnamen). Das Werkzeug prüft Format samt Begleitung, zählt Noten und Dauer, bewertet die Spielbarkeit und lässt den Test-Automaten im Spiel laufen.
 - Die lokale KI überarbeitet den Liedeintrag, bis das Werkzeug `GESAMT: OK` meldet, und übernimmt die Ausgabe des Werkzeugs wörtlich in ihren Bericht.
 - Eigene Zählungen oder Aussagen wie "die Melodie stimmt" sind nicht erlaubt; es gilt nur, was das Werkzeug ausgibt.
-- Fertige Lieder im Spiel prüft man mit `--lied ID` auf `spiele/rhythmus/lieder.js`.
+- Fertige Lieder im Spiel prüft man mit `--lied ID` auf `spiele/rhythmus/lieder.js`; Spielbarkeitswarnungen erscheinen dort nur als Hinweis, weil diese Lieder auf dem iPad abgenommen sind.
 
