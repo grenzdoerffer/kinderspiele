@@ -24,3 +24,4 @@ Einfache Browser-Spiele (nur HTML, CSS, JavaScript, keine externen Bibliotheken)
 - Am Ende eine kurze Erklärung ohne Fachjargon und eine Testanleitung für das iPad in einfachen Schritten.
 - Offline-Fähigkeit gibt es vorerst nicht, sie kommt später bei Bedarf. Die Datei `sw.js` meldet alte Service Worker ab, bleibt vorerst liegen und kann später gelöscht werden.
 - Einfache Aufgaben erledigt teilweise ein lokales Modell (qwen3-coder über Ollama) auf einem eigenen Zweig. Das normale Claude Code prüft diese Änderungen vor der Übernahme.
+- Laufmappe: Am Ende jeder Aufgabe den Abschlussbericht zusätzlich als Datei in `C:\SPIELE-LAUFMAPPE\berichte\` ablegen (eigenes, privates Repository), dort committen und pushen. Dateiname `JJJJ-MM-TT_HHMM_kurzer-titel.md`. Der Bericht enthält: Aufgabe, was gemacht wurde, was geprüft wurde, offene Fragen, Testanleitung. Am Anfang steht, wer berichtet: "Claude Code" oder "lokale KI". Keine persönlichen Daten im Bericht.
