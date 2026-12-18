@@ -3,7 +3,7 @@
 (function () {
   'use strict';
 
-  const MENUE = '../../index.html?v=1.6';
+  const MENUE = '../../index.html?v=1.7';
   const SPURFARBEN = ['#EE6C4D', '#F4B942', '#5BBF8A', '#6CB4EE'];
   const TASTEN_TEXT = ['D', 'F', 'J', 'K']; // nur zum Testen am PC
   const PUNKTE = { super: 100, gut: 60, daneben: 0 };
@@ -31,9 +31,6 @@
   let melBus = null, begBus = null, hallSendM = null, hallSendB = null; // pro Durchlauf neu
   let planer = null;            // Zeitgeber, der die Begleitung kurz vor Gebrauch einplant
   let begleitPlan = [], planNr = 0;
-  const BEGLEITUNG_KEY = 'kinderspiele.rhythmus.begleitung';
-  const BEGLEITUNG_STUFEN = { aus: 0, leise: 0.5, normal: 1 };
-  let begleitStufe = 'normal';
   let phase = 'start';          // start | spiel | ende
   let pausiert = false;
   let t0 = 0;                   // Audio-Zeit von Schlag 0
@@ -220,7 +217,7 @@
     master.gain.value = 0.5;
     master.connect(audio.destination);
     melBus = audio.createGain(); melBus.gain.value = 1; melBus.connect(master);
-    begBus = audio.createGain(); begBus.gain.value = 0.22 * BEGLEITUNG_STUFEN[begleitStufe]; begBus.connect(master);
+    begBus = audio.createGain(); begBus.gain.value = 0.22; begBus.connect(master);
     hallSendM = hallSendB = null;
     if (hallEin) {
       hallSendM = audio.createGain(); hallSendM.gain.value = 0.28; melBus.connect(hallSendM); hallSendM.connect(hallEin);
@@ -273,7 +270,7 @@
       // Der Ton dauert so lange wie die Note (Viertel, Halbe, Ganze) und klingt dann aus.
       n.daempfer = klavierTon(halbtonNr(n.ton), n.zeit, n.dauer * sek, 2.6, melBus);
     });
-    begleitPlan = (begleitStufe === 'aus') ? [] : Begleitung.plan(lied);
+    begleitPlan = Begleitung.plan(lied);
     planNr = 0;
     if (begleitPlan.length) {
       begleitungPlanen();
@@ -503,30 +500,6 @@
     liedWaehlen(gespeichert);
   }
 
-  // ---------- Begleitmusik: Aus / Leise / Normal (Wahl bleibt auf dem Gerät) ----------
-  const MUSIK_NAMEN = { aus: 'Aus', leise: 'Leise', normal: 'Normal' };
-  function musikWaehlen(stufe) {
-    begleitStufe = BEGLEITUNG_STUFEN.hasOwnProperty(stufe) ? stufe : 'normal';
-    try { localStorage.setItem(BEGLEITUNG_KEY, begleitStufe); } catch (e) { /* ignorieren */ }
-    Array.prototype.forEach.call($('musik-wahl').children, function (b) {
-      b.classList.toggle('gewaehlt', b.dataset.stufe === begleitStufe);
-    });
-  }
-  function musikAufbauen() {
-    const wahl = $('musik-wahl');
-    Object.keys(MUSIK_NAMEN).forEach(function (k) {
-      const knopf = document.createElement('button');
-      knopf.className = 'lied-knopf musik-knopf';
-      knopf.dataset.stufe = k;
-      knopf.textContent = MUSIK_NAMEN[k];
-      knopf.addEventListener('click', function () { musikWaehlen(k); });
-      wahl.appendChild(knopf);
-    });
-    let gespeichert = null;
-    try { gespeichert = localStorage.getItem(BEGLEITUNG_KEY); } catch (e) { /* ignorieren */ }
-    musikWaehlen(gespeichert);
-  }
-
   // ---------- Begleiter wählen (Wahl bleibt auf dem Gerät) ----------
   const BG_KEY = 'kinderspiele.rhythmus.begleiter';
   const BG_V = '?v=' + ((document.currentScript && document.currentScript.src.split('?v=')[1]) || '');
@@ -563,7 +536,6 @@
     begleiterWaehlen(ordner);
   }
   liedAufbauen();
-  musikAufbauen();
   begleiterAufbauen();
   // Nur für den Testautomaten am PC (Adresse mit ?test=1): liest Zeit und Noten, ändert nichts.
   if (/[?&]test=1/.test(window.location.search)) {
