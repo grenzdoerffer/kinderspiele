@@ -1,6 +1,6 @@
 {
-  "name": "Testseite",
-  "short_name": "Testseite",
+  "name": "Spiele",
+  "short_name": "Spiele",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

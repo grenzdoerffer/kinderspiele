@@ -3,104 +3,25 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>Testseite</title>
+<title>Spiele</title>
 <link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Testseite">
+<meta name="apple-mobile-web-app-title" content="Spiele">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="theme-color" content="#3D5A80">
-<style>
-  :root { color-scheme: light; }
-  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body {
-    margin: 0; padding: 0; height: 100%; width: 100%;
-    background: #3D5A80;
-    display: flex; align-items: center; justify-content: center;
-    font-family: -apple-system, system-ui, sans-serif;
-    overscroll-behavior: none;
-    touch-action: manipulation;
-    user-select: none;
-    position: fixed;
-    inset: 0;
-  }
-  #knopf {
-    width: 55vmin; height: 55vmin;
-    max-width: 320px; max-height: 320px;
-    min-width: 160px; min-height: 160px;
-    border-radius: 50%;
-    border: none;
-    background: #FFFFFF;
-    color: #3D5A80;
-    font-size: 2rem;
-    font-weight: 700;
-    box-shadow: 0 8px 24px rgba(0,0,0,0.25);
-    transition: background-color 0.12s ease, color 0.12s ease, transform 0.08s ease;
-  }
-  #knopf.aktiv {
-    background: #EE6C4D;
-    color: #FFFFFF;
-    transform: scale(0.96);
-  }
-  #version {
-    position: fixed;
-    bottom: max(12px, env(safe-area-inset-bottom));
-    left: 0; right: 0;
-    text-align: center;
-    color: rgba(255,255,255,0.6);
-    font-family: -apple-system, system-ui, sans-serif;
-    font-size: 0.85rem;
-  }
-</style>
+<link rel="stylesheet" href="css/stil.css">
 </head>
 <body>
-  <button id="knopf">Tippen</button>
-  <div id="version">Version 0.4</div>
+  <div id="menue">
+    <h1>Meine Spiele</h1>
+    <a href="spiele/tontest/" class="kachel kachel-1">Ton-Test</a>
+    <div class="kachel kachel-2 inaktiv">Bald: Rhythmus</div>
+  </div>
+  <div id="version">Version 0.6</div>
 
 <script>
-let audioContext = null;
-
-function toneSpielen() {
-  if (!audioContext) {
-    audioContext = new (window.AudioContext || window.webkitAudioContext)();
-  }
-  if (audioContext.state === 'suspended') {
-    audioContext.resume();
-  }
-  const oscillator = audioContext.createOscillator();
-  const gainNode = audioContext.createGain();
-  oscillator.type = 'sine';
-  oscillator.frequency.setValueAtTime(600, audioContext.currentTime);
-  oscillator.frequency.exponentialRampToValueAtTime(900, audioContext.currentTime + 0.1);
-  gainNode.gain.setValueAtTime(0.0001, audioContext.currentTime);
-  gainNode.gain.exponentialRampToValueAtTime(0.3, audioContext.currentTime + 0.01);
-  gainNode.gain.exponentialRampToValueAtTime(0.0001, audioContext.currentTime + 0.25);
-  oscillator.connect(gainNode);
-  gainNode.connect(audioContext.destination);
-  oscillator.start();
-  oscillator.stop(audioContext.currentTime + 0.25);
-}
-
-const knopf = document.getElementById('knopf');
-
-knopf.addEventListener('touchstart', function(e) {
-  e.preventDefault();
-  toneSpielen();
-  knopf.classList.add('aktiv');
-}, { passive: false });
-
-knopf.addEventListener('touchend', function(e) {
-  e.preventDefault();
-  knopf.classList.remove('aktiv');
-});
-
-knopf.addEventListener('click', function() {
-  toneSpielen();
-  knopf.classList.add('aktiv');
-  setTimeout(function() { knopf.classList.remove('aktiv'); }, 120);
-});
-
 // Kein Offline-Betrieb: alte Service Worker und deren gespeicherte Dateien entfernen.
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.getRegistrations().then(function(regs) {

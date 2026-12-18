@@ -2,3 +2,6 @@
 # Lokale Startdateien, nicht veroeffentlichen
 Lokale-KI-starten.bat
 Lokale-KI-starten.ps1
+
+# Lokale Werkzeugeinstellungen, nicht veroeffentlichen
+.claude/
