@@ -65,6 +65,8 @@ button { border: none; font-family: inherit; font-size: inherit; font-weight: 70
   background: #fff; color: #3D5A80; border: 5px solid transparent; font-size: 1.4rem;
 }
 .lied-knopf.gewaehlt { border-color: #EE6C4D; box-shadow: 0 0 0 4px rgba(238,108,77,0.45); }
+#musik-wahl { display: flex; gap: 1rem; justify-content: center; }
+.musik-knopf { min-width: 130px; min-height: 52px; font-size: 1.25rem; }
 #begleiter-wahl { display: flex; gap: 1.2rem; flex-wrap: wrap; justify-content: center; }
 .begleiter-titel { font-size: 1.3rem; margin-top: 0.4rem; }
 .begleiter-knopf {

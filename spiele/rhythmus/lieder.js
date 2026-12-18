@@ -20,6 +20,14 @@ const STUFEN = {
 // unabhängig von der Tonhöhe. Praktisch, damit schnelle Wiederholungen nicht alle
 // auf derselben Taste landen. Ohne "@" gilt die Zuordnung nach Tonhöhe.
 // Jede Note ist hier eine Tipp-Note (Typ "tipp"); Halte-Noten kommen später dazu.
+//
+// Begleitung (Klavier links, Bass, Schlagzeug) entsteht aus dem Feld "begleitung":
+//   stil    = 'feierlich' (ruhig, Besen und Bassdrum) oder 'flott' (Bass 1/3, Akkord 2/4,
+//             Snare, Schellenkranz); weitere Stile stehen in begleitung.js
+//   akkorde = "Name:Schläge", getrennt durch Leerzeichen, wie bei der Melodie. Namen:
+//             C D E F G A H B (B = B-Dur wie im Deutschen), dazu # oder b, m für Moll, 7.
+//             Beispiel: "C:4 Am:2 G7:2". Die Summe der Schläge sollte zur Melodie passen.
+//   takt    = Schläge pro Takt (Standard 4)
 const LIEDER = [
   {
     id: 'ode',
@@ -28,6 +36,15 @@ const LIEDER = [
     einzaehlen: 4,
     zuordnung: {
       4: { G3: 0, C4: 0, D4: 1, E4: 2, F4: 3, G4: 3 }
+    },
+    begleitung: {
+      stil: 'feierlich',
+      akkorde: [
+        'C:4 C:3 G:1 C:4 C:2 G:2',
+        'C:4 C:3 G:1 C:4 G:2 C:2',
+        'G:2 C:2 G7:2 C:2 G7:4 C:1 G:3',
+        'C:4 C:3 G:1 C:4 G:2 C:2'
+      ].join(' ')
     },
     melodie: [
       // Teil 1
@@ -48,6 +65,15 @@ const LIEDER = [
     // C und D teilen sich eine Spur, damit E, F und G je eine eigene haben.
     zuordnung: {
       4: { C4: 0, D4: 0, E4: 1, F4: 2, G4: 3 }
+    },
+    begleitung: {
+      stil: 'flott',
+      akkorde: [
+        'C:4 C:4 C:3 G7:1 C:4',
+        'F:4 C:4 C:1 G7:3 G7:4',
+        'C:4 C:4 C:3 G7:1 C:4',
+        'F:4 C:4 G7:4 C:4'
+      ].join(' ')
     },
     // Schnelle Wiederholungen (Achtel direkt hintereinander) wechseln die Spur per "@",
     // sonst müsste ein Finger 4-mal pro Sekunde dieselbe Taste tippen.
