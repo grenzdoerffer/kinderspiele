@@ -3,7 +3,7 @@
 (function () {
   'use strict';
 
-  const MENUE = '../../index.html?v=1.2';
+  const MENUE = '../../index.html?v=1.3';
   const SPURFARBEN = ['#EE6C4D', '#F4B942', '#5BBF8A', '#6CB4EE'];
   const TASTEN_TEXT = ['D', 'F', 'J', 'K']; // nur zum Testen am PC
   const PUNKTE = { super: 100, gut: 60, daneben: 0 };
@@ -21,6 +21,11 @@
   const canvas = $('buehne');
   const g = canvas.getContext('2d');
 
+  const SKRIPT_V = '?v=' + ((document.currentScript && document.currentScript.src.split('?v=')[1]) || '');
+  // Klavier-Aufnahmen (Wurzelton als Halbtonzahl, C4 = 60). Zwischentöne per Tonhöhenverschiebung.
+  const KLAVIER = { C3: 48, Ds3: 51, Fs3: 54, A3: 57, C4: 60, Ds4: 63, Fs4: 66, A4: 69, C5: 72 };
+  let klavier = null;           // { halbton: AudioBuffer } sobald alles geladen ist, sonst null
+
   let audio = null, master = null;
   let phase = 'start';          // start | spiel | ende
   let pausiert = false;
@@ -36,6 +41,9 @@
 
   // ---------- Daten aufbereiten ----------
   const HALBTON = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, H: 11, B: 10 };
+  function halbtonNr(name) {
+    return 60 + HALBTON[name[0]] + (parseInt(name.slice(1), 10) - 4) * 12;
+  }
   function frequenz(name) {
     const halbton = HALBTON[name[0]] + (parseInt(name.slice(1), 10) - 4) * 12;
     return 261.63 * Math.pow(2, halbton / 12);
@@ -111,6 +119,51 @@
     o.start(start);
     o.stop(start + dauer + 0.05);
   }
+  // Klavierton: nächste Aufnahme, per Wiedergabegeschwindigkeit auf die Tonhöhe gebracht.
+  // Der Ton klingt nach dem Notenende natürlich aus und schneidet den nächsten nicht ab.
+  function klavierTon(name, start, dauer, lautstaerke) {
+    const nr = halbtonNr(name);
+    let wurzel = null, abstand = 99;
+    Object.keys(klavier).forEach(function (k) {
+      const a = Math.abs(klavier[k].nr - nr);
+      if (a < abstand) { abstand = a; wurzel = klavier[k]; }
+    });
+    const q = audio.createBufferSource();
+    q.buffer = wurzel.puffer;
+    q.playbackRate.value = Math.pow(2, (nr - wurzel.nr) / 12);
+    const v = audio.createGain();
+    const halten = Math.max(dauer, 0.7);          // mindestens so lange klingen lassen
+    v.gain.setValueAtTime(lautstaerke, start);
+    v.gain.setValueAtTime(lautstaerke, start + halten);
+    v.gain.linearRampToValueAtTime(0, start + halten + 0.5);
+    q.connect(v); v.connect(master);
+    q.start(start);
+    q.stop(start + halten + 0.55);
+  }
+  function klavierLaden() {
+    const knopf = $('start-knopf');
+    knopf.disabled = true;
+    knopf.textContent = 'Lädt ...';
+    const fertig = function () { knopf.disabled = false; knopf.textContent = 'Start'; };
+    try {
+      audio = new (window.AudioContext || window.webkitAudioContext)();
+    } catch (e) { fertig(); return; }
+    const namen = Object.keys(KLAVIER);
+    const limit = new Promise(function (_, nein) { setTimeout(function () { nein(new Error('zu langsam')); }, 20000); });
+    const laden = Promise.all(namen.map(function (n) {
+      return fetch('../../klang/klavier/' + n + '.mp3' + SKRIPT_V)
+        .then(function (r) { if (!r.ok) throw new Error(n); return r.arrayBuffer(); })
+        .then(function (b) {
+          return new Promise(function (ja, nein) { audio.decodeAudioData(b, ja, nein); });
+        });
+    }));
+    Promise.race([laden, limit]).then(function (puffer) {
+      const k = {};
+      namen.forEach(function (n, i) { k[n] = { nr: KLAVIER[n], puffer: puffer[i] }; });
+      klavier = k;
+      fertig();
+    }, function () { klavier = null; fertig(); }); // Laden fehlgeschlagen: bisheriger Klang
+  }
   function klick(start) {
     const o = audio.createOscillator();
     const v = audio.createGain();
@@ -126,6 +179,7 @@
   // ---------- Ablauf ----------
   function starten() {
     if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)();
+    if ($('start-knopf').disabled) return;
     // Erst nach dem Tipp freischalten (iOS) und warten, bis die Uhr wirklich läuft.
     const weiter = function () { los(); };
     const p = audio.resume();
@@ -150,7 +204,8 @@
     noten.forEach(function (n) {
       n.zeit = t0 + n.schlag * sek;
       const d = Math.min(n.dauer * sek * 0.9, n.dauer * sek - 0.04);
-      ton(frequenz(n.ton), n.zeit, d, 0.3);
+      if (klavier) klavierTon(n.ton, n.zeit, n.dauer * sek, 0.9);
+      else ton(frequenz(n.ton), n.zeit, d, 0.3);
     });
     const letzte = noten[noten.length - 1];
     endeZeit = letzte.zeit + letzte.dauer * sek + 1.2;
@@ -400,6 +455,7 @@
   }
   liedAufbauen();
   begleiterAufbauen();
+  klavierLaden();
   groesse();
   pauseAktualisieren();
 })();
