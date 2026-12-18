@@ -38,4 +38,4 @@ Die lokale KI zählt unzuverlässig und meldet Vorgaben als erfüllt, die sie ni
 - Die lokale KI überarbeitet den Liedeintrag, bis das Werkzeug `GESAMT: OK` meldet, und übernimmt die Ausgabe des Werkzeugs wörtlich in ihren Bericht.
 - Eigene Zählungen oder Aussagen wie "die Melodie stimmt" sind nicht erlaubt; es gilt nur, was das Werkzeug ausgibt.
 - Fertige Lieder im Spiel prüft man mit `--lied ID` auf `spiele/rhythmus/lieder.js`; Spielbarkeitswarnungen erscheinen dort nur als Hinweis, weil diese Lieder auf dem iPad abgenommen sind.
-
+- Jeder Liedeintrag kann ein Feld `hintergrund` haben (`'sterne'` oder `'winter'`, gezeichnet in `spiele/rhythmus/hintergruende.js`; ohne Angabe `'sterne'`). Das Prüfwerkzeug kennt das Feld. Neuer Hintergrund: dort eintragen und im Werkzeug bei `HINTERGRUENDE` ergänzen.

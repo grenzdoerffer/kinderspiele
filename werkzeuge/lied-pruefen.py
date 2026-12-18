@@ -22,7 +22,9 @@ WURZEL = pathlib.Path(__file__).resolve().parent.parent
 SPIEL_LIEDER = WURZEL / 'spiele' / 'rhythmus' / 'lieder.js'
 LIED_KEY = 'kinderspiele.rhythmus.lied'
 TASTEN = ['D', 'F', 'J', 'K']
-ERLAUBT = {'id', 'name', 'tempo', 'einzaehlen', 'zuordnung', 'begleitung', 'melodie'}
+ERLAUBT = {'id', 'name', 'tempo', 'einzaehlen', 'zuordnung', 'begleitung', 'melodie', 'hintergrund'}
+OPTIONAL = {'hintergrund'}   # darf fehlen
+HINTERGRUENDE = {'sterne', 'winter'}   # müssen in spiele/rhythmus/hintergruende.js gezeichnet werden
 BEG_ERLAUBT = {'stil', 'akkorde', 'takt'}
 STILE = {'feierlich', 'flott'}
 TON = re.compile(r'^([CDEFGAHB])(\d)$')
@@ -182,13 +184,17 @@ def hinweis_warn(t): hinweis('(fertiges Lied, keine Warnung) ' + t)
 def lied_pruefen(l, args):
     warn = hinweis_warn if args.lied else globals()['warn']  # fertige, abgenommene Lieder: Spielbarkeit nur als Hinweis
     unbekannt = set(l.keys()) - ERLAUBT
-    fehlend = ERLAUBT - set(l.keys())
+    fehlend = ERLAUBT - OPTIONAL - set(l.keys())
     if unbekannt: fehler('Unbekannte Felder im Eintrag: %s' % ', '.join(sorted(unbekannt)))
     for f in sorted(fehlend):
         if f == 'begleitung': fehler('Feld "begleitung" fehlt (altes Format, Begleitung/Akkorde sind Pflicht)')
         else: fehler('Feld "%s" fehlt' % f)
     if not (unbekannt or fehlend): ok('Alle Felder des aktuellen Formats sind da, keine fremden Felder')
 
+    if 'hintergrund' in l:
+        if l['hintergrund'] in HINTERGRUENDE: ok('Hintergrund "%s"' % l['hintergrund'])
+        else: fehler('hintergrund muss einer von %s sein' % ', '.join(sorted(HINTERGRUENDE)))
+    else: hinweis('Kein Feld "hintergrund": das Spiel nimmt den Standard "sterne"')
     if isinstance(l.get('id'), str) and re.fullmatch(r'[a-z0-9]+(-[a-z0-9]+)*', l['id']): ok('id "%s" ist gültig' % l['id'])
     elif 'id' in l: fehler('id muss aus Kleinbuchstaben, Ziffern und Bindestrichen bestehen')
     if 'name' in l and not (isinstance(l['name'], str) and l['name'].strip()): fehler('name ist leer')

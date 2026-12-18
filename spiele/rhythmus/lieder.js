@@ -28,10 +28,15 @@ const STUFEN = {
 //             C D E F G A H B (B = B-Dur wie im Deutschen), dazu # oder b, m für Moll, 7.
 //             Beispiel: "C:4 Am:2 G7:2". Die Summe der Schläge sollte zur Melodie passen.
 //   takt    = Schläge pro Takt (Standard 4)
+//
+// Hintergrund (optional): hintergrund = 'sterne' (Kreis aus zwölf goldenen Sternen auf Blau)
+// oder 'winter' (verschneite Landschaft in der Dämmerung). Gezeichnet wird er in
+// hintergruende.js; neue Hintergründe werden dort ergänzt. Ohne Angabe gilt 'sterne'.
 const LIEDER = [
   {
     id: 'ode',
     name: 'Ode an die Freude',
+    hintergrund: 'sterne',
     tempo: 100,
     einzaehlen: 4,
     zuordnung: {
@@ -60,6 +65,7 @@ const LIEDER = [
   {
     id: 'jingle-bells',
     name: 'Jingle Bells',
+    hintergrund: 'winter',
     tempo: 120,
     einzaehlen: 4,
     // C und D teilen sich eine Spur, damit E, F und G je eine eigene haben.

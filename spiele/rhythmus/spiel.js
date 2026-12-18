@@ -3,7 +3,7 @@
 (function () {
   'use strict';
 
-  const MENUE = '../../index.html?v=1.8';
+  const MENUE = '../../index.html?v=1.9';
   const SPURFARBEN = ['#EE6C4D', '#F4B942', '#5BBF8A', '#6CB4EE'];
   const TASTEN_TEXT = ['D', 'F', 'J', 'K']; // nur zum Testen am PC
   const PUNKTE = { super: 100, gut: 60, daneben: 0 };
@@ -389,6 +389,11 @@
 
   function hintergrund(sz) {
     g.clearRect(0, 0, W, H);
+    // Vor dem Start und im Ergebnis sieht man nur den Hintergrund des Lieds (ohne Spuren).
+    if (phase !== 'spiel') return;
+    // Hinter den Spuren ist der Hintergrund gedämpft, damit Noten und Linien klar bleiben.
+    g.fillStyle = 'rgba(6, 14, 40, 0.42)';
+    g.fillRect(0, 0, W, H);
     const bahn = W / N;
     const linieY = H * 0.84;
     for (let i = 0; i < N; i++) {
@@ -481,6 +486,7 @@
     lied = LIEDER.filter(function (l) { return l.id === id; })[0] || LIEDER[0];
     sek = 60 / (lied.tempo * stufe.tempoFaktor);
     try { localStorage.setItem(LIED_KEY, lied.id); } catch (e) { /* ignorieren */ }
+    Hintergruende.waehle(lied.hintergrund);
     Array.prototype.forEach.call($('lied-wahl').children, function (b) {
       b.classList.toggle('gewaehlt', b.dataset.id === lied.id);
     });
@@ -535,6 +541,7 @@
     Hund.init(ordner);
     begleiterWaehlen(ordner);
   }
+  Hintergruende.start($('grund'));
   liedAufbauen();
   begleiterAufbauen();
   // Nur für den Testautomaten am PC (Adresse mit ?test=1): liest Zeit und Noten, ändert nichts.
