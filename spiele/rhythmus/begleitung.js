@@ -81,6 +81,21 @@ const Begleitung = (function () {
     }
   };
 
+  // Stille Nacht: Wiegenlied im 3/4-Takt. Schlag 1 weicher Bass, Schlag 2 und 3 leiser
+  // Klavierakkord (Schlag 3 etwas leiser). Das Muster beginnt in jedem Takt neu, auch
+  // wenn ein Akkord viele Takte dauert. Kein Schlagzeug. Der letzte Takt klingt ruhig aus.
+  STILE.wiegend = function (a, b, p, erster, ev, ende, takt) {
+    const rest = a.schlag + a.dauer - b;
+    if (b >= ende - takt) {
+      if (p === 0) ev.push({ s: b, art: 'bass', nr: bassTon(a, false), d: 5, l: 0.5 });
+      else if (p === 1) ev.push({ s: b, art: 'akkord', nrs: klavierToene(a), d: 4, l: 0.32 });
+      return;
+    }
+    if (p === 0 || erster) ev.push({ s: b, art: 'bass', nr: bassTon(a, false), d: Math.min(rest, 2.5), l: 0.55 });
+    if (p !== 0) ev.push({ s: b, art: 'akkord', nrs: klavierToene(a), d: Math.min(rest, p === 1 ? 1.4 : 1), l: p === 1 ? 0.4 : 0.3 });
+  };
+  STILE.wiegend.eigenerSchluss = true;   // Schlussakkord-Regel für 4/4 gilt hier nicht
+
   // Gesamte Begleitung eines Lieds als nach Zeit sortierte Ereignisliste.
   function plan(lied) {
     const b = lied.begleitung;
@@ -94,10 +109,10 @@ const Begleitung = (function () {
     for (let schlag = 0; schlag < ende; schlag++) {
       while (i < akkorde.length - 1 && akkorde[i].schlag + akkorde[i].dauer <= schlag) i++;
       const a = akkorde[i];
-      stil(a, schlag, schlag % takt, a.schlag === schlag, ev);
+      stil(a, schlag, schlag % takt, a.schlag === schlag, ev, ende, takt);
     }
-    // Schlussakkord: länger klingen lassen
-    ev.forEach(function (e) {
+    // Schlussakkord: länger klingen lassen (Stile mit eigenem Schluss regeln das selbst)
+    if (!stil.eigenerSchluss) ev.forEach(function (e) {
       if ((e.art === 'akkord' || e.art === 'bass') && e.s >= ende - 2) e.d += 2;
     });
     ev.sort(function (x, y) { return x.s - y.s; });

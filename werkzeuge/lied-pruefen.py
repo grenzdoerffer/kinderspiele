@@ -26,7 +26,7 @@ ERLAUBT = {'id', 'name', 'tempo', 'einzaehlen', 'zuordnung', 'begleitung', 'melo
 OPTIONAL = {'hintergrund'}   # darf fehlen
 HINTERGRUENDE = {'sterne', 'winter'}   # müssen in spiele/rhythmus/hintergruende.js gezeichnet werden
 BEG_ERLAUBT = {'stil', 'akkorde', 'takt'}
-STILE = {'feierlich', 'flott'}
+STILE = {'feierlich', 'flott', 'wiegend'}   # 'wiegend' = Wiegenlied im 3/4-Takt, verlangt takt 3
 TON = re.compile(r'^([CDEFGAHB])(\d)$')
 NOTE = re.compile(r'^([CDEFGAHB]\d):(\d+(?:\.\d+)?)(?:@(\d))?$')
 AKKORD = re.compile(r'^([CDEFGAHB])(#|b)?(m)?(7)?:(\d+(?:\.\d+)?)$')
@@ -212,6 +212,11 @@ def lied_pruefen(l, args):
         noten, probleme = melodie_lesen(l['melodie'])
         for p in probleme: fehler('Melodie: ' + p)
         if not probleme: ok('Melodie lesbar: %d Noten' % len(noten))
+        bs = [i for i, (ton, _, _) in enumerate(noten, 1) if ton[0] == 'B']
+        if bs:
+            hinweis('B ist einen Halbton tiefer als H, ist das gewollt? (Noten %s: %s)'
+                    % (', '.join(str(i) for i in bs[:10]) + (' ...' if len(bs) > 10 else ''),
+                       ', '.join(sorted({noten[i - 1][0] for i in bs}))))
         for i, (ton, _, _) in enumerate(noten, 1):
             if not (3 <= int(ton[1]) <= 5):
                 fehler('Note %d (%s): Oktave %s liegt außerhalb von 3 bis 5 (dafür gibt es keine Klavieraufnahmen)' % (i, ton, ton[1]))
@@ -242,6 +247,9 @@ def lied_pruefen(l, args):
             if u: fehler('begleitung: unbekannte Felder %s' % ', '.join(sorted(u)))
             if b.get('stil') in STILE: ok('Begleitstil "%s"' % b['stil'])
             else: fehler('begleitung.stil muss einer von %s sein' % ', '.join(sorted(STILE)))
+            if b.get('stil') == 'wiegend':
+                if b.get('takt') == 3: ok('Stil "wiegend" mit takt 3')
+                else: fehler('Stil "wiegend" verlangt takt 3 (hier: %r)' % (b.get('takt'),))
             if 'takt' in b and not (isinstance(b['takt'], int) and 2 <= b['takt'] <= 8): fehler('begleitung.takt muss eine ganze Zahl von 2 bis 8 sein')
             ak = b.get('akkorde')
             if not isinstance(ak, str) or not ak.split(): fehler('begleitung.akkorde fehlt oder ist leer')

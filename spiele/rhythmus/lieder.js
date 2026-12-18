@@ -22,12 +22,18 @@ const STUFEN = {
 // Jede Note ist hier eine Tipp-Note (Typ "tipp"); Halte-Noten kommen später dazu.
 //
 // Begleitung (Klavier links, Bass, Schlagzeug) entsteht aus dem Feld "begleitung":
-//   stil    = 'feierlich' (ruhig, Besen und Bassdrum) oder 'flott' (Bass 1/3, Akkord 2/4,
-//             Snare, Schellenkranz); weitere Stile stehen in begleitung.js
+//   stil    = 'feierlich' (ruhig, Besen und Bassdrum), 'flott' (Bass 1/3, Akkord 2/4,
+//             Snare, Schellenkranz) oder 'wiegend' (Wiegenlied im 3/4-Takt: weicher Bass auf 1,
+//             leiser Akkord auf 2 und 3, kein Schlagzeug; verlangt takt: 3). Weitere Stile
+//             stehen in begleitung.js
 //   akkorde = "Name:Schläge", getrennt durch Leerzeichen, wie bei der Melodie. Namen:
 //             C D E F G A H B (B = B-Dur wie im Deutschen), dazu # oder b, m für Moll, 7.
 //             Beispiel: "C:4 Am:2 G7:2". Die Summe der Schläge sollte zur Melodie passen.
 //   takt    = Schläge pro Takt (Standard 4)
+//
+// Notennamen in Melodie und Zuordnung sind deutsch: C D E F G A H, dazu die Oktave (C4 = mittleres C).
+// H ist das Dur-H (der Ton unter dem C). B ist ein Halbton tiefer als H, also meist ein Fehler:
+// wer H meint, schreibt H (nicht B). B steht nur dort, wo wirklich das tiefere B gemeint ist.
 //
 // Hintergrund (optional): hintergrund = 'sterne' (Kreis aus zwölf goldenen Sternen auf Blau)
 // oder 'winter' (verschneite Landschaft in der Dämmerung). Gezeichnet wird er in
@@ -89,5 +95,37 @@ const LIEDER = [
       'E4:1 E4:1 E4:2 E4:1 E4:1 E4:2 E4:1 G4:1 C4:1.5 D4:0.5 E4:4',
       'F4:1 F4:1 F4:1.5 F4:0.5 F4:1@1 E4:1 E4:1 E4:0.5 E4:0.5@2 G4:1 G4:1 F4:1 D4:1 C4:4'
     ].join(' ')
+  },
+  {
+    id: 'weihnachtsmann',
+    name: 'Morgen kommt der Weihnachtsmann',
+    hintergrund: 'winter',
+    tempo: 110,
+    einzaehlen: 4,
+    zuordnung: {
+      4: { C4: 0, D4: 1, E4: 1, F4: 2, G4: 3, A4: 3 }
+    },
+    begleitung: {
+      stil: 'flott',
+      akkorde: 'C:4 F:2 C:2 F:2 C:2 G:2 C:2 C:2 F:2 C:2 G:2 C:2 F:2 C:2 G:2 C:4 F:2 C:2 F:2 C:2 G:2 C:2'
+    },
+    melodie: 'C4:1 C4:1 G4:1 G4:1 A4:1 A4:1 G4:2 F4:1 F4:1 E4:1 E4:1 D4:2 C4:2 G4:1 G4:1 F4:1 F4:1 E4:1 E4:1 D4:2 G4:1 G4:1 F4:1 F4:1 E4:1 E4:1 D4:2 C4:1 C4:1 G4:1 G4:1 A4:1 A4:1 G4:2 F4:1 F4:1 E4:1 E4:1 D4:2 C4:2'
+  },
+  {
+    id: 'stille-nacht',
+    name: 'Stille Nacht',
+    hintergrund: 'winter',
+    tempo: 90,
+    einzaehlen: 3,
+    zuordnung: {
+      4: { C4: 0, D4: 0, E4: 0, F4: 1, G4: 1, A4: 2, H4: 2, C5: 3, D5: 3, E5: 3, F5: 3 }
+    },
+    begleitung: {
+      stil: 'wiegend',
+      takt: 3,
+      akkorde: 'C:12 G:6 C:6 F:6 C:6 F:6 C:6 G:6 C:6 C:3 G:3 C:6'
+    },
+    // H4 ist hier Absicht (deutsche Notennamen): B4 wäre ein Halbton tiefer und klänge falsch.
+    melodie: 'G4:1.5 A4:0.5 G4:1 E4:3 G4:1.5 A4:0.5 G4:1 E4:3 D5:2 D5:1 H4:3 C5:2 C5:1 G4:3 A4:2 A4:1 C5:1.5 H4:0.5 A4:1 G4:1.5 A4:0.5 G4:1 E4:3 A4:2 A4:1 C5:1.5 H4:0.5 A4:1 G4:1.5 A4:0.5 G4:1 E4:3 D5:2 D5:1 F5:1.5 D5:0.5 H4:1 C5:3 E5:3 C5:1 G4:1 E4:1 G4:1.5 F4:0.5 D4:1 C4:6'
   }
 ];
