@@ -3,7 +3,7 @@
 (function () {
   'use strict';
 
-  const MENUE = '../../index.html?v=1.9';
+  const MENUE = '../../index.html?v=2.0';
   const SPURFARBEN = ['#EE6C4D', '#F4B942', '#5BBF8A', '#6CB4EE'];
   const TASTEN_TEXT = ['D', 'F', 'J', 'K']; // nur zum Testen am PC
   const PUNKTE = { super: 100, gut: 60, daneben: 0 };
@@ -280,6 +280,7 @@
     endeZeit = letzte.zeit + letzte.dauer * sek + 1.6;
 
     phase = 'spiel';
+    dimmen(true);
     pausiert = false;
     anzeigePunkte = anzeigeSerie = -1; anzeigeZaehler = '';
     pauseAktualisieren();
@@ -293,8 +294,15 @@
     try { n.daempfer.gain.setTargetAtTime(0.12, audio.currentTime, 0.02); } catch (e) { /* ignorieren */ }
   }
 
+  // Hintergrund nur im Spiel abdunkeln (über die ganze Breite, auch hinter dem Begleiter); Spurenbild löschen.
+  function dimmen(an) {
+    $('spiel').classList.toggle('laeuft', an);
+    if (!an && g) g.clearRect(0, 0, W, H);
+  }
+
   function beenden(zumMenue) {
     phase = 'start';
+    dimmen(false);
     planerStoppen();
     busseAbbauen(false);
     if (audio && audio.state === 'suspended') audio.resume();
@@ -304,6 +312,7 @@
 
   function ende() {
     phase = 'ende';
+    dimmen(false);
     planerStoppen();
     busseAbbauen(true);
     const gesamt = noten.length;
@@ -391,9 +400,6 @@
     g.clearRect(0, 0, W, H);
     // Vor dem Start und im Ergebnis sieht man nur den Hintergrund des Lieds (ohne Spuren).
     if (phase !== 'spiel') return;
-    // Hinter den Spuren ist der Hintergrund gedämpft, damit Noten und Linien klar bleiben.
-    g.fillStyle = 'rgba(6, 14, 40, 0.42)';
-    g.fillRect(0, 0, W, H);
     const bahn = W / N;
     const linieY = H * 0.84;
     for (let i = 0; i < N; i++) {
