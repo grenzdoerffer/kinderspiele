@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400">
+<path d="M286 322 Q352 330 350 292 Q346 262 322 270" fill="none" stroke="#000000" stroke-width="28" stroke-linecap="round"/><path d="M286 322 Q352 330 350 292 Q346 262 322 270" fill="none" stroke="#FFFFFF" stroke-width="20" stroke-linecap="round"/>
+<ellipse cx="200" cy="300" rx="92" ry="78" fill="#FFFFFF" stroke="#000000" stroke-width="4"/>
+<ellipse cx="200" cy="312" rx="50" ry="56" fill="#FFFFFF" stroke="#000000" stroke-width="3"/>
+<ellipse cx="160" cy="372" rx="30" ry="16" fill="#FFFFFF" stroke="#000000" stroke-width="4"/><ellipse cx="240" cy="372" rx="30" ry="16" fill="#FFFFFF" stroke="#000000" stroke-width="4"/>
+<g transform="translate(0 0)">
+<path d="M128 110 Q80 120 90 170 Q96 200 120 214 Q112 170 138 150 Z" fill="#FFFFFF" stroke="#000000" stroke-width="4" stroke-linejoin="round"/>
+<path d="M272 110 Q320 120 310 170 Q304 200 280 214 Q288 170 262 150 Z" fill="#FFFFFF" stroke="#000000" stroke-width="4" stroke-linejoin="round"/>
+<path d="M140 100 L128 44 L172 84 Z" fill="#FFFFFF" stroke="#000000" stroke-width="4" stroke-linejoin="round"/><path d="M260 100 L272 44 L228 84 Z" fill="#FFFFFF" stroke="#000000" stroke-width="4" stroke-linejoin="round"/>
+<circle cx="200" cy="165" r="82" fill="#FFFFFF" stroke="#000000" stroke-width="4"/>
+<path d="M184 88 L200 14 L216 88 Z" fill="#FFFFFF" stroke="#000000" stroke-width="4" stroke-linejoin="round"/>
+<path d="M188 70 L212 62 M191 52 L209 45 M195 34 L205 30" stroke="#000000" stroke-width="3" fill="none" stroke-linecap="round"/>
+<path d="M176 92 Q200 112 224 92" fill="none" stroke="#000000" stroke-width="3" stroke-linecap="round"/>
+<ellipse cx="200" cy="198" rx="46" ry="36" fill="#FFFFFF" stroke="#000000" stroke-width="3"/>
+<circle cx="172" cy="155" r="12" fill="#000000"/><circle cx="176" cy="151" r="4" fill="#fff"/><circle cx="228" cy="155" r="12" fill="#000000"/><circle cx="232" cy="151" r="4" fill="#fff"/><circle cx="186" cy="196" r="4" fill="#000000"/><circle cx="214" cy="196" r="4" fill="#000000"/><path d="M180 208 Q200 228 220 208" fill="none" stroke="#000000" stroke-width="5" stroke-linecap="round"/>
+</g></svg>

@@ -2,15 +2,16 @@
 // Alles hier läuft nur über CSS und Web Animations (kein Zeichnen pro Bild),
 // damit Audio-Uhr und Trefferwertung nicht gestört werden.
 //
-// Bilder: ../../bilder/hund/<name>.png, ersatzweise .svg. Ein Austausch betrifft
-// nur die Bilddateien (gleiche Namen, PNG oder SVG).
+// Der Begleiter (Hund, Einhorn, ...) wird über seinen Ordner gewählt:
+// ../../bilder/begleiter/<ordner>/<name>.png, ersatzweise .svg (gleiche Namen für alle).
 const Hund = (function () {
   'use strict';
 
-  const ORDNER = '../../bilder/hund/';
+  const BASIS = '../../bilder/begleiter/';
+  let ORDNER = BASIS + 'hund/';
   // Version aus der Adresse dieser Datei (…/hund.js?v=X), damit auch die Bilder neu geladen werden.
   const V = '?v=' + ((document.currentScript && document.currentScript.src.split('?v=')[1]) || '');
-  const NAMEN = ['hund-normal', 'hund-froh', 'hund-sehr-gluecklich', 'hund-traurig', 'hund-sehr-traurig'];
+  const NAMEN = ['normal', 'froh', 'sehr-gluecklich', 'traurig', 'sehr-traurig'];
   const LAUNE_MIN = -1.8, LAUNE_MAX = 2.2;
   const HERZ = '<svg viewBox="0 0 24 24" width="100%" height="100%"><path d="M12 21C5 15 2 11 2 7.5A5 5 0 0 1 12 6A5 5 0 0 1 22 7.5C22 11 19 15 12 21Z" fill="#FF7A93" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>';
 
@@ -31,16 +32,24 @@ const Hund = (function () {
     return img;
   }
 
-  function init() {
+  function init(ordner) {
     box = document.getElementById('hund-box');
+    wechseln(ordner || 'hund');
+  }
+
+  // Begleiter wechseln: Bilder neu aufbauen (Herzen bleiben unberührt, sie sind kurzlebig).
+  function wechseln(ordner) {
+    ORDNER = BASIS + ordner + '/';
+    box.innerHTML = '';
+    bilder = {}; aktuell = null; clearTimeout(timer);
     NAMEN.forEach(function (n) {
       const img = bildErzeugen(n, 'hund-bild');
       box.appendChild(img);
       bilder[n] = img;
     });
-    hand = bildErzeugen('hand', 'hund-hand');
+    hand = bildErzeugen('streicheln', 'hund-hand');
     box.appendChild(hand);
-    zeige('hund-normal', true);
+    zeige('normal', true);
   }
 
   // Weich überblenden: das neue Bild blendet über dem alten auf.
@@ -62,11 +71,11 @@ const Hund = (function () {
   }
 
   function nameZuLaune(l) {
-    if (l >= 1.6) return 'hund-sehr-gluecklich';
-    if (l >= 0.6) return 'hund-froh';
-    if (l > -0.6) return 'hund-normal';
-    if (l > -1.5) return 'hund-traurig';
-    return 'hund-sehr-traurig';
+    if (l >= 1.6) return 'sehr-gluecklich';
+    if (l >= 0.6) return 'froh';
+    if (l > -0.6) return 'normal';
+    if (l > -1.5) return 'traurig';
+    return 'sehr-traurig';
   }
 
   function aktualisieren() { zeige(nameZuLaune(laune)); }
@@ -130,5 +139,5 @@ const Hund = (function () {
     if (laune >= 1) { herz(); setTimeout(herz, 200); if (laune >= 1.6) setTimeout(herz, 400); }
   }
 
-  return { init: init, ereignis: ereignis, neueRunde: neueRunde, ruhe: ruhe, ergebnis: ergebnis };
+  return { init: init, wechseln: wechseln, ereignis: ereignis, neueRunde: neueRunde, ruhe: ruhe, ergebnis: ergebnis };
 })();

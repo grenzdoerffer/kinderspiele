@@ -25,3 +25,10 @@ Einfache Browser-Spiele (nur HTML, CSS, JavaScript, keine externen Bibliotheken)
 - Offline-Fähigkeit gibt es vorerst nicht, sie kommt später bei Bedarf. Die Datei `sw.js` meldet alte Service Worker ab, bleibt vorerst liegen und kann später gelöscht werden.
 - Einfache Aufgaben erledigt teilweise ein lokales Modell (qwen3-coder über Ollama) auf einem eigenen Zweig. Das normale Claude Code prüft diese Änderungen vor der Übernahme.
 - Laufmappe: Am Ende jeder Aufgabe den Abschlussbericht zusätzlich als Datei in `C:\SPIELE-LAUFMAPPE\berichte\` ablegen (eigenes, privates Repository), dort committen und pushen. Dateiname `JJJJ-MM-TT_HHMM_kurzer-titel.md`. Der Bericht enthält: Aufgabe, was gemacht wurde, was geprüft wurde, offene Fragen, Testanleitung. Am Anfang steht, wer berichtet: "Claude Code" oder "lokale KI". Keine persönlichen Daten im Bericht.
+
+## Begleiter im Rhythmusspiel
+Der Begleiter neben den Spuren ist auf dem Startbildschirm wählbar (Wahl lokal gespeichert, Schlüssel `kinderspiele.rhythmus.begleiter`). Neuen Begleiter ergänzen:
+1. Ordner `bilder/begleiter/<ordner>/` (Kleinbuchstaben, ohne Umlaute) mit genau diesen sechs Bildern, je PNG (bevorzugt) oder SVG, quadratisch: `normal`, `froh`, `sehr-gluecklich`, `traurig`, `sehr-traurig`, `streicheln` (die Hand, die über den Kopf streicht).
+2. In `spiele/rhythmus/begleiter.js` eine Zeile `{ name: 'Anzeigename', ordner: '<ordner>' }` anfügen.
+3. `python version-setzen.py X.Y`, danach ohne Nummer prüfen. Verhalten und Code bleiben für alle Begleiter gleich. Keine Begleiter nach bekannten Figuren.
+Anleitung für die Zeichnungen: `C:\SPIELE-LAUFMAPPE\grafik\begleiter-anleitung.md`.

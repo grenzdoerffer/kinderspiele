@@ -4,14 +4,14 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Rhythmus</title>
-<link rel="manifest" href="../../manifest.json?v=0.9">
+<link rel="manifest" href="../../manifest.json?v=1.0">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Rhythmus">
-<link rel="apple-touch-icon" href="../../icon-180.png?v=0.9">
+<link rel="apple-touch-icon" href="../../icon-180.png?v=1.0">
 <meta name="theme-color" content="#3D5A80">
-<link rel="stylesheet" href="rhythmus.css?v=0.9">
+<link rel="stylesheet" href="rhythmus.css?v=1.0">
 </head>
 <body>
 <div id="spiel">
@@ -32,11 +32,13 @@
   <div id="start-schirm" class="schirm">
     <h1 id="lied-name">Rhythmus</h1>
     <p>Tippe die Taste, wenn die Note die Linie erreicht.</p>
+    <div class="begleiter-titel">Dein Begleiter</div>
+    <div id="begleiter-wahl"></div>
     <div class="knoepfe">
       <button id="start-knopf" class="gross">Start</button>
       <button id="menue-knopf" class="gross leise">Zurück</button>
     </div>
-    <div class="version">Version 0.9</div>
+    <div class="version">Version 1.0</div>
   </div>
 
   <div id="ergebnis-schirm" class="schirm" hidden>
@@ -50,14 +52,15 @@
       <button id="nochmal-knopf" class="gross">Nochmal</button>
       <button id="zurueck-knopf" class="gross leise">Zurück</button>
     </div>
-    <div class="version">Version 0.9</div>
+    <div class="version">Version 1.0</div>
   </div>
 
   <div id="quer-hinweis" hidden>Bitte iPad quer halten</div>
 </div>
 
-<script src="lieder.js?v=0.9"></script>
-<script src="hund.js?v=0.9"></script>
-<script src="spiel.js?v=0.9"></script>
+<script src="lieder.js?v=1.0"></script>
+<script src="begleiter.js?v=1.0"></script>
+<script src="hund.js?v=1.0"></script>
+<script src="spiel.js?v=1.0"></script>
 </body>
 </html>

@@ -3,7 +3,7 @@
 (function () {
   'use strict';
 
-  const MENUE = '../../index.html?v=0.9';
+  const MENUE = '../../index.html?v=1.0';
   const SPURFARBEN = ['#EE6C4D', '#F4B942', '#5BBF8A', '#6CB4EE'];
   const TASTEN_TEXT = ['D', 'F', 'J', 'K']; // nur zum Testen am PC
   const PUNKTE = { super: 100, gut: 60, daneben: 0 };
@@ -336,7 +336,42 @@
   $('zurueck-knopf').addEventListener('click', function () { window.location.href = MENUE; });
   $('ende-knopf').addEventListener('click', function () { beenden(true); });
 
-  Hund.init();
+  // ---------- Begleiter wählen (Wahl bleibt auf dem Gerät) ----------
+  const BG_KEY = 'kinderspiele.rhythmus.begleiter';
+  const BG_V = '?v=' + ((document.currentScript && document.currentScript.src.split('?v=')[1]) || '');
+  function begleiterGespeichert() {
+    try { return localStorage.getItem(BG_KEY); } catch (e) { return null; }
+  }
+  function begleiterWaehlen(ordner) {
+    Hund.wechseln(ordner);
+    try { localStorage.setItem(BG_KEY, ordner); } catch (e) { /* ignorieren */ }
+    Array.prototype.forEach.call($('begleiter-wahl').children, function (b) {
+      b.classList.toggle('gewaehlt', b.dataset.ordner === ordner);
+    });
+  }
+  function begleiterAufbauen() {
+    const wahl = $('begleiter-wahl');
+    BEGLEITER.forEach(function (b) {
+      const knopf = document.createElement('button');
+      knopf.className = 'begleiter-knopf';
+      knopf.dataset.ordner = b.ordner;
+      const img = document.createElement('img');
+      img.alt = ''; img.draggable = false;
+      let versuch = 0;
+      img.onerror = function () { if (versuch++ === 0) img.src = '../../bilder/begleiter/' + b.ordner + '/normal.svg' + BG_V; };
+      img.src = '../../bilder/begleiter/' + b.ordner + '/normal.png' + BG_V;
+      const text = document.createElement('span');
+      text.textContent = b.name;
+      knopf.appendChild(img); knopf.appendChild(text);
+      knopf.addEventListener('click', function () { begleiterWaehlen(b.ordner); });
+      wahl.appendChild(knopf);
+    });
+    const g = begleiterGespeichert();
+    const ordner = BEGLEITER.some(function (b) { return b.ordner === g; }) ? g : BEGLEITER[0].ordner;
+    Hund.init(ordner);
+    begleiterWaehlen(ordner);
+  }
+  begleiterAufbauen();
   groesse();
   pauseAktualisieren();
 })();
