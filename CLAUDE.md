@@ -1,8 +1,26 @@
 # Projekt Kinderspiele
 
-Einfache Browser-Spiele für ein iPad, Auslieferung über GitHub Pages. Nur HTML, CSS und JavaScript, keine externen Bibliotheken.
+Einfache Browser-Spiele (nur HTML, CSS, JavaScript, keine externen Bibliotheken) für ein Kind im Grundschulalter, nur privat. Auslieferung über GitHub Pages. Der Auftraggeber kann nicht programmieren, testet auf dem iPad und meldet Ergebnisse zurück. Die Planung läuft in einem separaten Chat.
 
-## Regeln
-- Offline-Fähigkeit gibt es vorerst nicht. Sie kommt später bei Bedarf wieder. Die Datei `sw.js` meldet alte Service Worker ab und bleibt vorerst liegen; sie kann später gelöscht werden.
+## Gerät
+- iPad 11. Generation, iPadOS 26.6.1, nur Touch. Start als Web-App vom Home-Bildschirm.
+- Keine Safari-Funktionen, die nur in den neuesten Versionen laufen. Bei neuen Funktionen die nötige Mindestversion nennen.
+
+## Datenschutz und Inhalte
+- Kein Konto, keine Werbung, keine Käufe, keine Datenerfassung, keine Netzwerkzugriffe beim Spielen. Spielstände und Bestwerte nur lokal auf dem Gerät.
+- Öffentliches Repository: keine Namen, Fotos oder persönlichen Daten in Code, Inhalten oder Commits. Commits mit der noreply-Adresse.
+- Musik und Grafik nur selbst erzeugt oder lizenzfrei. Gekaufte MP3s nie ins Repository.
+- Keine Nachbauten bekannter Spiele, Figuren oder Marken (auch nicht Minecraft). Keine Pixel-Optik.
+
+## Spiele
+- Texte auf Deutsch, kurz und einfach. Nur Text und Sound, keine Sprachausgabe.
+- Audio erst nach der ersten Berührung starten (iOS).
+- Mindestens drei Schwierigkeitsstufen (leicht, mittel, schwer), große Touch-Flächen, klares Feedback.
+- Bei Rhythmus- und Reaktionsspielen Touch-Verzögerung und Timing auf dem iPad beachten.
+
+## Arbeitsweise
 - Vor jeder Arbeit den Stand von GitHub holen (`git fetch`). Bei unerwarteten Commits anhalten und nachfragen, nichts zurücksetzen.
-- Keine Namen, Fotos oder persönlichen Daten in Code, Commits oder Repository.
+- Kleine Schritte, nach jedem Schritt ein lauffähiger Stand. Bei jeder Änderung die Versionsnummer erhöhen.
+- Am Ende eine kurze Erklärung ohne Fachjargon und eine Testanleitung für das iPad in einfachen Schritten.
+- Offline-Fähigkeit gibt es vorerst nicht, sie kommt später bei Bedarf. Die Datei `sw.js` meldet alte Service Worker ab, bleibt vorerst liegen und kann später gelöscht werden.
+- Einfache Aufgaben erledigt teilweise ein lokales Modell (qwen3-coder über Ollama) auf einem eigenen Zweig. Das normale Claude Code prüft diese Änderungen vor der Übernahme.
