@@ -140,6 +140,7 @@
     punkte = 0; serie = 0; besteSerie = 0;
     anzahl = { super: 0, gut: 0, daneben: 0 };
     feedback.zeit = -99; ringe = [];
+    Hund.neueRunde();
 
     t0 = audio.currentTime + 0.4 + lied.einzaehlen * sek;
     for (let k = 1; k <= lied.einzaehlen; k++) klick(t0 - k * sek);
@@ -177,6 +178,7 @@
     $('e-treffer').textContent = (anzahl.super + anzahl.gut) + ' von ' + gesamt;
     $('e-serie').textContent = besteSerie;
     $('ergebnis-schirm').hidden = false;
+    Hund.ergebnis((anzahl.super + anzahl.gut) / gesamt);
   }
 
   // ---------- Treffer ----------
@@ -203,6 +205,7 @@
   function bewerten(n, wert) {
     n.ergebnis = wert;
     anzahl[wert]++;
+    Hund.ereignis(wert);
     if (wert === 'daneben') {
       serie = 0;
       feedback = { text: TEXTE.daneben, farbe: '#d6dbe3', zeit: spielzeit() };
@@ -333,6 +336,7 @@
   $('zurueck-knopf').addEventListener('click', function () { window.location.href = MENUE; });
   $('ende-knopf').addEventListener('click', function () { beenden(true); });
 
+  Hund.init();
   groesse();
   pauseAktualisieren();
 })();

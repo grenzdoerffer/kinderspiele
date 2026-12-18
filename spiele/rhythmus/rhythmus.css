@@ -1,4 +1,4 @@
-:root { color-scheme: light; }
+:root { color-scheme: light; --hund-breite: clamp(200px, 26vw, 320px); }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
 [hidden] { display: none !important; }
 html, body {
@@ -25,7 +25,19 @@ button { border: none; font-family: inherit; font-size: inherit; font-weight: 70
 }
 #punkte { font-size: 1.6rem; font-weight: 700; }
 #serie { font-size: 1.2rem; opacity: 0.9; }
+#mitte { flex: 1; min-height: 0; display: flex; }
+#feld { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 #buehne { flex: 1; min-height: 0; width: 100%; display: block; }
+#hund {
+  width: var(--hund-breite); flex: none;
+  display: flex; align-items: flex-end; justify-content: center;
+  padding: 0 6px calc(env(safe-area-inset-bottom, 0px) + 10px) 6px;
+  pointer-events: none;
+}
+#hund-box { position: relative; width: 100%; aspect-ratio: 1 / 1; max-height: 100%; }
+.hund-bild { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; pointer-events: none; }
+.hund-hand { position: absolute; left: 31%; top: 6%; width: 38%; height: auto; opacity: 0; pointer-events: none; z-index: 5; }
+.hund-herz { position: absolute; top: 12%; width: 13%; aspect-ratio: 1; pointer-events: none; z-index: 6; }
 #tasten {
   display: flex; width: 100%;
   height: 30vh; min-height: 110px;
@@ -40,7 +52,7 @@ button { border: none; font-family: inherit; font-size: inherit; font-weight: 70
 .taste.an { transform: translateY(5px); filter: brightness(1.35); box-shadow: 0 1px 0 rgba(0,0,0,0.25); }
 
 .schirm {
-  position: absolute; inset: 0; z-index: 5;
+  position: absolute; top: 0; bottom: 0; left: 0; right: var(--hund-breite); z-index: 5;
   background: rgba(61, 90, 128, 0.97);
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   gap: 1rem; text-align: center; padding: 1rem;
@@ -59,7 +71,7 @@ button { border: none; font-family: inherit; font-size: inherit; font-weight: 70
 .version { position: absolute; bottom: max(12px, env(safe-area-inset-bottom)); left: 0; right: 0; font-size: 0.85rem; color: rgba(255,255,255,0.6); }
 
 #zaehler {
-  position: absolute; left: 0; right: 0; top: 28%; z-index: 3; pointer-events: none;
+  position: absolute; left: 0; right: var(--hund-breite); top: 28%; z-index: 3; pointer-events: none;
   text-align: center; font-size: 7rem; font-weight: 800; text-shadow: 0 4px 16px rgba(0,0,0,0.3);
 }
 #quer-hinweis {

@@ -20,8 +20,13 @@
     <div id="punkte">0</div>
     <div id="serie"></div>
   </div>
-  <canvas id="buehne"></canvas>
-  <div id="tasten"></div>
+  <div id="mitte">
+    <div id="feld">
+      <canvas id="buehne"></canvas>
+      <div id="tasten"></div>
+    </div>
+    <div id="hund"><div id="hund-box"></div></div>
+  </div>
   <div id="zaehler"></div>
 
   <div id="start-schirm" class="schirm">
@@ -31,7 +36,7 @@
       <button id="start-knopf" class="gross">Start</button>
       <button id="menue-knopf" class="gross leise">Zurück</button>
     </div>
-    <div class="version">Version 0.7</div>
+    <div class="version">Version 0.8</div>
   </div>
 
   <div id="ergebnis-schirm" class="schirm" hidden>
@@ -45,13 +50,14 @@
       <button id="nochmal-knopf" class="gross">Nochmal</button>
       <button id="zurueck-knopf" class="gross leise">Zurück</button>
     </div>
-    <div class="version">Version 0.7</div>
+    <div class="version">Version 0.8</div>
   </div>
 
   <div id="quer-hinweis" hidden>Bitte iPad quer halten</div>
 </div>
 
 <script src="lieder.js"></script>
+<script src="hund.js"></script>
 <script src="spiel.js"></script>
 </body>
 </html>
