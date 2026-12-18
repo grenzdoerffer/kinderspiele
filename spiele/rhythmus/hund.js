@@ -8,6 +8,8 @@ const Hund = (function () {
   'use strict';
 
   const ORDNER = '../../bilder/hund/';
+  // Version aus der Adresse dieser Datei (…/hund.js?v=X), damit auch die Bilder neu geladen werden.
+  const V = '?v=' + ((document.currentScript && document.currentScript.src.split('?v=')[1]) || '');
   const NAMEN = ['hund-normal', 'hund-froh', 'hund-sehr-gluecklich', 'hund-traurig', 'hund-sehr-traurig'];
   const LAUNE_MIN = -1.8, LAUNE_MAX = 2.2;
   const HERZ = '<svg viewBox="0 0 24 24" width="100%" height="100%"><path d="M12 21C5 15 2 11 2 7.5A5 5 0 0 1 12 6A5 5 0 0 1 22 7.5C22 11 19 15 12 21Z" fill="#FF7A93" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>';
@@ -23,9 +25,9 @@ const Hund = (function () {
     img.draggable = false;
     let versuch = 0;
     img.onerror = function () {
-      if (versuch++ === 0) img.src = ORDNER + name + '.svg';
+      if (versuch++ === 0) img.src = ORDNER + name + '.svg' + V;
     };
-    img.src = ORDNER + name + '.png';
+    img.src = ORDNER + name + '.png' + V;
     return img;
   }
 

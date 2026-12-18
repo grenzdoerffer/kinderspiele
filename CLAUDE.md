@@ -20,7 +20,7 @@ Einfache Browser-Spiele (nur HTML, CSS, JavaScript, keine externen Bibliotheken)
 
 ## Arbeitsweise
 - Vor jeder Arbeit den Stand von GitHub holen (`git fetch`). Bei unerwarteten Commits anhalten und nachfragen, nichts zurücksetzen.
-- Kleine Schritte, nach jedem Schritt ein lauffähiger Stand. Bei jeder Änderung die Versionsnummer erhöhen.
+- Kleine Schritte, nach jedem Schritt ein lauffähiger Stand. Bei jeder Änderung die Versionsnummer erhöhen, und zwar nur mit `python version-setzen.py X.Y` (nie von Hand): Das Skript setzt die Version überall und hängt `?v=X.Y` an alle Datei- und Seitenlinks, damit das iPad nach jedem Update alle Dateien neu lädt (Safari-Zwischenspeicher). Neue Dateien und Links in HTML-Seiten einfach schreiben, das Skript ergänzt das Anhängsel; Links in JavaScript auf `.html`-Seiten brauchen es von Anfang an (`'…index.html?v=X.Y'`). Vor jedem Commit `python version-setzen.py` ohne Nummer ausführen, es muss "OK" melden.
 - Am Ende eine kurze Erklärung ohne Fachjargon und eine Testanleitung für das iPad in einfachen Schritten.
 - Offline-Fähigkeit gibt es vorerst nicht, sie kommt später bei Bedarf. Die Datei `sw.js` meldet alte Service Worker ab, bleibt vorerst liegen und kann später gelöscht werden.
 - Einfache Aufgaben erledigt teilweise ein lokales Modell (qwen3-coder über Ollama) auf einem eigenen Zweig. Das normale Claude Code prüft diese Änderungen vor der Übernahme.
