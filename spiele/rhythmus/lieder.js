@@ -16,6 +16,9 @@ const STUFEN = {
 // Ein Lied: Tempo in Schlägen pro Minute, Einzählen in Schlägen, dazu die Melodie.
 // Melodie = "Ton:Länge" in Schlägen, getrennt durch Leerzeichen.
 // Zuordnung = welche Tonhöhe auf welche Spur fällt, getrennt nach Spurenzahl.
+// Optional: "Ton:Länge@Spur" legt für eine einzelne Note die Spur fest (0 = ganz links),
+// unabhängig von der Tonhöhe. Praktisch, damit schnelle Wiederholungen nicht alle
+// auf derselben Taste landen. Ohne "@" gilt die Zuordnung nach Tonhöhe.
 // Jede Note ist hier eine Tipp-Note (Typ "tipp"); Halte-Noten kommen später dazu.
 const LIEDER = [
   {
@@ -35,6 +38,24 @@ const LIEDER = [
       'D4:1 D4:1 E4:1 C4:1 D4:1 E4:0.5 F4:0.5 E4:1 C4:1 D4:1 E4:0.5 F4:0.5 E4:1 D4:1 C4:1 D4:1 G3:2',
       // Teil 4 (wie Teil 2)
       'E4:1 E4:1 F4:1 G4:1 G4:1 F4:1 E4:1 D4:1 C4:1 C4:1 D4:1 E4:1 D4:1.5 C4:0.5 C4:2'
+    ].join(' ')
+  },
+  {
+    id: 'jingle-bells',
+    name: 'Jingle Bells',
+    tempo: 120,
+    einzaehlen: 4,
+    // C und D teilen sich eine Spur, damit E, F und G je eine eigene haben.
+    zuordnung: {
+      4: { C4: 0, D4: 0, E4: 1, F4: 2, G4: 3 }
+    },
+    // Schnelle Wiederholungen (Achtel direkt hintereinander) wechseln die Spur per "@",
+    // sonst müsste ein Finger 4-mal pro Sekunde dieselbe Taste tippen.
+    melodie: [
+      'E4:1 E4:1 E4:2 E4:1 E4:1 E4:2 E4:1 G4:1 C4:1.5 D4:0.5 E4:4',
+      'F4:1 F4:1 F4:1.5 F4:0.5 F4:1@1 E4:1 E4:1 E4:0.5 E4:0.5@2 E4:1 D4:1 D4:1 E4:1 D4:2 G4:2',
+      'E4:1 E4:1 E4:2 E4:1 E4:1 E4:2 E4:1 G4:1 C4:1.5 D4:0.5 E4:4',
+      'F4:1 F4:1 F4:1.5 F4:0.5 F4:1@1 E4:1 E4:1 E4:0.5 E4:0.5@2 G4:1 G4:1 F4:1 D4:1 C4:4'
     ].join(' ')
   }
 ];

@@ -3,7 +3,7 @@
 (function () {
   'use strict';
 
-  const MENUE = '../../index.html?v=1.0';
+  const MENUE = '../../index.html?v=1.1';
   const SPURFARBEN = ['#EE6C4D', '#F4B942', '#5BBF8A', '#6CB4EE'];
   const TASTEN_TEXT = ['D', 'F', 'J', 'K']; // nur zum Testen am PC
   const PUNKTE = { super: 100, gut: 60, daneben: 0 };
@@ -11,10 +11,10 @@
   // Platz für den späteren Verzögerungsausgleich (Sekunden, positiv = später werten).
   const AUSGLEICH = 0;
 
-  const lied = LIEDER[0];
+  let lied = LIEDER[0];
   const stufe = STUFEN.normal;
   const N = stufe.spuren;
-  const sek = 60 / (lied.tempo * stufe.tempoFaktor); // Sekunden pro Schlag
+  let sek = 60 / (lied.tempo * stufe.tempoFaktor); // Sekunden pro Schlag
   const F = stufe.fenster;
 
   const $ = function (id) { return document.getElementById(id); };
@@ -46,8 +46,11 @@
     const liste = [];
     lied.melodie.split(/\s+/).forEach(function (teil) {
       const p = teil.split(':');
-      const dauer = parseFloat(p[1]);
-      liste.push({ ton: p[0], typ: 'tipp', schlag: schlag, dauer: dauer, spur: karte[p[0]], ergebnis: null });
+      const q = p[1].split('@'); // "Länge" oder "Länge@Spur"
+      const dauer = parseFloat(q[0]);
+      const eigene = q.length > 1 ? parseInt(q[1], 10) : -1;
+      const spur = (eigene >= 0 && eigene < N) ? eigene : karte[p[0]];
+      liste.push({ ton: p[0], typ: 'tipp', schlag: schlag, dauer: dauer, spur: spur, ergebnis: null });
       schlag += dauer;
     });
     return liste;
@@ -329,12 +332,36 @@
   }
 
   // ---------- Knöpfe ----------
-  $('lied-name').textContent = lied.name;
   $('start-knopf').addEventListener('click', starten);
   $('nochmal-knopf').addEventListener('click', starten);
   $('menue-knopf').addEventListener('click', function () { window.location.href = MENUE; });
   $('zurueck-knopf').addEventListener('click', function () { window.location.href = MENUE; });
   $('ende-knopf').addEventListener('click', function () { beenden(true); });
+
+  // ---------- Lied wählen (Wahl bleibt auf dem Gerät) ----------
+  const LIED_KEY = 'kinderspiele.rhythmus.lied';
+  function liedWaehlen(id) {
+    lied = LIEDER.filter(function (l) { return l.id === id; })[0] || LIEDER[0];
+    sek = 60 / (lied.tempo * stufe.tempoFaktor);
+    try { localStorage.setItem(LIED_KEY, lied.id); } catch (e) { /* ignorieren */ }
+    Array.prototype.forEach.call($('lied-wahl').children, function (b) {
+      b.classList.toggle('gewaehlt', b.dataset.id === lied.id);
+    });
+  }
+  function liedAufbauen() {
+    const wahl = $('lied-wahl');
+    LIEDER.forEach(function (l) {
+      const knopf = document.createElement('button');
+      knopf.className = 'lied-knopf';
+      knopf.dataset.id = l.id;
+      knopf.textContent = l.name;
+      knopf.addEventListener('click', function () { liedWaehlen(l.id); });
+      wahl.appendChild(knopf);
+    });
+    let gespeichert = null;
+    try { gespeichert = localStorage.getItem(LIED_KEY); } catch (e) { /* ignorieren */ }
+    liedWaehlen(gespeichert);
+  }
 
   // ---------- Begleiter wählen (Wahl bleibt auf dem Gerät) ----------
   const BG_KEY = 'kinderspiele.rhythmus.begleiter';
@@ -371,6 +398,7 @@
     Hund.init(ordner);
     begleiterWaehlen(ordner);
   }
+  liedAufbauen();
   begleiterAufbauen();
   groesse();
   pauseAktualisieren();
