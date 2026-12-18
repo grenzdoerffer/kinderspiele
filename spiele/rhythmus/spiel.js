@@ -1,0 +1,338 @@
+// Rhythmusspiel. Takt, Melodie und Bewertung hängen alle an der Audio-Uhr
+// (audio.currentTime), nicht an Bildschirm-Bildern.
+(function () {
+  'use strict';
+
+  const MENUE = '../../index.html';
+  const SPURFARBEN = ['#EE6C4D', '#F4B942', '#5BBF8A', '#6CB4EE'];
+  const TASTEN_TEXT = ['D', 'F', 'J', 'K']; // nur zum Testen am PC
+  const PUNKTE = { super: 100, gut: 60, daneben: 0 };
+  const TEXTE = { super: 'Super!', gut: 'Gut', daneben: 'Daneben' };
+  // Platz für den späteren Verzögerungsausgleich (Sekunden, positiv = später werten).
+  const AUSGLEICH = 0;
+
+  const lied = LIEDER[0];
+  const stufe = STUFEN.normal;
+  const N = stufe.spuren;
+  const sek = 60 / (lied.tempo * stufe.tempoFaktor); // Sekunden pro Schlag
+  const F = stufe.fenster;
+
+  const $ = function (id) { return document.getElementById(id); };
+  const canvas = $('buehne');
+  const g = canvas.getContext('2d');
+
+  let audio = null, master = null;
+  let phase = 'start';          // start | spiel | ende
+  let pausiert = false;
+  let t0 = 0;                   // Audio-Zeit von Schlag 0
+  let noten = [];
+  let punkte = 0, serie = 0, besteSerie = 0;
+  let anzahl = { super: 0, gut: 0, daneben: 0 };
+  let feedback = { text: '', farbe: '#fff', zeit: -99 };
+  let ringe = [];
+  let endeZeit = 0;
+  let anzeigePunkte = -1, anzeigeSerie = -1, anzeigeZaehler = '';
+  let W = 0, H = 0;
+
+  // ---------- Daten aufbereiten ----------
+  const HALBTON = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, H: 11, B: 10 };
+  function frequenz(name) {
+    const halbton = HALBTON[name[0]] + (parseInt(name.slice(1), 10) - 4) * 12;
+    return 261.63 * Math.pow(2, halbton / 12);
+  }
+  function notenBauen() {
+    const karte = lied.zuordnung[N];
+    let schlag = 0;
+    const liste = [];
+    lied.melodie.split(/\s+/).forEach(function (teil) {
+      const p = teil.split(':');
+      const dauer = parseFloat(p[1]);
+      liste.push({ ton: p[0], typ: 'tipp', schlag: schlag, dauer: dauer, spur: karte[p[0]], ergebnis: null });
+      schlag += dauer;
+    });
+    return liste;
+  }
+
+  // ---------- Tasten ----------
+  const tastenFeld = $('tasten');
+  const tasten = [];
+  for (let i = 0; i < N; i++) {
+    const b = document.createElement('button');
+    b.className = 'taste';
+    b.style.background = SPURFARBEN[i % SPURFARBEN.length];
+    b.textContent = '';
+    b.setAttribute('aria-label', 'Spur ' + (i + 1));
+    tastenFeld.appendChild(b);
+    tasten.push(b);
+    (function (spur) {
+      b.addEventListener('pointerdown', function (e) {
+        e.preventDefault();
+        b.classList.add('an');
+        tipp(spur, e.timeStamp);
+      });
+      const aus = function () { b.classList.remove('an'); };
+      b.addEventListener('pointerup', aus);
+      b.addEventListener('pointercancel', aus);
+      b.addEventListener('pointerleave', aus);
+      b.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    })(i);
+  }
+  // Tastatur (nur zum Testen am PC)
+  window.addEventListener('keydown', function (e) {
+    if (e.repeat) return;
+    const i = TASTEN_TEXT.indexOf(e.key.toUpperCase());
+    if (i >= 0 && i < N) { tasten[i].classList.add('an'); tipp(i, e.timeStamp); }
+  });
+  window.addEventListener('keyup', function (e) {
+    const i = TASTEN_TEXT.indexOf(e.key.toUpperCase());
+    if (i >= 0 && i < N) tasten[i].classList.remove('an');
+  });
+
+  // ---------- Zeit ----------
+  // Spielzeit = Audio-Uhr minus Ausgabeverzögerung, damit Bild und Gehörtes zusammenpassen.
+  function spielzeit() {
+    const lat = audio.outputLatency || audio.baseLatency || 0;
+    return audio.currentTime - lat - AUSGLEICH;
+  }
+
+  // ---------- Ton ----------
+  function ton(freq, start, dauer, lautstaerke) {
+    const o = audio.createOscillator();
+    const v = audio.createGain();
+    o.type = 'triangle';
+    o.frequency.value = freq;
+    v.gain.setValueAtTime(0.0001, start);
+    v.gain.exponentialRampToValueAtTime(lautstaerke, start + 0.015);
+    v.gain.exponentialRampToValueAtTime(0.0001, start + dauer);
+    o.connect(v); v.connect(master);
+    o.start(start);
+    o.stop(start + dauer + 0.05);
+  }
+  function klick(start) {
+    const o = audio.createOscillator();
+    const v = audio.createGain();
+    o.type = 'sine';
+    o.frequency.value = 1000;
+    v.gain.setValueAtTime(0.0001, start);
+    v.gain.exponentialRampToValueAtTime(0.35, start + 0.005);
+    v.gain.exponentialRampToValueAtTime(0.0001, start + 0.09);
+    o.connect(v); v.connect(master);
+    o.start(start); o.stop(start + 0.12);
+  }
+
+  // ---------- Ablauf ----------
+  function starten() {
+    if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)();
+    // Erst nach dem Tipp freischalten (iOS) und warten, bis die Uhr wirklich läuft.
+    const weiter = function () { los(); };
+    const p = audio.resume();
+    if (p && p.then) p.then(weiter, weiter); else weiter();
+    $('start-schirm').hidden = true;
+    $('ergebnis-schirm').hidden = true;
+  }
+
+  function los() {
+    master = audio.createGain();
+    master.gain.value = 0.5;
+    master.connect(audio.destination);
+
+    noten = notenBauen();
+    punkte = 0; serie = 0; besteSerie = 0;
+    anzahl = { super: 0, gut: 0, daneben: 0 };
+    feedback.zeit = -99; ringe = [];
+
+    t0 = audio.currentTime + 0.4 + lied.einzaehlen * sek;
+    for (let k = 1; k <= lied.einzaehlen; k++) klick(t0 - k * sek);
+    noten.forEach(function (n) {
+      n.zeit = t0 + n.schlag * sek;
+      const d = Math.min(n.dauer * sek * 0.9, n.dauer * sek - 0.04);
+      ton(frequenz(n.ton), n.zeit, d, 0.3);
+    });
+    const letzte = noten[noten.length - 1];
+    endeZeit = letzte.zeit + letzte.dauer * sek + 1.2;
+
+    phase = 'spiel';
+    pausiert = false;
+    anzeigePunkte = anzeigeSerie = -1; anzeigeZaehler = '';
+    pauseAktualisieren();
+    requestAnimationFrame(zeichnen);
+  }
+
+  function beenden(zumMenue) {
+    phase = 'start';
+    if (master) {
+      try { master.gain.setValueAtTime(0, audio.currentTime); master.disconnect(); } catch (e) {}
+      master = null;
+    }
+    if (audio && audio.state === 'suspended') audio.resume();
+    pausiert = false;
+    if (zumMenue) window.location.href = MENUE;
+  }
+
+  function ende() {
+    phase = 'ende';
+    if (master) { try { master.disconnect(); } catch (e) {} master = null; }
+    const gesamt = noten.length;
+    $('e-punkte').textContent = punkte;
+    $('e-treffer').textContent = (anzahl.super + anzahl.gut) + ' von ' + gesamt;
+    $('e-serie').textContent = besteSerie;
+    $('ergebnis-schirm').hidden = false;
+  }
+
+  // ---------- Treffer ----------
+  function tipp(spur, ereigniszeit) {
+    if (phase !== 'spiel' || pausiert) return;
+    // Zeit zwischen Berührung und jetzt (Touch-Verzögerung) herausrechnen.
+    let lag = (performance.now() - ereigniszeit) / 1000;
+    if (!(lag >= 0 && lag < 0.15)) lag = 0;
+    const t = spielzeit() - lag;
+
+    let beste = null, bestAbstand = 1e9;
+    for (let i = 0; i < noten.length; i++) {
+      const n = noten[i];
+      if (n.ergebnis || n.spur !== spur) continue;
+      const a = Math.abs(t - n.zeit);
+      if (a <= F.daneben && a < bestAbstand) { beste = n; bestAbstand = a; }
+    }
+    if (!beste) return; // Tipp ohne Note in der Nähe zählt nicht
+    if (bestAbstand <= F.super) bewerten(beste, 'super');
+    else if (bestAbstand <= F.gut) bewerten(beste, 'gut');
+    else bewerten(beste, 'daneben');
+  }
+
+  function bewerten(n, wert) {
+    n.ergebnis = wert;
+    anzahl[wert]++;
+    if (wert === 'daneben') {
+      serie = 0;
+      feedback = { text: TEXTE.daneben, farbe: '#d6dbe3', zeit: spielzeit() };
+    } else {
+      serie++;
+      if (serie > besteSerie) besteSerie = serie;
+      punkte += PUNKTE[wert] + Math.min(serie, 10) * 5;
+      feedback = { text: TEXTE[wert], farbe: wert === 'super' ? '#FFE066' : '#ffffff', zeit: spielzeit() };
+      ringe.push({ spur: n.spur, zeit: spielzeit() });
+    }
+  }
+
+  // ---------- Pause bei Hochkant oder wenn die App im Hintergrund ist ----------
+  function pauseAktualisieren() {
+    const hoch = window.innerHeight > window.innerWidth;
+    $('quer-hinweis').hidden = !hoch;
+    const soll = hoch || document.hidden;
+    if (phase === 'spiel' && audio) {
+      if (soll && !pausiert) { pausiert = true; audio.suspend(); }
+      else if (!soll && pausiert) { pausiert = false; audio.resume(); }
+    }
+  }
+  window.addEventListener('resize', function () { groesse(); pauseAktualisieren(); });
+  window.addEventListener('orientationchange', function () { setTimeout(function () { groesse(); pauseAktualisieren(); }, 200); });
+  document.addEventListener('visibilitychange', pauseAktualisieren);
+
+  // ---------- Zeichnen ----------
+  function groesse() {
+    const r = canvas.getBoundingClientRect();
+    const d = window.devicePixelRatio || 1;
+    W = r.width; H = r.height;
+    canvas.width = Math.max(1, Math.round(W * d));
+    canvas.height = Math.max(1, Math.round(H * d));
+    g.setTransform(d, 0, 0, d, 0, 0);
+    if (phase !== 'spiel') hintergrund(-99);
+  }
+
+  function rundRechteck(x, y, w, h, r) {
+    g.beginPath();
+    if (g.roundRect) g.roundRect(x, y, w, h, r);
+    else g.rect(x, y, w, h);
+  }
+
+  function hintergrund(sz) {
+    g.clearRect(0, 0, W, H);
+    const bahn = W / N;
+    const linieY = H * 0.84;
+    for (let i = 0; i < N; i++) {
+      g.fillStyle = i % 2 ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.10)';
+      g.fillRect(i * bahn, 0, bahn, H);
+    }
+    // Trefferlinie und Zielkreise
+    g.fillStyle = 'rgba(255,255,255,0.9)';
+    g.fillRect(0, linieY - 2, W, 4);
+    const h = Math.min(bahn * 0.3, 56);
+    for (let i = 0; i < N; i++) {
+      g.strokeStyle = SPURFARBEN[i % SPURFARBEN.length];
+      g.lineWidth = 4;
+      rundRechteck(i * bahn + bahn * 0.15, linieY - h / 2, bahn * 0.7, h, h / 2);
+      g.stroke();
+    }
+  }
+
+  function zeichnen() {
+    if (phase !== 'spiel') return;
+    requestAnimationFrame(zeichnen);
+    if (!W) groesse();
+    const sz = spielzeit();
+    hintergrund(sz);
+
+    const bahn = W / N;
+    const linieY = H * 0.84;
+    const h = Math.min(bahn * 0.3, 56);
+
+    for (let i = 0; i < noten.length; i++) {
+      const n = noten[i];
+      // Verpasste Noten abrechnen
+      if (!n.ergebnis && sz > n.zeit + F.daneben) bewerten(n, 'daneben');
+      if (n.ergebnis === 'super' || n.ergebnis === 'gut') continue;
+      const y = linieY * (1 - (n.zeit - sz) / stufe.fallzeit);
+      if (y < -h || y > H + h) continue;
+      const x = n.spur * bahn + bahn * 0.15;
+      rundRechteck(x, y - h / 2, bahn * 0.7, h, h / 2);
+      g.fillStyle = n.ergebnis ? 'rgba(200,205,215,0.45)' : SPURFARBEN[n.spur % SPURFARBEN.length];
+      g.fill();
+      if (!n.ergebnis) { g.strokeStyle = '#fff'; g.lineWidth = 3; g.stroke(); }
+    }
+
+    // Treffer-Ringe
+    ringe = ringe.filter(function (r) { return sz - r.zeit < 0.35; });
+    ringe.forEach(function (r) {
+      const a = (sz - r.zeit) / 0.35;
+      g.strokeStyle = 'rgba(255,255,255,' + (1 - a) + ')';
+      g.lineWidth = 6;
+      g.beginPath();
+      g.arc(r.spur * bahn + bahn / 2, linieY, h * (0.6 + a * 1.2), 0, Math.PI * 2);
+      g.stroke();
+    });
+
+    // Rückmeldung
+    const alter = sz - feedback.zeit;
+    if (alter >= 0 && alter < 0.7) {
+      g.globalAlpha = 1 - alter / 0.7;
+      g.fillStyle = feedback.farbe;
+      g.font = '800 ' + Math.round(Math.min(H * 0.14, 64)) + 'px -apple-system, system-ui, sans-serif';
+      g.textAlign = 'center';
+      g.fillText(feedback.text, W / 2, linieY - h * 1.6 - alter * 40);
+      g.globalAlpha = 1;
+    }
+
+    // Einzählen
+    let z = '';
+    if (sz < 0) z = String(Math.min(lied.einzaehlen, Math.ceil(-sz / sek)));
+    else if (sz < 0.5) z = 'Los!';
+    if (z !== anzeigeZaehler) { $('zaehler').textContent = z; anzeigeZaehler = z; }
+
+    if (punkte !== anzeigePunkte) { $('punkte').textContent = punkte; anzeigePunkte = punkte; }
+    if (serie !== anzeigeSerie) { $('serie').textContent = serie >= 2 ? 'Serie: ' + serie : ''; anzeigeSerie = serie; }
+
+    if (sz > endeZeit) ende();
+  }
+
+  // ---------- Knöpfe ----------
+  $('lied-name').textContent = lied.name;
+  $('start-knopf').addEventListener('click', starten);
+  $('nochmal-knopf').addEventListener('click', starten);
+  $('menue-knopf').addEventListener('click', function () { window.location.href = MENUE; });
+  $('zurueck-knopf').addEventListener('click', function () { window.location.href = MENUE; });
+  $('ende-knopf').addEventListener('click', function () { beenden(true); });
+
+  groesse();
+  pauseAktualisieren();
+})();
