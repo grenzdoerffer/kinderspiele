@@ -3,16 +3,17 @@
 (function () {
   'use strict';
 
-  const MENUE = '../../index.html?v=2.3';
+  const MENUE = '../../index.html?v=2.4';
   const SPURFARBEN = ['#EE6C4D', '#F4B942', '#5BBF8A', '#6CB4EE'];
   const TASTEN_TEXT = ['D', 'F', 'J', 'K']; // nur zum Testen am PC
-  const PUNKTE = { super: 100, gut: 60, daneben: 0 };
+  const PUNKTE = { super: 2, gut: 1, daneben: 0 };   // je Note, kein Serienbonus
   const TEXTE = { super: 'Super!', gut: 'Gut', daneben: 'Daneben' };
   // Platz für den späteren Verzögerungsausgleich (Sekunden, positiv = später werten).
   const AUSGLEICH = 0;
 
   let lied = LIEDER[0];
-  const stufe = STUFEN.normal;
+  const STUFE_ID = 'normal';   // interner Name der Stufe (Rekorde hängen daran)
+  const stufe = STUFEN[STUFE_ID];
   const N = stufe.spuren;
   let sek = 60 / (lied.tempo * stufe.tempoFaktor); // Sekunden pro Schlag
   const F = stufe.fenster;
@@ -316,9 +317,21 @@
     planerStoppen();
     busseAbbauen(true);
     const gesamt = noten.length;
+    const max = 2 * gesamt;
     $('e-punkte').textContent = punkte;
-    $('e-treffer').textContent = (anzahl.super + anzahl.gut) + ' von ' + gesamt;
+    $('e-max').textContent = max;
+    $('e-super').textContent = anzahl.super;
+    $('e-gut').textContent = anzahl.gut;
+    $('e-daneben').textContent = anzahl.daneben;
     $('e-serie').textContent = besteSerie;
+    Wertung.ergebnisZeigen($('e-sterne'), $('e-krone'), punkte, max);
+    $('e-ziel').textContent = Wertung.ziel(punkte, max);
+    $('e-nett').hidden = Wertung.sterne(punkte, max) > 0;
+    // Rekord je Lied und Stufe: nur zu Ende gespielte Lieder zählen (Abbruch mit "Zurück" kommt nie hierher).
+    const rek = Wertung.rekordSpeichern(lied.id, STUFE_ID, punkte);
+    $('e-rekord').textContent = rek.neu ? 'Neuer Rekord!' : (rek.alt !== null ? 'Dein Rekord: ' + rek.alt + ' Punkte' : '');
+    $('e-rekord').classList.toggle('neu', rek.neu);
+    sterneAktualisieren();
     $('ergebnis-schirm').hidden = false;
     Hund.ergebnis((anzahl.super + anzahl.gut) / gesamt);
   }
@@ -359,7 +372,7 @@
     } else {
       serie++;
       if (serie > besteSerie) besteSerie = serie;
-      punkte += PUNKTE[wert] + Math.min(serie, 10) * 5;
+      punkte += PUNKTE[wert];
       feedback = { text: TEXTE[wert], farbe: wert === 'super' ? '#FFE066' : '#ffffff', zeit: spielzeit() };
       ringe.push({ spur: n.spur, zeit: spielzeit() });
     }
@@ -497,19 +510,31 @@
       b.classList.toggle('gewaehlt', b.dataset.id === lied.id);
     });
   }
+  // Auf den Lied-Knöpfen: beste Sterne oder Krone der gewählten Stufe.
+  function sterneAktualisieren() {
+    Array.prototype.forEach.call($('lied-wahl').children, function (b) {
+      const l = LIEDER.filter(function (x) { return x.id === b.dataset.id; })[0];
+      Wertung.kleinZeigen(b.querySelector('.lied-sterne'), l, STUFE_ID);
+    });
+  }
   function liedAufbauen() {
     const wahl = $('lied-wahl');
     LIEDER.forEach(function (l) {
       const knopf = document.createElement('button');
       knopf.className = 'lied-knopf';
       knopf.dataset.id = l.id;
-      knopf.textContent = l.name;
+      const name = document.createElement('span');
+      name.textContent = l.name;
+      const klein = document.createElement('span');
+      klein.className = 'lied-sterne';
+      knopf.appendChild(name); knopf.appendChild(klein);
       knopf.addEventListener('click', function () { liedWaehlen(l.id); });
       wahl.appendChild(knopf);
     });
     let gespeichert = null;
     try { gespeichert = localStorage.getItem(LIED_KEY); } catch (e) { /* ignorieren */ }
     liedWaehlen(gespeichert);
+    sterneAktualisieren();
   }
 
   // ---------- Begleiter wählen (Wahl bleibt auf dem Gerät) ----------
