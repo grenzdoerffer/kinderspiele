@@ -33,6 +33,12 @@ Der Begleiter neben den Spuren ist auf dem Startbildschirm wählbar (Wahl lokal 
 3. `python version-setzen.py X.Y`, danach ohne Nummer prüfen. Verhalten und Code bleiben für alle Begleiter gleich. Keine Begleiter nach bekannten Figuren.
 Anleitung für die Zeichnungen: `C:\SPIELE-LAUFMAPPE\grafik\begleiter-anleitung.md`.
 
+## Stufen und Spuren im Rhythmusspiel
+- Stufen stehen in `spiele/rhythmus/lieder.js` (`STUFEN`): Mittel (interner Name `normal`, 4 Tasten) und Schwer (`schwer`, 5 Tasten, gleiches Tempo und gleiche Fenster, nur eine Taste mehr). Die Wahl ist lokal gespeichert (Schlüssel `kinderspiele.rhythmus.stufe`). Interne Namen nie ändern: Rekorde hängen daran (`kinderspiele.rhythmus.rekord.<lied>.<stufe>`). Eine neue Stufe (z. B. `leicht` mit 3 Tasten) ist ein neuer Eintrag in `STUFEN` samt `tasten` (Testtasten am PC) plus je Lied eine Zuordnung für diese Tastenzahl.
+- Jedes Lied braucht `zuordnung` für jede vorhandene Tastenzahl (`4: {...}`, `5: {...}`), 0 = ganz links.
+- Eigene Spur einer einzelnen Note: `Ton:Länge@4=1,5=2` (Spur 1 bei 4 Tasten, Spur 2 bei 5 Tasten); für eine Tastenzahl ohne Angabe gilt die Zuordnung nach Tonhöhe. Ein einfaches `@1` ohne Tastenzahl ist nicht erlaubt; das Prüfwerkzeug meldet es als Fehler.
+- Das Prüfwerkzeug prüft jedes Lied in allen Stufen (Zuordnung, `@`-Angaben, Spielbarkeit, Automat); `GESAMT: OK` gilt nur, wenn alle Stufen bestehen.
+
 ## Liedeinträge der lokalen KI prüfen
 Die lokale KI zählt unzuverlässig und meldet Vorgaben als erfüllt, die sie nicht erfüllt hat. Deshalb beurteilt sie ihre Liedeinträge nicht selbst, sondern prüft sie mit `python werkzeuge/lied-pruefen.py DATEI` (Optionen: `--soll "Ton:Länge ..."` oder `--soll-datei` für eine vorgegebene Melodie, `--bericht DATEI.md` für den Berichtsnamen). Das Werkzeug prüft Format samt Begleitung, zählt Noten und Dauer, bewertet die Spielbarkeit und lässt den Test-Automaten im Spiel laufen.
 - Die lokale KI überarbeitet den Liedeintrag, bis das Werkzeug `GESAMT: OK` meldet, und übernimmt die Ausgabe des Werkzeugs wörtlich in ihren Bericht.
