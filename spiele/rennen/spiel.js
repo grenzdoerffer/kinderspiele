@@ -68,6 +68,21 @@
   }
   function wahlSpeichern(w) { try { localStorage.setItem(SCHLUESSEL, w); } catch (e) {} }
 
+  // Lenkung (Empfindlichkeit): ruhig, normal oder flott. Nur lokal gespeichert. Die Zahlen stehen in neigung-werte.js.
+  var STUFEN_SCHLUESSEL = 'kinderspiele.rennen.lenkung';
+  var stufenKnoepfe = document.querySelectorAll('.stufe');
+  function stufeLesen() {
+    try { var s = localStorage.getItem(STUFEN_SCHLUESSEL); if (Rennen.NeigungWerte.stufen[s]) return s; } catch (e) {}
+    return 'normal';
+  }
+  function stufeWaehlen(name, speichern) {
+    name = Rennen.NeigungWerte.setzeStufe(name);
+    if (speichern) { try { localStorage.setItem(STUFEN_SCHLUESSEL, name); } catch (e) {} }
+    for (var k = 0; k < stufenKnoepfe.length; k++)
+      stufenKnoepfe[k].className = 'stufe' + (stufenKnoepfe[k].getAttribute('data-stufe') === name ? ' gewaehlt' : '');
+  }
+  stufeWaehlen(stufeLesen(), false);
+
   function wahlZeigen() {
     var k;
     for (k = 0; k < raeder.length; k++) {
@@ -77,6 +92,7 @@
     }
     document.getElementById('steuerhinweis').textContent = HINWEISE[gewaehlt];
     document.getElementById('steuerwahl').style.display = neigungMoeglich ? 'flex' : 'none';
+    document.getElementById('lenkstufe').style.display = (neigungMoeglich && gewaehlt !== 'tasten') ? 'flex' : 'none';
     document.getElementById('drehsperre').style.display =
       (neigungMoeglich && gewaehlt !== 'tasten' && Rennen.Neigung.istIPad()) ? 'block' : 'none';
   }
@@ -393,6 +409,12 @@
       losgehen('tasten', text);
     });
   });
+
+  for (i = 0; i < stufenKnoepfe.length; i++) {
+    stufenKnoepfe[i].addEventListener('click', function () {
+      stufeWaehlen(this.getAttribute('data-stufe'), true);
+    });
+  }
 
   for (i = 0; i < raeder.length; i++) {
     raeder[i].addEventListener('click', function () {

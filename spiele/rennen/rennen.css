@@ -237,10 +237,20 @@ button.klein {
 .wahl svg { width: 100%; height: auto; display: block; }
 .wahl b { font-size: max(11px, calc(2.7 * var(--e))); font-weight: 800; line-height: 1.1; }
 .wahl.gewaehlt { background: rgba(255,255,255,0.28); border-color: #ffd84d; box-shadow: 0 0 0 calc(0.5 * var(--e)) #ffd84d; }
+/* Lenkung: ruhig / normal / flott (nur bei den Steuerungen mit Neigung) */
+#lenkstufe { display: none; align-items: center; justify-content: center; gap: calc(1.6 * var(--e)); margin-top: calc(1 * var(--e)); }
+.stufe-name { font-weight: 800; font-size: max(13px, calc(3 * var(--e))); color: #fff; }
+.stufe {
+  min-width: calc(16 * var(--e)); min-height: max(44px, calc(6.8 * var(--e))); padding: 0 calc(2 * var(--e)); border-radius: calc(2.4 * var(--e));
+  background: rgba(255,255,255,0.1); color: #fff; font-weight: 800; font-size: max(14px, calc(3.2 * var(--e)));
+  border: calc(0.5 * var(--e)) solid rgba(255,255,255,0.35);
+}
+.stufe.gewaehlt { background: rgba(255,255,255,0.28); border-color: #ffd84d; box-shadow: 0 0 0 calc(0.5 * var(--e)) #ffd84d; }
 .hinweis-steuerung { color: #fff; font-size: max(11px, calc(2.6 * var(--e))) !important; margin: calc(1 * var(--e)) 0 0 !important; max-width: calc(62 * var(--e)) !important; min-height: 2.4em; }
 .hinweis-drehsperre { display: none; font-size: max(11px, calc(2.4 * var(--e))) !important; opacity: 0.85; margin: 0 !important; max-width: none !important; }
 .hinweis-status { color: #ffd84d; font-weight: 700; margin: 0 !important; font-size: max(12px, calc(2.8 * var(--e))) !important; min-height: 1.2em; }
 #startschirm button.gross:disabled { opacity: 0.6; }
+.hinweis-status:empty { display: none; }
 
 /* Auto aendern */
 #autoschirm { display: none; z-index: 6; background: rgba(29, 42, 58, 0.97); }
