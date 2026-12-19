@@ -3,7 +3,7 @@
 (function () {
   'use strict';
 
-  const MENUE = '../../index.html?v=2.4';
+  const MENUE = '../../index.html?v=2.5';
   const SPURFARBEN = ['#EE6C4D', '#F4B942', '#5BBF8A', '#6CB4EE'];
   const TASTEN_TEXT = ['D', 'F', 'J', 'K']; // nur zum Testen am PC
   const PUNKTE = { super: 2, gut: 1, daneben: 0 };   // je Note, kein Serienbonus
