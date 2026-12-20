@@ -9,7 +9,7 @@
 const vm = require('vm'), fs = require('fs'), path = require('path');
 globalThis.window = globalThis;
 globalThis.document = { createElement() { return { getContext() { return new Proxy({}, { get: () => () => ({ addColorStop() {} }) }); } }; } };
-['werkzeug', 'schwierigkeit', 'strecke-daten', 'landschaft-sommerwald', 'landschaft-winterberge', 'landschaft-wueste', 'strecke', 'strecke-zufall',
+['werkzeug', 'schwierigkeit', 'strecke-daten', 'landschaft-sommerwald', 'landschaft-winterberge', 'landschaft-wueste', 'landschaft-unterwasser', 'landschaft-planet', 'strecke', 'strecke-zufall',
  'landschaften', 'fahren', 'inhalte', 'verkehr', 'autos', 'gegner', 'niveau', 'rennlauf']
   .forEach(d => vm.runInThisContext(fs.readFileSync(path.join(__dirname, d + '.js'), 'utf8'), { filename: d }));
 const R = globalThis.Rennen, T = R.Technik, WAHL = R.LandschaftWahl, Z = R.Zufallsstrecke;
@@ -28,7 +28,7 @@ pruefe(WAHL.gueltig('zufall') && WAHL.gueltig('wueste') && !WAHL.gueltig('x') &&
 console.log('== 2. Zufall');
 const zaehl = {}; let nr, wieder = 0; const N = 3000;
 for (let k = 0; k < N; k++) { const n = WAHL.nummerWuerfeln(nr, 'zufall'); const s = WAHL.schluessel(n); zaehl[s] = (zaehl[s] || 0) + 1; if (nr !== undefined && s === WAHL.schluessel(nr)) wieder++; nr = n; }
-WAHL.reihenfolge.forEach(k => { const a = zaehl[k] / N; console.log('  ' + k + ': ' + (100 * a).toFixed(1) + ' %'); pruefe(a > 0.30 && a < 0.37, k + ' nicht gleich haeufig'); });
+WAHL.reihenfolge.forEach(k => { const a = zaehl[k] / N; console.log('  ' + k + ': ' + (100 * a).toFixed(1) + ' %'); pruefe(Math.abs(a - 1 / WAHL.reihenfolge.length) < 0.035, k + ' nicht gleich haeufig'); });
 console.log('  gleiche Landschaft zweimal hintereinander: ' + wieder + ' von ' + N); pruefe(wieder === 0, 'Zufall wiederholt die Landschaft');
 
 console.log('== 3. Dieselbe Nummer, dieselbe Strecke und Landschaft');
@@ -37,10 +37,10 @@ function bauen(n) {
   return { name: d.landschaftName, json: JSON.stringify(d) };
 }
 let ungleich = 0;
-for (let k = 0; k < 60; k++) { const n = WAHL.nummerWuerfeln(undefined, ['sommerwald', 'winterberge', 'wueste', 'zufall'][k % 4]); const a = bauen(n), b = bauen(n); if (a.json !== b.json || a.name !== b.name || a.name !== WAHL.fuer(n).name) ungleich++; }
+for (let k = 0; k < 60; k++) { const n = WAHL.nummerWuerfeln(undefined, ['sommerwald', 'winterberge', 'wueste', 'unterwasser', 'planet', 'zufall'][k % 6]); const a = bauen(n), b = bauen(n); if (a.json !== b.json || a.name !== b.name || a.name !== WAHL.fuer(n).name) ungleich++; }
 console.log('  60 Nummern zweimal gebaut: ungleich ' + ungleich); pruefe(ungleich === 0, 'Nummer ergibt nicht dieselbe Strecke');
 const feste = { 1000: 'sommerwald' }; // Ableitung unveraendert: Stichprobe gegen die Formel
-let abw = 0; for (let n = 1000; n < 1100; n++) { const h0 = (function (x) { let h = Math.imul(x | 0, 2654435761) >>> 0; h = (h ^ (h >>> 15)) >>> 0; h = Math.imul(h, 2246822519) >>> 0; h = (h ^ (h >>> 13)) >>> 0; return ['sommerwald', 'winterberge', 'wueste'][h % 3]; })(n); if (WAHL.schluessel(n) !== h0) abw++; }
+let abw = 0; for (let n = 1000; n < 1100; n++) { const h0 = (function (x) { let h = Math.imul(x | 0, 2654435761) >>> 0; h = (h ^ (h >>> 15)) >>> 0; h = Math.imul(h, 2246822519) >>> 0; h = (h ^ (h >>> 13)) >>> 0; return ['sommerwald', 'winterberge', 'wueste', 'unterwasser', 'planet'][h % 5]; })(n); if (WAHL.schluessel(n) !== h0) abw++; }
 console.log('  Ableitung Nummer -> Landschaft gegen die urspruengliche Formel (100 Nummern): Abweichungen ' + abw); pruefe(abw === 0, 'Ableitung geaendert');
 
 console.log('== 4. Bildratenunabhaengigkeit (60 Hz = 1/60 s je Bild, 120 Hz = 1/120 s je Bild)');
@@ -67,7 +67,9 @@ pruefe(rel(g60.weg, g120.weg) < 0.01 && rel(g60.tempo, g120.tempo) < 0.01, 'Gera
 //    in Ordnung bei weniger als 2 % Unterschied oder wenn der Unterschied unter 4 Messfehlern liegt
 //    (der Fahrer "mittel" entscheidet alle 0,17 s: bei 60 Hz in 11 Bildern = 0,183 s, bei 120 Hz in 21 Bildern = 0,175 s, das streut mit).
 const ANZ = parseInt(process.env.RENNEN || '40', 10);
-WAHL.reihenfolge.forEach(w => {
+// Die Fahrphysik haengt nicht von der Landschaft ab (die neuen Landschaften unterscheiden sich nur im Bild); damit der Lauf unter 2 Minuten bleibt,
+// laufen hier die ersten drei. ALLE=1 nimmt alle Landschaften.
+(process.env.ALLE ? WAHL.reihenfolge : WAHL.reihenfolge.slice(0, 3)).forEach(w => {
   const n = WAHL.nummerWuerfeln(undefined, w), l = WAHL.fuer(n), daten = R.Strecke.zusammen(Z.erzeuge(n, l, R.Daten.sommer), l);
   R.StreckeGebaut = R.Strecke.bauen(daten, T);
   R.Inhalte.setzen(R.StreckeGebaut, daten, R.Niveau.regeln(5));

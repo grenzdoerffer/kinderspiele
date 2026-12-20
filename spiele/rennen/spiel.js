@@ -106,6 +106,21 @@
   }
   stufeWaehlen(stufeLesen(), false);
 
+  // Knoepfe aus der Liste der Landschaften bauen (Reihenfolge wie in landschaften.js) plus "Zufall"
+  (function () {
+    var zeile = document.getElementById('landschaftzeile'), WL = Rennen.LandschaftWahl, liste = WL.reihenfolge.concat(['zufall']), k, b, name, symbol;
+    for (k = 0; k < liste.length; k++) {
+      name = liste[k] === 'zufall' ? 'Zufall' : Rennen.Landschaften[liste[k]].name;
+      symbol = liste[k] === 'zufall' ? WL.zufallSymbol : Rennen.Landschaften[liste[k]].symbol;
+      b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'land';
+      b.setAttribute('data-land', liste[k]);
+      b.innerHTML = '<svg viewBox="0 0 60 50" aria-hidden="true">' + symbol + '</svg><b></b>';
+      b.lastChild.textContent = name;
+      zeile.appendChild(b);
+    }
+  })();
   var landKnoepfe = document.querySelectorAll('.land');
   function landZeigen() {
     for (var k = 0; k < landKnoepfe.length; k++) {

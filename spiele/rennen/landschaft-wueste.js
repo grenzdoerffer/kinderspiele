@@ -10,6 +10,9 @@ Rennen.Landschaften = Rennen.Landschaften || {};
 Rennen.Landschaften.wueste = {
 
   name: 'Wüste am Abend',
+  // Kleines Bild fuer den Knopf auf dem Startbild (Innenteil einer SVG, Flaeche 60 x 50)
+  symbol: '<rect x="1" y="1" width="58" height="48" rx="8" fill="#f4a261"/><circle cx="46" cy="30" r="9" fill="#ffd166"/><rect x="1" y="38" width="58" height="11" rx="5" fill="#d98c4a"/><rect x="26" y="12" width="9" height="30" rx="4.5" fill="#2e7d4f"/><path d="M26 28h-6a3 3 0 0 1-3-3v-7" stroke="#2e7d4f" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M35 24h6a3 3 0 0 0 3-3v-5" stroke="#2e7d4f" stroke-width="5" fill="none" stroke-linecap="round"/>',
+
 
   hindernisse: {
     arten: {

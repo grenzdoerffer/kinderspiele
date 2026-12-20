@@ -96,6 +96,33 @@ Rennen.Zeichner.prototype.baueHintergrund = function () {
     c.fillStyle = so.farbe;
     c.beginPath(); c.arc(sx, sy, sr, 0, Math.PI * 2); c.fill();
   }
+  // Sternenhimmel, Planet und Monde (nur Landschaften mit diesen Feldern)
+  var dd = this.daten, q, st;
+  if (dd.sternenhimmel) {
+    st = dd.sternenhimmel;
+    c.fillStyle = st.farbe;
+    c.beginPath();
+    for (q = 0; q < st.anzahl; q++) {
+      var sx2 = ((q * 0.6180339 + 0.13) % 1) * B, sy2 = Math.pow((q * 0.7548776 + 0.31) % 1, 1.25) * horizont * 0.96, sr2 = Math.min(B, H) * st.groesse * (0.5 + ((q * 0.3819) % 1) * 1.1);
+      c.moveTo(sx2 + sr2, sy2); c.arc(sx2, sy2, sr2, 0, 6.2832);
+    }
+    c.fill();
+  }
+  if (dd.himmelskoerper) for (q = 0; q < dd.himmelskoerper.length; q++) this.himmelskoerper(c, dd.himmelskoerper[q], B, horizont);
+  // Lichtstrahlen von oben (Unterwasser)
+  if (dd.strahlen) {
+    var sg2 = c.createLinearGradient(0, 0, 0, horizont), sk;
+    sg2.addColorStop(0, dd.strahlenFarbe);
+    sg2.addColorStop(1, 'rgba(255,255,255,0)');
+    c.fillStyle = sg2;
+    for (q = 0; q < dd.strahlen.length; q++) {
+      sk = dd.strahlen[q];
+      c.beginPath();
+      c.moveTo((sk.x - sk.breite / 2) * B, 0); c.lineTo((sk.x + sk.breite / 2) * B, 0);
+      c.lineTo((sk.x + sk.breite * 1.4 + sk.schraeg) * B, horizont); c.lineTo((sk.x - sk.breite * 1.4 + sk.schraeg) * B, horizont);
+      c.closePath(); c.fill();
+    }
+  }
   c.fillStyle = f.nebel;
   c.fillRect(0, horizont, B, H - horizont);
 
@@ -167,6 +194,48 @@ Rennen.Zeichner.prototype.baueHintergrund = function () {
     c.globalCompositeOperation = 'source-over';
     this.ebenen.push({ bild: cx, hoehe: hp + 6 });
   }
+};
+
+// Planet (mit Ring) oder Mond im Himmelsbild. x, y: Mitte in Bildbreite / Himmelshoehe, radius in Himmelshoehe.
+Rennen.Zeichner.prototype.himmelskoerper = function (c, k, B, horizont) {
+  var x = k.x * B, y = k.y * horizont, r = k.radius * horizont, g, ring = k.art === 'planet' && k.ring;
+  function ringZeichnen(hinten) {
+    c.save();
+    c.translate(x, y); c.rotate(k.neigung || 0);
+    c.lineWidth = r * 0.20;
+    c.strokeStyle = hinten ? k.ringDunkel : k.ring;
+    c.beginPath();
+    if (hinten) c.ellipse(0, 0, r * 1.75, r * 0.42, 0, Math.PI, Math.PI * 2);
+    else c.ellipse(0, 0, r * 1.75, r * 0.42, 0, 0, Math.PI);
+    c.stroke();
+    c.lineWidth = r * 0.07;
+    c.beginPath();
+    if (hinten) c.ellipse(0, 0, r * 1.42, r * 0.34, 0, Math.PI, Math.PI * 2);
+    else c.ellipse(0, 0, r * 1.42, r * 0.34, 0, 0, Math.PI);
+    c.stroke();
+    c.restore();
+  }
+  if (ring) ringZeichnen(true);
+  g = c.createRadialGradient(x - r * 0.4, y - r * 0.4, r * 0.1, x, y, r);
+  g.addColorStop(0, k.hell); g.addColorStop(0.55, k.farbe); g.addColorStop(1, k.dunkel);
+  c.fillStyle = g;
+  c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill();
+  if (k.art === 'planet') {
+    // weiche Baender
+    c.save();
+    c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.clip();
+    c.fillStyle = 'rgba(90,30,20,0.22)';
+    c.fillRect(x - r, y - r * 0.35, r * 2, r * 0.16);
+    c.fillRect(x - r, y + r * 0.15, r * 2, r * 0.22);
+    c.fillStyle = 'rgba(255,230,200,0.16)';
+    c.fillRect(x - r, y - r * 0.05, r * 2, r * 0.10);
+    c.restore();
+  } else {
+    c.fillStyle = 'rgba(0,0,0,0.16)';
+    c.beginPath(); c.arc(x + r * 0.3, y + r * 0.2, r * 0.22, 0, Math.PI * 2); c.fill();
+    c.beginPath(); c.arc(x - r * 0.35, y + r * 0.35, r * 0.14, 0, Math.PI * 2); c.fill();
+  }
+  if (ring) ringZeichnen(false);
 };
 
 Rennen.Zeichner.prototype.wolke = function (c, x, y, r) {
@@ -438,6 +507,7 @@ Rennen.Zeichner.prototype.zeichne = function (z, r) {
 
   if (z.turboAnteil > 0.03) this.zeichneTurboRand(z);
   if (this.daten.schnee) this.zeichneSchnee(z);
+  if (this.daten.blasen) this.zeichneBlasen(z);
 };
 
 // Leichter Schneefall (nur Landschaften mit Feld "schnee"): wenige Flocken, ein einziger Zeichenvorgang je Bild.
@@ -459,6 +529,30 @@ Rennen.Zeichner.prototype.zeichneSchnee = function (z) {
     ctx.arc(x * B, y * H * c.hoehe, r, 0, 6.2832);
   }
   ctx.fill();
+  ctx.restore();
+};
+
+// Aufsteigende Blasen (nur Landschaften mit Feld "blasen"): wenige Ringe, nur am linken und rechten Rand, nie ueber der Strasse.
+// Lage nur aus Nummer und Zeit, ein einziger Zeichenvorgang je Bild.
+Rennen.Zeichner.prototype.zeichneBlasen = function (z) {
+  var c = this.daten.blasen, ctx = this.ctx, B = this.breite, H = this.hoehe;
+  var zeit = (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000;
+  var u = Math.min(B, H), i, f, x, y, r, seite;
+  ctx.save();
+  ctx.strokeStyle = c.farbe;
+  ctx.lineWidth = Math.max(1.2, u * 0.003);
+  ctx.globalAlpha = c.alpha;
+  ctx.beginPath();
+  for (i = 0; i < c.anzahl; i++) {
+    f = (i * 0.6180339) % 1;
+    r = u * c.groesse * (0.6 + ((i * 0.3819) % 1) * 1.4);
+    y = 1 - (((i * 0.7548) % 1) + zeit * c.tempo * (0.6 + f * 0.8)) % 1;          // steigt von unten nach oben
+    seite = i % 2 === 0 ? 0 : 0.78;
+    x = (seite + 0.01 + f * 0.19 + Math.sin(zeit * 0.9 + i) * c.wehen);
+    ctx.moveTo(x * B + r, (0.22 + y * 0.40) * H);
+    ctx.arc(x * B, (0.22 + y * 0.40) * H, r, 0, 6.2832);
+  }
+  ctx.stroke();
   ctx.restore();
 };
 

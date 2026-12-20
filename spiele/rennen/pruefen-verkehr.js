@@ -7,7 +7,7 @@
 const vm = require('vm'), fs = require('fs'), path = require('path');
 globalThis.window = globalThis;
 globalThis.document = { createElement() { return { getContext() { return new Proxy({}, { get: () => () => ({ addColorStop() {} }) }); } }; } };
-['werkzeug', 'schwierigkeit', 'strecke-daten', 'landschaft-sommerwald', 'landschaft-winterberge', 'landschaft-wueste', 'strecke', 'strecke-zufall', 'landschaften', 'fahren', 'inhalte', 'verkehr', 'autos', 'gegner', 'niveau']
+['werkzeug', 'schwierigkeit', 'strecke-daten', 'landschaft-sommerwald', 'landschaft-winterberge', 'landschaft-wueste', 'landschaft-unterwasser', 'landschaft-planet', 'strecke', 'strecke-zufall', 'landschaften', 'fahren', 'inhalte', 'verkehr', 'autos', 'gegner', 'niveau']
   .forEach(d => vm.runInThisContext(fs.readFileSync(path.join(__dirname, d + '.js'), 'utf8'), { filename: d }));
 const R = globalThis.Rennen, T = R.Technik, Z = R.Zufallsstrecke, WL = R.LandschaftWahl, Vk = R.Verkehr;
 const anzahl = parseInt(process.argv[2] || '300', 10);

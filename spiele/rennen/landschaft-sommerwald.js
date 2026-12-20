@@ -12,6 +12,9 @@ Rennen.Landschaften = Rennen.Landschaften || {};
 Rennen.Landschaften.sommerwald = {
 
   name: 'Sommerwald',
+  // Kleines Bild fuer den Knopf auf dem Startbild (Innenteil einer SVG, Flaeche 60 x 50)
+  symbol: '<rect x="1" y="1" width="58" height="48" rx="8" fill="#9fd6ff"/><rect x="1" y="36" width="58" height="13" rx="6" fill="#4caf50"/><rect x="27" y="28" width="6" height="14" fill="#7a4a21"/><path d="M30 6L15 26h30z" fill="#2e8b3a"/><path d="M30 14L12 36h36z" fill="#37a047"/>',
+
 
   // Hindernisse. Die Zahl je Runde steht in schwierigkeit.js.
   //   treffer: halbe Breite der Trefferflaeche (in halben Strassenbreiten, die Strasse ist -1 bis 1)

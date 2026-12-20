@@ -8,7 +8,7 @@
 //      (jeweils als eigener Lauf mit Zeitlimit 110 Sekunden).
 const vm = require('vm'), fs = require('fs'), path = require('path'), cp = require('child_process');
 globalThis.window = globalThis;
-['werkzeug', 'schwierigkeit', 'strecke-daten', 'landschaft-sommerwald', 'landschaft-winterberge', 'landschaft-wueste', 'strecke-zufall', 'landschaften']
+['werkzeug', 'schwierigkeit', 'strecke-daten', 'landschaft-sommerwald', 'landschaft-winterberge', 'landschaft-wueste', 'landschaft-unterwasser', 'landschaft-planet', 'strecke-zufall', 'landschaften']
   .forEach(d => vm.runInThisContext(fs.readFileSync(path.join(__dirname, d + '.js'), 'utf8'), { filename: d }));
 const R = globalThis.Rennen, WAHL = R.LandschaftWahl, anzahl = parseInt(process.argv[2] || '200', 10);
 let fehler = 0;

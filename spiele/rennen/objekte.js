@@ -575,6 +575,207 @@ Rennen.Objekte.arten.oelfleck = function (ctx, w, h, b) {
 };
 
 // ---------------------------------------------------------------------------
+// Unterwasser: Korallenblock (hart), Algenfleck (rutschen), Koralle, Tang, Muschel
+// Roter Planet: Kristall (hart und Randschmuck), Krater, Felsnadel, Staubfeld (rutschen)
+// Alles glatte Flaechen mit weichem Verlauf und dunklerem Rand.
+// ---------------------------------------------------------------------------
+
+// Korallenblock (hartes Hindernis, gleiche Groesse und Trefferflaeche wie der Fels): runder Block mit Kuppen und Rillen
+Rennen.Objekte.arten.korallenblock = function (ctx, w, h, b) {
+  var K = Rennen.Objekte, g, hh = h - 6, i, k;
+  K.schatten(ctx, w, h, 0.46);
+  var kuppen = [[0.26, 0.58, 0.24], [0.50, 0.42, 0.30], [0.74, 0.58, 0.24], [0.38, 0.30, 0.18], [0.62, 0.26, 0.17]];
+  function form() {
+    ctx.beginPath();
+    ctx.moveTo(w * 0.05, hh * 0.96);
+    ctx.quadraticCurveTo(w * 0.02, hh * 0.60, w * 0.12, hh * 0.52);
+    for (i = 0; i < kuppen.length; i++) { k = kuppen[i]; ctx.moveTo(w * k[0] + w * k[2], hh * k[1]); ctx.arc(w * k[0], hh * k[1], w * k[2], 0, Math.PI * 2); }
+    ctx.moveTo(w * 0.05, hh * 0.96);
+    ctx.lineTo(w * 0.05, hh * 0.55); ctx.lineTo(w * 0.95, hh * 0.55); ctx.lineTo(w * 0.95, hh * 0.96);
+    ctx.closePath();
+  }
+  g = ctx.createLinearGradient(0, 0, w * 0.4, hh);
+  g.addColorStop(0, b.hell); g.addColorStop(0.5, b.farbe); g.addColorStop(1, b.dunkel);
+  ctx.fillStyle = g;
+  form(); ctx.fill();
+  ctx.lineJoin = 'round'; ctx.lineWidth = 6; ctx.strokeStyle = b.dunkel;
+  ctx.save(); form(); ctx.clip(); ctx.lineWidth = 12; ctx.stroke(); ctx.restore();
+  // Rillen wie bei einer Hirnkoralle
+  ctx.save(); form(); ctx.clip();
+  ctx.strokeStyle = b.dunkel; ctx.globalAlpha = 0.5; ctx.lineWidth = 4; ctx.lineCap = 'round';
+  for (i = 0; i < 6; i++) {
+    ctx.beginPath();
+    ctx.moveTo(w * (0.14 + i * 0.13), hh * 0.80);
+    ctx.bezierCurveTo(w * (0.10 + i * 0.13), hh * 0.62, w * (0.22 + i * 0.13), hh * 0.50, w * (0.17 + i * 0.13), hh * 0.30);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 0.35; ctx.fillStyle = '#fff';
+  ctx.beginPath(); ctx.ellipse(w * 0.40, hh * 0.24, w * 0.14, hh * 0.07, -0.5, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+};
+
+// Algenfleck (rutschen): flacher, unregelmaessiger Teppich aus grünem Schleim mit Halmen
+Rennen.Objekte.arten.algen = function (ctx, w, h, b) {
+  var K = Rennen.Objekte, g, i, x;
+  var p = [[0.50, 0.12], [0.80, 0.20], [0.97, 0.52], [0.80, 0.88], [0.52, 0.94], [0.28, 0.86], [0.06, 0.58], [0.20, 0.24]];
+  K.blob(ctx, p.map(function (q) { return [q[0] * w, q[1] * h]; }));
+  g = ctx.createLinearGradient(0, 0, 0, h);
+  g.addColorStop(0, b.hell); g.addColorStop(1, b.farbe);
+  ctx.fillStyle = g; ctx.fill();
+  ctx.lineWidth = 4; ctx.strokeStyle = b.rand; ctx.stroke();
+  ctx.lineCap = 'round'; ctx.lineWidth = 5; ctx.strokeStyle = b.halm;
+  for (i = 0; i < 7; i++) {
+    x = w * (0.16 + i * 0.113);
+    ctx.beginPath(); ctx.moveTo(x, h * 0.72); ctx.quadraticCurveTo(x + (i % 2 ? 8 : -8), h * 0.45, x + (i % 2 ? -4 : 5), h * 0.22); ctx.stroke();
+  }
+  ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.ellipse(w * 0.5, h * 0.52, w * 0.30, h * 0.24, 0, Math.PI * 1.1, Math.PI * 1.55); ctx.stroke();
+};
+
+// Koralle: Faecher aus runden Aesten
+Rennen.Objekte.arten.koralle = function (ctx, w, h, b) {
+  var K = Rennen.Objekte, i, ast, x0 = w * 0.5, y0 = h - 8;
+  K.schatten(ctx, w, h, 0.30);
+  ast = [[-0.34, 0.30], [-0.18, 0.12], [0.0, 0.04], [0.18, 0.14], [0.34, 0.32], [-0.08, 0.40], [0.10, 0.44]];
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  function zeichne(breite, farbe) {
+    ctx.strokeStyle = farbe; ctx.lineWidth = breite;
+    for (i = 0; i < ast.length; i++) {
+      ctx.beginPath(); ctx.moveTo(x0, y0);
+      ctx.quadraticCurveTo(x0 + w * ast[i][0] * 0.35, h * (0.65), x0 + w * ast[i][0], h * ast[i][1]);
+      ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x0 + w * ast[i][0] * 0.55, h * 0.58);
+      ctx.lineTo(x0 + w * ast[i][0] * 0.9, h * (ast[i][1] + 0.16)); ctx.stroke();
+    }
+  }
+  zeichne(w * 0.13, b.dunkel);
+  zeichne(w * 0.085, b.farbe);
+  ctx.fillStyle = b.hell;
+  for (i = 0; i < ast.length; i++) K.kreis(ctx, x0 + w * ast[i][0], h * ast[i][1], w * 0.06);
+};
+
+// Tang: drei lange, weiche Blaetter
+Rennen.Objekte.arten.tang = function (ctx, w, h, b) {
+  var i, x, k, y;
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (k = 0; k < 2; k++) {
+    for (i = 0; i < 4; i++) {
+      x = w * (0.22 + i * 0.19);
+      ctx.strokeStyle = k === 0 ? b.dunkel : b.farbe;
+      ctx.lineWidth = k === 0 ? w * 0.15 : w * 0.095;
+      ctx.beginPath(); ctx.moveTo(x, h - 4);
+      for (y = 1; y <= 8; y++) ctx.lineTo(x + Math.sin(y * 0.9 + i * 1.7) * w * 0.07 * (y / 8 + 0.3), (h - 4) - (h * (0.58 + (i % 3) * 0.14) * y) / 8);
+      ctx.stroke();
+    }
+  }
+  ctx.strokeStyle = b.hell; ctx.lineWidth = w * 0.025; ctx.globalAlpha = 0.7;
+  for (i = 0; i < 4; i++) {
+    x = w * (0.22 + i * 0.19);
+    ctx.beginPath(); ctx.moveTo(x - 3, h - 10);
+    for (y = 1; y <= 4; y++) ctx.lineTo(x - 3 + Math.sin(y * 0.9 + i * 1.7) * w * 0.07 * (y / 8 + 0.3), (h - 10) - (h * (0.58 + (i % 3) * 0.14) * y) / 10);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+};
+
+// Muschel: Faecher mit Rippen
+Rennen.Objekte.arten.muschel = function (ctx, w, h, b) {
+  var K = Rennen.Objekte, i, a, g;
+  K.schatten(ctx, w, h, 0.42);
+  var cx = w / 2, cy = h - 10, r = Math.min(w * 0.46, h * 0.9);
+  ctx.beginPath();
+  ctx.moveTo(cx, cy);
+  ctx.arc(cx, cy, r, Math.PI * 1.08, Math.PI * 1.92);
+  ctx.closePath();
+  g = ctx.createRadialGradient(cx, cy, r * 0.1, cx, cy, r);
+  g.addColorStop(0, b.farbe); g.addColorStop(1, b.hell);
+  ctx.fillStyle = g; ctx.fill();
+  ctx.lineJoin = 'round'; ctx.lineWidth = 6; ctx.strokeStyle = b.dunkel; ctx.stroke();
+  ctx.lineWidth = 3.5; ctx.strokeStyle = b.dunkel; ctx.globalAlpha = 0.6;
+  for (i = 1; i < 6; i++) {
+    a = Math.PI * (1.08 + 0.84 * i / 6);
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + r * Math.cos(a), cy + r * Math.sin(a)); ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = b.dunkel; ctx.beginPath(); ctx.ellipse(cx, cy, r * 0.20, r * 0.10, 0, 0, Math.PI * 2); ctx.fill();
+};
+
+// Kristall: Gruppe aus sechseckigen Spitzen (hartes Hindernis "Kristallblock" und hoher Randschmuck)
+Rennen.Objekte.arten.kristall = function (ctx, w, h, b) {
+  var K = Rennen.Objekte, i, g, s, hh = h - 6;
+  K.schatten(ctx, w, h, 0.44);
+  // Spitzen: [Mitte, Breite, Hoehe, Neigung]
+  var sp = [[0.50, 0.30, 0.98, 0.0], [0.26, 0.24, 0.66, -0.10], [0.76, 0.26, 0.74, 0.12], [0.12, 0.16, 0.38, -0.05], [0.90, 0.16, 0.44, 0.06]];
+  // hinten zuerst: die mittlere zuletzt
+  var ord = [3, 4, 1, 2, 0];
+  for (i = 0; i < ord.length; i++) {
+    s = sp[ord[i]];
+    var x = s[0] * w, bw = s[1] * w * 0.5, top = hh * (1 - s[2]), sh = s[3] * w;
+    g = ctx.createLinearGradient(x - bw, 0, x + bw, 0);
+    g.addColorStop(0, b.hell); g.addColorStop(0.5, b.farbe); g.addColorStop(1, b.dunkel);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(x - bw, hh); ctx.lineTo(x - bw * 0.92 + sh * 0.3, top + (hh - top) * 0.22); ctx.lineTo(x + sh, top);
+    ctx.lineTo(x + bw * 0.92 + sh * 0.3, top + (hh - top) * 0.22); ctx.lineTo(x + bw, hh);
+    ctx.closePath(); ctx.fill();
+    ctx.lineJoin = 'round'; ctx.lineWidth = 5; ctx.strokeStyle = b.rand; ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.45)';          // Glanzflaeche links
+    ctx.beginPath();
+    ctx.moveTo(x - bw * 0.85, hh * 0.98); ctx.lineTo(x - bw * 0.78 + sh * 0.3, top + (hh - top) * 0.25); ctx.lineTo(x + sh, top);
+    ctx.lineTo(x - bw * 0.2 + sh * 0.3, top + (hh - top) * 0.3); ctx.lineTo(x - bw * 0.25, hh * 0.98);
+    ctx.closePath(); ctx.fill();
+  }
+};
+
+// Krater: flache Mulde mit hellem Rand (Randschmuck am Boden)
+Rennen.Objekte.arten.krater = function (ctx, w, h, b) {
+  var g;
+  ctx.fillStyle = b.dunkel;
+  ctx.beginPath(); ctx.ellipse(w * 0.5, h * 0.56, w * 0.48, h * 0.40, 0, 0, Math.PI * 2); ctx.fill();
+  g = ctx.createLinearGradient(0, h * 0.2, 0, h * 0.9);
+  g.addColorStop(0, b.farbe); g.addColorStop(1, b.hell);
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.ellipse(w * 0.5, h * 0.6, w * 0.39, h * 0.31, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = b.hell; ctx.lineWidth = 7; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.ellipse(w * 0.5, h * 0.56, w * 0.46, h * 0.37, 0, Math.PI * 1.05, Math.PI * 1.6); ctx.stroke();
+  ctx.fillStyle = 'rgba(0,0,0,0.22)';
+  ctx.beginPath(); ctx.ellipse(w * 0.5, h * 0.50, w * 0.34, h * 0.14, 0, 0, Math.PI * 2); ctx.fill();
+};
+
+// Felsnadel: hoher, schmaler Felsturm
+Rennen.Objekte.arten.felsnadel = function (ctx, w, h, b) {
+  var K = Rennen.Objekte, g, hh = h - 6;
+  K.schatten(ctx, w, h, 0.40);
+  g = ctx.createLinearGradient(0, 0, w, 0);
+  g.addColorStop(0, b.hell); g.addColorStop(0.5, b.farbe); g.addColorStop(1, b.dunkel);
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.moveTo(w * 0.08, hh); ctx.lineTo(w * 0.28, hh * 0.46); ctx.lineTo(w * 0.40, hh * 0.20); ctx.lineTo(w * 0.52, 0);
+  ctx.lineTo(w * 0.62, hh * 0.24); ctx.lineTo(w * 0.76, hh * 0.52); ctx.lineTo(w * 0.94, hh);
+  ctx.closePath(); ctx.fill();
+  ctx.lineJoin = 'round'; ctx.lineWidth = 6; ctx.strokeStyle = b.dunkel; ctx.stroke();
+  ctx.strokeStyle = 'rgba(40,10,10,0.35)'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(w * 0.50, hh * 0.18); ctx.lineTo(w * 0.52, hh * 0.52); ctx.lineTo(w * 0.60, hh * 0.80); ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,0.22)';
+  ctx.beginPath(); ctx.moveTo(w * 0.52, 0); ctx.lineTo(w * 0.42, hh * 0.22); ctx.lineTo(w * 0.32, hh * 0.50); ctx.lineTo(w * 0.46, hh * 0.46); ctx.closePath(); ctx.fill();
+};
+
+// Staubfeld (rutschen): flacher, weicher Staubwirbel mit feinen Ringen
+Rennen.Objekte.arten.staub = function (ctx, w, h, b) {
+  var K = Rennen.Objekte, g, i;
+  var p = [[0.50, 0.10], [0.82, 0.22], [0.98, 0.52], [0.80, 0.88], [0.50, 0.96], [0.22, 0.84], [0.04, 0.54], [0.20, 0.20]];
+  K.blob(ctx, p.map(function (q) { return [q[0] * w, q[1] * h]; }));
+  g = ctx.createLinearGradient(0, 0, 0, h);
+  g.addColorStop(0, b.hell); g.addColorStop(1, b.farbe);
+  ctx.fillStyle = g; ctx.fill();
+  ctx.lineWidth = 4; ctx.strokeStyle = b.rand; ctx.stroke();
+  ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(255,230,200,0.7)'; ctx.lineWidth = 4;
+  for (i = 0; i < 3; i++) {
+    ctx.beginPath(); ctx.ellipse(w * 0.5, h * 0.52, w * (0.36 - i * 0.10), h * (0.30 - i * 0.08), 0, Math.PI * (1.0 + i * 0.25), Math.PI * (1.5 + i * 0.25)); ctx.stroke();
+  }
+};
+
+// ---------------------------------------------------------------------------
 // Verkehrsautos (langsamere Autos in Fahrtrichtung), von hinten gesehen. Eigene Formen: Lieferwagen, Kleinbus, Limousine.
 // Gedaempfte Farben, dunkler Rand (so sind sie auf Schnee, Sand und Gras gut zu sehen), rote Ruecklichter, orange Blinker an den Ecken.
 // blink: 0 = aus, -1 = linker Blinker leuchtet, 1 = rechter Blinker leuchtet. Gleiche Bildgroesse wie autoBild (128 x 105 Einheiten).
