@@ -410,6 +410,29 @@ Rennen.Zeichner.prototype.zeichne = function (z, r) {
   }
 
   if (z.turboAnteil > 0.03) this.zeichneTurboRand(z);
+  if (this.daten.schnee) this.zeichneSchnee(z);
+};
+
+// Leichter Schneefall (nur Landschaften mit Feld "schnee"): wenige Flocken, ein einziger Zeichenvorgang je Bild.
+// Die Lage der Flocken folgt nur aus ihrer Nummer und der Zeit; es wird nichts gespeichert und nichts Zufaelliges benutzt.
+Rennen.Zeichner.prototype.zeichneSchnee = function (z) {
+  var c = this.daten.schnee, ctx = this.ctx, B = this.breite, H = this.hoehe;
+  var zeit = (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000;
+  var u = Math.min(B, H), i, f, x, y, r;
+  ctx.save();
+  ctx.fillStyle = c.farbe;
+  ctx.globalAlpha = c.alpha;
+  ctx.beginPath();
+  for (i = 0; i < c.anzahl; i++) {
+    f = (i * 0.6180339) % 1;                       // feste Verteilung 0..1
+    r = u * c.groesse * (0.5 + ((i * 0.3819) % 1));
+    y = (((i * 0.7548) % 1) + zeit * c.tempo * (0.6 + f * 0.8)) % 1;
+    x = ((f + Math.sin(zeit * 0.7 + i) * c.wehen) % 1 + 1) % 1;
+    ctx.moveTo(x * B + r, y * H * c.hoehe);
+    ctx.arc(x * B, y * H * c.hoehe, r, 0, 6.2832);
+  }
+  ctx.fill();
+  ctx.restore();
 };
 
 // ---------------------------------------------------------------------------

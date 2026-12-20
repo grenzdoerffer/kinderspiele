@@ -42,6 +42,9 @@ Rennen.Landschaften.winterberge = {
     beiHindernis: 0.2
   },
 
+  // Leichter Schneefall (alle Zahlen hier): anzahl Flocken, groesse und wehen als Anteil der Bildhoehe/-breite,
+  // tempo = Bildhoehen pro Sekunde, hoehe = bis wohin sie fallen (Anteil der Bildhoehe).
+  schnee: { anzahl: 40, farbe: '#ffffff', alpha: 0.8, groesse: 0.006, tempo: 0.16, wehen: 0.02, hoehe: 0.62 },
   farben: {
     himmelOben: '#aebfd6',
     himmelUnten: '#f1f6fb',
