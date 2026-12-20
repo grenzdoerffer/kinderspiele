@@ -22,6 +22,8 @@ function umgebung(opt) {
   const w = {
     performance: { now: () => w.__zeit },
     __zeit: 0,
+    innerWidth: opt.hochformat ? 820 : 1180,
+    innerHeight: opt.hochformat ? 1180 : 820,
     isSecureContext: opt.sicher !== false,
     screen: { orientation: { angle: opt.winkel === undefined ? 90 : opt.winkel } },
     navigator: { userAgent: opt.ua || '', platform: opt.plattform || '', maxTouchPoints: opt.beruehrung === undefined ? 5 : opt.beruehrung },
@@ -245,16 +247,15 @@ STUFEN.forEach(stufe => {
   pruefe('Mitte: von dort wieder voll rechts', naeher(a.lenk, 1, 0.02), a.lenk);
 
   // Hochformat: pausiert, Nullstellung bleibt
-  e.w.screen.orientation.angle = 0;
+  e.w.innerWidth = 820; e.w.innerHeight = 1180;
   a = halte(oben(0, 45, 90), e, 'orient', 0.4);
   pruefe('Hochformat: nichts wird ausgewertet', a.lenk === 0 && !a.gas && !a.bremse, JSON.stringify(a));
-  e.w.screen.orientation.angle = 90;
+  e.w.innerWidth = 1180; e.w.innerHeight = 820;
   halte(oben(15, 45, 90), e, 'orient', 0.3);
   a = halte(oben(15 + 25, 45, 90), e, 'orient', 0.6);
   pruefe('Zurueck im gleichen Querformat: Mitte unveraendert', naeher(a.lenk, 1, 0.03), a.lenk);
 
   // andere Querlage: neu einstellen, dann geht es weiter
-  e.w.screen.orientation.angle = 270;
   a = halte(oben(5, 45, 270), e, 'orient', 0.3);
   pruefe('Andere Querlage: erst neutral (neu einstellen)', a.lenk === 0 && !a.gas, JSON.stringify(a));
   halte(oben(5, 45, 270), e, 'orient', W.ausrichtenSekunden + 0.2);
@@ -285,6 +286,61 @@ STUFEN.forEach(stufe => {
   halte(oben(30, 10, 90), g, 'orient', 1);
   a = halte(oben(30 + 25, 10, 90), g, 'orient', 0.6);
   pruefe('Nach App-Wechsel: neue Mitte gilt', naeher(a.lenk, 1, 0.03), a.lenk);
+}
+
+// --- 4b. Querlage aus Fenstergroesse und Schwerkraft, nicht aus screen.orientation.angle ---------
+{
+  // Bildwinkel 0, 90, 180, 270 (iPad bei gesperrter Drehung meldet im Querformat 180), Fenster quer
+  [0, 90, 180, 270].forEach(angle => {
+    [90, 270].forEach(lage => {
+      ['orient', 'ios'].forEach(quelle => {
+        const e = umgebung({ winkel: angle, ua: quelle === 'ios' ? 'iPad' : 'Android' });
+        const W = e.Werte;
+        const was = 'Bildwinkel ' + angle + ', Querlage ' + lage + ', ' + quelle;
+        halte(oben(0, 30, lage), e, quelle, 1.2, true);
+        pruefe(was + ': Querlage aus Schwerkraft', e.N.messwerte().winkel === lage, e.N.messwerte().winkel);
+        let a = halte(oben(0, 30, lage), e, quelle, 0.3);
+        pruefe(was + ': Mitte neutral, nicht Hochformat', a.lenk === 0 && !a.gas && e.N.grund === '-', e.N.grund);
+        a = halte(oben(W.lenkVollWinkel, 30, lage), e, quelle, 0.6);
+        pruefe(was + ': rechts herum drehen lenkt rechts', naeher(a.lenk, 1, 0.02), a.lenk);
+        a = halte(oben(-W.lenkVollWinkel, 30, lage), e, quelle, 0.6);
+        pruefe(was + ': links herum drehen lenkt links', naeher(a.lenk, -1, 0.02), a.lenk);
+        a = halte(oben(0, 30 + W.kippSchwelle + 3, lage), e, quelle, 0.6);
+        pruefe(was + ': Oberkante weg gibt Gas', a.gas && !a.bremse, JSON.stringify(a));
+        a = halte(oben(0, 30, lage), e, quelle, 0.6);
+        a = halte(oben(0, 30 - W.kippSchwelle - 3, lage), e, quelle, 0.6);
+        pruefe(was + ': Oberkante heran bremst', a.bremse && !a.gas, JSON.stringify(a));
+      });
+    });
+    // Hochformat (Fenster hoch): nichts wird ausgewertet, egal was der Bildwinkel sagt
+    const h = umgebung({ winkel: angle, hochformat: true });
+    halte(oben(0, 30, 90), h, 'orient', 1.2, true);
+    const r = halte(oben(20, 45, 90), h, 'orient', 0.5);
+    pruefe('Bildwinkel ' + angle + ', Fenster hoch: Hochformat, neutral', r.lenk === 0 && !r.gas && h.N.grund === 'hochformat', h.N.grund);
+  });
+  // Querlage bleibt beim Lenken festgehalten (auch bei kraeftigem Drehen und Kippen)
+  const e = umgebung({ winkel: 180 });
+  halte(oben(0, 30, 270), e, 'orient', 1.2, true);
+  let umgesprungen = false;
+  for (let g = -40; g <= 40; g += 2) { halte(oben(g, 30 + g / 2, 270), e, 'orient', 1 / 30); if (e.N.messwerte().winkel !== 270) umgesprungen = true; }
+  pruefe('Querlage springt beim Lenken nicht um', !umgesprungen);
+  // Fast flach beim Start: Bildwinkel 90 oder 270 ist der Vorschlag, sonst Notbehelf 270; spaeter gilt die Schwerkraft
+  const fl = umgebung({ winkel: 90 });
+  halte(oben(0, 85, 90), fl, 'orient', 1.2, true);
+  pruefe('Fast flach, Bildwinkel 90: Vorschlag 90', fl.N.messwerte().winkel === 90, fl.N.messwerte().winkel);
+  const fn = umgebung({ winkel: 180 });
+  halte(oben(0, 85, 90), fn, 'orient', 1.2, true);
+  pruefe('Fast flach, Bildwinkel 180: Notbehelf 270', fn.N.messwerte().winkel === 270, fn.N.messwerte().winkel);
+  fn.N.ausrichten();
+  halte(oben(0, 30, 90), fn, 'orient', 1.2);
+  pruefe('Danach (Mitte): Schwerkraft gewinnt', fn.N.messwerte().winkel === 90, fn.N.messwerte().winkel);
+  // Gleiche Regel fuer "quer" wie im Spiel
+  const q = umgebung({ winkel: 0 });
+  pruefe('istQuer: Breite > Hoehe = quer', q.N.istQuer() === true);
+  q.w.innerWidth = 800; q.w.innerHeight = 800;
+  pruefe('istQuer: gleich = quer (wie spiel.js)', q.N.istQuer() === true);
+  q.w.innerWidth = 700;
+  pruefe('istQuer: Breite < Hoehe = nicht quer', q.N.istQuer() === false);
 }
 
 // --- 5. Vorzeichen der Bewegungssensoren (kein deviceorientation) ----------------------------------

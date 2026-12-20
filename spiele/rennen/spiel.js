@@ -129,7 +129,7 @@
 
   function anzeigeAendern() {
     var breite = window.innerWidth, hoehe = window.innerHeight;
-    quer = breite >= hoehe;
+    quer = Rennen.Neigung.istQuer();   // dieselbe Regel wie in der Neigungssteuerung
     elDrehen.style.display = quer ? 'none' : 'flex';
     if (!quer) Rennen.Eingabe.loslassen();
     var h = W.begrenze(Math.round(BILDBREITE * hoehe / breite), 420, 820);
@@ -235,8 +235,11 @@
     elSensor.style.display = 'block';
     elSensor.textContent = 'Sensor: ' + (N.quelle === 'orientierung' ? 'orientierung' : (N.quelle === 'bewegung' ? 'bewegung' : 'keine')) +
       ' ' + pro + '/s, beta ' + z1(N.beta) + ', gamma ' + z1(N.gamma) +
-      ', Bildwinkel ' + m.winkel + ' (screen ' + ((window.screen && window.screen.orientation) ? window.screen.orientation.angle : 'fehlt') + ')' +
-      ', quer ' + ((m.winkel === 90 || m.winkel === 270) ? 'ja' : 'nein') + ' (Fenster ' + (quer ? 'ja' : 'nein') + ')' +
+      ', Bildwinkel ' + ((window.screen && window.screen.orientation) ? window.screen.orientation.angle : 'fehlt') +
+      ', type ' + ((window.screen && window.screen.orientation) ? window.screen.orientation.type : 'fehlt') +
+      ', window.orientation ' + (typeof window.orientation === 'number' ? window.orientation : 'fehlt') +
+      ', quer ' + (N.istQuer() ? 'ja' : 'nein') + ', Querlage ' + (m.winkel === null ? '-' : m.winkel) +
+      ', roh ' + (m.roh ? 'x ' + m.roh.x.toFixed(2) + ' y ' + m.roh.y.toFixed(2) + ' z ' + m.roh.z.toFixed(2) : '-') +
       ', inEbene ' + (N.inEbene === null ? '-' : N.inEbene.toFixed(2)) + ', halten ' + m.halten.toFixed(2) + ' s' +
       ', ref ' + (m.refGesetzt ? 'ja' : 'nein') + ', f.dreh ' + z1(m.dreh) + ', f.kipp ' + z1(m.kipp) +
       ', lenk ' + N.lenk.toFixed(2) + ', gas ' + (N.gas ? 'ja' : 'nein') + ', bremse ' + (N.bremse ? 'ja' : 'nein') +
