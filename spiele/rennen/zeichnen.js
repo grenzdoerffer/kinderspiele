@@ -12,11 +12,7 @@ Rennen.Zeichner = function (leinwand, strecke) {
   this.ctx = leinwand.getContext('2d');
   this.strecke = strecke;
   this.daten = strecke.daten;
-  var alle = {}, name, d = strecke.daten;
-  for (name in d.objekte) alle[name] = d.objekte[name];
-  for (name in d.hindernisse.arten) alle[name] = d.hindernisse.arten[name];
-  alle.stern = d.sterne.art;
-  this.objekte = Rennen.Objekte.erzeuge(alle);
+  this.objekteBauen();
   // Autobilder (Form, Farbe, mit oder ohne Bremslicht): werden erst bei Bedarf gezeichnet und gemerkt
   this.autoBilder = {};
   this.eimer = [];
@@ -27,6 +23,26 @@ Rennen.Zeichner = function (leinwand, strecke) {
   this.ebenen = [];
   this.himmelBild = null;
   this.wolkenBild = null;
+};
+
+// Bilder der Randobjekte, Hindernisse und Sterne der Landschaft (aus den Daten der Landschaft)
+Rennen.Zeichner.prototype.objekteBauen = function () {
+  var alle = {}, name, d = this.daten;
+  for (name in d.objekte) alle[name] = d.objekte[name];
+  for (name in d.hindernisse.arten) alle[name] = d.hindernisse.arten[name];
+  alle.stern = d.sterne.art;
+  this.objekte = Rennen.Objekte.erzeuge(alle);
+};
+
+// Neue Strecke, eventuell mit anderer Landschaft: Bilder und Hintergrund neu machen (Autos bleiben)
+Rennen.Zeichner.prototype.streckeSetzen = function (strecke) {
+  var alt = this.daten && this.daten.landschaftName;
+  this.strecke = strecke;
+  this.daten = strecke.daten;
+  if (this.daten.landschaftName !== alt) {
+    this.objekteBauen();
+    if (this.breite) this.baueHintergrund();
+  }
 };
 
 Rennen.Zeichner.prototype.groesse = function (breite, hoehe) {
@@ -62,9 +78,24 @@ Rennen.Zeichner.prototype.baueHintergrund = function () {
   var c = this.himmelBild.getContext('2d');
   var v = c.createLinearGradient(0, 0, 0, horizont);
   v.addColorStop(0, f.himmelOben);
+  if (f.himmelMitte) v.addColorStop(0.55, f.himmelMitte);
   v.addColorStop(1, f.himmelUnten);
   c.fillStyle = v;
   c.fillRect(0, 0, B, horizont + 1);
+  // Sonne (nur wenn die Landschaft eine hat): Schein und Scheibe, unten vom Horizont angeschnitten
+  var so = this.daten.sonne;
+  if (so) {
+    var sx = so.x * B, sy = horizont - so.hoehe * H, sr = so.radius * H, sg;
+    sg = c.createRadialGradient(sx, sy, sr * 0.8, sx, sy, sr * 4.2);
+    sg.addColorStop(0, so.glut);
+    sg.addColorStop(1, 'rgba(255,170,90,0)');
+    c.fillStyle = sg;
+    c.fillRect(0, 0, B, horizont + 1);
+    c.fillStyle = so.rand;
+    c.beginPath(); c.arc(sx, sy, sr * 1.12, 0, Math.PI * 2); c.fill();
+    c.fillStyle = so.farbe;
+    c.beginPath(); c.arc(sx, sy, sr, 0, Math.PI * 2); c.fill();
+  }
   c.fillStyle = f.nebel;
   c.fillRect(0, horizont, B, H - horizont);
 
@@ -75,37 +106,57 @@ Rennen.Zeichner.prototype.baueHintergrund = function () {
   var wolken = [[0.10, 0.45, 0.9], [0.32, 0.22, 0.7], [0.55, 0.55, 1.0], [0.78, 0.30, 0.8], [0.93, 0.62, 0.6]];
   var n, k, dx;
   c.fillStyle = f.wolke;
-  c.globalAlpha = 0.85;
+  c.globalAlpha = f.wolkenAlpha || 0.85;
   for (n = 0; n < wolken.length; n++) {
     k = wolken[n];
     for (dx = -B; dx <= B; dx += B) this.wolke(c, k[0] * B + dx, k[1] * wh, B * 0.075 * k[2]);
   }
   c.globalAlpha = 1;
 
-  // Huegelketten
+  // Huegelketten (form 'berge': spitze Gipfel mit Schneekappe, 'tafel': Tafelberge, sonst weiche Huegel oder Duenen)
   this.ebenen = [];
-  var e, hp, cx, x, s, t, i, w, summe, profil, ey, g;
+  var e, hp, cx, x, s, t, i, w, summe, profil, ey, g, ebene, ys, kappe, tafel;
   for (e = 0; e < this.daten.horizont.length; e++) {
-    hp = Math.round(this.daten.horizont[e].hoehe * H);
+    ebene = this.daten.horizont[e];
+    hp = Math.round(ebene.hoehe * H);
     cx = this.neueFlaeche(B, hp + 6);
     c = cx.getContext('2d');
-    w = this.daten.horizont[e].wellen;
+    w = ebene.wellen;
     summe = 0;
     for (i = 0; i < w.length; i++) summe += w[i][1];
-    c.fillStyle = this.daten.horizont[e].farbe;
-    c.beginPath();
-    c.moveTo(0, hp + 6);
+    ys = [];
     for (x = 0; x <= B; x += 2) {
       s = 0;
-      for (i = 0; i < w.length; i++)
-        s += w[i][1] * Math.sin(2 * Math.PI * (w[i][0] * x / B + w[i][2]));
+      for (i = 0; i < w.length; i++) {
+        if (ebene.form === 'berge') s += w[i][1] * (1 - 2 * Math.abs(Math.sin(Math.PI * (w[i][0] * x / B + w[i][2]))));
+        else s += w[i][1] * Math.sin(2 * Math.PI * (w[i][0] * x / B + w[i][2]));
+      }
       profil = 0.5 + 0.5 * s / summe;         // 0 bis 1
-      ey = hp - hp * (0.30 + 0.70 * profil);  // Oberkante
-      c.lineTo(x, ey);
+      if (ebene.form === 'tafel') profil = Math.round(profil * ebene.stufen) / ebene.stufen;
+      ys.push([x, profil, hp - hp * (0.30 + 0.70 * profil)]);   // Oberkante
     }
+    c.fillStyle = ebene.farbe;
+    c.beginPath();
+    c.moveTo(0, hp + 6);
+    for (i = 0; i < ys.length; i++) c.lineTo(ys[i][0], ys[i][2]);
     c.lineTo(B, hp + 6);
     c.closePath();
     c.fill();
+    kappe = ebene.kappe;
+    if (kappe) {
+      // Schnee auf den Gipfeln: alles ueber einer gezackten Linie
+      c.save();
+      c.clip();
+      c.fillStyle = kappe.farbe;
+      c.beginPath();
+      c.moveTo(0, 0);
+      for (i = 0; i < ys.length; i++)
+        c.lineTo(ys[i][0], hp - hp * (0.30 + 0.70 * (kappe.ab + 0.05 * Math.sin(ys[i][0] * 0.21) + 0.03 * Math.sin(ys[i][0] * 0.57))));
+      c.lineTo(B, 0);
+      c.closePath();
+      c.fill();
+      c.restore();
+    }
     // zum Fuss hin im Dunst verschwinden
     c.globalCompositeOperation = 'source-atop';
     g = c.createLinearGradient(0, 0, 0, hp + 6);

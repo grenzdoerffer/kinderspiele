@@ -8,9 +8,9 @@ const vm = require('vm'), fs = require('fs'), path = require('path');
 // Die Dateien laufen im normalen Rahmen (nicht in einer abgeschotteten Huelle), damit die Zeiten dem Browser nahekommen.
 globalThis.window = globalThis;
 globalThis.document = { createElement() { return { getContext() { return new Proxy({}, { get: () => () => ({ addColorStop() {} }) }); } }; } };
-['werkzeug', 'schwierigkeit', 'strecke-daten', 'landschaft-sommerwald', 'strecke', 'strecke-zufall', 'fahren', 'inhalte', 'autos', 'gegner', 'niveau', 'rennlauf', 'pruefen-simulation']
+['werkzeug', 'schwierigkeit', 'strecke-daten', 'landschaft-sommerwald', 'landschaft-winterberge', 'landschaft-wueste', 'strecke', 'strecke-zufall', 'fahren', 'inhalte', 'autos', 'gegner', 'niveau', 'rennlauf', 'pruefen-simulation']
   .forEach(d => vm.runInThisContext(fs.readFileSync(path.join(__dirname, d + '.js'), 'utf8'), { filename: d }));
-const R = globalThis.Rennen, T = R.Technik, Z = R.Zufallsstrecke, ZA = Z.ZAHLEN, land = R.Landschaften.sommerwald;
+const R = globalThis.Rennen, T = R.Technik, Z = R.Zufallsstrecke, ZA = Z.ZAHLEN, land = R.Landschaften[process.env.LANDSCHAFT || 'sommerwald'];
 const nummern = parseInt(process.argv[2] || '200', 10), rennstrecken = parseInt(process.argv[3] || '30', 10);
 let fehler = 0;
 const fail = t => { fehler++; if (fehler <= 25) console.log('  FEHLER: ' + t); };

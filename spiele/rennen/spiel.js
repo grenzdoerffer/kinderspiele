@@ -7,7 +7,7 @@
 
   // Landschaft (wie die Welt aussieht) und Streckennummer (wo die Strasse langfuehrt). Mit "Los" gibt es eine neue
   // Nummer, "Nochmal" faehrt dieselbe Strecke. Aus der Nummer entsteht die ganze Strecke (strecke-zufall.js).
-  var landschaft = Rennen.Landschaften.sommerwald;
+  var landschaft = null;                                  // folgt aus der Nummer (landschaften.js)
   var Z = Rennen.Zufallsstrecke;
   var platzNr = Rennen.Garage.gewaehlt();                 // gewaehlter Stellplatz der Garage
   var regeln = Rennen.Niveau.regeln(Rennen.Garage.platz(platzNr).niveau);
@@ -15,6 +15,7 @@
   var daten = null, strecke = null;
   function streckeBauen(nummer) {
     streckenNummer = nummer;
+    landschaft = Rennen.LandschaftWahl.fuer(nummer);
     daten = Rennen.Strecke.zusammen(Z.erzeuge(nummer, landschaft, Rennen.Daten.sommer), landschaft);
     strecke = Rennen.Strecke.bauen(daten, T);
     Rennen.Inhalte.setzen(strecke, daten, regeln);
@@ -32,6 +33,7 @@
   var elRunde = document.getElementById('runde');
   var elZeit = document.getElementById('zeit');
   var elMeldung = document.getElementById('meldung');
+  var elLand = document.getElementById('landschaft-name');
   var elFps = document.getElementById('fps');
   var elSensor = document.getElementById('sensor');
   var elKontroll = document.getElementById('kontrollhinweis');
@@ -187,6 +189,10 @@
     }
     if (elSterneText.textContent !== text) elSterneText.textContent = text;
 
+    // Name der Landschaft waehrend des Countdowns
+    var landName = lauf.phase === 'zaehlen' ? daten.landschaftName : '';
+    if (elLand.textContent !== landName) elLand.textContent = landName;
+
     // Countdown und "Los!"
     var zahl = Rennen.Rennlauf.zahl(lauf);
     neuText = zahl > 0 ? String(zahl) : (lauf.losZeigen > 0 ? 'Los!' : '');
@@ -211,7 +217,7 @@
       document.getElementById('ziel-platz').textContent = 'Platz ' + erg.platz + ' von ' + (lauf.gegner.length + 1);
       document.getElementById('ziel-zeit').textContent = 'Zeit: ' + W.zeitText(erg.zeit);
       document.getElementById('ziel-sterne').textContent = 'Sterne: ' + erg.sterne;
-      document.getElementById('ziel-strecke').textContent = 'Strecke ' + streckenNummer;
+      document.getElementById('ziel-strecke').textContent = 'Strecke ' + streckenNummer + ' \u00b7 ' + daten.landschaftName;
       elZiel.style.display = 'flex';
       Rennen.Eingabe.loslassen();
       // Das Rennen ist beendet: das Niveau fuer das naechste Rennen anpassen (abgebrochene Rennen kommen nie hierher)
@@ -410,10 +416,9 @@
   function losgehen(wirklich, hinweis) {
     modus = wirklich;
     Rennen.Eingabe.setzeModus(modus);
-    // Neue Strecke bei jedem "Los" (nach "Zurueck" und erneutem "Los" ebenso). Die Landschaft bleibt.
-    streckeBauen(Z.nummerWuerfeln(streckenNummer));
-    zeichner.strecke = strecke;
-    zeichner.daten = strecke.daten;
+    // Neue Strecke bei jedem "Los" (nach "Zurueck" und erneutem "Los" ebenso). Die Landschaft folgt aus der Nummer, nach Moeglichkeit eine andere als zuvor.
+    streckeBauen(Rennen.LandschaftWahl.nummerWuerfeln(streckenNummer));
+    zeichner.streckeSetzen(strecke);
     neuesRennen();
     elStart.style.display = 'none';
     elLos.disabled = false;
@@ -488,9 +493,8 @@
 
   // Neue Strecke: würfelt eine neue Nummer und startet sofort das Rennen (gleiche Garage, gleicher Platz, gleiches Niveau, kein Startbild)
   document.getElementById('neue-strecke').addEventListener('click', function () {
-    streckeBauen(Z.nummerWuerfeln(streckenNummer));
-    zeichner.strecke = strecke;
-    zeichner.daten = strecke.daten;
+    streckeBauen(Rennen.LandschaftWahl.nummerWuerfeln(streckenNummer));
+    zeichner.streckeSetzen(strecke);
     neuesRennen();
     letzteZeit = null;
     Rennen.Eingabe.loslassen();

@@ -8,9 +8,9 @@
 const vm = require('vm'), fs = require('fs'), path = require('path');
 globalThis.window = globalThis;
 globalThis.document = { createElement() { return { getContext() { return new Proxy({}, { get: () => () => ({ addColorStop() {} }) }); } }; } };
-['werkzeug', 'schwierigkeit', 'strecke-daten', 'landschaft-sommerwald', 'strecke', 'strecke-zufall', 'fahren', 'inhalte', 'autos', 'gegner', 'niveau', 'rennlauf']
+['werkzeug', 'schwierigkeit', 'strecke-daten', 'landschaft-sommerwald', 'landschaft-winterberge', 'landschaft-wueste', 'strecke', 'strecke-zufall', 'fahren', 'inhalte', 'autos', 'gegner', 'niveau', 'rennlauf']
   .forEach(d => vm.runInThisContext(fs.readFileSync(path.join(__dirname, d + '.js'), 'utf8'), { filename: d }));
-const R = globalThis.Rennen, T = R.Technik, W = R.Werkzeug, Z = R.Zufallsstrecke, land = R.Landschaften.sommerwald;
+const R = globalThis.Rennen, T = R.Technik, W = R.Werkzeug, Z = R.Zufallsstrecke, land = R.Landschaften[process.env.LANDSCHAFT || 'sommerwald'];
 const anzahl = parseInt(process.argv[2] || '500', 10);
 const niveau = process.argv[3] !== undefined ? parseFloat(process.argv[3]) : 10;     // 10 = die meisten Hindernisse
 

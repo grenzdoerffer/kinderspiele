@@ -419,3 +419,157 @@ Rennen.Objekte.autoBild = function (pal, bremst, form) {
   Rennen.Objekte.auto(ctx, pal, bremst, 0, form);
   return c;
 };
+
+// ---------------------------------------------------------------------------
+// Weitere Arten fuer die Landschaften Winterberge und Wueste (alles selbst gezeichnete glatte Formen)
+// ---------------------------------------------------------------------------
+
+// Tanne mit Schnee: dieselbe Form wie die Tanne, auf jeder Stufe eine weisse Haube
+Rennen.Objekte.arten.schneetanne = function (ctx, w, h, b) {
+  var K = Rennen.Objekte;
+  K.arten.tanne(ctx, w, h, b);
+  var stufen = [[0.02, 0.38, 0.30], [0.22, 0.56, 0.40], [0.42, 0.80, 0.50]];
+  var i, s, oben, unten, halb, mitte, bh;
+  ctx.fillStyle = b.schnee;
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = b.schnee;
+  ctx.lineWidth = 8;
+  for (i = 0; i < stufen.length; i++) {
+    s = stufen[i];
+    oben = h * s[0] + 5;
+    unten = h * s[1] - 5;
+    halb = w * s[2] * 0.98 - 5;
+    bh = (unten - oben) * 0.56;                    // so weit hinunter liegt der Schnee
+    mitte = halb * 0.56;
+    ctx.beginPath();
+    ctx.moveTo(w / 2, oben + 2);
+    ctx.lineTo(w / 2 + mitte, oben + bh);
+    ctx.quadraticCurveTo(w / 2 + mitte * 0.5, oben + bh * 0.82, w / 2 + mitte * 0.2, oben + bh * 1.02);
+    ctx.quadraticCurveTo(w / 2, oben + bh * 0.82, w / 2 - mitte * 0.35, oben + bh * 1.0);
+    ctx.quadraticCurveTo(w / 2 - mitte * 0.7, oben + bh * 0.84, w / 2 - mitte, oben + bh);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+};
+
+// Eisblock (hartes Hindernis, gleiche Groesse und Trefferflaeche wie der Fels)
+Rennen.Objekte.arten.eisblock = function (ctx, w, h, b) {
+  var K = Rennen.Objekte, g, s, hh = h - 6;
+  K.schatten(ctx, w, h, 0.46);
+  var p = [[0.08, 0.94], [0.03, 0.50], [0.24, 0.13], [0.60, 0.04], [0.90, 0.30], [0.97, 0.94]];
+  s = p.map(function (q) { return [q[0] * w, q[1] * hh]; });
+  ctx.beginPath();
+  ctx.moveTo(s[0][0], s[0][1]);
+  var i;
+  for (i = 1; i < s.length; i++) ctx.lineTo(s[i][0], s[i][1]);
+  ctx.closePath();
+  g = ctx.createLinearGradient(0, 0, w * 0.5, hh);
+  g.addColorStop(0, b.hell);
+  g.addColorStop(0.5, b.farbe);
+  g.addColorStop(1, b.dunkel);
+  ctx.fillStyle = g;
+  ctx.fill();
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 7;
+  ctx.strokeStyle = b.rand;
+  ctx.stroke();
+  ctx.save();
+  ctx.clip();
+  ctx.fillStyle = 'rgba(255,255,255,0.6)';          // helle Kristallflaeche oben links
+  ctx.beginPath();
+  ctx.moveTo(w * 0.03, hh * 0.50); ctx.lineTo(w * 0.24, hh * 0.13); ctx.lineTo(w * 0.60, hh * 0.04); ctx.lineTo(w * 0.47, hh * 0.40);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = 'rgba(30,100,160,0.28)';          // dunkle Flaeche rechts
+  ctx.beginPath();
+  ctx.moveTo(w * 0.60, hh * 0.04); ctx.lineTo(w * 0.90, hh * 0.30); ctx.lineTo(w * 0.97, hh * 0.94); ctx.lineTo(w * 0.62, hh * 0.94); ctx.lineTo(w * 0.47, hh * 0.40);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.9)';        // Glanz
+  ctx.lineWidth = 6;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(w * 0.20, hh * 0.62); ctx.lineTo(w * 0.27, hh * 0.80);
+  ctx.moveTo(w * 0.33, hh * 0.58); ctx.lineTo(w * 0.36, hh * 0.66);
+  ctx.stroke();
+  ctx.restore();
+};
+
+// Eisflaeche (rutschen): hellblau, glatt, mit Spiegelglanz und feinen Spruengen
+Rennen.Objekte.arten.eis = function (ctx, w, h, b) {
+  var g = ctx.createLinearGradient(0, 0, 0, h);
+  g.addColorStop(0, b.hell);
+  g.addColorStop(1, b.farbe);
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.ellipse(w / 2, h * 0.52, w * 0.48, h * 0.46, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = b.rand;
+  ctx.stroke();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = 'rgba(255,255,255,0.95)';       // Spiegelglanz
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.ellipse(w / 2, h * 0.52, w * 0.40, h * 0.34, 0, Math.PI * 1.05, Math.PI * 1.5);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(60,130,190,0.55)';        // Spruenge
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(w * 0.30, h * 0.60); ctx.lineTo(w * 0.42, h * 0.48); ctx.lineTo(w * 0.52, h * 0.58); ctx.lineTo(w * 0.66, h * 0.44);
+  ctx.moveTo(w * 0.52, h * 0.58); ctx.lineTo(w * 0.58, h * 0.72);
+  ctx.stroke();
+};
+
+// Kaktus mit zwei Armen (b.arme false: nur der Stamm)
+Rennen.Objekte.arten.kaktus = function (ctx, w, h, b) {
+  var K = Rennen.Objekte, pass, i;
+  K.schatten(ctx, w, h, 0.34);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  function formen(breiteZuschlag) {
+    ctx.lineWidth = w * 0.30 + breiteZuschlag;
+    ctx.beginPath(); ctx.moveTo(w * 0.5, h - 12); ctx.lineTo(w * 0.5, h * 0.10 + w * 0.15); ctx.stroke();
+    if (b.arme === false) return;
+    ctx.lineWidth = w * 0.17 + breiteZuschlag;
+    ctx.beginPath(); ctx.moveTo(w * 0.5, h * 0.64); ctx.lineTo(w * 0.20, h * 0.64); ctx.lineTo(w * 0.20, h * 0.38); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(w * 0.5, h * 0.52); ctx.lineTo(w * 0.80, h * 0.52); ctx.lineTo(w * 0.80, h * 0.30); ctx.stroke();
+  }
+  ctx.strokeStyle = b.dunkel; formen(9);             // Umriss
+  ctx.strokeStyle = b.farbe; formen(0);              // Koerper
+  ctx.strokeStyle = b.hell; ctx.globalAlpha = 0.7;   // helle Seite links
+  ctx.lineWidth = w * 0.06;
+  ctx.beginPath(); ctx.moveTo(w * 0.43, h - 30); ctx.lineTo(w * 0.43, h * 0.17 + w * 0.15); ctx.stroke();
+  if (b.arme !== false) {
+    ctx.beginPath(); ctx.moveTo(w * 0.15, h * 0.62); ctx.lineTo(w * 0.15, h * 0.40); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(w * 0.75, h * 0.50); ctx.lineTo(w * 0.75, h * 0.32); ctx.stroke();
+  }
+  ctx.globalAlpha = 0.55;                            // Rippen
+  ctx.strokeStyle = b.dunkel;
+  ctx.lineWidth = 3;
+  for (i = -1; i <= 1; i += 2) {
+    ctx.beginPath(); ctx.moveTo(w * (0.5 + i * 0.06), h - 40); ctx.lineTo(w * (0.5 + i * 0.06), h * 0.20 + w * 0.15); ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+};
+
+// Oelfleck (rutschen): dunkel, unregelmaessig, mit schillerndem Glanz
+Rennen.Objekte.arten.oelfleck = function (ctx, w, h, b) {
+  var K = Rennen.Objekte, g;
+  var p = [[0.50, 0.12], [0.80, 0.18], [0.97, 0.50], [0.82, 0.86], [0.55, 0.94], [0.30, 0.84], [0.06, 0.60], [0.18, 0.26]];
+  K.blob(ctx, p.map(function (q) { return [q[0] * w, q[1] * h]; }));
+  g = ctx.createLinearGradient(0, 0, 0, h);
+  g.addColorStop(0, b.hell);
+  g.addColorStop(1, b.farbe);
+  ctx.fillStyle = g;
+  ctx.fill();
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = b.rand;
+  ctx.stroke();
+  ctx.lineCap = 'round';
+  ctx.lineWidth = 5;
+  ctx.strokeStyle = 'rgba(120,220,200,0.55)';       // Regenbogenglanz
+  ctx.beginPath(); ctx.ellipse(w * 0.5, h * 0.5, w * 0.30, h * 0.26, 0, Math.PI * 1.1, Math.PI * 1.55); ctx.stroke();
+  ctx.strokeStyle = 'rgba(220,130,220,0.55)';
+  ctx.beginPath(); ctx.ellipse(w * 0.5, h * 0.52, w * 0.22, h * 0.18, 0, Math.PI * 1.15, Math.PI * 1.6); ctx.stroke();
+};

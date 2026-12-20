@@ -7,10 +7,10 @@ const w = { console, Math, Date, performance, Uint8Array, Array, Object, JSON, N
 w.window = w;
 w.document = { createElement() { return { getContext() { return new Proxy({}, { get: () => () => ({ addColorStop() {} }) }); } }; } };
 vm.createContext(w);
-['werkzeug', 'schwierigkeit', 'strecke-daten', 'landschaft-sommerwald', 'strecke', 'fahren', 'inhalte', 'autos', 'gegner', 'niveau', 'rennlauf', 'pruefen-simulation']
+['werkzeug', 'schwierigkeit', 'strecke-daten', 'landschaft-sommerwald', 'landschaft-winterberge', 'landschaft-wueste', 'strecke', 'fahren', 'inhalte', 'autos', 'gegner', 'niveau', 'rennlauf', 'pruefen-simulation']
   .forEach(d => vm.runInContext(fs.readFileSync(path.join(__dirname, d + '.js'), 'utf8'), w, { filename: d }));
 const R = w.Rennen;
-const daten = R.Strecke.zusammen(R.Daten.sommer, R.Landschaften.sommerwald);
+const daten = R.Strecke.zusammen(R.Daten.sommer, R.Landschaften[process.env.LANDSCHAFT || 'sommerwald']);
 R.StreckeGebaut = R.Strecke.bauen(daten, R.Technik);
 R.Regeln = R.Schwierigkeit.waehle('mittel');
 R.Inhalte.setzen(R.StreckeGebaut, daten, R.Regeln);
