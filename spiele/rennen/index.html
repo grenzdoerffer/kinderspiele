@@ -4,21 +4,21 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Rennen</title>
-<link rel="manifest" href="../../manifest.json?v=3.8">
+<link rel="manifest" href="../../manifest.json?v=3.9">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Rennen">
-<link rel="apple-touch-icon" href="../../icon-180.png?v=3.8">
+<link rel="apple-touch-icon" href="../../icon-180.png?v=3.9">
 <meta name="theme-color" content="#3D5A80">
-<link rel="stylesheet" href="rennen.css?v=3.8">
+<link rel="stylesheet" href="rennen.css?v=3.9">
 <script>if (navigator.standalone) document.documentElement.className = "web-app";</script>
 </head>
 <body>
 <div id="spiel">
   <canvas id="buehne"></canvas>
 
-  <a id="zurueck" href="../../index.html?v=3.8">Zurück</a>
+  <a id="zurueck" href="../../index.html?v=3.9">Zurück</a>
 
   <div id="anzeige">
     <div id="platz"></div>
@@ -55,18 +55,29 @@
   </div>
 
   <div id="startschirm" class="schirm">
-    <div id="kopf">
-      <h1>Rennen</h1>
-      <button id="los" class="gross">Los</button>
-      <div id="landschaftzeile" role="group" aria-label="Landschaft">
-        <span class="stufe-name">Landschaft:</span>
-
+    <div id="start-kopf">
+      <a id="start-zurueck" href="../../index.html?v=3.9" aria-label="Zurück"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4l-8 8 8 8" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+      <div id="start-titel">
+        <h1>Wohin soll es gehen?</h1>
+        <p>Tippe auf eine Welt, dann geht es sofort los. 8 Autos, 2 Runden. 10 Sterne geben Turbo!</p>
+      </div>
+      <div id="start-pillen">
+        <button id="pille-auto" type="button" class="pille"><canvas id="pille-auto-bild" width="128" height="105"></canvas><span>Mein Auto</span></button>
+        <button id="pille-steuer" type="button" class="pille"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="14" fill="none" stroke="#fff" stroke-width="4"/><path d="M6 20h28M20 20v14" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/><circle cx="20" cy="20" r="3.5" fill="#fff"/></svg><span id="pille-steuer-text">Tasten</span></button>
       </div>
     </div>
-    <p class="hinweis-rennen">8 Autos, 2 Runden. 10 Sterne geben Turbo!</p>
-    <div id="startspalten">
+    <p id="startstatus" class="hinweis-status"></p>
+    <div id="welten" role="group" aria-label="Welten"></div>
+  </div>
+
+  <div id="einstellfenster" class="schirm" role="dialog" aria-label="Auto und Steuerung">
+    <div id="ein-kopf">
+      <h1>Auto und Steuerung</h1>
+      <button id="ein-fertig" class="gross" type="button">Fertig</button>
+    </div>
+    <div id="ein-inhalt">
       <section id="garage-spalte">
-        <h2>Garage</h2>
+        <h2>Mein Auto</h2>
         <div id="garage-reihe">
           <div id="garage"></div>
           <button id="auto-aendern" type="button" class="klein">Auto ändern</button>
@@ -85,6 +96,7 @@
               <rect x="91" y="34" width="20" height="26" rx="5" fill="#289646" stroke="#fff" stroke-width="2.5"/>
             </svg>
             <b>Tasten</b>
+            <span>Am Computer: Pfeiltasten. Hoch ist Gas, runter ist Bremse.</span>
           </button>
           <button type="button" class="wahl" data-modus="lenkrad">
             <svg viewBox="0 0 120 70" aria-hidden="true">
@@ -97,6 +109,7 @@
               <rect x="90" y="42" width="22" height="20" rx="5" fill="#289646" stroke="#fff" stroke-width="2.5"/>
             </svg>
             <b>Lenkrad</b>
+            <span>Links unten lenken, rechts unten Gas und Bremse.</span>
           </button>
           <button type="button" class="wahl" data-modus="kippen">
             <svg viewBox="0 0 120 70" aria-hidden="true">
@@ -110,20 +123,19 @@
               <path d="M70 54v8m0 0l-4-5m4 5l4-5" stroke="#ff8a80" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
             </svg>
             <b>Lenkrad + Kippen</b>
+            <span>iPad kippen zum Lenken.</span>
           </button>
         </div>
-        <div id="lenkstufe" role="group" aria-label="Lenkung">
-          <span class="stufe-name">Lenkung:</span>
+        <p id="steuerhinweis" class="hinweis-steuerung"></p>
+        <div id="lenkstufe" role="group" aria-label="Lenkung beim Kippen">
+          <span class="stufe-name">Lenkung beim Kippen:</span>
           <button type="button" class="stufe" data-stufe="ruhig">ruhig</button>
           <button type="button" class="stufe" data-stufe="normal">normal</button>
           <button type="button" class="stufe" data-stufe="flott">flott</button>
         </div>
-        <p id="steuerhinweis" class="hinweis-steuerung"></p>
+        <p id="drehsperre" class="hinweis-drehsperre">Tipp: Dreh das iPad quer und schalte die Drehsperre ein. Dann springt das Bild beim Lenken nicht um.</p>
       </section>
     </div>
-    <p class="hinweis-pc">Am Computer: Pfeiltasten. Hoch ist Gas, runter ist Bremse.</p>
-    <p id="drehsperre" class="hinweis-drehsperre">Tipp: Dreh das iPad quer und schalte die Drehsperre ein. Dann springt das Bild beim Lenken nicht um.</p>
-    <p id="startstatus" class="hinweis-status"></p>
   </div>
 
   <div id="autoschirm" class="schirm">
@@ -154,7 +166,7 @@
     <div class="knoepfe">
       <button id="nochmal" class="gross">Nochmal</button>
       <button id="neue-strecke" class="gross">Neue Strecke</button>
-      <a id="ziel-zurueck" class="gross" href="../../index.html?v=3.8">Zurück</a>
+      <a id="ziel-zurueck" class="gross" href="../../index.html?v=3.9">Zurück</a>
     </div>
   </div>
 
@@ -164,30 +176,31 @@
   </div>
 </div>
 
-<script src="werkzeug.js?v=3.8"></script>
-<script src="schwierigkeit.js?v=3.8"></script>
-<script src="autos.js?v=3.8"></script>
-<script src="neigung-werte.js?v=3.8"></script>
-<script src="neigung.js?v=3.8"></script>
-<script src="strecke-daten.js?v=3.8"></script>
-<script src="landschaft-sommerwald.js?v=3.8"></script>
-<script src="landschaft-winterberge.js?v=3.8"></script>
-<script src="landschaft-wueste.js?v=3.8"></script>
-<script src="landschaft-unterwasser.js?v=3.8"></script>
-<script src="landschaft-planet.js?v=3.8"></script>
-<script src="strecke.js?v=3.8"></script>
-<script src="fahren.js?v=3.8"></script>
-<script src="inhalte.js?v=3.8"></script>
-<script src="verkehr.js?v=3.8"></script>
-<script src="objekte.js?v=3.8"></script>
-<script src="strecke-zufall.js?v=3.8"></script>
-<script src="landschaften.js?v=3.8"></script>
-<script src="niveau.js?v=3.8"></script>
-<script src="gegner.js?v=3.8"></script>
-<script src="rennlauf.js?v=3.8"></script>
-<script src="zeichnen.js?v=3.8"></script>
-<script src="garage.js?v=3.8"></script>
-<script src="steuerung.js?v=3.8"></script>
-<script src="spiel.js?v=3.8"></script>
+<script src="werkzeug.js?v=3.9"></script>
+<script src="schwierigkeit.js?v=3.9"></script>
+<script src="autos.js?v=3.9"></script>
+<script src="neigung-werte.js?v=3.9"></script>
+<script src="neigung.js?v=3.9"></script>
+<script src="strecke-daten.js?v=3.9"></script>
+<script src="landschaft-sommerwald.js?v=3.9"></script>
+<script src="landschaft-winterberge.js?v=3.9"></script>
+<script src="landschaft-wueste.js?v=3.9"></script>
+<script src="landschaft-unterwasser.js?v=3.9"></script>
+<script src="landschaft-planet.js?v=3.9"></script>
+<script src="strecke.js?v=3.9"></script>
+<script src="fahren.js?v=3.9"></script>
+<script src="inhalte.js?v=3.9"></script>
+<script src="verkehr.js?v=3.9"></script>
+<script src="objekte.js?v=3.9"></script>
+<script src="vorschau.js?v=3.9"></script>
+<script src="strecke-zufall.js?v=3.9"></script>
+<script src="landschaften.js?v=3.9"></script>
+<script src="niveau.js?v=3.9"></script>
+<script src="gegner.js?v=3.9"></script>
+<script src="rennlauf.js?v=3.9"></script>
+<script src="zeichnen.js?v=3.9"></script>
+<script src="garage.js?v=3.9"></script>
+<script src="steuerung.js?v=3.9"></script>
+<script src="spiel.js?v=3.9"></script>
 </body>
 </html>

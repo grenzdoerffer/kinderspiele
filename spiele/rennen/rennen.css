@@ -367,3 +367,93 @@ button.klein {
 }
 .modus-lenkrad #haltetext.sichtbar, .modus-kippen #haltetext.sichtbar { display: block; }
 #meldung.lang { font-size: 4.2vmin; padding: 0 6vmin; top: 52%; }
+
+
+/* ===== Startbild "Weltenwahl": Titel, zwei Pillen, Kacheln (3 Spalten, Seite scrollt senkrecht) ===== */
+#startschirm {
+  --e: 1vmin; justify-content: flex-start; align-items: stretch; text-align: left; overflow-y: auto; overflow-x: hidden;
+  -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+  background: linear-gradient(#27346A, #10163A);
+  padding: calc(var(--oben) + 14px) clamp(14px, 3.4vw, 44px) 24px; gap: 14px;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Rounded", "Helvetica Neue", Arial, sans-serif;
+}
+#start-kopf { display: flex; align-items: center; gap: clamp(10px, 2vw, 22px); flex: none; }
+#start-zurueck {
+  flex: none; width: 64px; height: 64px; border-radius: 50%; background: rgba(255,255,255,0.14); border: 2px solid rgba(255,255,255,0.28);
+  display: flex; align-items: center; justify-content: center;
+}
+#start-zurueck svg { width: 30px; height: 30px; }
+#start-titel { flex: 1 1 auto; min-width: 0; }
+#startschirm #start-titel h1 { font-size: clamp(24px, 3.9vw, 46px); font-weight: 900; margin: 0; line-height: 1.1; color: #fff; }
+#startschirm #start-titel p { font-size: clamp(12px, 1.7vw, 19px); margin: 4px 0 0; max-width: none; color: #B7C2E6; line-height: 1.3; }
+#start-pillen { flex: none; display: flex; gap: 10px; align-items: center; }
+.pille {
+  display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 4px clamp(12px, 1.8vw, 22px) 4px 12px; border-radius: 28px;
+  background: rgba(255,255,255,0.12); border: 2px solid rgba(255,255,255,0.30); color: #fff; font-weight: 800; font-size: clamp(14px, 1.9vw, 21px); white-space: nowrap;
+}
+.pille canvas { height: 38px; width: auto; display: block; }
+.pille svg { height: 30px; width: 30px; display: block; }
+#startschirm .hinweis-status { color: #FF8A2B; font-weight: 800; margin: 0; min-height: 0; font-size: 16px; flex: none; }
+#welten { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(12px, 2vw, 26px); flex: none; align-content: start; }
+.welt {
+  position: relative; display: block; padding: 0; overflow: hidden; border-radius: 30px; background: #1a2250; color: #fff; text-align: left;
+  border: 2px solid rgba(255,255,255,0.28); box-shadow: 0 10px 26px rgba(0,0,0,0.38); min-height: 120px;
+}
+.welt:active { transform: scale(0.98); }
+.welt canvas { display: block; width: 100%; height: auto; }
+.welt-name {
+  position: absolute; left: 14px; top: 14px; max-width: calc(100% - 28px); padding: 5px 16px; border-radius: 999px;
+  background: rgba(14,20,52,0.72); color: #fff; font-weight: 900; font-size: clamp(16px, 2.3vw, 26px); line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.welt-play {
+  position: absolute; right: 14px; bottom: 14px; width: 64px; height: 64px; border-radius: 50%; background: #FF8A2B; box-shadow: 0 5px 14px rgba(0,0,0,0.35);
+}
+.welt-play::after {
+  content: ""; position: absolute; left: 26px; top: 19px; border-style: solid; border-width: 13px 0 13px 21px; border-color: transparent transparent transparent #fff;
+}
+@media (orientation: portrait) { #welten { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-height: 460px) {
+  #startschirm { padding-top: calc(var(--oben) + 8px); gap: 8px; }
+  #start-zurueck { width: 56px; height: 56px; }
+  #startschirm #start-titel h1 { font-size: 22px; }
+  #startschirm #start-titel p { font-size: 11px; }
+  .welt-play { width: 56px; height: 56px; right: 10px; bottom: 10px; }
+  .welt-play::after { left: 22px; top: 16px; border-width: 12px 0 12px 19px; }
+  .welt-name { left: 10px; top: 10px; font-size: 15px; padding: 3px 12px; }
+}
+@media (max-width: 760px) and (orientation: portrait) {
+  #start-kopf { flex-wrap: wrap; }
+  #start-titel { flex-basis: calc(100% - 90px); }
+  #start-pillen { flex-basis: 100%; }
+}
+
+/* Fenster "Auto und Steuerung" */
+#einstellfenster {
+  display: none; z-index: 5; --e: 1.1vmin; justify-content: flex-start; align-items: stretch; text-align: left; overflow-y: auto; overflow-x: hidden;
+  background: linear-gradient(#27346A, #10163A); padding: calc(var(--oben) + 14px) clamp(14px, 3.4vw, 44px) 28px; gap: 16px;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Rounded", "Helvetica Neue", Arial, sans-serif;
+}
+#ein-kopf { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex: none; }
+#einstellfenster h1 { font-size: clamp(24px, 3.6vw, 42px); font-weight: 900; margin: 0; }
+#einstellfenster button.gross {
+  margin: 0; min-width: 130px; min-height: 56px; padding: 0 28px; font-size: 22px; font-weight: 900; border-radius: 28px; background: #FF8A2B; color: #fff;
+}
+#ein-inhalt { display: flex; flex-direction: column; gap: 22px; width: 100%; max-width: 980px; margin: 0 auto; }
+#einstellfenster h2 { font-size: clamp(18px, 2.3vw, 26px); font-weight: 900; margin: 0 0 8px; color: #fff; }
+#einstellfenster section { display: block; }
+#einstellfenster #garage-reihe { display: flex; flex-direction: row; align-items: center; flex-wrap: wrap; gap: 14px; }
+#einstellfenster #garage, #einstellfenster #steuerwahl { display: flex; flex-wrap: wrap; gap: 14px; justify-content: flex-start; }
+#einstellfenster .platz { width: 190px; border-radius: 24px; padding: 8px; }
+#einstellfenster .platz span { font-size: 16px; }
+#einstellfenster .platz.gewaehlt, #einstellfenster .wahl.gewaehlt { background: rgba(255,138,43,0.22); border-color: #FF8A2B; box-shadow: 0 0 0 3px #FF8A2B; }
+#einstellfenster button.klein { margin: 0; min-height: 56px; padding: 0 24px; font-size: 18px; border-radius: 28px; font-weight: 800; }
+#einstellfenster .wahl { width: 270px; min-height: 56px; padding: 10px 12px 12px; border-radius: 24px; gap: 6px; }
+#einstellfenster .wahl b { font-size: 20px; }
+#einstellfenster .wahl span { font-size: 14px; color: #B7C2E6; line-height: 1.3; }
+#einstellfenster .hinweis-steuerung { display: none; }
+#einstellfenster #lenkstufe { display: none; flex-wrap: wrap; justify-content: flex-start; gap: 12px; margin-top: 16px; align-items: center; }
+#einstellfenster .stufe-name { font-size: 18px; color: #fff; }
+#einstellfenster .stufe { min-height: 56px; min-width: 110px; font-size: 18px; border-radius: 28px; }
+#einstellfenster .stufe.gewaehlt { background: rgba(255,138,43,0.22); border-color: #FF8A2B; box-shadow: 0 0 0 3px #FF8A2B; }
+#einstellfenster .hinweis-drehsperre { display: none; font-size: 15px !important; color: #B7C2E6; margin: 12px 0 0 !important; max-width: none !important; }
+#startschirm, #einstellfenster { touch-action: pan-y; }

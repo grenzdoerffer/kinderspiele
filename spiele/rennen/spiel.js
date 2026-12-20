@@ -78,7 +78,7 @@
   var modus = 'tasten';        // Steuerung im laufenden Rennen (kann auf Tasten zurueckfallen)
   var neigungMoeglich = false;
   var elStatus = document.getElementById('startstatus');
-  var elLos = document.getElementById('los');
+  var startet = false;         // zwischen Tipp auf eine Welt und Rennstart (Neigungs-Erlaubnis wird noch erfragt)
   var elHalte = document.getElementById('haltetext');
   var elRad = document.getElementById('lenkrad-bild');
   var elKippGas = document.getElementById('kipp-gas');
@@ -106,30 +106,41 @@
   }
   stufeWaehlen(stufeLesen(), false);
 
-  // Knoepfe aus der Liste der Landschaften bauen (Reihenfolge wie in landschaften.js) plus "Zufall"
+  // Welten-Kacheln aus der Liste der Landschaften bauen (Reihenfolge wie in landschaften.js) plus "Zufall" als letzte Kachel.
+  // Die Vorschau wird aus den Daten der Landschaft gezeichnet (vorschau.js). Ein Tipp auf eine Kachel startet das Rennen.
+  var elWelten = document.getElementById('welten');
+  var weltListe = Rennen.LandschaftWahl.reihenfolge.concat(['zufall']);
+  var weltBilder = {};
   (function () {
-    var zeile = document.getElementById('landschaftzeile'), WL = Rennen.LandschaftWahl, liste = WL.reihenfolge.concat(['zufall']), k, b, name, symbol;
-    for (k = 0; k < liste.length; k++) {
-      name = liste[k] === 'zufall' ? 'Zufall' : Rennen.Landschaften[liste[k]].name;
-      symbol = liste[k] === 'zufall' ? WL.zufallSymbol : Rennen.Landschaften[liste[k]].symbol;
+    var k, b, c, n, pl;
+    for (k = 0; k < weltListe.length; k++) {
       b = document.createElement('button');
       b.type = 'button';
-      b.className = 'land';
-      b.setAttribute('data-land', liste[k]);
-      b.innerHTML = '<svg viewBox="0 0 60 50" aria-hidden="true">' + symbol + '</svg><b></b>';
-      b.lastChild.textContent = name;
-      zeile.appendChild(b);
+      b.className = 'welt';
+      b.setAttribute('data-land', weltListe[k]);
+      c = document.createElement('canvas');
+      c.width = Rennen.Vorschau.BREITE; c.height = Rennen.Vorschau.HOEHE;
+      n = document.createElement('span');
+      n.className = 'welt-name';
+      n.textContent = weltListe[k] === 'zufall' ? 'Zufall' : Rennen.Landschaften[weltListe[k]].name;
+      pl = document.createElement('i');
+      pl.className = 'welt-play';
+      b.appendChild(c); b.appendChild(n); b.appendChild(pl);
+      elWelten.appendChild(b);
+      weltBilder[weltListe[k]] = c;
     }
   })();
-  var landKnoepfe = document.querySelectorAll('.land');
-  function landZeigen() {
-    for (var k = 0; k < landKnoepfe.length; k++) {
-      var gew = landKnoepfe[k].getAttribute('data-land') === landWahl;
-      landKnoepfe[k].className = 'land' + (gew ? ' gewaehlt' : '');
-      landKnoepfe[k].setAttribute('aria-pressed', gew ? 'true' : 'false');
+  // Vorschauen mit dem gewaehlten Auto neu zeichnen
+  function weltenMalen() {
+    var p = Rennen.Garage.platz(platzNr), k, c = document.getElementById('pille-auto-bild').getContext('2d');
+    for (k = 0; k < weltListe.length; k++) {
+      if (weltListe[k] === 'zufall') Rennen.Vorschau.zufall(weltBilder.zufall);
+      else Rennen.Vorschau.welt(weltBilder[weltListe[k]], Rennen.Landschaften[weltListe[k]], p.form, p.farbe);
     }
+    c.clearRect(0, 0, 128, 105);
+    c.drawImage(Rennen.Objekte.autoBild(Rennen.Autos.FARBEN[p.farbe], false, p.form), 0, 0, 128, 105);
   }
-  landZeigen();
+  var STEUER_NAMEN = { tasten: 'Tasten', lenkrad: 'Lenkrad', kippen: 'Lenkrad + Kippen' };
 
   function wahlZeigen() {
     var k;
@@ -138,7 +149,8 @@
       raeder[k].className = 'wahl' + (m === gewaehlt ? ' gewaehlt' : '');
       raeder[k].style.display = (m === 'tasten' || neigungMoeglich) ? '' : 'none';
     }
-    document.getElementById('steuerhinweis').textContent = HINWEISE[gewaehlt];
+    document.getElementById('steuerhinweis').textContent = '';
+    document.getElementById('pille-steuer-text').textContent = STEUER_NAMEN[gewaehlt];
     document.getElementById('steuerwahl').style.display = neigungMoeglich ? 'flex' : 'none';
     document.getElementById('lenkstufe').style.display = (neigungMoeglich && gewaehlt !== 'tasten') ? 'flex' : 'none';
     document.getElementById('drehsperre').style.display =
@@ -175,7 +187,7 @@
   function anzeigeAendern() {
     var breite = window.innerWidth, hoehe = window.innerHeight;
     quer = Rennen.Neigung.istQuer();   // dieselbe Regel wie in der Neigungssteuerung
-    elDrehen.style.display = quer ? 'none' : 'flex';
+    elDrehen.style.display = (quer || !laeuft) ? 'none' : 'flex';      // Auf dem Startbild darf das iPad auch hochkant stehen, das Rennen braucht Querformat
     if (!quer) Rennen.Eingabe.loslassen();
     var h = W.begrenze(Math.round(BILDBREITE * hoehe / breite), 420, 820);
     var schluessel = BILDBREITE + 'x' + h;
@@ -453,9 +465,10 @@
     zeichner.streckeSetzen(strecke);
     neuesRennen();
     elStart.style.display = 'none';
-    elLos.disabled = false;
+    startet = false;
     elStatus.textContent = '';
     laeuft = true;
+    anzeigeAendern();
     letzteZeit = null;
     if (hinweis) zeigeMeldung(hinweis, 5, true);
     if (modus !== 'tasten') {
@@ -478,12 +491,16 @@
     } catch (e) {}
   }
 
-  elLos.addEventListener('click', function () {
+  // Tipp auf eine Welt: Das ist die Beruehrung, die iOS fuer Ton und Neigungssensor verlangt. Bei Kippen wird die Erlaubnis
+  // deshalb sofort im Tipp erfragt (anfragen() unten), danach startet das Rennen.
+  function weltTippen(land) {
     var wunsch = gewaehlt;
+    if (startet) return;
+    landWahl = land;
+    try { localStorage.setItem(LAND_SCHLUESSEL, landWahl); } catch (e) {}
     if (wunsch === 'tasten' || !neigungMoeglich) { losgehen('tasten'); return; }
-    elLos.disabled = true;
+    startet = true;
     elStatus.textContent = 'Einen Moment ...';
-    // Wichtig: anfragen() wird sofort im Antippen aufgerufen (iPhone und iPad verlangen das)
     Rennen.Neigung.anfragen().then(function (erg) {
       if (erg.ok) { losgehen(wunsch); return; }
       wahlSpeichern('tasten'); gewaehlt = 'tasten'; wahlZeigen();
@@ -492,15 +509,22 @@
         : 'Das Gerät meldet keine Neigung. Du fährst mit den Tasten.';
       losgehen('tasten', text);
     });
-  });
-
-  for (i = 0; i < landKnoepfe.length; i++) {
-    landKnoepfe[i].addEventListener('click', function () {
-      landWahl = this.getAttribute('data-land');
-      try { localStorage.setItem(LAND_SCHLUESSEL, landWahl); } catch (e) {}
-      landZeigen();
-    });
   }
+  (function () {
+    var knoepfe = elWelten.querySelectorAll('.welt'), k;
+    for (k = 0; k < knoepfe.length; k++) knoepfe[k].addEventListener('click', function () { weltTippen(this.getAttribute('data-land')); });
+  })();
+
+  // Fenster "Auto und Steuerung"
+  var elEin = document.getElementById('einstellfenster');
+  function einZeigen(an) {
+    elEin.style.display = an ? 'flex' : 'none';
+    if (an) { garageZeigen(); wahlZeigen(); }
+    else weltenMalen();
+  }
+  document.getElementById('pille-auto').addEventListener('click', function () { einZeigen(true); });
+  document.getElementById('pille-steuer').addEventListener('click', function () { einZeigen(true); });
+  document.getElementById('ein-fertig').addEventListener('click', function () { einZeigen(false); });
 
   for (i = 0; i < stufenKnoepfe.length; i++) {
     stufenKnoepfe[i].addEventListener('click', function () {
@@ -570,6 +594,7 @@
   wahlZeigen();
 
   garageZeigen();
+  weltenMalen();
   neuesRennen();
   Rennen.Eingabe.start();
   anzeigeAendern();

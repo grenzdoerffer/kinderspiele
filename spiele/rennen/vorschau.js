@@ -1,0 +1,160 @@
+// Vorschaubilder fuer die Welten-Kacheln auf dem Startbild. Alles wird aus den Daten der Landschaft (landschaft-*.js) gezeichnet:
+// Himmel, Sterne, Planet, Sonne, Horizont, Boden, Strasse mit Rand, ein paar Randobjekte und das Auto des Spielers.
+// Eine neue Landschaftsdatei bekommt so automatisch eine Kachel, ohne eigene Bilddatei. Nur weiche, flache Formen.
+
+var Rennen = window.Rennen || {};
+window.Rennen = Rennen;
+
+Rennen.Vorschau = {
+
+  BREITE: 480,
+  HOEHE: 300,
+
+  // Himmel (Verlauf), Sterne, Himmelskoerper, Sonne, Lichtstrahlen
+  himmel: function (c, L, B, hz) {
+    var f = L.farben, g = c.createLinearGradient(0, 0, 0, hz), i, k, x, y, r;
+    g.addColorStop(0, f.himmelOben);
+    if (f.himmelMitte) g.addColorStop(0.55, f.himmelMitte);
+    g.addColorStop(1, f.himmelUnten);
+    c.fillStyle = g;
+    c.fillRect(0, 0, B, hz + 1);
+    if (L.sternenhimmel) {
+      c.fillStyle = L.sternenhimmel.farbe;
+      c.beginPath();
+      for (i = 0; i < 60; i++) {
+        x = ((i * 0.6180339 + 0.13) % 1) * B; y = Math.pow((i * 0.7548776 + 0.31) % 1, 1.25) * hz * 0.95; r = 0.8 + ((i * 0.3819) % 1) * 1.6;
+        c.moveTo(x + r, y); c.arc(x, y, r, 0, 6.2832);
+      }
+      c.fill();
+    }
+    if (L.strahlen) {
+      c.fillStyle = L.strahlenFarbe;
+      for (i = 0; i < L.strahlen.length; i++) {
+        k = L.strahlen[i];
+        c.beginPath();
+        c.moveTo((k.x - k.breite / 2) * B, 0); c.lineTo((k.x + k.breite / 2) * B, 0);
+        c.lineTo((k.x + k.breite * 1.4 + k.schraeg) * B, hz); c.lineTo((k.x - k.breite * 1.4 + k.schraeg) * B, hz);
+        c.closePath(); c.fill();
+      }
+    }
+    if (L.himmelskoerper) for (i = 0; i < L.himmelskoerper.length; i++) Rennen.Zeichner.prototype.himmelskoerper.call(null, c, L.himmelskoerper[i], B, hz);
+    if (L.sonne) {
+      var so = L.sonne, sx = so.x * B, sy = hz - so.hoehe * this.HOEHE * 1.2, sr = so.radius * this.HOEHE * 0.9;
+      c.fillStyle = so.glut; c.beginPath(); c.arc(sx, sy, sr * 2.2, 0, 6.2832); c.fill();
+      c.fillStyle = so.rand; c.beginPath(); c.arc(sx, sy, sr * 1.12, 0, 6.2832); c.fill();
+      c.fillStyle = so.farbe; c.beginPath(); c.arc(sx, sy, sr, 0, 6.2832); c.fill();
+    }
+  },
+
+  // Horizontlinien: weiche Huegel oder spitze Berge aus den Wellen der Landschaft
+  horizont: function (c, L, B, hz) {
+    var e, w, i, x, s, summe, p, h, ebene;
+    for (e = 0; e < L.horizont.length; e++) {
+      ebene = L.horizont[e];
+      h = ebene.hoehe * this.HOEHE * 1.7;
+      w = ebene.wellen; summe = 0;
+      for (i = 0; i < w.length; i++) summe += w[i][1];
+      c.fillStyle = ebene.farbe;
+      c.beginPath(); c.moveTo(0, hz + 4);
+      for (x = 0; x <= B; x += 3) {
+        s = 0;
+        for (i = 0; i < w.length; i++) {
+          if (ebene.form === 'berge') s += w[i][1] * (1 - 2 * Math.abs(Math.sin(Math.PI * (w[i][0] * x / B + w[i][2]))));
+          else s += w[i][1] * Math.sin(2 * Math.PI * (w[i][0] * x / B + w[i][2]));
+        }
+        p = 0.5 + 0.5 * s / summe;
+        if (ebene.form === 'tafel') p = Math.round(p * ebene.stufen) / ebene.stufen;
+        c.lineTo(x, hz - h * (0.30 + 0.70 * p));
+      }
+      c.lineTo(B, hz + 4); c.closePath(); c.fill();
+    }
+  },
+
+  // Boden in Streifen, Strasse als Trapez zur Mitte hin, Randstreifen und Mittellinie
+  boden: function (c, L, B, H, hz) {
+    var f = L.farben, i, n = 8, y0, y1, br0 = B * 0.02, br1 = B * 0.40, mitte = B / 2, t0, t1, xa, xb;
+    c.fillStyle = f.nebel; c.fillRect(0, hz, B, H - hz);
+    for (i = 0; i < n; i++) {                          // Streifen, nach unten breiter
+      y0 = hz + (H - hz) * Math.pow(i / n, 1.8); y1 = hz + (H - hz) * Math.pow((i + 1) / n, 1.8);
+      c.fillStyle = i % 2 ? f.gras.dunkel : f.gras.hell;
+      c.fillRect(0, y0, B, y1 - y0 + 1);
+    }
+    function halb(t) { return br0 + (br1 - br0) * t; }
+    function strasse(farbe, extra) {
+      c.fillStyle = farbe;
+      c.beginPath();
+      c.moveTo(mitte - halb(0) - extra * 0.4, hz); c.lineTo(mitte + halb(0) + extra * 0.4, hz);
+      c.lineTo(mitte + halb(1) + extra, H); c.lineTo(mitte - halb(1) - extra, H);
+      c.closePath(); c.fill();
+    }
+    strasse(f.randstein.hell, B * 0.045);
+    strasse(f.strasse.hell, 0);
+    for (i = 0; i < n; i++) {                          // dunklere Streifen auf der Strasse
+      if (i % 2 === 0) continue;
+      t0 = Math.pow(i / n, 1.8); t1 = Math.pow((i + 1) / n, 1.8);
+      y0 = hz + (H - hz) * t0; y1 = hz + (H - hz) * t1;
+      xa = halb(t0); xb = halb(t1);
+      c.fillStyle = f.strasse.dunkel;
+      c.beginPath(); c.moveTo(mitte - xa, y0); c.lineTo(mitte + xa, y0); c.lineTo(mitte + xb, y1); c.lineTo(mitte - xb, y1); c.closePath(); c.fill();
+    }
+    c.fillStyle = f.linie;                             // gestrichelte Mittellinie
+    for (i = 0; i < n; i += 2) {
+      t0 = Math.pow((i + 0.1) / n, 1.8); t1 = Math.pow((i + 0.75) / n, 1.8);
+      y0 = hz + (H - hz) * t0; y1 = hz + (H - hz) * t1;
+      c.beginPath(); c.moveTo(mitte - 1 - 5 * t0, y0); c.lineTo(mitte + 1 + 5 * t0, y0); c.lineTo(mitte + 1 + 5 * t1, y1); c.lineTo(mitte - 1 - 5 * t1, y1); c.closePath(); c.fill();
+    }
+  },
+
+  // Zwei bis drei Randobjekte je Seite (aus der Liste "rand" der Landschaft), nach hinten kleiner
+  rand: function (c, L, B, H, hz) {
+    var bilder = Rennen.Objekte.erzeuge(L.objekte), r = L.rand, i, o, s, x, y, w, h, seite, k, t;
+    var platz = [[0.10, 1.00], [0.24, 0.62], [0.35, 0.42]];       // [Abstand vom Rand in Bildbreite, Groesse]
+    for (k = 0; k < 3; k++) {
+      for (seite = -1; seite <= 1; seite += 2) {
+        o = r[(k * 2 + (seite < 0 ? 0 : 1)) % r.length];
+        s = bilder[o.objekt]; if (!s) continue;
+        t = platz[k][1];
+        w = B * 0.17 * t * Math.min(1.4, Math.max(0.55, s.breite)); h = w * s.verhaeltnis;
+        if (h > H * 0.5 * t + 20) { h = H * 0.5 * t + 20; w = h / s.verhaeltnis; }
+        x = seite < 0 ? B * platz[k][0] : B * (1 - platz[k][0]) - w;
+        y = hz + (H - hz) * (0.12 + 0.62 * Math.pow(t, 0.6) * (k === 0 ? 1 : 0.9)) - h * 0.1;
+        c.drawImage(s.bild, x, y - h, w, h);
+      }
+    }
+  },
+
+  // Auto des Spielers in der Mitte
+  auto: function (c, B, H, form, farbe) {
+    var bild = Rennen.Objekte.autoBild(Rennen.Autos.FARBEN[farbe], false, form), w = B * 0.30, h = w * bild.height / bild.width;
+    c.drawImage(bild, (B - w) / 2, H - h - H * 0.02, w, h);
+  },
+
+  // Eine Welt auf die Leinwand zeichnen. form/farbe: das gewaehlte Auto.
+  welt: function (leinwand, L, form, farbe) {
+    var B = leinwand.width, H = leinwand.height, c = leinwand.getContext('2d'), hz = Math.round(H * 0.48);
+    c.clearRect(0, 0, B, H);
+    this.himmel(c, L, B, hz);
+    this.horizont(c, L, B, hz);
+    this.boden(c, L, B, H, hz);
+    this.rand(c, L, B, H, hz);
+    this.auto(c, B, H, form, farbe);
+  },
+
+  // Die Kachel "Zufall": weicher Verlauf mit einem Wuerfel
+  zufall: function (leinwand) {
+    var B = leinwand.width, H = leinwand.height, c = leinwand.getContext('2d'), g, s = H * 0.46, x = B / 2 - s / 2, y = H / 2 - s / 2 - 6, i, p;
+    g = c.createLinearGradient(0, 0, B, H);
+    g.addColorStop(0, '#3d4fa0'); g.addColorStop(1, '#6a3d8f');
+    c.fillStyle = g; c.fillRect(0, 0, B, H);
+    c.fillStyle = 'rgba(255,255,255,0.10)';
+    c.beginPath(); c.arc(B * 0.2, H * 0.25, H * 0.22, 0, 6.2832); c.arc(B * 0.82, H * 0.78, H * 0.28, 0, 6.2832); c.fill();
+    c.save();
+    c.translate(B / 2, H / 2 - 6); c.rotate(-0.14); c.translate(-B / 2, -(H / 2 - 6));
+    c.fillStyle = 'rgba(0,0,0,0.25)'; Rennen.Objekte.rundRechteck(c, x + 6, y + 12, s, s, s * 0.22); c.fill();
+    c.fillStyle = '#ffffff'; Rennen.Objekte.rundRechteck(c, x, y, s, s, s * 0.22); c.fill();
+    c.fillStyle = '#3d4fa0';
+    p = [[0.27, 0.27], [0.73, 0.27], [0.5, 0.5], [0.27, 0.73], [0.73, 0.73]];
+    for (i = 0; i < p.length; i++) { c.beginPath(); c.arc(x + s * p[i][0], y + s * p[i][1], s * 0.085, 0, 6.2832); c.fill(); }
+    c.restore();
+  }
+};
