@@ -12,26 +12,28 @@
 #   --bericht      Prüft den Dateinamen des Berichts (JJJJ-MM-TT_HHMM_kurzer-titel.md, heutiges Datum).
 #   --ohne-automat Überspringt den Durchlauf im Spiel (dann gilt das Ergebnis nicht als vollständig).
 #
+# Geprüft wird jedes Lied in allen Stufen aus STUFEN (spiele/rhythmus/lieder.js), derzeit Mittel (4 Tasten)
+# und Schwer (5 Tasten): Zuordnung und "@Spur"-Angaben je Tastenzahl, Spielbarkeit und Automat je Stufe.
+#
 # Ausgabe: Zeilen mit "OK:", "WARNUNG:", "FEHLER:", "ZAHL:" und am Ende "GESAMT: OK" oder "GESAMT: NICHT OK".
 # Beendet sich mit 0 nur bei "GESAMT: OK". Braucht Python 3 und Microsoft Edge oder Chrome (nur zum Lesen
 # der Datei und für den Automaten, nichts wird veröffentlicht oder verändert).
 import argparse, datetime, http.server, json, os, pathlib, re, shutil, socketserver, subprocess
-import sys, tempfile, threading, time
+import sys, tempfile, threading, time, urllib.parse
 
 WURZEL = pathlib.Path(__file__).resolve().parent.parent
 SPIEL_LIEDER = WURZEL / 'spiele' / 'rhythmus' / 'lieder.js'
 LIED_KEY = 'kinderspiele.rhythmus.lied'
-TASTEN = ['D', 'F', 'J', 'K']
+STUFE_KEY = 'kinderspiele.rhythmus.stufe'
 ERLAUBT = {'id', 'name', 'tempo', 'einzaehlen', 'zuordnung', 'begleitung', 'melodie', 'hintergrund'}
 OPTIONAL = {'hintergrund'}   # darf fehlen
 HINTERGRUENDE = {'sterne', 'winter'}   # müssen in spiele/rhythmus/hintergruende.js gezeichnet werden
 BEG_ERLAUBT = {'stil', 'akkorde', 'takt'}
 STILE = {'feierlich', 'flott', 'wiegend'}   # 'wiegend' = Wiegenlied im 3/4-Takt, verlangt takt 3
 TON = re.compile(r'^([CDEFGAHB])(\d)$')
-NOTE = re.compile(r'^([CDEFGAHB]\d):(\d+(?:\.\d+)?)(?:@(\d))?$')
+NOTE = re.compile(r'^([CDEFGAHB]\d):(\d+(?:\.\d+)?)(?:@(\d=\d(?:,\d=\d)*))?$')
 AKKORD = re.compile(r'^([CDEFGAHB])(#|b)?(m)?(7)?:(\d+(?:\.\d+)?)$')
 BERICHT = re.compile(r'^(\d{4})-(\d{2})-(\d{2})_(\d{4})_[a-z0-9]+(-[a-z0-9]+)*\.md$')
-SPUREN = 4
 MAX_ANTEIL = 0.45          # eine Spur darf höchstens etwa so viele Noten tragen
 MIN_ABSTAND = 0.25         # Sekunden zwischen zwei Tipps derselben Taste (4 pro Sekunde)
 
@@ -49,16 +51,17 @@ LESEN_HTML = '''<!DOCTYPE html><meta charset="utf-8"><body><script>
 function senden(o){ fetch('/__ergebnis', {method:'POST', body: JSON.stringify(o)}); }
 window.onerror = function (m, q, z) { senden({fehler: String(m) + ' (Zeile ' + z + ')'}); };
 </script><script src="/spiele/rhythmus/lieder.js"></script><script>
-try { senden({lieder: JSON.parse(JSON.stringify(LIEDER))}); } catch (e) { senden({fehler: 'LIEDER nicht gefunden: ' + e.message}); }
+try { senden({lieder: JSON.parse(JSON.stringify(LIEDER)), stufen: JSON.parse(JSON.stringify(STUFEN))}); } catch (e) { senden({fehler: 'LIEDER nicht gefunden: ' + e.message}); }
 </script>'''
 
 AUTOMAT_HTML = '''<!DOCTYPE html><meta charset="utf-8"><body style="margin:0"><script>
 const q = new URLSearchParams(location.search);
-const TASTEN = %s;
 function senden(o){ fetch('/__ergebnis', {method:'POST', body: JSON.stringify(o)}); }
 const warte = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
 async function lauf() {
   localStorage.setItem(%s, q.get('id'));
+  localStorage.setItem(%s, q.get('stufe'));
+  const TASTEN = JSON.parse(q.get('tasten'));
   const f = document.createElement('iframe');
   f.style.cssText = 'border:0;width:100vw;height:100vh';
   f.src = '/spiele/rhythmus/index.html?test=1';
@@ -89,13 +92,13 @@ async function lauf() {
   }
   if (T.phase() === 'spiel') { await warte(500); }
   senden({
-    phase: T.phase(), anzahl: noten.length, getippt: getippt.filter(Boolean).length,
-    ergebnisse: noten.map(function (n) { return n.ergebnis; }),
+    phase: T.phase(), stufe: T.stufe(), anzahl: noten.length, getippt: getippt.filter(Boolean).length,
+    ergebnisse: noten.map(function (n) { return n.ergebnis; }), spuren: noten.map(function (n) { return n.spur; }),
     punkte: T.punkte(), fehler_im_spiel: w.__fehler || []
   });
 }
 lauf().catch(function (e) { senden({fehler: String(e)}); });
-</script>''' % (json.dumps(TASTEN), json.dumps(LIED_KEY))
+</script>''' % (json.dumps(LIED_KEY), json.dumps(STUFE_KEY))
 
 FEHLERFANG = ('<script>window.__fehler=[];window.addEventListener("error",function(e){__fehler.push(String(e.message))});'
               'window.addEventListener("unhandledrejection",function(e){__fehler.push(String(e.reason))});</script>')
@@ -157,31 +160,50 @@ def im_browser(srv, seite, warten):
         if not srv.ereignis.wait(warten): return {'fehler': 'Keine Antwort vom Browser nach %d s' % warten}
         return srv.ergebnis
     finally:
-        p.terminate()
+        # Den ganzen Prozessbaum beenden: sonst bleiben die Hilfsprozesse von Edge (GPU, Renderer) liegen
+        # und verbrauchen Rechenzeit, was spätere Läufe verfälscht.
+        if os.name == 'nt': subprocess.run(['taskkill', '/F', '/T', '/PID', str(p.pid)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        else: p.terminate()
         try: p.wait(10)
         except Exception: p.kill()
         shutil.rmtree(profil, ignore_errors=True)
 
 # ---------- Prüfungen ----------
-def melodie_lesen(text):
-    """-> (Liste von (ton, laenge, spur_oder_None), Liste von Fehlertexten)"""
+def melodie_lesen(text, anzahlen=(4, 5)):
+    """-> (Liste von (ton, laenge, eigene), Liste von Fehlertexten);
+    eigene = {Tastenzahl: Spur} aus "@4=1,5=2" oder None. anzahlen = die Tastenzahlen der Stufen."""
     noten, probleme = [], []
     teile = text.split()
     if not teile: probleme.append('Melodie ist leer')
     for i, t in enumerate(teile, 1):
         m = NOTE.match(t)
-        if not m: probleme.append('Note %d "%s" hat nicht die Form Ton:Länge oder Ton:Länge@Spur' % (i, t)); continue
+        if not m:
+            if re.match(r'^[CDEFGAHB]\d:\d+(?:\.\d+)?@\d$', t):
+                probleme.append('Note %d "%s": "@Spur" ohne Tastenzahl gilt für alle Stufen; bitte je Tastenzahl schreiben, z. B. @4=1,5=2' % (i, t))
+            else:
+                probleme.append('Note %d "%s" hat nicht die Form Ton:Länge oder Ton:Länge@4=Spur,5=Spur' % (i, t))
+            continue
         ton, laenge = m.group(1), float(m.group(2))
-        spur = int(m.group(3)) if m.group(3) is not None else None
         if laenge <= 0: probleme.append('Note %d "%s": Länge muss größer als 0 sein' % (i, t)); continue
-        if spur is not None and not (0 <= spur < SPUREN):
-            probleme.append('Note %d "%s": Spur %d gibt es nicht (erlaubt 0 bis %d)' % (i, t, spur, SPUREN - 1)); continue
-        noten.append((ton, laenge, spur))
+        eigene, schlecht = None, False
+        if m.group(3) is not None:
+            eigene = {}
+            for kv in m.group(3).split(','):
+                n, sp = (int(x) for x in kv.split('='))
+                if n not in anzahlen:
+                    probleme.append('Note %d "%s": für %d Tasten gibt es keine Stufe (vorhanden: %s)' % (i, t, n, ', '.join(str(a) for a in anzahlen))); schlecht = True
+                elif n in eigene:
+                    probleme.append('Note %d "%s": Tastenzahl %d kommt doppelt vor' % (i, t, n)); schlecht = True
+                elif not (0 <= sp < n):
+                    probleme.append('Note %d "%s": Spur %d gibt es bei %d Tasten nicht (erlaubt 0 bis %d)' % (i, t, sp, n, n - 1)); schlecht = True
+                else: eigene[n] = sp
+        if schlecht: continue
+        noten.append((ton, laenge, eigene))
     return noten, probleme
 
 def hinweis_warn(t): hinweis('(fertiges Lied, keine Warnung) ' + t)
 
-def lied_pruefen(l, args):
+def lied_pruefen(l, args, stufen):
     warn = hinweis_warn if args.lied else globals()['warn']  # fertige, abgenommene Lieder: Spielbarkeit nur als Hinweis
     unbekannt = set(l.keys()) - ERLAUBT
     fehlend = ERLAUBT - OPTIONAL - set(l.keys())
@@ -209,7 +231,7 @@ def lied_pruefen(l, args):
 
     noten, probleme = ([], [])
     if isinstance(l.get('melodie'), str):
-        noten, probleme = melodie_lesen(l['melodie'])
+        noten, probleme = melodie_lesen(l['melodie'], anzahlen_von(stufen))
         for p in probleme: fehler('Melodie: ' + p)
         if not probleme: ok('Melodie lesbar: %d Noten' % len(noten))
         bs = [i for i, (ton, _, _) in enumerate(noten, 1) if ton[0] == 'B']
@@ -222,20 +244,26 @@ def lied_pruefen(l, args):
                 fehler('Note %d (%s): Oktave %s liegt außerhalb von 3 bis 5 (dafür gibt es keine Klavieraufnahmen)' % (i, ton, ton[1]))
     elif 'melodie' in l: fehler('melodie muss ein Text sein')
 
-    # Zuordnung
-    karte = None
+    # Zuordnung je Stufe (Tastenzahl)
+    karten = {}
     z = l.get('zuordnung')
     if 'zuordnung' in l:
-        if isinstance(z, dict) and str(SPUREN) in {str(k) for k in z} :
-            karte = z.get(str(SPUREN), z.get(SPUREN))
-            if not isinstance(karte, dict): fehler('zuordnung[4] muss eine Zuordnung Ton -> Spur sein'); karte = None
-            else:
-                schlecht = [(k, v) for k, v in karte.items() if not (TON.match(k) and isinstance(v, int) and 0 <= v < SPUREN)]
-                for k, v in schlecht: fehler('zuordnung[4]: "%s": %r ist keine gültige Tonangabe oder Spur (0 bis 3)' % (k, v))
-                if not schlecht: ok('Zuordnung für 4 Spuren gültig')
-                if set(karte.values()) and len(set(karte.values())) < SPUREN and not schlecht:
-                    warn('Zuordnung nutzt nur %d von 4 Spuren (nach Tonhöhe)' % len(set(karte.values())))
-        else: fehler('zuordnung braucht einen Eintrag für 4 Spuren')
+        if not isinstance(z, dict): fehler('zuordnung muss je Tastenzahl eine Zuordnung Ton -> Spur enthalten')
+        else:
+            for sid, st in stufen.items():
+                n = st['spuren']
+                karte = z.get(str(n), z.get(n))
+                if not isinstance(karte, dict): fehler('zuordnung braucht einen Eintrag für %d Tasten (Stufe %s)' % (n, st['name'])); continue
+                schlecht = [(k, v) for k, v in karte.items() if not (TON.match(k) and isinstance(v, int) and not isinstance(v, bool) and 0 <= v < n)]
+                for k, v in schlecht: fehler('zuordnung[%d]: "%s": %r ist keine gültige Tonangabe oder Spur (0 bis %d)' % (n, k, v, n - 1))
+                if schlecht: continue
+                karten[sid] = karte
+                ok('Zuordnung für %d Tasten (%s) gültig' % (n, st['name']))
+                if len(set(karte.values())) < n:
+                    warn('Zuordnung für %d Tasten nutzt nur %d von %d Spuren (nach Tonhöhe)' % (n, len(set(karte.values())), n))
+            bekannt = {str(st['spuren']) for st in stufen.values()}
+            for k in z:
+                if str(k) not in bekannt: fehler('zuordnung hat einen Eintrag für %s Tasten, aber keine Stufe dafür' % k)
 
     # Begleitung
     b = l.get('begleitung')
@@ -264,23 +292,29 @@ def lied_pruefen(l, args):
                     akk_summe = summe
                     ok('Akkorde lesbar: %d Akkorde, zusammen %s Schläge' % (len(ak.split()), zahlfmt(summe)))
 
-    # Zuordnung deckt alle Töne ab, Spurenliste
-    spuren = []
+    # Spurenliste je Stufe: "@Spur" der Note für diese Tastenzahl, sonst Zuordnung nach Tonhöhe
+    spuren = {}
     if noten:
-        for i, (ton, laenge, spur) in enumerate(noten, 1):
-            if spur is not None: spuren.append(spur)
-            elif karte and ton in karte and isinstance(karte[ton], int): spuren.append(karte[ton])
-            else:
-                spuren.append(None)
-                if karte is not None: fehler('Note %d (%s): Ton fehlt in der Zuordnung und hat kein @Spur' % (i, ton))
+        for sid, st in stufen.items():
+            n, karte, liste = st['spuren'], karten.get(sid), []
+            for i, (ton, laenge, eigene) in enumerate(noten, 1):
+                if eigene is not None and n in eigene: liste.append(eigene[n])
+                elif karte and ton in karte: liste.append(karte[ton])
+                else:
+                    liste.append(None)
+                    if karte is not None: fehler('Note %d (%s): bei %d Tasten fehlt der Ton in der Zuordnung und hat kein @Spur' % (i, ton, n))
+            spuren[sid] = liste
 
     # Zahlen
     if noten:
         summe = sum(n[1] for n in noten)
         zahl('Noten gesamt: %d' % len(noten))
-        if None not in spuren:
-            je = [spuren.count(s) for s in range(SPUREN)]
-            zahl('Noten je Spur: ' + ', '.join('Spur %d (%s): %d' % (s, ['links', 'zweite', 'dritte', 'rechts'][s], je[s]) for s in range(SPUREN)))
+        for sid, st in stufen.items():
+            sp = spuren[sid]
+            if None in sp: continue
+            n = st['spuren']
+            je = [sp.count(x) for x in range(n)]
+            zahl('Noten je Spur (%s, %d Tasten): ' % (st['name'], n) + ', '.join('Spur %d: %d' % (x, je[x]) for x in range(n)))
         zahl('Melodie: %s Schläge' % zahlfmt(summe))
         if isinstance(l.get('tempo'), (int, float)) and l['tempo'] > 0:
             sek = 60.0 / l['tempo']
@@ -291,33 +325,38 @@ def lied_pruefen(l, args):
             elif akk_summe < summe: fehler('Akkorde enden zu früh: %s Schläge Akkorde, aber %s Schläge Melodie' % (zahlfmt(akk_summe), zahlfmt(summe)))
             else: warn('Akkorde sind länger als die Melodie: %s statt %s Schläge' % (zahlfmt(akk_summe), zahlfmt(summe)))
 
-        # Spielbarkeit
-        if None not in spuren and isinstance(l.get('tempo'), (int, float)) and l['tempo'] > 0:
+        # Spielbarkeit je Stufe
+        if isinstance(l.get('tempo'), (int, float)) and l['tempo'] > 0:
             sek = 60.0 / l['tempo']
             gesamt = len(noten)
-            for s in range(SPUREN):
-                anteil = spuren.count(s) / gesamt
-                if anteil > MAX_ANTEIL:
-                    warn('Spur %d trägt %d von %d Noten (%d %%), mehr als %d %%' % (s, spuren.count(s), gesamt, round(anteil * 100), round(MAX_ANTEIL * 100)))
             start, t = [], 0.0
             for _, laenge, _ in noten: start.append(t); t += laenge
-            letzte = {}
-            schnell = 0
-            for i in range(gesamt):
-                s = spuren[i]
-                if s in letzte:
-                    abst = (start[i] - start[letzte[s]]) * sek
-                    if abst < MIN_ABSTAND - 1e-9:
-                        schnell += 1
-                        warn('Note %d (%s) und Note %d (%s) liegen beide auf Spur %d, nur %s Sekunden auseinander (%s Tipps pro Sekunde, mehr als %d)'
-                             % (letzte[s] + 1, noten[letzte[s]][0], i + 1, noten[i][0], s, zahlfmt(abst), zahlfmt(1 / abst), round(1 / MIN_ABSTAND)))
-                letzte[s] = i
-            if not zaehle('HINWEIS: (fertiges') and not schnell and all(spuren.count(s) / gesamt <= MAX_ANTEIL for s in range(SPUREN)):
-                ok('Spielbarkeit: keine Spur über %d %% der Noten, keine Taste schneller als %d-mal pro Sekunde' % (round(MAX_ANTEIL * 100), round(1 / MIN_ABSTAND)))
-    return noten
+            for sid, st in stufen.items():
+                sp = spuren[sid]
+                if None in sp: continue
+                n, vorher = st['spuren'], zaehle('WARNUNG') + zaehle('HINWEIS: (fertiges')
+                for x in range(n):
+                    anteil = sp.count(x) / gesamt
+                    if anteil > MAX_ANTEIL:
+                        warn('%s: Spur %d trägt %d von %d Noten (%d %%), mehr als %d %%' % (st['name'], x, sp.count(x), gesamt, round(anteil * 100), round(MAX_ANTEIL * 100)))
+                letzte = {}
+                for i in range(gesamt):
+                    x = sp[i]
+                    if x in letzte:
+                        abst = (start[i] - start[letzte[x]]) * sek
+                        if abst < MIN_ABSTAND - 1e-9:
+                            warn('%s: Note %d (%s) und Note %d (%s) liegen beide auf Spur %d, nur %s Sekunden auseinander (%s Tipps pro Sekunde, mehr als %d)'
+                                 % (st['name'], letzte[x] + 1, noten[letzte[x]][0], i + 1, noten[i][0], x, zahlfmt(abst), zahlfmt(1 / abst), round(1 / MIN_ABSTAND)))
+                    letzte[x] = i
+                if zaehle('WARNUNG') + zaehle('HINWEIS: (fertiges') == vorher:
+                    ok('Spielbarkeit %s (%d Tasten): keine Spur über %d %% der Noten, keine Taste schneller als %d-mal pro Sekunde' % (st['name'], n, round(MAX_ANTEIL * 100), round(1 / MIN_ABSTAND)))
+    return noten, spuren
 
-def soll_vergleichen(noten, soll_text):
-    soll, probleme = melodie_lesen(soll_text)
+def anzahlen_von(stufen):
+    return tuple(st['spuren'] for st in stufen.values())
+
+def soll_vergleichen(noten, soll_text, stufen):
+    soll, probleme = melodie_lesen(soll_text, anzahlen_von(stufen))
     for p in probleme: fehler('Vorgabe (--soll): ' + p)
     if probleme: return
     abw = 0
@@ -369,6 +408,10 @@ def main():
             r = im_browser(srv, '/__lesen.html', 60)
             if 'fehler' in r: fehler('Datei lässt sich nicht als Lied-Datei lesen: ' + r['fehler']); return ausgabe()
             eintraege = r['lieder']
+            stufen = r.get('stufen')
+            if not isinstance(stufen, dict) or not stufen: fehler('STUFEN fehlt in der Datei oder ist leer'); return ausgabe()
+            stufen = dict(sorted(stufen.items(), key=lambda kv: kv[1]['spuren']))
+            ok('Stufen: ' + ', '.join('%s (%d Tasten)' % (st['name'], st['spuren']) for st in stufen.values()))
             if not isinstance(eintraege, list): fehler('LIEDER ist keine Liste'); return ausgabe()
             if args.lied:
                 gefunden = [e for e in eintraege if e.get('id') == args.lied]
@@ -383,16 +426,17 @@ def main():
                 l = eintraege[0]
                 bekannt = {e['id'] for e in spiel_lieder(srv)}
                 if l.get('id') in bekannt: hinweis('id "%s" gibt es im Spiel schon; vor dem Einbauen eine eigene id wählen oder das alte Lied ersetzen' % l.get('id'))
-            noten = lied_pruefen(l, args)
+            noten, spuren = lied_pruefen(l, args, stufen)
             soll = args.soll
             if args.soll_datei: soll = pathlib.Path(args.soll_datei).read_text(encoding='utf-8')
-            if soll is not None and noten: soll_vergleichen(noten, soll)
+            if soll is not None and noten: soll_vergleichen(noten, soll, stufen)
             if args.ohne_automat: warn('Automat übersprungen (--ohne-automat): das Lied ist nicht im Spiel getestet')
             elif zaehle('FEHLER') : hinweis('Automat nicht gestartet, weil die Datei schon Fehler hat')
             else:
                 dauer = (sum(n[1] for n in noten) + l['einzaehlen']) * 60.0 / l['tempo']
-                a = im_browser(srv, '/__automat.html?id=%s&max=%d' % (l['id'], int(dauer + 20)), int(dauer + 90))
-                automat_auswerten(a, noten)
+                for sid, st in stufen.items():
+                    a = im_browser(srv, '/__automat.html?id=%s&stufe=%s&tasten=%s&max=%d' % (l['id'], sid, urllib.parse.quote(json.dumps(st['tasten'])), int(dauer + 20)), int(dauer + 90))
+                    automat_auswerten(a, noten, st, sid, spuren.get(sid))
         finally:
             srv.stop()
     ausgabe()
@@ -402,21 +446,25 @@ def spiel_lieder(srv):
     t = SPIEL_LIEDER.read_text(encoding='utf-8')
     return [{'id': i} for i in re.findall(r"^\s*id:\s*'([^']+)'", t, re.M)]
 
-def automat_auswerten(a, noten):
-    if 'fehler' in a: fehler('Automat im Spiel: ' + a['fehler']); return
+def automat_auswerten(a, noten, st, sid, spurliste):
+    name = '%s (%d Tasten)' % (st['name'], st['spuren'])
+    if 'fehler' in a: fehler('Automat %s: %s' % (name, a['fehler'])); return
+    if a.get('stufe') != sid: fehler('Automat %s: das Spiel lief in Stufe "%s" statt "%s"' % (name, a.get('stufe'), sid)); return
     erg = a['ergebnisse']
     treffer = [i for i, e in enumerate(erg) if e in ('super', 'gut')]
-    zahl('Automat: %d von %d Noten getroffen (super %d, gut %d, daneben %d, nicht getippt %d)'
-         % (len(treffer), a['anzahl'], erg.count('super'), erg.count('gut'), erg.count('daneben'), erg.count(None)))
-    if a['phase'] != 'ende': fehler('Automat: das Lied lief nicht bis zum Ergebnisschirm (Phase "%s")' % a['phase'])
+    zahl('Automat %s: %d von %d Noten getroffen (super %d, gut %d, daneben %d, nicht getippt %d)'
+         % (name, len(treffer), a['anzahl'], erg.count('super'), erg.count('gut'), erg.count('daneben'), erg.count(None)))
+    if a['phase'] != 'ende': fehler('Automat %s: das Lied lief nicht bis zum Ergebnisschirm (Phase "%s")' % (name, a['phase']))
+    if spurliste is not None and a.get('spuren') is not None and a['spuren'] != spurliste:
+        fehler('Automat %s: die Spuren im Spiel weichen von der Zuordnung ab (Spiel: %s, Werkzeug: %s)' % (name, a['spuren'][:12], spurliste[:12]))
     schlecht = [i for i in range(len(erg)) if i not in treffer]
     for i in schlecht[:20]:
         n = noten[i] if i < len(noten) else ('?', 0, None)
-        fehler('Automat: Note %d (%s) nicht getroffen (Ergebnis: %s)' % (i + 1, n[0], erg[i] or 'nicht getippt'))
-    if len(schlecht) > 20: fehler('Automat: und %d weitere Noten nicht getroffen' % (len(schlecht) - 20))
-    if a['fehler_im_spiel']: fehler('Automat: Fehlermeldungen im Spiel: ' + ' | '.join(a['fehler_im_spiel'][:5]))
+        fehler('Automat %s: Note %d (%s) nicht getroffen (Ergebnis: %s)' % (name, i + 1, n[0], erg[i] or 'nicht getippt'))
+    if len(schlecht) > 20: fehler('Automat %s: und %d weitere Noten nicht getroffen' % (name, len(schlecht) - 20))
+    if a['fehler_im_spiel']: fehler('Automat %s: Fehlermeldungen im Spiel: ' % name + ' | '.join(a['fehler_im_spiel'][:5]))
     if not schlecht and a['phase'] == 'ende' and not a['fehler_im_spiel']:
-        ok('Automat: alle %d Noten treffbar, keine Fehlermeldungen im Spiel' % a['anzahl'])
+        ok('Automat %s: alle %d Noten treffbar, keine Fehlermeldungen im Spiel' % (name, a['anzahl']))
 
 def ausgabe():
     for z in zeilen: print(z)

@@ -3,20 +3,23 @@
 (function () {
   'use strict';
 
-  const MENUE = '../../index.html?v=2.6';
-  const SPURFARBEN = ['#EE6C4D', '#F4B942', '#5BBF8A', '#6CB4EE'];
-  const TASTEN_TEXT = ['D', 'F', 'J', 'K']; // nur zum Testen am PC
+  const MENUE = '../../index.html?v=2.7';
+  const SPURFARBEN = ['#EE6C4D', '#F4B942', '#5BBF8A', '#6CB4EE', '#9B5DE5']; // orange, gelb, grün, blau, violett
+  // Tasten am PC (nur zum Testen) stehen je Stufe in lieder.js (stufe.tasten).
   const PUNKTE = { super: 2, gut: 1, daneben: 0 };   // je Note, kein Serienbonus
   const TEXTE = { super: 'Super!', gut: 'Gut', daneben: 'Daneben' };
   // Platz für den späteren Verzögerungsausgleich (Sekunden, positiv = später werten).
   const AUSGLEICH = 0;
 
   let lied = LIEDER[0];
-  const STUFE_ID = 'normal';   // interner Name der Stufe (Rekorde hängen daran)
-  const stufe = STUFEN[STUFE_ID];
-  const N = stufe.spuren;
+  // Die Stufe wählt Spurenzahl, Tempo und Trefferfenster. Ihr interner Name (z. B. 'normal')
+  // hängt an den Rekorden und darf sich nicht mehr ändern.
+  const STUFE_KEY = 'kinderspiele.rhythmus.stufe';
+  let STUFE_ID = 'normal';
+  let stufe = STUFEN[STUFE_ID];
+  let N = stufe.spuren;
   let sek = 60 / (lied.tempo * stufe.tempoFaktor); // Sekunden pro Schlag
-  const F = stufe.fenster;
+  let F = stufe.fenster;
 
   const $ = function (id) { return document.getElementById(id); };
   const canvas = $('buehne');
@@ -59,9 +62,15 @@
     const liste = [];
     lied.melodie.split(/\s+/).forEach(function (teil) {
       const p = teil.split(':');
-      const q = p[1].split('@'); // "Länge" oder "Länge@Spur"
+      const q = p[1].split('@'); // "Länge" oder "Länge@4=1,5=2" (eigene Spur je Tastenzahl)
       const dauer = parseFloat(q[0]);
-      const eigene = q.length > 1 ? parseInt(q[1], 10) : -1;
+      let eigene = -1;
+      if (q.length > 1) {
+        q[1].split(',').forEach(function (e) {
+          const kv = e.split('=');
+          if (parseInt(kv[0], 10) === N) eigene = parseInt(kv[1], 10);
+        });
+      }
       const spur = (eigene >= 0 && eigene < N) ? eigene : karte[p[0]];
       liste.push({ ton: p[0], typ: 'tipp', schlag: schlag, dauer: dauer, spur: spur, ergebnis: null });
       schlag += dauer;
@@ -71,8 +80,13 @@
 
   // ---------- Tasten ----------
   const tastenFeld = $('tasten');
-  const tasten = [];
-  for (let i = 0; i < N; i++) {
+  let tasten = [];
+  function tastenAufbauen() {
+    tastenFeld.innerHTML = '';
+    tasten = [];
+    for (let i = 0; i < N; i++) tasteBauen(i);
+  }
+  function tasteBauen(i) {
     const b = document.createElement('button');
     b.className = 'taste';
     b.style.background = SPURFARBEN[i % SPURFARBEN.length];
@@ -96,11 +110,11 @@
   // Tastatur (nur zum Testen am PC)
   window.addEventListener('keydown', function (e) {
     if (e.repeat) return;
-    const i = TASTEN_TEXT.indexOf(e.key.toUpperCase());
+    const i = stufe.tasten.indexOf(e.key.toUpperCase());
     if (i >= 0 && i < N) { tasten[i].classList.add('an'); tipp(i, e.timeStamp); }
   });
   window.addEventListener('keyup', function (e) {
-    const i = TASTEN_TEXT.indexOf(e.key.toUpperCase());
+    const i = stufe.tasten.indexOf(e.key.toUpperCase());
     if (i >= 0 && i < N) tasten[i].classList.remove('an');
   });
 
@@ -537,6 +551,39 @@
     sterneAktualisieren();
   }
 
+  // ---------- Stufe wählen (Wahl bleibt auf dem Gerät) ----------
+  function stufeWaehlen(id) {
+    if (!STUFEN[id]) id = 'normal';
+    STUFE_ID = id; stufe = STUFEN[id]; N = stufe.spuren; F = stufe.fenster;
+    sek = 60 / (lied.tempo * stufe.tempoFaktor);
+    try { localStorage.setItem(STUFE_KEY, id); } catch (e) { /* ignorieren */ }
+    tastenAufbauen();
+    Array.prototype.forEach.call($('stufe-wahl').children, function (b) {
+      b.classList.toggle('gewaehlt', b.dataset.id === id);
+    });
+    sterneAktualisieren();
+  }
+  function stufeAufbauen() {
+    const wahl = $('stufe-wahl');
+    // Nach Tastenzahl sortiert (später kommt "Leicht" mit 3 Tasten davor).
+    Object.keys(STUFEN).sort(function (a, b) { return STUFEN[a].spuren - STUFEN[b].spuren; }).forEach(function (id) {
+      const knopf = document.createElement('button');
+      knopf.className = 'stufe-knopf';
+      knopf.dataset.id = id;
+      const name = document.createElement('span');
+      name.textContent = STUFEN[id].name;
+      const tasten = document.createElement('span');
+      tasten.className = 'stufe-tasten';
+      tasten.textContent = STUFEN[id].spuren + ' Tasten';
+      knopf.appendChild(name); knopf.appendChild(tasten);
+      knopf.addEventListener('click', function () { stufeWaehlen(id); });
+      wahl.appendChild(knopf);
+    });
+    let gespeichert = null;
+    try { gespeichert = localStorage.getItem(STUFE_KEY); } catch (e) { /* ignorieren */ }
+    stufeWaehlen(gespeichert);
+  }
+
   // ---------- Begleiter wählen (Wahl bleibt auf dem Gerät) ----------
   const BG_KEY = 'kinderspiele.rhythmus.begleiter';
   const BG_V = '?v=' + ((document.currentScript && document.currentScript.src.split('?v=')[1]) || '');
@@ -574,6 +621,7 @@
   }
   Hintergruende.start($('grund'));
   liedAufbauen();
+  stufeAufbauen();
   begleiterAufbauen();
   // Nur für den Testautomaten am PC (Adresse mit ?test=1): liest Zeit und Noten, ändert nichts.
   if (/[?&]test=1/.test(window.location.search)) {
@@ -586,6 +634,7 @@
       master: function () { return master; },
       phase: function () { return phase; },
       lied: function () { return lied; },
+      stufe: function () { return STUFE_ID; },
       punkte: function () { return anzahl; }
     };
   }
