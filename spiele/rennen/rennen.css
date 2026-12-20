@@ -66,6 +66,22 @@ button { border: none; font-family: inherit; font-size: inherit; font-weight: 70
   font-variant-numeric: tabular-nums;
 }
 #fps.aus { opacity: 0.4; }
+#sensor {
+  position: absolute; left: 50%; transform: translateX(-50%);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 40px);
+  padding: 6px 12px; font-size: 11px; line-height: 1.3; color: #fff; text-align: center;
+  max-width: 56vw; pointer-events: none;
+  background: rgba(0,0,0,0.5); border-radius: 10px;
+  font-variant-numeric: tabular-nums; display: none;
+}
+#kontrollhinweis {
+  position: absolute; left: 50%; transform: translateX(-50%);
+  top: calc(env(safe-area-inset-top, 0px) + 56px); z-index: 4;
+  display: none; align-items: center; gap: 14px;
+  padding: 10px 14px; font-size: 16px; font-weight: 700; color: #1d2a3a;
+  background: #ffd84d; border-radius: 14px; box-shadow: 0 3px 10px rgba(0,0,0,0.4);
+}
+#kontrollhinweis button { min-width: 56px; min-height: 44px; font-size: 16px; font-weight: 800; border: 0; border-radius: 10px; background: #fff; color: #1d2a3a; }
 
 /* Bedienflaechen */
 #lenkpad {

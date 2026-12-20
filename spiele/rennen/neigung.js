@@ -36,6 +36,11 @@ Rennen.Neigung = (function () {
     // Zum Anzeigen und Pruefen
     drehWinkel: 0,         // Grad gegen die Nullstellung, positiv = rechts herum
     kippWinkel: 0,         // Grad gegen die Nullstellung, positiv = Oberkante weg
+    // Nur zum Messen (Anzeige "Sensor"); beeinflusst nichts
+    ereignisse: 0,         // Zaehler aller Sensor-Ereignisse seit dem Start
+    beta: null, gamma: null,   // letzte Rohwerte aus deviceorientation
+    inEbene: null,         // Anteil der Schwerkraft in der Bildschirmebene (0 bis 1)
+    grund: '-',            // warum aktualisiere() gerade "neutral" ausgibt: leer, hochformat, halten oder - (nie)
     ios: null,             // null = automatisch erkennen
     zeit: function () { return (window.performance || Date).now(); }
   };
@@ -89,6 +94,7 @@ Rennen.Neigung = (function () {
     if (typeof beta !== 'number' || typeof gamma !== 'number' || isNaN(beta) || isNaN(gamma)) return;
     var b = beta * RAD, g = gamma * RAD;
     roh = { x: -Math.cos(b) * Math.sin(g), y: Math.sin(b), z: Math.cos(b) * Math.cos(g) };
+    N.beta = beta; N.gamma = gamma; N.ereignisse++;
     letzterOrient = roh;
     orientZeit = N.zeit();
     N.quelle = 'orientierung';
@@ -100,6 +106,7 @@ Rennen.Neigung = (function () {
     if (typeof ax !== 'number' || typeof ay !== 'number' || typeof az !== 'number') return;
     var l = Math.sqrt(ax * ax + ay * ay + az * az);
     if (!(l > 3)) return;
+    N.ereignisse++;
     var ux = ax / l, uy = ay / l, uz = az / l;
     // Vorzeichen: Spezifikation (Android) = +1, iOS = -1; wenn beides ankommt, wird es abgeglichen
     if (letzterOrient) {
@@ -142,7 +149,7 @@ Rennen.Neigung = (function () {
 
   // dt: Sekunden seit dem letzten Bild
   N.aktualisiere = function (dt) {
-    if (!roh) { neutral(); return; }
+    if (!roh) { N.grund = 'leer'; neutral(); return; }
     if (!(dt > 0)) dt = 1 / 60;
     if (dt > 0.1) dt = 0.1;
     var w = W();
@@ -152,7 +159,7 @@ Rennen.Neigung = (function () {
     // Bildschirm hat sich gedreht: Glaettung neu beginnen
     if (winkel !== bildWinkelAlt) { f = null; bildWinkelAlt = winkel; }
     // Hochformat: Das Spiel pausiert, nichts auswerten, Nullstellung bleibt
-    if (!quer) { neutral(); return; }
+    if (!quer) { N.grund = 'hochformat'; neutral(); return; }
     // Andere Querlage als bei der Nullstellung: neu einstellen
     if (ref && ref.winkel !== winkel) halten = Math.max(halten, w.ausrichtenSekunden);
 
@@ -160,6 +167,7 @@ Rennen.Neigung = (function () {
     var sx = roh.x * a.sx + roh.y * a.sy;       // Anteil der Schwerkraft in Richtung Bildschirm rechts
     var sy = roh.x * a.ox + roh.y * a.oy;       // ... in Richtung Bildschirm oben
     var inEbene = Math.sqrt(sx * sx + sy * sy);
+    N.inEbene = inEbene;
     var dreh = Math.atan2(-sx, sy) / RAD;       // positiv = Geraet rechts herum gedreht (linke Seite oben)
     var kipp = Math.asin(begrenze(roh.z, -1, 1)) / RAD;   // positiv = Oberkante weg vom Spieler
 
@@ -180,9 +188,11 @@ Rennen.Neigung = (function () {
     if (halten > 0) {
       halten = Math.max(0, halten - dt);
       ref.dreh = f.dreh; ref.kipp = f.kipp; ref.winkel = winkel;
+      N.grund = 'halten';
       neutral();
       return;
     }
+    N.grund = '-';
 
     var dd = wickeln(f.dreh - ref.dreh) * w.lenkRichtung;
     var dk = (f.kipp - ref.kipp) * w.kippRichtung;
@@ -204,6 +214,14 @@ Rennen.Neigung = (function () {
     if (!N.bremse && dk <= -w.kippSchwelle) N.bremse = true;
     else if (N.bremse && dk > -w.kippRueckkehr) N.bremse = false;
     if (N.gas && N.bremse) N.gas = false;
+  };
+
+  // Nur zum Messen: Zustand fuer die Anzeige "Sensor" (liest nur, aendert nichts)
+  N.messwerte = function () {
+    return {
+      halten: halten, refGesetzt: !!ref, dreh: f ? f.dreh : null, kipp: f ? f.kipp : null,
+      winkel: N.bildWinkel(), roh: !!roh
+    };
   };
 
   // Haltung jetzt als Mitte nehmen (nach kurzer Ruhezeit)

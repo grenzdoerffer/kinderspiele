@@ -22,6 +22,9 @@
   var elZeit = document.getElementById('zeit');
   var elMeldung = document.getElementById('meldung');
   var elFps = document.getElementById('fps');
+  var elSensor = document.getElementById('sensor');
+  var elKontroll = document.getElementById('kontrollhinweis');
+  var kontrollGezeigt = false;
   var elStart = document.getElementById('startschirm');
   var elDrehen = document.getElementById('drehen');
   var elZaehler = document.getElementById('zaehler');
@@ -220,6 +223,26 @@
     if (E.bremse !== bremseAn) { bremseAn = E.bremse; elKippBremse.className = E.bremse ? 'an' : ''; }
   }
 
+  // Messzeile "Sensor" (nur Neigungs-Steuerungen, alle 250 ms). Antippen der Bilder/s-Zeile blendet beide aus.
+  var sensorAlt = { zeit: 0, ereignisse: 0 };
+  function z1(x) { return (typeof x === 'number' && isFinite(x)) ? x.toFixed(1) : '-'; }
+  function sensorPruefen(jetzt) {
+    if (modus === 'tasten' || !fps.sichtbar) { elSensor.style.display = 'none'; return; }
+    if (jetzt - sensorAlt.zeit < 250) return;
+    var N = Rennen.Neigung, m = N.messwerte();
+    var pro = sensorAlt.zeit ? Math.round((N.ereignisse - sensorAlt.ereignisse) * 1000 / (jetzt - sensorAlt.zeit)) : 0;
+    sensorAlt.zeit = jetzt; sensorAlt.ereignisse = N.ereignisse;
+    elSensor.style.display = 'block';
+    elSensor.textContent = 'Sensor: ' + (N.quelle === 'orientierung' ? 'orientierung' : (N.quelle === 'bewegung' ? 'bewegung' : 'keine')) +
+      ' ' + pro + '/s, beta ' + z1(N.beta) + ', gamma ' + z1(N.gamma) +
+      ', Bildwinkel ' + m.winkel + ' (screen ' + ((window.screen && window.screen.orientation) ? window.screen.orientation.angle : 'fehlt') + ')' +
+      ', quer ' + ((m.winkel === 90 || m.winkel === 270) ? 'ja' : 'nein') + ' (Fenster ' + (quer ? 'ja' : 'nein') + ')' +
+      ', inEbene ' + (N.inEbene === null ? '-' : N.inEbene.toFixed(2)) + ', halten ' + m.halten.toFixed(2) + ' s' +
+      ', ref ' + (m.refGesetzt ? 'ja' : 'nein') + ', f.dreh ' + z1(m.dreh) + ', f.kipp ' + z1(m.kipp) +
+      ', lenk ' + N.lenk.toFixed(2) + ', gas ' + (N.gas ? 'ja' : 'nein') + ', bremse ' + (N.bremse ? 'ja' : 'nein') +
+      ', neutral: ' + N.grund;
+  }
+
   function bildratePruefen(jetzt, dt) {
     fps.anzahl++;
     if (dt * 1000 > fps.laengster) fps.laengster = dt * 1000;
@@ -252,6 +275,7 @@
     var rechnen = performance.now() - beginn;
     if (rechnen > fps.rechnen) fps.rechnen = rechnen;
     bildratePruefen(jetzt, echt);
+    sensorPruefen(jetzt);
   }
 
   // --- Garage und "Auto ändern" -----------------------------------------------------------
@@ -377,7 +401,10 @@
     laeuft = true;
     letzteZeit = null;
     if (hinweis) zeigeMeldung(hinweis, 5, true);
-    if (modus !== 'tasten') querlageHalten();
+    if (modus !== 'tasten') {
+      querlageHalten();
+      if (!kontrollGezeigt) { kontrollGezeigt = true; elKontroll.style.display = 'flex'; }   // Hinweis nur einmal
+    }
     Rennen.Eingabe.loslassen();
     Rennen.Rennlauf.starten(lauf);
   }
@@ -439,9 +466,12 @@
     Rennen.Rennlauf.starten(lauf);
   });
 
+  document.getElementById('kontroll-ok').addEventListener('click', function () { elKontroll.style.display = 'none'; });
+
   elFps.addEventListener('click', function () {
     fps.sichtbar = !fps.sichtbar;
     elFps.className = fps.sichtbar ? '' : 'aus';
+    if (!fps.sichtbar) elSensor.style.display = 'none';
     if (!fps.sichtbar) elFps.textContent = 'Bilder/s';
   });
 
