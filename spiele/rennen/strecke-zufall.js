@@ -155,6 +155,16 @@ Rennen.Zufallsstrecke = {
   },
 
   // Laenge der Sommerstrecke und Sterne je Runde der Sommerstrecke (einmal gemessen und gemerkt)
+  ohneVerkehr: function (regeln) {
+    var v = {}, k;
+    for (k in regeln.verkehr) v[k] = regeln.verkehr[k];
+    v.proRunde = 0;
+    var r = {};
+    for (k in regeln) r[k] = regeln[k];
+    r.verkehr = v;
+    return r;
+  },
+
   _basis: null,
   basisWerte: function (basis, landschaft) {
     var Z0 = Rennen.Zufallsstrecke;
@@ -163,7 +173,7 @@ Rennen.Zufallsstrecke = {
     if (landschaft && Rennen.Inhalte && Rennen.Strecke) {
       var daten = Rennen.Strecke.zusammen(basis, landschaft);
       var s = Rennen.Strecke.bauen(daten, Rennen.Technik);
-      Rennen.Inhalte.setzen(s, daten, Rennen.Schwierigkeit.waehle('mittel'));
+      Rennen.Inhalte.setzen(s, daten, Rennen.Zufallsstrecke.ohneVerkehr(Rennen.Schwierigkeit.waehle('mittel')));
       werte.sterne = s.sterne.length;
     }
     Z0._basis = werte;
@@ -311,7 +321,7 @@ Rennen.Zufallsstrecke = {
     if (!landschaft || !Rennen.Strecke || !Rennen.Inhalte) return '';
     var daten = Rennen.Strecke.zusammen(fuehrung, landschaft);
     var s = Rennen.Strecke.bauen(daten, Rennen.Technik);
-    var regeln = Rennen.Schwierigkeit.waehle('mittel');
+    var regeln = Z0.ohneVerkehr(Rennen.Schwierigkeit.waehle('mittel'));       // Verkehr spielt fuer die Pruefung der Strecke keine Rolle (spart Rechenzeit)
     Rennen.Inhalte.setzen(s, daten, regeln);                 // setzt auch s.erlaubt (wo Hindernisse stehen duerfen)
     var k, ja = 0;
     for (k = 0; k < s.erlaubt.length; k++) if (s.erlaubt[k]) ja++;

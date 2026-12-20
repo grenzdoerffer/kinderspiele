@@ -64,13 +64,22 @@ function fahre(S, regeln, samen) {
   }
   function verkehrSperren() {
     dynAkt = new Array(FAHRER.horizont + 2).fill(null);
-    for (const c of r.verkehr || []) {
+    const plaene = r.strecke.verkehr || [], tmpS = {};
+    for (let ci = 0; ci < (r.verkehr || []).length; ci++) {
+      const c = r.verkehr[ci];
+      if (!c.aktiv) continue;
       let d = c.weg - z.weg; d -= S.laenge * Math.round(d / S.laenge); d /= L;
       if (d < -2 || d > FAHRER.horizont) continue;
       const ratio = c.tempo / T.hoechstTempo;            // schlimmster Fall: der Fahrer faehrt gleich mit Hoechsttempo
       const km = d <= 0 ? 0 : d / (1 - ratio);            // Teilstuecke bis zur Begegnung (bei gleichem Tempo von uns)
       for (const xx of [0]) {
-        const b = [Math.min(c.x, c.xZiel) - c.treffer - R.Inhalte.AUTO_HALB - FAHRER.luft, Math.max(c.x, c.xZiel) + c.treffer + R.Inhalte.AUTO_HALB + FAHRER.luft];     // auch alles zwischen alter und neuer Spur
+        // Wo ist das Auto, wenn wir es erreichen? Der Fahrer kennt den Blinker und den Wechsel und rechnet mit dem Ort zur Begegnung (nicht mit der Zielspur schon jetzt)
+        let lo = Math.min(c.x, c.xZiel), hi = Math.max(c.x, c.xZiel);
+        if (plaene[ci] && d > 0) {
+          const pl = plaene[ci], d0 = c.weg - pl.w0 - c.runde * S.laenge, te = km * L / T.hoechstTempo; lo = 9; hi = -9;
+          for (let dt = -0.4; dt <= 0.401; dt += 0.2) { R.Verkehr.spurBei(pl, d0 + pl.v * Math.max(0, te + dt), tmpS); lo = Math.min(lo, tmpS.x); hi = Math.max(hi, tmpS.x); }
+        }
+        const b = [lo - c.treffer - R.Inhalte.AUTO_HALB - FAHRER.luft, hi + c.treffer + R.Inhalte.AUTO_HALB + FAHRER.luft];
         for (let k = Math.max(1, Math.floor(km) - 4); k <= Math.min(FAHRER.horizont, Math.ceil(km) + 4); k++) (dynAkt[k] = dynAkt[k] || []).push(b);
       }
     }
@@ -143,7 +152,7 @@ function fahre(S, regeln, samen) {
         // Kein Weg an einem Verkehrsauto vorbei: hinterherfahren (auf sein Tempo bremsen), bis die Luecke da ist
         if (kein && r.verkehr && r.verkehr.length) {
           let langsamstes = Infinity;
-          for (const c of r.verkehr) { let d = c.weg - z.weg; d -= S.laenge * Math.round(d / S.laenge); if (d > 0 && d < 40 * L && c.tempo < langsamstes) langsamstes = c.tempo; }
+          for (const c of r.verkehr) { if (!c.aktiv) continue; let d = c.weg - z.weg; d -= S.laenge * Math.round(d / S.laenge); if (d > 0 && d < 40 * L && c.tempo < langsamstes) langsamstes = c.tempo; }
           if (langsamstes < Infinity) { e.gas = z.tempo < langsamstes * 0.95; e.bremse = z.tempo > langsamstes; }
         }
       }
@@ -156,11 +165,11 @@ function fahre(S, regeln, samen) {
     for (let k = 0; k < r.ereignisse.length; k++) if (r.ereignisse[k] === 'hart') {
       const n0 = Math.floor(W.schleife(S.ziellinie * L, z.weg, S.laenge) / L);
       const runde = Math.floor(Math.max(0, z.weg) / S.laenge) + 1;
-      const amVerkehr = (r.verkehr || []).some(c => { let d = c.weg - z.weg; d -= S.laenge * Math.round(d / S.laenge); return Math.abs(d) < 2 * T.autoLaenge && Math.abs(c.x - z.x) < 0.5; });
+      const amVerkehr = (r.verkehr || []).some(c => { if (!c.aktiv) return false; let d = c.weg - z.weg; d -= S.laenge * Math.round(d / S.laenge); return Math.abs(d) < 2 * T.autoLaenge && Math.abs(c.x - z.x) < 0.5; });
       fehler.push({ amVerkehr, imRutschen: t - letzterRutsch < FAHRER.rutschNachwirkung, stelle: n0, runde, x: Math.round(z.x * 100) / 100, tempo: Math.round(z.tempo / T.hoechstTempo * 100) });
     }
     r.ereignisse.length = 0;
-    if (process.env.SPUR) { ring.push(t.toFixed(2) + ' v' + Math.round(z.tempo / T.hoechstTempo * 100) + ' x' + z.x.toFixed(2) + ' ziel' + ziel.toFixed(2) + (kein ? ' KEIN' : '') + ' | ' + (r.verkehr || []).map(c => { let d = c.weg - z.weg; d -= S.laenge * Math.round(d / S.laenge); return Math.abs(d) < 4000 ? ('Auto d' + Math.round(d / L) + ' x' + c.x.toFixed(2) + '>' + c.xZiel.toFixed(2) + ' v' + Math.round(c.tempo / T.hoechstTempo * 100)) : ''; }).filter(Boolean).join('; ')); if (ring.length > 150) ring.shift(); if (fehler.length) { console.log(ring.filter((q, i) => i % 5 === 0).slice(-20).join('\n')); } }
+    if (process.env.SPUR) { ring.push(t.toFixed(2) + ' v' + Math.round(z.tempo / T.hoechstTempo * 100) + ' x' + z.x.toFixed(2) + ' ziel' + ziel.toFixed(2) + (kein ? ' KEIN' : '') + ' | ' + (r.verkehr || []).map(c => { if (!c.aktiv) return ""; let d = c.weg - z.weg; d -= S.laenge * Math.round(d / S.laenge); return Math.abs(d) < (process.env.WEIT ? 60000 : 4000) ? ('Auto d' + Math.round(d / L) + ' x' + c.x.toFixed(2) + '>' + c.xZiel.toFixed(2) + ' v' + Math.round(c.tempo / T.hoechstTempo * 100)) : ''; }).filter(Boolean).join('; ')); if (ring.length > 150) ring.shift(); if (fehler.length) { console.log(ring.filter((q, i) => i % 5 === 0).slice(-20).join('\n')); } }
   }
   return { fehler, tot, ok: !!r.ergebnis || fehler.length > 0, zeit: r.ergebnis ? r.ergebnis.zeit : null };
 }

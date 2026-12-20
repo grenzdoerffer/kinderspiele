@@ -78,6 +78,7 @@ Rennen.Rennlauf = {
     RL.sterne(r, sp);
     for (i = 0; i < r.autos.length; i++)
       for (j = i + 1; j < r.autos.length; j++) RL.autoKontakt(r, r.autos[i], r.autos[j]);
+    for (i = 0; i < r.gegner.length; i++) Rennen.Gegner.herausschieben(r.gegner[i], r);     // letzte Sicherung: nie in einem harten Hindernis (auch nicht nach einem Stoss)
     sp.position = Rennen.Werkzeug.schleife(sp.zielZ - Rennen.Technik.autoZ, sp.weg, r.strecke.laenge);
 
     // Runde des Spielers
@@ -151,6 +152,7 @@ Rennen.Rennlauf = {
     if (auto.unverwundbar > 0) return;
     for (k = 0; k < V.length; k++) {
       c = V[k];
+      if (!c.aktiv) continue;
       dz = c.weg - auto.weg;
       dz -= laenge * Math.round(dz / laenge);
       if (dz >= T.autoLaenge || dz <= -T.autoLaenge * 0.25) continue;     // das Verkehrsauto muss vor der Mitte unseres Autos sein (ein Auto, das uns von hinten einholt, trifft nicht)

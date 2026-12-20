@@ -85,6 +85,7 @@ Rennen.Gegner = {
     var V = r.verkehr, laenge = S.laenge;
     if (V) for (i = 0; i < V.length; i++) {
       a = V[i];
+      if (!a.aktiv) continue;
       d = a.weg - g.weg;
       d -= laenge * Math.round(d / laenge);
       if (d < -300 || d > 5200) continue;
@@ -141,12 +142,112 @@ Rennen.Gegner = {
     var V = r.verkehr, laenge = r.strecke.laenge;
     if (V) for (i = 0; i < V.length; i++) {
       a = V[i];
+      if (!a.aktiv) continue;
       d = a.weg - g.weg;
       d -= laenge * Math.round(d / laenge);
       if (d > 0 && d < 2600 && (g.x > Math.min(a.x, a.xZiel) - 0.30 && g.x < Math.max(a.x, a.xZiel) + 0.30)) ziel = Math.min(ziel, a.tempo * 0.92);
     }
     g.zielTempo = ziel;
     g.zielX = Rennen.Gegner.waehleSpur(r, g, { sicht: R.gegnerSicht, uebersehen: g.uebersehen });
+  },
+
+  // Harte Hindernisse (Fels, Stamm, Eisblock) in der Naehe des Autos g: { x, dz (Abstand nach vorn, mit Vorzeichen), w (halbe Sperrbreite) }
+  hindernisseVoraus: function (r, g, weit) {
+    var T = Rennen.Technik, S = r.strecke, teile = S.teile, N = teile.length, L = S.segLaenge, liste = [], k, i, t, o, dz;
+    var zg = Rennen.Werkzeug.schleife(S.ziellinie * L, g.weg, S.laenge), n0 = Math.floor(zg / L);
+    for (k = -2; k <= weit; k++) {
+      t = teile[((n0 + k) % N + N) % N];
+      for (i = 0; i < t.hindernisse.length; i++) {
+        o = t.hindernisse[i];
+        if (o.wirkung !== 'hart') continue;
+        dz = o.z - zg;
+        if (dz > S.laenge / 2) dz -= S.laenge; else if (dz < -S.laenge / 2) dz += S.laenge;
+        if (dz < -T.autoLaenge || dz > weit * L) continue;
+        liste.push({ x: o.x, dz: dz, w: o.treffer + T.autoHalb });
+      }
+    }
+    liste.sort(function (a, b) { return a.dz - b.dz; });
+    return liste;
+  },
+
+  // Regel: Ein Gegner beruehrt nie die Trefferflaeche eines harten Hindernisses. Drei Stufen:
+  //  1. Das Spurziel wird an jedem Hindernis vorbeigeschoben (auch wenn der Gegner es "uebersehen" hat: dann merkt er es erst jetzt, spaet).
+  //  2. Reicht die Zeit zum Ausweichen nicht (Lenktempo!), bremst er genau so viel, dass es reicht (das kostet Zeit, wie frueher der Treffer).
+  //  3. Ganz zuletzt (z. B. nach einem Stoss durch ein anderes Auto) wird er an den Rand der Trefferflaeche geschoben.
+  sichern: function (g, r, rate) {
+    var T = Rennen.Technik, G = Rennen.Gegner, rand = 0.012, strasse = 1.12, hoechst = T.hoechstTempo;
+    var liste = G.hindernisseVoraus(r, g, 60), i, c, o, gruppen = [], gr, best, bestD, d, wunsch, rest, zeit, vref, dist, delta, erlaubt, nach;
+    if (!liste.length) return;
+    // Hindernisse zu Gruppen zusammenfassen (Abstand hoechstens 3 Autolaengen); je Gruppe die freien Streifen der Strasse
+    for (i = 0; i < liste.length; i++) {
+      o = liste[i];
+      if (gr && o.dz - gr.ende <= 3 * T.autoLaenge) { gr.ende = o.dz; gr.baender.push([o.x - o.w - rand, o.x + o.w + rand]); }
+      else { if (gruppen.length >= 5) break; gr = { anfang: o.dz, ende: o.dz, baender: [[o.x - o.w - rand, o.x + o.w + rand]] }; gruppen.push(gr); }
+    }
+    function freie(baender) {
+      var b = baender.slice().sort(function (p, q) { return p[0] - q[0]; }), cur = -strasse, f = [], k;
+      for (k = 0; k < b.length; k++) {
+        if (b[k][0] > cur) f.push([cur, Math.min(b[k][0], strasse)]);
+        cur = Math.max(cur, b[k][1]);
+        if (cur >= strasse) break;
+      }
+      if (cur < strasse) f.push([cur, strasse]);
+      return f.filter(function (x) { return x[1] - x[0] >= 0.004; });
+    }
+    function weiten(f, dl) { return f.map(function (x) { return [x[0] - dl, x[1] + dl]; }); }
+    function schnitt(A, B) {
+      var out = [], p, q, lo, hi;
+      for (p = 0; p < A.length; p++) for (q = 0; q < B.length; q++) {
+        lo = Math.max(A[p][0], B[q][0]); hi = Math.min(A[p][1], B[q][1]);
+        if (hi - lo >= 0.004) out.push([lo, hi]);
+      }
+      return out;
+    }
+    // Rueckwaerts: erlaubt ist nur ein Streifen, von dem aus ein erlaubter Streifen der naechsten Gruppe noch rechtzeitig erreichbar ist
+    vref = Math.max(g.tempo, 0.4 * hoechst);
+    erlaubt = null;
+    for (c = gruppen.length - 1; c >= 0; c--) {
+      gr = gruppen[c];
+      gr.frei = freie(gr.baender);
+      if (erlaubt) {
+        dist = Math.max(0, gruppen[c + 1].anfang - gr.ende - 2 * T.autoLaenge);
+        delta = rate * (dist / vref) * 0.75;
+        d = schnitt(gr.frei, weiten(erlaubt, delta));
+        gr.erl = d.length ? d : gr.frei;
+      } else gr.erl = gr.frei;
+      erlaubt = gr.erl;
+    }
+    gr = gruppen[0];
+    if (!gr.erl.length) return;
+    rest = gr.anfang - T.autoLaenge * 1.05;                      // Weg bis zur ersten Beruehrung
+    wunsch = g.zielX;
+    function abstand(f, x) { return x < f[0] ? f[0] - x : (x > f[1] ? x - f[1] : 0); }
+    best = null; bestD = Infinity;
+    for (i = 0; i < gr.erl.length; i++) {
+      d = abstand(gr.erl[i], g.x);
+      zeit = d / Math.max(rate, 1e-6) * 1.25;
+      nach = rest <= 0 ? d : abstand(gr.erl[i], wunsch) + d * 0.3 + (d > 0 && g.tempo * zeit > rest ? 10 : 0);       // schon zu nah: der naechste Streifen. Sonst: Wunsch nah, Weg kurz, rechtzeitig erreichbar
+      if (nach < bestD) { bestD = nach; best = gr.erl[i]; }
+    }
+    g.zielX = Math.min(Math.max(wunsch, best[0]), best[1]);
+    // Zu spaet? Dann bremsen, damit er den Streifen noch erreicht, bevor er das Hindernis beruehrt
+    d = abstand(best, g.x);
+    if (d > 0) {
+      if (rest <= 0) return;                                   // schon an der Trefferflaeche: weiterfahren und seitlich heraus (herausschieben() ist die letzte Sicherung)
+      zeit = d / Math.max(rate, 1e-6) * 1.25;
+      if (g.tempo * zeit > rest) g.tempo = rest / zeit;
+    }
+  },
+
+  // Letzte Stufe: liegt das Auto doch in einer Trefferflaeche, wird es an deren Rand geschoben.
+  herausschieben: function (g, r) {
+    var T = Rennen.Technik, liste = Rennen.Gegner.hindernisseVoraus(r, g, 2), i, o, a, b, kl = 0.002;
+    for (i = 0; i < liste.length; i++) {
+      o = liste[i];
+      if (Math.abs(o.dz) >= T.autoLaenge || Math.abs(g.x - o.x) >= o.w) continue;
+      a = o.x - o.w - kl; b = o.x + o.w + kl;
+      if (a < -1.2) g.x = b; else if (b > 1.2) g.x = a; else g.x = Math.abs(a - g.x) <= Math.abs(b - g.x) ? a : b;
+    }
   },
 
   schritt: function (g, r, dt) {
@@ -165,6 +266,11 @@ Rennen.Gegner = {
 
     var a = g.tempo / hoechst;
     var rate = T.lenkTempo * W.begrenze(a, T.lenkMindest, 1.1) * 0.85;
+    if (g.schleudern <= 0 && g.warte <= 0) {
+      Rennen.Gegner.sichern(g, r, rate);
+      a = g.tempo / hoechst;
+      rate = T.lenkTempo * W.begrenze(a, T.lenkMindest, 1.1) * 0.85;
+    }
     var d = 0;
     if (g.schleudern <= 0) {
       if (g.rutschen > 0) rate *= 0.4;
@@ -175,6 +281,7 @@ Rennen.Gegner = {
     g.x += g.stoss * dt;
     g.stoss *= Math.exp(-5 * dt);
     g.x = W.begrenze(g.x, -1.3, 1.3);
+    Rennen.Gegner.herausschieben(g, r);
 
     if (g.schleudern > 0) {
       var p = 1 - g.schleudern / g.schleudernDauer;
@@ -183,6 +290,7 @@ Rennen.Gegner = {
 
     g.bremst = g.tempo > g.zielTempo + 300;
     g.weg += g.tempo * dt;
+    Rennen.Gegner.herausschieben(g, r);
     if (!g.ziel && g.weg >= r.gesamtWeg) {
       g.ziel = true;
       g.zielZeit = r.zeit - (g.weg - r.gesamtWeg) / Math.max(g.tempo, 1);

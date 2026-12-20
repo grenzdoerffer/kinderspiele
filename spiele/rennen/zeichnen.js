@@ -349,6 +349,7 @@ Rennen.Zeichner.prototype.zeichne = function (z, r) {
   if (r && r.verkehr) {
     for (i = 0; i < r.verkehr.length; i++) {
       g = r.verkehr[i];
+      if (!g.aktiv) continue;
       pos = W.schleife(r.strecke.ziellinie * S.segLaenge, g.weg, S.laenge);
       relZ = W.schleife(pos, -z.position, S.laenge);
       rel = (z.position % T.segmentLaenge) + relZ;
