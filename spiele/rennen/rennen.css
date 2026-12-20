@@ -223,6 +223,8 @@ a.gross {
 @media (min-height: 560px) and (max-aspect-ratio: 16/10) {
   html #startschirm button.gross { min-height: calc(12 * var(--e)); min-width: calc(28 * var(--e)); font-size: calc(6 * var(--e)); }
   html #startschirm .wahl { width: calc(21 * var(--e)); }
+  html #startschirm #kopf { gap: calc(2.4 * var(--e)); }
+  html #startschirm #kopf button.gross { min-width: calc(20 * var(--e)); }
   html #startschirm .wahl b { font-size: calc(2.9 * var(--e)); }
 }
 @media (pointer: coarse) { .hinweis-pc { display: none !important; } }
@@ -279,6 +281,21 @@ button.klein {
   border: calc(0.5 * var(--e)) solid rgba(255,255,255,0.35);
 }
 .stufe.gewaehlt { background: rgba(255,255,255,0.28); border-color: #ffd84d; box-shadow: 0 0 0 calc(0.5 * var(--e)) #ffd84d; }
+/* Landschaft waehlen: Sommerwald, Winterberge, Wueste am Abend, Zufall */
+#kopf { flex-wrap: wrap; justify-content: center; }
+/* Die Landschaft steht neben "Los" in der Kopfzeile (spart Hoehe), Bild ueber dem Namen. Wird es zu eng, rutscht sie in eine eigene Zeile. */
+#landschaftzeile { display: flex; align-items: center; justify-content: center; gap: calc(1.2 * var(--e)); }
+#landschaftzeile .stufe-name { display: none; }
+.land {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  min-height: max(56px, calc(8 * var(--e))); padding: calc(0.4 * var(--e)) calc(1.2 * var(--e));
+  border-radius: calc(2.4 * var(--e)); background: rgba(255,255,255,0.1); color: #fff;
+  border: calc(0.5 * var(--e)) solid rgba(255,255,255,0.35);
+}
+.land svg { width: max(36px, calc(6 * var(--e))); height: auto; flex: none; display: block; }
+.land b { font-size: max(11px, calc(2.3 * var(--e))); font-weight: 800; line-height: 1.1; text-align: center; white-space: nowrap; }
+@media (max-height: 500px) { #kopf { flex-wrap: nowrap; gap: 12px; } #landschaftzeile { gap: 6px; } .land { padding: 3px 6px; } }
+.land.gewaehlt { background: rgba(255,255,255,0.28); border-color: #ffd84d; box-shadow: 0 0 0 calc(0.5 * var(--e)) #ffd84d; }
 .hinweis-steuerung { color: #fff; font-size: max(11px, calc(2.6 * var(--e))) !important; margin: calc(1 * var(--e)) 0 0 !important; max-width: calc(62 * var(--e)) !important; min-height: 2.4em; }
 .hinweis-drehsperre { display: none; font-size: max(11px, calc(2.4 * var(--e))) !important; opacity: 0.85; margin: 0 !important; max-width: none !important; }
 .hinweis-status { color: #ffd84d; font-weight: 700; margin: 0 !important; font-size: max(12px, calc(2.8 * var(--e))) !important; min-height: 1.2em; }

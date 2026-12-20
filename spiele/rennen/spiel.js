@@ -1,6 +1,6 @@
 // Hauptprogramm des Rennspiels: Start, Spielschleife, Anzeigen (Platz, Runde, Tempo, Sterne,
 // Countdown, Ziel, Bilder pro Sekunde). Laedt keine Dateien nach und nutzt kein Netzwerk.
-// Nichts wird gespeichert.
+// Gespeichert (nur lokal) werden Steuerung, Lenkung, Landschaft und die Garage.
 
 (function () {
   var T = Rennen.Technik, W = Rennen.Werkzeug;
@@ -11,7 +11,14 @@
   var Z = Rennen.Zufallsstrecke;
   var platzNr = Rennen.Garage.gewaehlt();                 // gewaehlter Stellplatz der Garage
   var regeln = Rennen.Niveau.regeln(Rennen.Garage.platz(platzNr).niveau);
-  var streckenNummer = Z.nummerWuerfeln();
+  // Landschaft waehlen (Startbild): Sommerwald, Winterberge, Wueste oder Zufall. Nur lokal gespeichert.
+  var LAND_SCHLUESSEL = 'kinderspiele.rennen.landschaft';
+  function landWahlLesen() {
+    try { var w = localStorage.getItem(LAND_SCHLUESSEL); if (Rennen.LandschaftWahl.gueltig(w)) return w; } catch (e) {}
+    return 'zufall';
+  }
+  var landWahl = landWahlLesen();
+  var streckenNummer = Rennen.LandschaftWahl.nummerWuerfeln(undefined, landWahl);
   var daten = null, strecke = null;
   function streckeBauen(nummer) {
     streckenNummer = nummer;
@@ -98,6 +105,16 @@
       stufenKnoepfe[k].className = 'stufe' + (stufenKnoepfe[k].getAttribute('data-stufe') === name ? ' gewaehlt' : '');
   }
   stufeWaehlen(stufeLesen(), false);
+
+  var landKnoepfe = document.querySelectorAll('.land');
+  function landZeigen() {
+    for (var k = 0; k < landKnoepfe.length; k++) {
+      var gew = landKnoepfe[k].getAttribute('data-land') === landWahl;
+      landKnoepfe[k].className = 'land' + (gew ? ' gewaehlt' : '');
+      landKnoepfe[k].setAttribute('aria-pressed', gew ? 'true' : 'false');
+    }
+  }
+  landZeigen();
 
   function wahlZeigen() {
     var k;
@@ -416,8 +433,8 @@
   function losgehen(wirklich, hinweis) {
     modus = wirklich;
     Rennen.Eingabe.setzeModus(modus);
-    // Neue Strecke bei jedem "Los" (nach "Zurueck" und erneutem "Los" ebenso). Die Landschaft folgt aus der Nummer, nach Moeglichkeit eine andere als zuvor.
-    streckeBauen(Rennen.LandschaftWahl.nummerWuerfeln(streckenNummer));
+    // Neue Strecke bei jedem "Los". Die Landschaft folgt aus der Nummer: bei fester Wahl passt sie immer, bei Zufall nach Moeglichkeit eine andere als zuvor.
+    streckeBauen(Rennen.LandschaftWahl.nummerWuerfeln(streckenNummer, landWahl));
     zeichner.streckeSetzen(strecke);
     neuesRennen();
     elStart.style.display = 'none';
@@ -462,6 +479,14 @@
     });
   });
 
+  for (i = 0; i < landKnoepfe.length; i++) {
+    landKnoepfe[i].addEventListener('click', function () {
+      landWahl = this.getAttribute('data-land');
+      try { localStorage.setItem(LAND_SCHLUESSEL, landWahl); } catch (e) {}
+      landZeigen();
+    });
+  }
+
   for (i = 0; i < stufenKnoepfe.length; i++) {
     stufenKnoepfe[i].addEventListener('click', function () {
       stufeWaehlen(this.getAttribute('data-stufe'), true);
@@ -493,7 +518,7 @@
 
   // Neue Strecke: würfelt eine neue Nummer und startet sofort das Rennen (gleiche Garage, gleicher Platz, gleiches Niveau, kein Startbild)
   document.getElementById('neue-strecke').addEventListener('click', function () {
-    streckeBauen(Rennen.LandschaftWahl.nummerWuerfeln(streckenNummer));
+    streckeBauen(Rennen.LandschaftWahl.nummerWuerfeln(streckenNummer, landWahl));
     zeichner.streckeSetzen(strecke);
     neuesRennen();
     letzteZeit = null;

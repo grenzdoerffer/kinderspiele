@@ -21,11 +21,27 @@ Rennen.LandschaftWahl = {
     return Rennen.Landschaften[Rennen.LandschaftWahl.schluessel(nummer)];
   },
 
-  // Neue Nummer wuerfeln, mit anderer Landschaft als die der Nummer "nicht" (wenn moeglich)
-  nummerWuerfeln: function (nicht) {
-    var L = Rennen.LandschaftWahl, n, k, alt = nicht === undefined ? null : L.schluessel(nicht);
+  // Auswahl auf dem Startbild: eine der drei Landschaften oder 'zufall'
+  gueltig: function (wahl) {
+    return wahl === 'zufall' || Rennen.LandschaftWahl.reihenfolge.indexOf(wahl) >= 0;
+  },
+
+  // Neue Nummer wuerfeln. Die Ableitung Nummer -> Landschaft bleibt unveraendert, die Wahl ist nur ein Filter:
+  //  - feste Landschaft: so lange wuerfeln, bis die abgeleitete Landschaft passt
+  //  - 'zufall' (oder keine Angabe): mit anderer Landschaft als die der Nummer "nicht" (wenn moeglich)
+  nummerWuerfeln: function (nicht, wahl) {
+    var L = Rennen.LandschaftWahl, Z = Rennen.Zufallsstrecke, n, k, alt = nicht === undefined ? null : L.schluessel(nicht);
+    if (wahl !== undefined && wahl !== 'zufall' && L.reihenfolge.indexOf(wahl) >= 0) {
+      for (k = 0; k < 300; k++) {
+        n = Z.nummerWuerfeln(nicht);
+        if (L.schluessel(n) === wahl) return n;
+      }
+      // Sicherheitsnetz (praktisch nie noetig): der Reihe nach suchen
+      for (n = Z.ZAHLEN.nummerVon; n <= Z.ZAHLEN.nummerBis; n++) if (n !== nicht && L.schluessel(n) === wahl) return n;
+      return n;
+    }
     for (k = 0; k < 60; k++) {
-      n = Rennen.Zufallsstrecke.nummerWuerfeln(nicht);
+      n = Z.nummerWuerfeln(nicht);
       if (alt === null || L.schluessel(n) !== alt) return n;
     }
     return n;
