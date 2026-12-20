@@ -486,6 +486,17 @@
     Rennen.Rennlauf.starten(lauf);
   });
 
+  // Neue Strecke: würfelt eine neue Nummer und startet sofort das Rennen (gleiche Garage, gleicher Platz, gleiches Niveau, kein Startbild)
+  document.getElementById('neue-strecke').addEventListener('click', function () {
+    streckeBauen(Z.nummerWuerfeln(streckenNummer));
+    zeichner.strecke = strecke;
+    zeichner.daten = strecke.daten;
+    neuesRennen();
+    letzteZeit = null;
+    Rennen.Eingabe.loslassen();
+    Rennen.Rennlauf.starten(lauf);
+  });
+
   document.getElementById('kontroll-ok').addEventListener('click', function () { elKontroll.style.display = 'none'; });
 
   elFps.addEventListener('click', function () {

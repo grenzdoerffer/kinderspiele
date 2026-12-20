@@ -84,6 +84,16 @@ Rennen.Inhalte = {
         ereignis.objekte.push(neuesHindernis(wahl(art.objekte), wackel(I.SPUREN[k], 0.1), a));
         ereignis.objekte.push(neuesHindernis(wahl(art.objekte), wackel(I.SPUREN[b], 0.1), a + 14));
       }
+      // Durchfahrt: sperrt das Ereignis zusammen mit den anderen die Strasse, wird es wieder weggenommen (die Strecke bleibt
+      // sonst, wie sie war: die Zufallszahlen sind schon verbraucht)
+      if (regeln.durchfahrt && !I.durchfahrbar(strecke, regeln, a, (a + spanne - 1) % N)) {
+        for (k = ereignis.objekte.length - 1; k >= 0; k--) {
+          var weg = ereignis.objekte[k], liste = teile[weg.seg].hindernisse;
+          liste.splice(liste.indexOf(weg), 1);
+          strecke.hindernisse.pop();
+        }
+        continue;
+      }
       strecke.ereignisse.push(ereignis);
     }
 
@@ -170,6 +180,76 @@ Rennen.Inhalte = {
       erlaubt.push(ok);
     }
     return erlaubt;
+  },
+
+  // Bleibt zwischen den harten Hindernissen immer ein Weg? Geprueft wird von "umblick" Teilstuecken vor dem Ereignis (von bis bis)
+  // bis "umblick" danach. Ein Auto, das bei Vollgas lenkt, muss immer in einer freien Luecke (mindestens "luecke" Autobreiten
+  // zwischen den Hindernissen) bleiben koennen, und jede Luecke muss von einer Luecke davor aus erreichbar sein.
+  // Die Stellen, an denen man sein kann, sind Streifen [links, rechts] (Mitte des Autos, Strasse = -1 bis 1).
+  durchfahrbar: function (strecke, regeln, von, bis) {
+    var I = Rennen.Inhalte, T = Rennen.Technik, D = regeln.durchfahrt;
+    var teile = strecke.teile, N = teile.length;
+    var lenk = T.lenkTempo * D.lenkZuschlag / 60;                 // seitlich je Teilstueck
+    var breit = (D.luecke - 1) * T.autoBreite;                    // so breit muss der freie Streifen fuer die Mitte des Autos sein
+    var anfang = von - D.umblick, ende = (bis < von ? bis + N : bis) + D.umblick;
+    var cur = [[-1, 1]], s, n, k, i, j, o, sperr, frei, neu, drift, a, b, lo, hi, q, w;
+    var laenge = ende - anfang + 1, weit = D.reaktion + 2, sperrAn = new Array(laenge);
+    // Zuerst jedes harte Hindernis einmal in die Teilstuecke eintragen, in denen es das Auto beruehren kann
+    // (eines davor bis zwei dahinter, dazu der Sicherheitsabstand "reaktion")
+    for (q = anfang - weit; q <= ende + weit; q++) {
+      sperr = teile[((q % N) + N) % N].hindernisse;
+      for (i = 0; i < sperr.length; i++) {
+        o = sperr[i];
+        if (o.wirkung !== 'hart') continue;
+        lo = o.x - o.treffer - I.AUTO_HALB; hi = o.x + o.treffer + I.AUTO_HALB;
+        for (w = Math.max(anfang, q - 2 - D.reaktion); w <= Math.min(ende, q + 1 + D.reaktion); w++) {
+          if (!sperrAn[w - anfang]) sperrAn[w - anfang] = [];
+          sperrAn[w - anfang].push(lo, hi);
+        }
+      }
+    }
+    for (s = anfang; s <= ende; s++) {
+      n = ((s % N) + N) % N;
+      frei = [[-1, 1]];
+      sperr = sperrAn[s - anfang];
+      if (sperr) {
+        for (q = 0; q < sperr.length; q += 2) {
+          lo = sperr[q]; hi = sperr[q + 1];
+          neu = [];
+          for (j = 0; j < frei.length; j++) {
+            if (hi <= frei[j][0] || lo >= frei[j][1]) { neu.push(frei[j]); continue; }
+            if (lo > frei[j][0]) neu.push([frei[j][0], lo]);
+            if (hi < frei[j][1]) neu.push([hi, frei[j][1]]);
+          }
+          frei = neu;
+        }
+      }
+      drift = T.lenkTempo * D.kurveTempo * teile[n].kurve * regeln.fliehkraft / 60;   // die Fliehkraft schiebt nach aussen
+      neu = [];
+      for (i = 0; i < frei.length; i++) {
+        if (frei[i][1] - frei[i][0] < breit) continue;            // zu schmal
+        for (j = 0; j < cur.length; j++) {
+          a = Math.max(frei[i][0], cur[j][0] - lenk - drift);
+          b = Math.min(frei[i][1], cur[j][1] + lenk - drift);
+          if (b - a >= 0) neu.push([a, b]);
+        }
+      }
+      if (neu.length === 0) return false;
+      cur = neu;
+      if (cur.length > 8) cur = I.verschmelze(cur);
+    }
+    return true;
+  },
+
+  verschmelze: function (liste) {
+    liste.sort(function (p, q) { return p[0] - q[0]; });
+    var m = [], i, t;
+    for (i = 0; i < liste.length; i++) {
+      t = liste[i];
+      if (m.length && t[0] <= m[m.length - 1][1] + 1e-9) m[m.length - 1][1] = Math.max(m[m.length - 1][1], t[1]);
+      else m.push([t[0], t[1]]);
+    }
+    return m;
   },
 
   // Hoehe des Fusses jedes Teilstuecks (schneller als jedes Mal durch die Teilstuecke zu greifen)

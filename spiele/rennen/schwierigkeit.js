@@ -28,6 +28,18 @@ Rennen.Schwierigkeit = {
       fliehkraft: 0.33,              // Schub nach aussen in Kurven (Grenztempo = 1 / (Kurve * Fliehkraft))
       hindernisseProRunde: 30,       // Ereignisse (einzeln, doppelt, Slalom, Pfuetze) je Runde
       hindernisAbstand: 30,          // mindestens so viele Teilstuecke zwischen zwei Ereignissen
+                                     // (Mit dem echten Lenktempo braucht ein Wechsel um eine Spur, 0,667, rund 18 Teilstuecke, ueber die ganze
+                                     //  Strasse rund 60: Das Ausweichen zwischen zwei Ereignissen geht also. Was weiter reicht, prueft die Durchfahrt.)
+
+      // Durchfahrt: Zwischen den harten Hindernissen (Fels, Baumstamm) bleibt immer ein Weg. Ein neues Ereignis, das den Weg
+      // sperren wuerde, wird nicht gesetzt. Gerechnet wird mit dem echten Lenktempo, aber nur mit einem Teil davon.
+      durchfahrt: {
+        luecke: 2,                   // freie Luecke zwischen zwei Hindernissen (oder Hindernis und Strassenrand): mindestens so viele Autobreiten
+        lenkZuschlag: 0.45,          // nur so viel vom Lenktempo (lenkTempo in fahren.js) zaehlt: die Lenkung braucht Zeit, und der Daumen ist nicht perfekt (Wert durch die Pruefung pruefen-durchfahrt.js bestaetigt)
+        kurveTempo: 1.0,             // in Kurven faehrt man mit diesem Anteil vom Hoechsttempo (1 = Vollgas: die Fliehkraft schiebt am staerksten)
+        reaktion: 4,                 // Sicherheitsabstand in Teilstuecken vor und nach jedem Hindernis (die Lenkung hinkt dem Daumen etwas nach)
+        umblick: 150                 // so viele Teilstuecke vor und nach dem neuen Ereignis werden geprueft
+      },
       sterneProRunde: 50,            // etwa so viele Sterne je Runde
 
       // --- Zusammenstoss ---
