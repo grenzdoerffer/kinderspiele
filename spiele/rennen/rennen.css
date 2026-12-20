@@ -184,6 +184,7 @@ button.gross:active { transform: scale(0.97); }
 #zielschirm { display: none; z-index: 5; background: rgba(29, 42, 58, 0.9); }
 #zielschirm h1 { font-size: 13vmin; color: #ffd84d; }
 #zielschirm p { font-size: 5vmin; margin: 0.6vmin 0; }
+#zielschirm #ziel-strecke { font-size: 2.6vmin; opacity: 0.65; margin-top: 2vmin; }
 .knoepfe { display: flex; gap: 5vmin; margin-top: 5vmin; }
 .knoepfe .gross { margin-top: 0; }
 a.gross {

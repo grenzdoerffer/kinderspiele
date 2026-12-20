@@ -5,11 +5,22 @@
 (function () {
   var T = Rennen.Technik, W = Rennen.Werkzeug;
 
-  var daten = Rennen.Daten.sommer;
+  // Landschaft (wie die Welt aussieht) und Streckennummer (wo die Strasse langfuehrt). Mit "Los" gibt es eine neue
+  // Nummer, "Nochmal" faehrt dieselbe Strecke. Aus der Nummer entsteht die ganze Strecke (strecke-zufall.js).
+  var landschaft = Rennen.Landschaften.sommerwald;
+  var Z = Rennen.Zufallsstrecke;
   var platzNr = Rennen.Garage.gewaehlt();                 // gewaehlter Stellplatz der Garage
   var regeln = Rennen.Niveau.regeln(Rennen.Garage.platz(platzNr).niveau);
-  var strecke = Rennen.Strecke.bauen(daten, T);
-  Rennen.Inhalte.setzen(strecke, daten, regeln);
+  var streckenNummer = Z.nummerWuerfeln();
+  var daten = null, strecke = null;
+  function streckeBauen(nummer) {
+    streckenNummer = nummer;
+    daten = Rennen.Strecke.zusammen(Z.erzeuge(nummer, landschaft, Rennen.Daten.sommer), landschaft);
+    strecke = Rennen.Strecke.bauen(daten, T);
+    Rennen.Inhalte.setzen(strecke, daten, regeln);
+    Rennen.StreckeGebaut = strecke;
+  }
+  streckeBauen(streckenNummer);
   var leinwand = document.getElementById('buehne');
   var zeichner = new Rennen.Zeichner(leinwand, strecke);
 
@@ -200,6 +211,7 @@
       document.getElementById('ziel-platz').textContent = 'Platz ' + erg.platz + ' von ' + (lauf.gegner.length + 1);
       document.getElementById('ziel-zeit').textContent = 'Zeit: ' + W.zeitText(erg.zeit);
       document.getElementById('ziel-sterne').textContent = 'Sterne: ' + erg.sterne;
+      document.getElementById('ziel-strecke').textContent = 'Strecke ' + streckenNummer;
       elZiel.style.display = 'flex';
       Rennen.Eingabe.loslassen();
       // Das Rennen ist beendet: das Niveau fuer das naechste Rennen anpassen (abgebrochene Rennen kommen nie hierher)
@@ -398,6 +410,11 @@
   function losgehen(wirklich, hinweis) {
     modus = wirklich;
     Rennen.Eingabe.setzeModus(modus);
+    // Neue Strecke bei jedem "Los" (nach "Zurueck" und erneutem "Los" ebenso). Die Landschaft bleibt.
+    streckeBauen(Z.nummerWuerfeln(streckenNummer));
+    zeichner.strecke = strecke;
+    zeichner.daten = strecke.daten;
+    neuesRennen();
     elStart.style.display = 'none';
     elLos.disabled = false;
     elStatus.textContent = '';
@@ -504,7 +521,6 @@
   requestAnimationFrame(rahmen);
 
   // Fuer Pruefungen im Browser (Entwicklerwerkzeuge)
-  Rennen.StreckeGebaut = strecke;
   Rennen.ZeichnerObjekt = zeichner;
   Rennen.Regeln = regeln;
 })();

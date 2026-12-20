@@ -8,6 +8,16 @@ window.Rennen = Rennen;
 
 Rennen.Strecke = {
 
+  // Streckenfuehrung (wo die Strasse langfuehrt) und Landschaft (wie die Welt aussieht) zu einem
+  // Daten-Objekt zusammenfuegen. Die Landschaft ist von der Fuehrung getrennt: jede Fuehrung passt zu jeder Landschaft.
+  zusammen: function (fuehrung, landschaft) {
+    var daten = {}, k;
+    for (k in landschaft) if (landschaft.hasOwnProperty(k)) daten[k] = landschaft[k];
+    for (k in fuehrung) if (fuehrung.hasOwnProperty(k)) daten[k] = fuehrung[k];
+    daten.landschaftName = landschaft.name;
+    return daten;
+  },
+
   // daten: z. B. Rennen.Daten.sommer, technik: Rennen.Technik
   bauen: function (daten, technik) {
     var W = Rennen.Werkzeug;
@@ -76,7 +86,7 @@ Rennen.Strecke = {
 
   objekteSetzen: function (strecke, daten) {
     var teile = strecke.teile;
-    var zufall = Rennen.Werkzeug.zufallsfolge(12345);
+    var zufall = Rennen.Werkzeug.zufallsfolge(daten.randSamen);
     var r, n, s, regel, typ, abstand, seite, seiten;
     for (r = 0; r < daten.rand.length; r++) {
       regel = daten.rand[r];

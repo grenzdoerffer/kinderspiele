@@ -1,7 +1,7 @@
 // Setzt Hindernisse und Sterne auf die Strecke und prueft das Ergebnis.
-// Was es gibt und wie es aussieht, steht in den Streckendaten (strecke-daten.js);
-// wie viele es sind, steht in schwierigkeit.js. Alles ist fest (gleicher Zufallsstart),
-// die Strecke sieht also bei jedem Rennen gleich aus. Sterne kommen in jeder Runde wieder.
+// Was es gibt und wie es aussieht, steht in der Landschaft (landschaft-sommerwald.js);
+// wie viele es sind, steht in schwierigkeit.js. Alles kommt aus der Streckennummer (daten.inhaltSamen):
+// dieselbe Nummer ergibt dieselben Hindernisse und Sterne. Sterne kommen in jeder Runde wieder.
 
 var Rennen = window.Rennen || {};
 window.Rennen = Rennen;
@@ -14,7 +14,7 @@ Rennen.Inhalte = {
   setzen: function (strecke, daten, regeln) {
     var I = Rennen.Inhalte, W = Rennen.Werkzeug;
     var teile = strecke.teile, N = teile.length;
-    var zufall = W.zufallsfolge(4711);
+    var zufall = W.zufallsfolge(daten.inhaltSamen);
     var n, i;
     for (n = 0; n < N; n++) { teile[n].hindernisse = []; teile[n].sterne = []; }
     strecke.hindernisse = [];
@@ -156,31 +156,42 @@ Rennen.Inhalte = {
     var I = Rennen.Inhalte;
     var teile = strecke.teile, N = teile.length;
     var erlaubt = [], n, k, ok, d;
+    var hoehen = I.hoehen(strecke), kurven = new Float64Array(N);
+    for (n = 0; n < N; n++) kurven[n] = Math.abs(teile[n].kurve);
+    var tiefen = [25, 35, 45, R.sichtVorher];
     for (n = 0; n < N; n++) {
       ok = true;
       d = (n - strecke.ziellinie + N) % N;
       if (d < R.freiNachStart || d > N - R.freiVorStart) ok = false;
       for (k = -R.kurveUmkreis; ok && k <= R.kurveUmkreis; k++)
-        if (Math.abs(teile[(n + k + N) % N].kurve) > R.maxKurve) ok = false;
-      var tiefen = [25, 35, 45, R.sichtVorher];
+        if (kurven[(n + k + N) % N] > R.maxKurve) ok = false;
       for (k = 0; ok && k < tiefen.length; k++)
-        if (!I.sichtbarVon(strecke, n, tiefen[k])) ok = false;
+        if (!I.sichtbarVon(strecke, n, tiefen[k], hoehen)) ok = false;
       erlaubt.push(ok);
     }
     return erlaubt;
   },
 
+  // Hoehe des Fusses jedes Teilstuecks (schneller als jedes Mal durch die Teilstuecke zu greifen)
+  hoehen: function (strecke) {
+    var teile = strecke.teile, N = teile.length, h = new Float64Array(N), n;
+    for (n = 0; n < N; n++) h[n] = teile[n].p1.welt.y;
+    return h;
+  },
+
   // Sieht man den Fuss von Teilstueck n aus der Kamera, die D Teilstuecke davor steht?
-  sichtbarVon: function (strecke, n, D) {
-    var teile = strecke.teile, N = teile.length, L = strecke.segLaenge;
+  // hoehen: fertige Liste aus hoehen() (wenn man viele Stellen prueft), sonst wird sie gebaut.
+  sichtbarVon: function (strecke, n, D, hoehen) {
+    var N = strecke.teile.length, L = strecke.segLaenge;
+    var h = hoehen || Rennen.Inhalte.hoehen(strecke);
     var c = (n - D + N) % N;
-    var yKamera = teile[c].p1.welt.y + Rennen.Technik.kameraHoehe;
+    var yKamera = h[c] + Rennen.Technik.kameraHoehe;
     var hoechste = -Infinity, k, s;
     for (k = 1; k < D; k++) {
-      s = (teile[(c + k) % N].p1.welt.y - yKamera) / (k * L);
+      s = (h[(c + k) % N] - yKamera) / (k * L);
       if (s > hoechste) hoechste = s;
     }
-    s = (teile[n].p1.welt.y - yKamera) / (D * L);
+    s = (h[n] - yKamera) / (D * L);
     return s >= hoechste - 1e-9;
   },
 
@@ -191,8 +202,8 @@ Rennen.Inhalte = {
     var teile = strecke.teile, N = teile.length;
     var SCHRITT = 0.0185, ZELLEN = Math.round(2 / SCHRITT) + 1;
     var reichweite = 2;      // Zellen je Teilstueck = 0,037 = Lenktempo / 60
-    var frei = [], n, i, k, o, hart, zaehler, besteBreite, lauf, minBreite = 9, minSpuren = 9, leer = 0;
-    var spurenFrei, lanes;
+    var frei = [], hartAn = [], n, i, k, o, hart, zaehler, besteBreite, lauf, minBreite = 9, minSpuren = 9, leer = 0;
+    var spurenFrei, lanes, alleFrei = new Uint8Array(ZELLEN).fill(1);
 
     for (n = 0; n < N; n++) {
       hart = [];
@@ -200,6 +211,7 @@ Rennen.Inhalte = {
         zaehler = teile[(n + k + N) % N].hindernisse;
         for (i = 0; i < zaehler.length; i++) if (zaehler[i].wirkung === 'hart') hart.push(zaehler[i]);
       }
+      if (hart.length === 0) { frei.push(alleFrei); hartAn.push(false); continue; }   // nichts im Weg: alles frei
       var f = new Uint8Array(ZELLEN);
       lauf = 0; besteBreite = 0;
       for (i = 0; i < ZELLEN; i++) {
@@ -210,6 +222,7 @@ Rennen.Inhalte = {
         if (f[i]) { lauf++; if (lauf > besteBreite) besteBreite = lauf; } else lauf = 0;
       }
       frei.push(f);
+      hartAn.push(hart.length > 0);
       if (besteBreite === 0) leer++;
       if (hart.length) {
         minBreite = Math.min(minBreite, besteBreite * SCHRITT);
@@ -227,9 +240,13 @@ Rennen.Inhalte = {
     // Erreichbarkeit: zwei Runden, Anfang = alles Freie
     var erreicht = new Uint8Array(ZELLEN), neu = new Uint8Array(ZELLEN), alle = 0, dran, erste = -1;
     for (i = 0; i < ZELLEN; i++) erreicht[i] = frei[0][i];
-    var stellen = 0, schlecht = -1;
+    var stellen = 0, schlecht = -1, voll = false;
+    for (i = 0; i < ZELLEN; i++) if (!erreicht[i]) break;
+    voll = (i === ZELLEN);
     for (n = 1; n < 2 * N; n++) {
       var f2 = frei[n % N];
+      // Abkuerzung: Ist alles erreichbar und die Stelle ganz frei, aendert sich nichts
+      if (voll && !hartAn[n % N]) continue;
       alle = 0;
       for (i = 0; i < ZELLEN; i++) {
         dran = 0;
@@ -240,6 +257,7 @@ Rennen.Inhalte = {
       }
       if (alle === 0) { stellen++; if (schlecht < 0) schlecht = n % N; for (i = 0; i < ZELLEN; i++) neu[i] = f2[i]; }
       var tmp = erreicht; erreicht = neu; neu = tmp;
+      voll = (alle === ZELLEN);
     }
     return {
       ok: leer === 0 && stellen === 0 && minSpuren >= 1,
