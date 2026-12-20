@@ -1,4 +1,9 @@
 :root { color-scheme: light; }
+/* Oberer Sicherheitsabstand: Die Statuszeile des iPads (Uhrzeit, Datum) liegt ueber dem Spielbild. Alles Antippbare und alle Anzeigen
+   bleiben darunter, der Himmel darf dahinter liegen. Als Web-App meldet das iPad manchmal 0: dann gilt mindestens 28 px. */
+:root { --oben: env(safe-area-inset-top, 0px); }
+@media (display-mode: standalone) { :root { --oben: max(env(safe-area-inset-top, 0px), 28px); } }
+html.web-app { --oben: max(env(safe-area-inset-top, 0px), 28px); }
 * {
   box-sizing: border-box;
   -webkit-tap-highlight-color: transparent;
@@ -24,16 +29,16 @@ button { border: none; font-family: inherit; font-size: inherit; font-weight: 70
 /* Anzeigen */
 #zurueck {
   position: absolute;
-  top: calc(env(safe-area-inset-top, 0px) + 14px);
+  top: calc(var(--oben) + 14px);
   left: calc(env(safe-area-inset-left, 0px) + 14px);
-  min-width: 56px; min-height: 44px; padding: 0.55rem 1.1rem;
+  min-width: 56px; min-height: 56px; padding: 0.55rem 1.4rem;
   border-radius: 0.6rem; background: #fff; color: #3D5A80;
   font-size: 1.05rem; font-weight: 700; text-decoration: none;
   display: flex; align-items: center; justify-content: center;
 }
 #tempo {
   position: absolute;
-  top: calc(env(safe-area-inset-top, 0px) + 10px);
+  top: calc(var(--oben) + 10px);
   right: calc(env(safe-area-inset-right, 0px) + 20px);
   color: #fff; text-shadow: 0 2px 6px rgba(0,0,0,0.45);
   display: flex; align-items: baseline; gap: 0.4rem;
@@ -43,7 +48,7 @@ button { border: none; font-family: inherit; font-size: inherit; font-weight: 70
 #tempo .einheit { font-size: 3vmin; font-weight: 700; }
 #anzeige {
   position: absolute;
-  top: calc(env(safe-area-inset-top, 0px) + 10px);
+  top: calc(var(--oben) + 10px);
   left: 0; right: 0; text-align: center;
   color: #fff; text-shadow: 0 2px 6px rgba(0,0,0,0.45);
   pointer-events: none;
@@ -70,13 +75,13 @@ button { border: none; font-family: inherit; font-size: inherit; font-weight: 70
   position: absolute; left: 50%; transform: translateX(-50%);
   bottom: calc(env(safe-area-inset-bottom, 0px) + 40px);
   padding: 6px 12px; font-size: 11px; line-height: 1.3; color: #fff; text-align: center;
-  max-width: 56vw; pointer-events: none;
+  max-width: max(160px, calc(100vw - 92vmin - 80px)); pointer-events: none;
   background: rgba(0,0,0,0.5); border-radius: 10px;
   font-variant-numeric: tabular-nums; display: none;
 }
 #kontrollhinweis {
   position: absolute; left: 50%; transform: translateX(-50%);
-  top: calc(env(safe-area-inset-top, 0px) + 56px); z-index: 4;
+  top: calc(var(--oben) + 56px); z-index: 4;
   display: none; align-items: center; gap: 14px;
   padding: 10px 14px; font-size: 16px; font-weight: 700; color: #1d2a3a;
   background: #ffd84d; border-radius: 14px; box-shadow: 0 3px 10px rgba(0,0,0,0.4);
@@ -154,7 +159,7 @@ button.gross:active { transform: scale(0.97); }
 /* Sterne und Turbo */
 #sterne {
   position: absolute;
-  top: calc(env(safe-area-inset-top, 0px) + 16vmin);
+  top: calc(var(--oben) + 16vmin);
   right: calc(env(safe-area-inset-right, 0px) + 20px);
   text-align: right; pointer-events: none;
   color: #fff; text-shadow: 0 2px 6px rgba(0,0,0,0.5);
@@ -187,6 +192,8 @@ button.gross:active { transform: scale(0.97); }
 #zielschirm #ziel-strecke { font-size: 2.6vmin; opacity: 0.65; margin-top: 2vmin; }
 .knoepfe { display: flex; gap: 5vmin; margin-top: 5vmin; }
 .knoepfe .gross { margin-top: 0; }
+#zielschirm { padding-top: calc(var(--oben) + 24px); }
+#zielschirm .knoepfe .gross { min-height: max(56px, 14vmin); }
 /* Im Ergebnisbild stehen drei grosse Knoepfe: etwas kleiner, bei wenig Breite in zwei Zeilen */
 #zielschirm .knoepfe { flex-wrap: wrap; justify-content: center; gap: 3vmin 4vmin; }
 #zielschirm .knoepfe .gross { min-width: 30vmin; padding: 1vmin 4vmin; font-size: 5.6vmin; }
@@ -219,11 +226,11 @@ a.gross {
 }
 
 /* Startbild: Garage und Steuerung (passt ohne Scrollen auch auf kleinen Geraeten, Masse in vmin) */
-#startschirm, #autoschirm { padding: calc(1.5 * var(--e)) calc(2.5 * var(--e)); gap: calc(1.2 * var(--e)); overflow: hidden; }
+#startschirm, #autoschirm { padding: calc(var(--oben) + 1.5 * var(--e)) calc(2.5 * var(--e)) calc(1.5 * var(--e)); gap: calc(1.2 * var(--e)); overflow: hidden; }
 #kopf, #auto-kopf { display: flex; align-items: center; gap: calc(4 * var(--e)); }
 #startschirm h1, #autoschirm h1 { font-size: calc(8 * var(--e)); margin: 0; }
 #startschirm button.gross, #autoschirm button.gross {
-  margin: 0; min-width: calc(22 * var(--e)); min-height: max(44px, calc(10 * var(--e))); padding: 0 calc(4 * var(--e)); font-size: max(18px, calc(5 * var(--e))); border-radius: calc(3 * var(--e));
+  margin: 0; min-width: calc(22 * var(--e)); min-height: max(56px, calc(10 * var(--e))); padding: 0 calc(4 * var(--e)); font-size: max(18px, calc(5 * var(--e))); border-radius: calc(3 * var(--e));
 }
 #startschirm .hinweis-rennen, #startschirm .hinweis-pc { font-size: max(11px, calc(2.8 * var(--e))); margin: 0; max-width: none; }
 #startspalten { display: flex; gap: calc(4 * var(--e)); align-items: flex-start; justify-content: center; }
@@ -300,9 +307,9 @@ button.klein {
 #mitte, #lenkanzeige, #haltetext { display: none; }
 .modus-lenkrad #mitte, .modus-kippen #mitte {
   display: block; position: absolute;
-  top: calc(env(safe-area-inset-top, 0px) + 70px);
-  left: calc(env(safe-area-inset-left, 0px) + 14px);
-  min-width: 56px; min-height: 40px; padding: 0.4rem 1rem;
+  top: calc(var(--oben) + 14px);                       /* neben "Zurueck", nicht darunter (dort steht das Lenkrad-Bild) */
+  left: calc(env(safe-area-inset-left, 0px) + 130px);
+  min-width: 56px; min-height: 56px; padding: 0.4rem 1.2rem;
   border-radius: 0.6rem; background: rgba(255,255,255,0.85); color: #3D5A80; font-size: 1rem;
 }
 .modus-lenkrad #lenkpad, .modus-kippen #lenkpad, .modus-kippen #pedalpad { display: none; }
