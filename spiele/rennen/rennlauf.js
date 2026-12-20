@@ -30,6 +30,8 @@ Rennen.Rennlauf = {
     r.spieler.id = regeln.gegnerTempo.length;
     r.gegner = G.neu(r);
     r.autos = r.gegner.concat([r.spieler]);
+    r.verkehr = Rennen.Verkehr ? Rennen.Verkehr.neu(strecke) : [];     // langsamere Autos in Fahrtrichtung (verkehr.js), nicht in r.autos
+    if (r.verkehr.length) Rennen.Verkehr.setze(r, 0);
     return r;
   },
 
@@ -68,9 +70,11 @@ Rennen.Rennlauf = {
   schritt: function (r, eingabe, dt) {
     var RL = Rennen.Rennlauf, sp = r.spieler, i, j;
     r.zeit += dt;
+    if (r.verkehr.length) Rennen.Verkehr.setze(r, r.zeit);
     Rennen.Fahren.schritt(sp, eingabe, dt);
     for (i = 0; i < r.gegner.length; i++) Rennen.Gegner.schritt(r.gegner[i], r, dt);
     for (i = 0; i < r.autos.length; i++) RL.hindernisse(r, r.autos[i]);
+    if (r.verkehr.length) for (i = 0; i < r.autos.length; i++) RL.verkehrTreffer(r, r.autos[i]);
     RL.sterne(r, sp);
     for (i = 0; i < r.autos.length; i++)
       for (j = i + 1; j < r.autos.length; j++) RL.autoKontakt(r, r.autos[i], r.autos[j]);
@@ -115,14 +119,7 @@ Rennen.Rennlauf = {
         if (Math.abs(dz) >= T.autoLaenge) continue;
         if (Math.abs(o.x - auto.x) >= o.treffer + T.autoHalb) continue;
         if (o.wirkung === 'hart') {
-          auto.tempo *= R.hartTempoRest;
-          auto.schleudern = auto.schleudernDauer = R.schleuderZeit;
-          auto.unverwundbar = R.schleuderZeit + R.unverwundbarDanach;
-          auto.drehRichtung = o.x > auto.x ? -1 : 1;
-          auto.stoss = (o.x > auto.x ? -1 : 1) * 0.9;
-          auto.lenkung = 0;
-          auto.turbo = 0;          // ein harter Treffer beendet den Turbo
-          if (auto.istSpieler) r.ereignisse.push('hart');
+          Rennen.Rennlauf.hartTreffer(r, auto, o.x);
           return;
         } else if (auto.rutschen <= 0 && auto.schleudern <= 0) {
           auto.rutschen = R.rutschZeit;
@@ -131,6 +128,36 @@ Rennen.Rennlauf = {
           if (auto.istSpieler) r.ereignisse.push('pfuetze');
         }
       }
+    }
+  },
+
+  // Harter Treffer (Fels, Baumstamm, Verkehrsauto): Tempoverlust, Schleudern, danach kurz unverwundbar. ox = Stelle des Hindernisses (Spur).
+  hartTreffer: function (r, auto, ox) {
+    var R = r.regeln;
+    auto.tempo *= R.hartTempoRest;
+    auto.schleudern = auto.schleudernDauer = R.schleuderZeit;
+    auto.unverwundbar = R.schleuderZeit + R.unverwundbarDanach;
+    auto.drehRichtung = ox > auto.x ? -1 : 1;
+    auto.stoss = (ox > auto.x ? -1 : 1) * 0.9;
+    auto.lenkung = 0;
+    auto.turbo = 0;          // ein harter Treffer beendet den Turbo
+    if (auto.istSpieler) r.ereignisse.push('hart');
+  },
+
+  // Verkehrsauto beruehrt? Nur wer schneller ist als das Verkehrsauto und es von hinten oder der Seite erreicht, wird getroffen wie von einem Fels.
+  // Ein langsameres Auto, und eines, das von hinten an uns vorbeizieht, wird nie getroffen (sonst koennte ein bremsendes Auto "gerammt" werden).
+  verkehrTreffer: function (r, auto) {
+    var T = Rennen.Technik, laenge = r.strecke.laenge, V = r.verkehr, k, c, dz;
+    if (auto.unverwundbar > 0) return;
+    for (k = 0; k < V.length; k++) {
+      c = V[k];
+      dz = c.weg - auto.weg;
+      dz -= laenge * Math.round(dz / laenge);
+      if (dz >= T.autoLaenge || dz <= -T.autoLaenge * 0.25) continue;     // das Verkehrsauto muss vor der Mitte unseres Autos sein (ein Auto, das uns von hinten einholt, trifft nicht)
+      if (Math.abs(c.x - auto.x) >= c.treffer + T.autoHalb) continue;
+      if (auto.tempo <= c.tempo) continue;
+      Rennen.Rennlauf.hartTreffer(r, auto, c.x);
+      return;
     }
   },
 

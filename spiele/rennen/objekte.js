@@ -573,3 +573,98 @@ Rennen.Objekte.arten.oelfleck = function (ctx, w, h, b) {
   ctx.strokeStyle = 'rgba(220,130,220,0.55)';
   ctx.beginPath(); ctx.ellipse(w * 0.5, h * 0.52, w * 0.22, h * 0.18, 0, Math.PI * 1.15, Math.PI * 1.6); ctx.stroke();
 };
+
+// ---------------------------------------------------------------------------
+// Verkehrsautos (langsamere Autos in Fahrtrichtung), von hinten gesehen. Eigene Formen: Lieferwagen, Kleinbus, Limousine.
+// Gedaempfte Farben, dunkler Rand (so sind sie auf Schnee, Sand und Gras gut zu sehen), rote Ruecklichter, orange Blinker an den Ecken.
+// blink: 0 = aus, -1 = linker Blinker leuchtet, 1 = rechter Blinker leuchtet. Gleiche Bildgroesse wie autoBild (128 x 105 Einheiten).
+// ---------------------------------------------------------------------------
+
+Rennen.Objekte.blinkerLicht = function (ctx, x, y, w, h, an) {
+  var rr = Rennen.Objekte.rundRechteck;
+  if (an) {
+    ctx.fillStyle = 'rgba(255,170,30,0.40)';
+    ctx.beginPath(); ctx.arc(x + w / 2, y + h / 2, w * 1.25, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffb81e';
+  } else ctx.fillStyle = '#8a5a16';
+  rr(ctx, x, y, w, h, 3); ctx.fill();
+  if (an) { ctx.strokeStyle = '#fff3c4'; ctx.lineWidth = 1.5; ctx.stroke(); }
+};
+
+Rennen.Objekte.ruecklicht = function (ctx, x, y, w, h) {
+  var rr = Rennen.Objekte.rundRechteck;
+  ctx.fillStyle = '#c4161f';
+  rr(ctx, x, y, w, h, 3); ctx.fill();
+  ctx.fillStyle = 'rgba(255,150,140,0.7)';
+  rr(ctx, x + 1.5, y + 1.5, w * 0.4, h - 3, 2); ctx.fill();
+};
+
+Rennen.Objekte.verkehr = function (ctx, form, pal, blink) {
+  var O = Rennen.Objekte, rr = O.rundRechteck, g, kante = '#27303c';
+  function reifen(x, y, w, h) { ctx.fillStyle = '#1d1f25'; rr(ctx, x, y, w, h, 5); ctx.fill(); }
+  function karosserie(x, y, w, h, r) {
+    g = ctx.createLinearGradient(0, y, 0, y + h);
+    g.addColorStop(0, pal.oben); g.addColorStop(1, pal.unten);
+    ctx.fillStyle = g; rr(ctx, x, y, w, h, r); ctx.fill();
+    ctx.strokeStyle = kante; ctx.lineWidth = 3; ctx.lineJoin = 'round'; ctx.stroke();
+  }
+  function glas(x, y, w, h) {
+    var gl = ctx.createLinearGradient(0, y, 0, y + h);
+    gl.addColorStop(0, '#9fb7c6'); gl.addColorStop(1, '#5c7586');
+    ctx.fillStyle = gl; rr(ctx, x, y, w, h, 4); ctx.fill();
+    ctx.strokeStyle = kante; ctx.lineWidth = 2; ctx.stroke();
+  }
+  function plakette(x, y) { ctx.fillStyle = '#f1efe6'; rr(ctx, x, y, 26, 11, 2); ctx.fill(); ctx.strokeStyle = kante; ctx.lineWidth = 1.5; ctx.stroke(); }
+
+  if (form === 'lieferwagen') {
+    // Hoher Kasten mit Hecktueren, Dachkante, zwei kleinen Fenstern
+    reifen(-52, -26, 17, 26); reifen(35, -26, 17, 26);
+    karosserie(-55, -96, 110, 78, 7);
+    ctx.fillStyle = pal.dach; rr(ctx, -55, -96, 110, 14, 7); ctx.fill();        // Dachkante
+    ctx.strokeStyle = kante; ctx.lineWidth = 3; rr(ctx, -55, -96, 110, 78, 7); ctx.stroke();
+    ctx.strokeStyle = 'rgba(39,48,60,0.8)'; ctx.lineWidth = 2.5;                  // Tuerspalt und Griffe
+    ctx.beginPath(); ctx.moveTo(0, -82); ctx.lineTo(0, -22); ctx.stroke();
+    ctx.fillStyle = '#39414d'; rr(ctx, -8, -52, 5, 10, 2); ctx.fill(); rr(ctx, 3, -52, 5, 10, 2); ctx.fill();
+    glas(-40, -80, 30, 20); glas(10, -80, 30, 20);
+    ctx.fillStyle = '#3a414c'; rr(ctx, -57, -22, 114, 12, 4); ctx.fill();          // Stossstange
+    plakette(-13, -36);
+    O.ruecklicht(ctx, -53, -70, 9, 26); O.ruecklicht(ctx, 44, -70, 9, 26);
+    O.blinkerLicht(ctx, -53, -42, 9, 11, blink < 0); O.blinkerLicht(ctx, 44, -42, 9, 11, blink > 0);
+  } else if (form === 'kleinbus') {
+    // Kleinbus: Hecktuer mit grosser Scheibe, Fensterband, runde Kanten
+    reifen(-50, -24, 16, 24); reifen(34, -24, 16, 24);
+    karosserie(-52, -88, 104, 68, 16);
+    glas(-40, -80, 80, 28);                                                          // grosse Heckscheibe
+    ctx.strokeStyle = 'rgba(39,48,60,0.55)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(-52, -44); ctx.lineTo(52, -44); ctx.stroke();      // Zierleiste
+    ctx.fillStyle = pal.dach; rr(ctx, -30, -92, 60, 8, 4); ctx.fill();               // Dachluke
+    ctx.strokeStyle = kante; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = '#3a414c'; rr(ctx, -54, -24, 108, 11, 4); ctx.fill();
+    plakette(-13, -38);
+    O.ruecklicht(ctx, -50, -52, 10, 22); O.ruecklicht(ctx, 40, -52, 10, 22);
+    O.blinkerLicht(ctx, -50, -28, 10, 9, blink < 0); O.blinkerLicht(ctx, 40, -28, 10, 9, blink > 0);
+  } else {
+    // Limousine: lang und tief, schmale Kabine mit Heckscheibe, Kofferraumdeckel, breite Ruecklichter
+    reifen(-54, -22, 18, 22); reifen(36, -22, 18, 22);
+    ctx.fillStyle = pal.dach; ctx.strokeStyle = kante; ctx.lineWidth = 3; ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(-38, -50); ctx.lineTo(-27, -78); ctx.lineTo(27, -78); ctx.lineTo(38, -50); ctx.closePath(); ctx.fill(); ctx.stroke();
+    glas(-24, -74, 48, 20);
+    karosserie(-58, -54, 116, 38, 11);
+    ctx.strokeStyle = 'rgba(39,48,60,0.6)'; ctx.lineWidth = 2;                      // Kofferraumkante
+    ctx.beginPath(); ctx.moveTo(-50, -46); ctx.lineTo(50, -46); ctx.stroke();
+    ctx.fillStyle = '#3a414c'; rr(ctx, -56, -24, 112, 10, 4); ctx.fill();
+    plakette(-13, -40);
+    O.ruecklicht(ctx, -54, -50, 26, 9); O.ruecklicht(ctx, 28, -50, 26, 9);
+    O.blinkerLicht(ctx, -54, -38, 12, 8, blink < 0); O.blinkerLicht(ctx, 42, -38, 12, 8, blink > 0);
+  }
+};
+
+Rennen.Objekte.verkehrBild = function (form, pal, blink) {
+  var c = document.createElement('canvas');
+  c.width = 256; c.height = 210;
+  var ctx = c.getContext('2d');
+  ctx.translate(128, 200);
+  ctx.scale(2, 2);
+  Rennen.Objekte.verkehr(ctx, form, pal, blink);
+  return c;
+};

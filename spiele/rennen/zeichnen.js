@@ -281,6 +281,13 @@ Rennen.Zeichner.prototype.autoBild = function (form, farbe, bremst) {
   return b;
 };
 
+Rennen.Zeichner.prototype.verkehrBild = function (form, farbe, blink) {
+  var schluessel = 'v' + form + farbe + blink;
+  var b = this.autoBilder[schluessel];
+  if (!b) b = this.autoBilder[schluessel] = Rennen.Objekte.verkehrBild(form, Rennen.Verkehr.FARBEN[farbe], blink);
+  return b;
+};
+
 Rennen.Zeichner.prototype.zeichne = function (z, r) {
   this.spielerAuto = r.auto;
   var ctx = this.ctx, B = this.breite, H = this.hoehe;
@@ -337,6 +344,22 @@ Rennen.Zeichner.prototype.zeichne = function (z, r) {
       }
     }
   }
+
+  // Verkehrsautos (langsamere Autos in Fahrtrichtung) kommen in dieselben Eimer
+  if (r && r.verkehr) {
+    for (i = 0; i < r.verkehr.length; i++) {
+      g = r.verkehr[i];
+      pos = W.schleife(r.strecke.ziellinie * S.segLaenge, g.weg, S.laenge);
+      relZ = W.schleife(pos, -z.position, S.laenge);
+      rel = (z.position % T.segmentLaenge) + relZ;
+      n = Math.floor(rel / T.segmentLaenge);
+      if (n >= 1 && n < T.sichtweite) {
+        g.zeichenAnteil = (rel % T.segmentLaenge) / T.segmentLaenge;
+        eimer[n].push(g);
+      }
+    }
+  }
+  var blinkAn = Math.floor(r.zeit * 3.2) % 2 === 0;       // Blinker: etwa dreimal je Sekunde
 
   var zeit = z.zeitGesamt, lift, wippen;
   // Randobjekte, Hindernisse, Sterne, Autos, von hinten nach vorne
@@ -404,7 +427,10 @@ Rennen.Zeichner.prototype.zeichne = function (z, r) {
         if (alpha < 1) ctx.globalAlpha = 1;
       }
       // Gegnerautos
-      for (i = 0; i < eimer[n].length; i++) this.zeichneGegner(eimer[n][i], t, tiefe);
+      for (i = 0; i < eimer[n].length; i++) {
+        if (eimer[n][i].art === 'verkehr') this.zeichneVerkehr(eimer[n][i], t, tiefe, blinkAn);
+        else this.zeichneGegner(eimer[n][i], t, tiefe);
+      }
     }
     if (t === autoTeil) this.zeichneAuto(z, autoTeil, autoAnteil, tiefe);
   }
@@ -472,6 +498,32 @@ Rennen.Zeichner.prototype.zeichneGegner = function (g, t, tiefe) {
   } else if (clipH < bh) {
     ctx.drawImage(bild, 0, 0, bild.width, bild.height * (1 - clipH / bh), sx - bw / 2, unten - bh, bw, bh - clipH);
   }
+  if (alpha < 1) ctx.globalAlpha = 1;
+};
+
+
+// Ein Verkehrsauto (wie ein Gegner gezeichnet; der Blinker blinkt nur in der "an"-Haelfte)
+Rennen.Zeichner.prototype.zeichneVerkehr = function (c, t, tiefe, blinkAn) {
+  var ctx = this.ctx, B = this.breite, H = this.hoehe, T = Rennen.Technik, W = Rennen.Werkzeug;
+  var f = c.zeichenAnteil;
+  var s = W.mische(t.p1.schirm.scale, t.p2.schirm.scale, f);
+  var sx = W.mische(t.p1.schirm.x, t.p2.schirm.x, f) + s * c.x * T.strassenBreite * B / 2;
+  var sy = W.mische(t.p1.schirm.y, t.p2.schirm.y, f);
+  var einheit = T.autoBreite * s * T.strassenBreite * B / 2 / 100;
+  if (einheit * 100 < 3) return;
+  var angehoben = H * 0.03 * (s / (tiefe / T.autoZ));
+  var fuss = sy - angehoben;
+  var bild = this.verkehrBild(c.form, c.farbe, blinkAn ? c.blinker : 0);
+  var bw = 128 * einheit, bh = 105 * einheit;
+  var alpha = Math.min(1, t.nebel * 2.2);
+  if (alpha < 1) ctx.globalAlpha = alpha;
+  var unten = fuss + 5 * einheit;
+  var clipH = Math.max(0, unten - t.hinten);
+  ctx.fillStyle = 'rgba(0,0,0,0.28)';
+  ctx.beginPath();
+  ctx.ellipse(sx, fuss - 2 * einheit, 62 * einheit, 9 * einheit, 0, 0, Math.PI * 2);
+  ctx.fill();
+  if (clipH < bh) ctx.drawImage(bild, 0, 0, bild.width, bild.height * (1 - clipH / bh), sx - bw / 2, unten - bh, bw, bh - clipH);
   if (alpha < 1) ctx.globalAlpha = 1;
 };
 

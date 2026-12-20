@@ -158,6 +158,9 @@ Rennen.Inhalte = {
       }
     }
     strecke.sterneProRunde = strecke.sterne.length;
+    // --- Verkehr (nach den Hindernissen: es richtet sich nach ihnen, die Hindernisse bleiben dadurch unveraendert) ---
+    strecke.verkehr = [];
+    if (Rennen.Verkehr) Rennen.Verkehr.erzeuge(strecke, daten, regeln);
     return strecke;
   },
 

@@ -8,7 +8,7 @@
 const vm = require('vm'), fs = require('fs'), path = require('path');
 globalThis.window = globalThis;
 globalThis.document = { createElement() { return { getContext() { return new Proxy({}, { get: () => () => ({ addColorStop() {} }) }); } }; } };
-['werkzeug', 'schwierigkeit', 'strecke-daten', 'landschaft-sommerwald', 'landschaft-winterberge', 'landschaft-wueste', 'strecke', 'strecke-zufall', 'fahren', 'inhalte', 'autos', 'gegner', 'niveau', 'rennlauf']
+['werkzeug', 'schwierigkeit', 'strecke-daten', 'landschaft-sommerwald', 'landschaft-winterberge', 'landschaft-wueste', 'strecke', 'strecke-zufall', 'fahren', 'inhalte', 'verkehr', 'autos', 'gegner', 'niveau', 'rennlauf']
   .forEach(d => vm.runInThisContext(fs.readFileSync(path.join(__dirname, d + '.js'), 'utf8'), { filename: d }));
 const R = globalThis.Rennen, T = R.Technik, W = R.Werkzeug, Z = R.Zufallsstrecke, land = R.Landschaften[process.env.LANDSCHAFT || 'sommerwald'];
 const anzahl = parseInt(process.argv[2] || '500', 10);
@@ -47,9 +47,11 @@ function fahre(S, regeln, samen) {
     gesperrt.push(l); mitPfuetze.push(m);
   }
   let pfuetzenMeiden = true;
-  function frei(n) {      // erlaubte Bereiche (Mitte des Autos) im Teilstueck n
+  let dynAkt = null;       // Verkehrsautos, die der Fahrer voraussichtlich in Teilstueck k trifft (Begegnungsstelle bei gleichbleibendem Tempo)
+  function frei(n, k) {      // erlaubte Bereiche (Mitte des Autos) im Teilstueck n
     let teile = [[-FAHRER.rand, FAHRER.rand]];
-    for (const b of (pfuetzenMeiden ? mitPfuetze[n] : gesperrt[n])) {
+    const sperren = (pfuetzenMeiden ? mitPfuetze[n] : gesperrt[n]).concat(dynAkt && dynAkt[k] ? dynAkt[k] : []);
+    for (const b of sperren) {
       const neu = [];
       for (const t of teile) {
         if (b[1] <= t[0] || b[0] >= t[1]) { neu.push(t); continue; }
@@ -60,7 +62,21 @@ function fahre(S, regeln, samen) {
     }
     return teile.filter(t => t[1] - t[0] >= FAHRER.schmalste);   // ganz schmale Schlitze (z. B. am Strassenrand) nutzt er nicht
   }
-  function plane(n0, x) {      // gibt die Zielstelle zurueck (oder null, wenn es keinen Weg gibt)
+  function verkehrSperren() {
+    dynAkt = new Array(FAHRER.horizont + 2).fill(null);
+    for (const c of r.verkehr || []) {
+      let d = c.weg - z.weg; d -= S.laenge * Math.round(d / S.laenge); d /= L;
+      if (d < -2 || d > FAHRER.horizont) continue;
+      const ratio = c.tempo / T.hoechstTempo;            // schlimmster Fall: der Fahrer faehrt gleich mit Hoechsttempo
+      const km = d <= 0 ? 0 : d / (1 - ratio);            // Teilstuecke bis zur Begegnung (bei gleichem Tempo von uns)
+      for (const xx of [0]) {
+        const b = [Math.min(c.x, c.xZiel) - c.treffer - R.Inhalte.AUTO_HALB - FAHRER.luft, Math.max(c.x, c.xZiel) + c.treffer + R.Inhalte.AUTO_HALB + FAHRER.luft];     // auch alles zwischen alter und neuer Spur
+        for (let k = Math.max(1, Math.floor(km) - 4); k <= Math.min(FAHRER.horizont, Math.ceil(km) + 4); k++) (dynAkt[k] = dynAkt[k] || []).push(b);
+      }
+    }
+  }
+  function plane(n0, x, nurHindernisse) {      // gibt die Zielstelle zurueck (oder null, wenn es keinen Weg gibt)
+    if (nurHindernisse) dynAkt = null; else verkehrSperren();
     for (const meiden of [true, false]) {
       pfuetzenMeiden = meiden;
       for (const a of FAHRER.lenkAbzug) { const p = planeMit(n0, x, T.lenkTempo * a / 60); if (p !== null) return p; }
@@ -82,7 +98,7 @@ function fahre(S, regeln, samen) {
   // Vorwaerts: erreichbar[k] = Stellen, die man von x aus erreichen kann. Dazwischen liegt der Korridor.
   function planeMit(n0, x, lenk) {
     const H = FAHRER.horizont, sicher = new Array(H + 2), drift = new Array(H + 2), freiL = new Array(H + 2);
-    for (let k = 1; k <= H; k++) { const n = (n0 + k) % N; drift[k] = T.lenkTempo * Math.min(1, FAHRER.kurveTempo / (Math.abs(S.teile[n].kurve) * regeln.fliehkraft + 1e-9)) * S.teile[n].kurve * regeln.fliehkraft / 60; freiL[k] = frei(n); }   // Schub je Teilstueck, mit dem Tempo, das er dort faehrt
+    for (let k = 1; k <= H; k++) { const n = (n0 + k) % N; drift[k] = T.lenkTempo * Math.min(1, FAHRER.kurveTempo / (Math.abs(S.teile[n].kurve) * regeln.fliehkraft + 1e-9)) * S.teile[n].kurve * regeln.fliehkraft / 60; freiL[k] = frei(n, k); }   // Schub je Teilstueck, mit dem Tempo, das er dort faehrt
     sicher[H] = freiL[H];
     for (let k = H - 1; k >= 1; k--) {
       const weit = sicher[k + 1].map(q => [q[0] - lenk + drift[k], q[1] + lenk + drift[k]]);
@@ -92,7 +108,7 @@ function fahre(S, regeln, samen) {
     // Weg von x aus: Schritt fuer Schritt zu dem Punkt im sicheren Streifen, der der Mitte des Streifens am naechsten liegt
     // und mit dem (kleinen) Lenktempo erreichbar ist. Da jeder Punkt aus "sicher" bis zum Horizont durchkommt, kann er nicht in eine Falle laufen.
     for (const nachsicht of [0, 0.05, 0.15]) {     // liegt das Auto schon knapp neben dem sicheren Streifen, sucht er etwas grosszuegiger
-      let px = x, ok = true;
+      let px = x, ok = true, kurz = null;
       for (let k = 1; k <= FAHRER.voraus && ok; k++) {
         const von = px - lenk - nachsicht * (k === 1 ? 1 : 0) - drift[k - 1 > 0 ? k - 1 : 1], bis = px + lenk + nachsicht * (k === 1 ? 1 : 0) - drift[k - 1 > 0 ? k - 1 : 1];
         let best = null, bd = 9;
@@ -103,7 +119,7 @@ function fahre(S, regeln, samen) {
           const dd = Math.abs(c - mitte) + 0.5 * Math.abs(c - px);
           if (dd < bd) { bd = dd; best = c; }
         }
-        if (best === null) ok = false; else px = best;
+        if (best === null) ok = false; else { px = best; if (kurz === null && dynAkt && dynAkt[k + 1]) kurz = px; }     // ein Verkehrsauto kommt gleich: der Fahrer lenkt auf den Wegpunkt davor (nicht quer durch die gesperrte Stelle)
       }
       if (ok) return px;
     }
@@ -111,16 +127,25 @@ function fahre(S, regeln, samen) {
   }
   R.Rennlauf.starten(r);
   const fehler = [];
-  let letzterRutsch = -99, zaehler = 0, t = 0, ziel = 0, tot = 0, xAlt = z.x;
+  const ring = [];
+  let kein = false, letzterRutsch = -99, zaehler = 0, t = 0, ziel = 0, tot = 0, xAlt = z.x;
   while (r.phase !== 'ziel' && t < 400 && fehler.length === 0) {     // nach dem ersten harten Treffer ist die Strecke durchgefallen: Abbruch (sonst kann ein steckengebliebenes Auto minutenlang weiterrechnen)
     if (r.phase === 'rennen') {
       if (zaehler++ % FAHRER.takt === 0) {
         const n0 = Math.floor(W.schleife(S.ziellinie * L, z.weg, S.laenge) / L);
-        const p = plane(n0, z.x);
+        let p = plane(n0, z.x);
+        kein = p === null;
+        if (p === null) p = plane(n0, z.x, true);      // kein Weg am Verkehr vorbei: er lenkt nach den Hindernissen allein und bremst hinter dem Auto
         if (p === null) { tot++; } else ziel = p;      // findet er keinen Weg, bleibt er beim letzten Plan
         // Vollgas; nur vor engen Kurven nimmt er wie ein guter Fahrer das Gas weg (sonst kaeme er ins Gras und wuerde langsam)
         const grenze = R.Gegner.kurvenTempo(r, z, 22, FAHRER.kurveTempo);
         e.gas = z.tempo < grenze; e.bremse = z.tempo > grenze + 600;
+        // Kein Weg an einem Verkehrsauto vorbei: hinterherfahren (auf sein Tempo bremsen), bis die Luecke da ist
+        if (kein && r.verkehr && r.verkehr.length) {
+          let langsamstes = Infinity;
+          for (const c of r.verkehr) { let d = c.weg - z.weg; d -= S.laenge * Math.round(d / S.laenge); if (d > 0 && d < 40 * L && c.tempo < langsamstes) langsamstes = c.tempo; }
+          if (langsamstes < Infinity) { e.gas = z.tempo < langsamstes * 0.95; e.bremse = z.tempo > langsamstes; }
+        }
       }
       // Lenken in jedem Bild: Abstand zum Ziel, gebremst durch die seitliche Geschwindigkeit (sonst schwingt das Auto)
       e.lenkAnalog = W.begrenze((ziel - z.x) * FAHRER.verstaerkung - (z.x - xAlt) * 60 * FAHRER.daempfung, -1, 1);
@@ -131,9 +156,11 @@ function fahre(S, regeln, samen) {
     for (let k = 0; k < r.ereignisse.length; k++) if (r.ereignisse[k] === 'hart') {
       const n0 = Math.floor(W.schleife(S.ziellinie * L, z.weg, S.laenge) / L);
       const runde = Math.floor(Math.max(0, z.weg) / S.laenge) + 1;
-      fehler.push({ imRutschen: t - letzterRutsch < FAHRER.rutschNachwirkung, stelle: n0, runde, x: Math.round(z.x * 100) / 100, tempo: Math.round(z.tempo / T.hoechstTempo * 100) });
+      const amVerkehr = (r.verkehr || []).some(c => { let d = c.weg - z.weg; d -= S.laenge * Math.round(d / S.laenge); return Math.abs(d) < 2 * T.autoLaenge && Math.abs(c.x - z.x) < 0.5; });
+      fehler.push({ amVerkehr, imRutschen: t - letzterRutsch < FAHRER.rutschNachwirkung, stelle: n0, runde, x: Math.round(z.x * 100) / 100, tempo: Math.round(z.tempo / T.hoechstTempo * 100) });
     }
     r.ereignisse.length = 0;
+    if (process.env.SPUR) { ring.push(t.toFixed(2) + ' v' + Math.round(z.tempo / T.hoechstTempo * 100) + ' x' + z.x.toFixed(2) + ' ziel' + ziel.toFixed(2) + (kein ? ' KEIN' : '') + ' | ' + (r.verkehr || []).map(c => { let d = c.weg - z.weg; d -= S.laenge * Math.round(d / S.laenge); return Math.abs(d) < 4000 ? ('Auto d' + Math.round(d / L) + ' x' + c.x.toFixed(2) + '>' + c.xZiel.toFixed(2) + ' v' + Math.round(c.tempo / T.hoechstTempo * 100)) : ''; }).filter(Boolean).join('; ')); if (ring.length > 150) ring.shift(); if (fehler.length) { console.log(ring.filter((q, i) => i % 5 === 0).slice(-20).join('\n')); } }
   }
   return { fehler, tot, ok: !!r.ergebnis || fehler.length > 0, zeit: r.ergebnis ? r.ergebnis.zeit : null };
 }
@@ -142,7 +169,8 @@ const regeln = R.Niveau.regeln(niveau);
 const ohneRegel = process.argv[4] === 'ohne';      // zum Vergleich: ohne die Durchfahrtsregel (so war es vor der Aenderung)
 if (ohneRegel) delete regeln.durchfahrt;
 const liste = [{ name: 'feste Sommerstrecke', fuehrung: R.Daten.sommer }];
-for (let k = 0; k < anzahl; k++) { const nr = 1000 + k * 18; liste.push({ name: 'Nummer ' + nr, fuehrung: Z.erzeuge(nr, land) }); }
+const START = parseInt(process.env.START || '0', 10);
+for (let k = START; k < START + anzahl; k++) { const nr = 1000 + k * 18; liste.push({ name: 'Nummer ' + nr, fuehrung: Z.erzeuge(nr, land) }); }
 let durchgefallen = 0, nichtImZiel = 0, rutschTreffer = 0;
 const t0 = Date.now();
 let nr_ = 0;
@@ -161,7 +189,7 @@ for (const s of liste) {
     console.log('HINWEIS: ' + s.name + ': harter Treffer kurz nach dem Rutschen auf einer Pfuetze, Teilstueck ' + x.fehler[0].stelle + ' (Runde ' + x.fehler[0].runde + ', Lenkstellung x=' + x.fehler[0].x + ')');
   } else if (x.fehler.length) {
     durchgefallen++;
-    if (durchgefallen <= 30) console.log('FEHLER: ' + s.name + ': ' + x.fehler.length + ' harte Treffer, zuerst bei Teilstueck ' + x.fehler[0].stelle + (x.tot ? ' (kein Weg geplant in ' + x.tot + ' Entscheidungen)' : '') + ' (Runde ' + x.fehler[0].runde + ', Lenkstellung x=' + x.fehler[0].x + ', Tempo ' + x.fehler[0].tempo + ' %)');
+    if (durchgefallen <= 30) console.log('FEHLER: ' + s.name + ': ' + x.fehler.length + ' harte Treffer' + (x.fehler[0].amVerkehr ? ' (am Verkehrsauto)' : ' (an Hindernis)') + ', zuerst bei Teilstueck ' + x.fehler[0].stelle + (x.tot ? ' (kein Weg geplant in ' + x.tot + ' Entscheidungen)' : '') + ' (Runde ' + x.fehler[0].runde + ', Lenkstellung x=' + x.fehler[0].x + ', Tempo ' + x.fehler[0].tempo + ' %)');
   }
 }
 console.log(liste.length + ' Strecken geprueft (Niveau ' + niveau + ', ' + ((Date.now() - t0) / 1000).toFixed(0) + ' s): ' + durchgefallen + ' mit hartem Treffer (dazu ' + rutschTreffer + ' Treffer kurz nach dem Rutschen auf einer Pfuetze), ' + nichtImZiel + ' nicht im Ziel');

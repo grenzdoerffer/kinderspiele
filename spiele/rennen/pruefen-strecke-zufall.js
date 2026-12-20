@@ -8,7 +8,7 @@ const vm = require('vm'), fs = require('fs'), path = require('path');
 // Die Dateien laufen im normalen Rahmen (nicht in einer abgeschotteten Huelle), damit die Zeiten dem Browser nahekommen.
 globalThis.window = globalThis;
 globalThis.document = { createElement() { return { getContext() { return new Proxy({}, { get: () => () => ({ addColorStop() {} }) }); } }; } };
-['werkzeug', 'schwierigkeit', 'strecke-daten', 'landschaft-sommerwald', 'landschaft-winterberge', 'landschaft-wueste', 'strecke', 'strecke-zufall', 'fahren', 'inhalte', 'autos', 'gegner', 'niveau', 'rennlauf', 'pruefen-simulation']
+['werkzeug', 'schwierigkeit', 'strecke-daten', 'landschaft-sommerwald', 'landschaft-winterberge', 'landschaft-wueste', 'strecke', 'strecke-zufall', 'fahren', 'inhalte', 'verkehr', 'autos', 'gegner', 'niveau', 'rennlauf', 'pruefen-simulation']
   .forEach(d => vm.runInThisContext(fs.readFileSync(path.join(__dirname, d + '.js'), 'utf8'), { filename: d }));
 const R = globalThis.Rennen, T = R.Technik, Z = R.Zufallsstrecke, ZA = Z.ZAHLEN, land = R.Landschaften[process.env.LANDSCHAFT || 'sommerwald'];
 const nummern = parseInt(process.argv[2] || '200', 10), rennstrecken = parseInt(process.argv[3] || '30', 10);
@@ -124,7 +124,7 @@ console.log('  Sommerstrecke, Vollgas: Rennzeit ' + basisZeit.toFixed(1) + ' s (
 // Rundenzeit des Vollgasfahrers allein auf der Strecke (ohne Gegner, fast ohne Hindernisse), wie in pruefen-gras.js.
 // So zaehlt nur der Streckenverlauf; Treffer an Hindernissen sind Glueck (siehe unten) und wuerden das Bild verfaelschen.
 function solo(S, d) {
-  const regeln = Object.assign({}, R.Schwierigkeit.waehle('mittel'), { hindernisseProRunde: 1, sterneProRunde: 0 });
+  const regeln = Object.assign({}, R.Schwierigkeit.waehle('mittel'), { hindernisseProRunde: 1, sterneProRunde: 0, verkehr: Object.assign({}, R.Schwierigkeit.waehle('mittel').verkehr, { proRunde: 0 }) });
   R.Inhalte.setzen(S, d, regeln);
   const r = R.Rennlauf.neu(S, regeln, 100), z = r.spieler;
   r.gegner = []; r.autos = [z];

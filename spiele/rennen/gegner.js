@@ -81,6 +81,17 @@ Rennen.Gegner = {
           if (Math.abs(a.x - kand[c]) < 0.26) kosten[c] += 30;
       }
     }
+    // Verkehr (langsamere Autos in Fahrtrichtung): wie ein hartes Hindernis, auch die Spur, in die ein blinkendes Auto wechselt
+    var V = r.verkehr, laenge = S.laenge;
+    if (V) for (i = 0; i < V.length; i++) {
+      a = V[i];
+      d = a.weg - g.weg;
+      d -= laenge * Math.round(d / laenge);
+      if (d < -300 || d > 5200) continue;
+      w = d < 0 ? 60 : 70 * (1 + (5200 - d) / 5200);
+      for (c = 0; c < kand.length; c++)
+        if (kand[c] > Math.min(a.x, a.xZiel) - 0.31 && kand[c] < Math.max(a.x, a.xZiel) + 0.31) kosten[c] += w;      // auch alles zwischen alter und neuer Spur
+    }
     if (opt.sterne && g.sterneGeholt) {
       for (k = 2; k <= 30; k++) {
         t = teile[(n0 + k) % N];
@@ -125,6 +136,14 @@ Rennen.Gegner = {
       if (a === g) continue;
       d = a.weg - g.weg;
       if (d > 0 && d < 900 && Math.abs(a.x - g.x) < 0.28) ziel = Math.min(ziel, a.tempo * 0.92);
+    }
+    // Verkehrsauto direkt davor (oder in der Spur, in die es wechselt): nicht auffahren
+    var V = r.verkehr, laenge = r.strecke.laenge;
+    if (V) for (i = 0; i < V.length; i++) {
+      a = V[i];
+      d = a.weg - g.weg;
+      d -= laenge * Math.round(d / laenge);
+      if (d > 0 && d < 2600 && (g.x > Math.min(a.x, a.xZiel) - 0.30 && g.x < Math.max(a.x, a.xZiel) + 0.30)) ziel = Math.min(ziel, a.tempo * 0.92);
     }
     g.zielTempo = ziel;
     g.zielX = Rennen.Gegner.waehleSpur(r, g, { sicht: R.gegnerSicht, uebersehen: g.uebersehen });

@@ -9,12 +9,12 @@ const w = { console, Math, Date, performance, Uint8Array, Array, Object, JSON, N
 w.window = w;
 w.document = { createElement() { return { getContext() { return new Proxy({}, { get: () => () => ({ addColorStop() {} }) }); } }; } };
 vm.createContext(w);
-['werkzeug', 'schwierigkeit', 'strecke-daten', 'landschaft-sommerwald', 'landschaft-winterberge', 'landschaft-wueste', 'strecke', 'fahren', 'inhalte', 'autos', 'gegner', 'niveau', 'rennlauf']
+['werkzeug', 'schwierigkeit', 'strecke-daten', 'landschaft-sommerwald', 'landschaft-winterberge', 'landschaft-wueste', 'strecke', 'fahren', 'inhalte', 'verkehr', 'autos', 'gegner', 'niveau', 'rennlauf']
   .forEach(d => vm.runInContext(fs.readFileSync(path.join(__dirname, d + '.js'), 'utf8'), w, { filename: d }));
 const R = w.Rennen, T = R.Technik, daten = R.Strecke.zusammen(R.Daten.sommer, R.Landschaften[process.env.LANDSCHAFT || 'sommerwald']), strecke = R.Strecke.bauen(daten, T);
 
 function solo(art, samen, sicherheit) {
-  const regeln = Object.assign({}, R.Schwierigkeit.waehle('mittel'), { hindernisseProRunde: 1, sterneProRunde: 0 });
+  const regeln = Object.assign({}, R.Schwierigkeit.waehle('mittel'), { hindernisseProRunde: 1, sterneProRunde: 0, verkehr: Object.assign({}, R.Schwierigkeit.waehle('mittel').verkehr, { proRunde: 0 }) });
   R.Inhalte.setzen(strecke, daten, regeln);
   const r = R.Rennlauf.neu(strecke, regeln, samen), z = r.spieler;
   r.gegner = []; r.autos = [z];

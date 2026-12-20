@@ -42,6 +42,28 @@ Rennen.Schwierigkeit = {
       },
       sterneProRunde: 50,            // etwa so viele Sterne je Runde
 
+      // --- Verkehr: langsamere Autos, die in unsere Richtung fahren (verkehr.js) ---
+      // Jedes Verkehrsauto fährt mit gleichbleibendem Tempo im Kreis (immer in einer Spur, Spurwechsel selten). Wo es zu welcher
+      // Zeit ist, folgt nur aus der Streckennummer und der Rennzeit. Wer es von hinten oder der Seite trifft, wird wie von einem
+      // Fels getroffen (hartTempoRest, schleuderZeit). proRunde = 0 schaltet den Verkehr aus.
+      verkehr: {
+        proRunde: 6,                 // so viele Verkehrsautos fahren auf der Strecke (etwa je Runde)
+        tempo: [0.45, 0.65],         // Reisetempo als Anteil des Hoechsttempos des Spielers (ohne Turbo)
+        treffer: 0.14,               // halbe Breite der Trefferflaeche (wie der Fels); getroffen wird nur, wenn man schneller ist
+        wechselWahrscheinlichkeit: 0.75, // so viele Autos wechseln ueberhaupt je einmal die Spur (die anderen bleiben in ihrer)
+        wechselMax: 2,               // hoechstens so viele Spurwechsel je Runde (zwei Wechsel liegen mindestens eine halbe Runde auseinander)
+        wechselAbstand: [0.5, 0.9],  // Abstand zum naechsten Wechsel in Runden (Teil einer Runde)
+        blinkerZeit: 1.8,            // Sekunden Blinker vor dem Wechsel (mindestens 1,5)
+        wechselZeit: 3.0,            // Sekunden, die der Spurwechsel selbst dauert (langsam)
+        abstand: 1300,               // so nah (Welteinheiten) duerfen zwei Verkehrsautos in benachbarten Spuren nie kommen
+        spurAbstand: 0.5,            // ... wenn ihre Spuren weniger als so weit auseinander liegen
+        horizont: 2.6,               // so viele Runden weit wird der Verkehr geplant und geprueft
+        versuche: 60,                // Versuche je Auto, eine passende Fahrt zu finden (sonst faehrt das Auto nicht mit)
+        lueckeExtra: 0.12,           // neben einem Verkehrsauto und Hindernissen muss der freie Weg so viel breiter sein als bei Hindernissen allein (das Auto bewegt sich)
+        nachlauf: 3,                 // so viele Teilstuecke vor und hinter einer Hindernis-Enge gilt die Stelle fuer Verkehr auch als eng (Ueberholen dauert)
+        sperrMax: 150                // so viele Teilstuecke darf ein Auto auf seiner ganzen Fahrt hoechstens zusammen mit Hindernissen die Strasse sperren (sonst wird es nicht gesetzt)
+      },
+
       // --- Zusammenstoss ---
       schleuderZeit: 1.0,            // Sekunden Schleudern nach hartem Treffer (Fels, Baumstamm)
       unverwundbarDanach: 1.5,       // Sekunden unverwundbar nach dem Schleudern
