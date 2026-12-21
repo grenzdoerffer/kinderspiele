@@ -1,5 +1,5 @@
 // Hauptprogramm des Rennspiels: Start, Spielschleife, Anzeigen (Platz, Runde, Tempo, Sterne,
-// Countdown, Ziel, Bilder pro Sekunde). Laedt keine Dateien nach und nutzt kein Netzwerk.
+// Countdown, Ziel, Bilder pro Sekunde). Laedt ausser den eigenen Bildern (bilder.js, vor dem Start) nichts nach.
 // Gespeichert (nur lokal) werden Steuerung, Lenkung, Landschaft und die Garage.
 
 (function () {
@@ -456,13 +456,45 @@
     elRueckOk.className = 'sichtbar';
   });
 
+  // --- Ladebalken: alle Bilder der Welt fertig haben, bevor Countdown und Rennen beginnen ----------
+  var elLade = document.getElementById('ladeschirm');
+  var elLadeZahl = document.getElementById('lade-zahl');
+  var elLadeBalken = document.getElementById('lade-balken');
+  var ladeNummer = 0;   // wird beim Abbrechen weitergezaehlt, damit ein alter Ladevorgang nichts mehr startet
+  function weltLaden(nummer, weiter) {
+    var meine = ++ladeNummer, da = false;
+    var pfade = Rennen.Bilder.pfade(Rennen.LandschaftWahl.fuer(nummer));
+    Rennen.Bilder.laden(pfade, function (n, gesamt) {
+      if (meine !== ladeNummer) return;
+      elLadeZahl.textContent = 'Bild ' + n + ' von ' + gesamt;
+      elLadeBalken.style.width = Math.round(100 * n / gesamt) + '%';
+    }, function () {
+      da = true;
+      if (meine !== ladeNummer) return;
+      elLade.style.display = 'none';
+      weiter();
+    });
+    if (!da) elLade.style.display = 'flex';
+  }
+  document.getElementById('lade-zurueck').addEventListener('click', function (ev) {
+    ladeNummer++;
+    startet = false;
+    elLade.style.display = 'none';
+    zumStartbild(ev);
+  });
+  // Nach dem Bauen der Strecke: Bilder der Objekte bereitlegen (vor dem Countdown)
+  function streckeZeigen(nummer) {
+    streckeBauen(nummer);
+    zeichner.streckeSetzen(strecke);
+    zeichner.vorwaermen();
+  }
+
   // Start: Bei Lenkrad und Kippen wird hier (direkt nach der Beruehrung) die Erlaubnis erfragt.
-  function losgehen(wirklich, hinweis) {
+  function losgehen(wirklich, hinweis, nummer) {
     modus = wirklich;
     Rennen.Eingabe.setzeModus(modus);
     // Neue Strecke bei jedem "Los". Die Landschaft folgt aus der Nummer: bei fester Wahl passt sie immer, bei Zufall nach Moeglichkeit eine andere als zuvor.
-    streckeBauen(Rennen.LandschaftWahl.nummerWuerfeln(streckenNummer, landWahl));
-    zeichner.streckeSetzen(strecke);
+    streckeZeigen(nummer);
     neuesRennen();
     elStart.style.display = 'none';
     startet = false;
@@ -521,16 +553,23 @@
     if (startet) return;
     landWahl = land;
     try { localStorage.setItem(LAND_SCHLUESSEL, landWahl); } catch (e) {}
-    if (wunsch === 'tasten' || !neigungMoeglich) { losgehen('tasten'); return; }
     startet = true;
-    elStatus.textContent = 'Einen Moment ...';
-    Rennen.Neigung.anfragen().then(function (erg) {
-      if (erg.ok) { losgehen(wunsch); return; }
-      wahlSpeichern('tasten'); gewaehlt = 'tasten'; wahlZeigen();
-      var text = erg.grund === 'abgelehnt'
-        ? 'Das Gerät darf nicht neigen. Du fährst mit den Tasten.'
-        : 'Das Gerät meldet keine Neigung. Du fährst mit den Tasten.';
-      losgehen('tasten', text);
+    var nummer = Rennen.LandschaftWahl.nummerWuerfeln(streckenNummer, landWahl);
+    // Die Erlaubnis muss direkt im Tipp erfragt werden, deshalb vor dem Laden
+    var erlaubnis = (wunsch === 'tasten' || !neigungMoeglich) ? null : Rennen.Neigung.anfragen();
+    if (erlaubnis) elStatus.textContent = 'Einen Moment ...';
+    var meine = ladeNummer + 1;
+    weltLaden(nummer, function () {
+      if (!erlaubnis) { losgehen('tasten', undefined, nummer); return; }
+      erlaubnis.then(function (erg) {
+        if (meine !== ladeNummer) return;   // inzwischen abgebrochen
+        if (erg.ok) { losgehen(wunsch, undefined, nummer); return; }
+        wahlSpeichern('tasten'); gewaehlt = 'tasten'; wahlZeigen();
+        var text = erg.grund === 'abgelehnt'
+          ? 'Das Gerät darf nicht neigen. Du fährst mit den Tasten.'
+          : 'Das Gerät meldet keine Neigung. Du fährst mit den Tasten.';
+        losgehen('tasten', text, nummer);
+      });
     });
   }
   (function () {
@@ -580,12 +619,17 @@
 
   // Neue Strecke: würfelt eine neue Nummer und startet sofort das Rennen (gleiche Garage, gleicher Platz, gleiches Niveau, kein Startbild)
   document.getElementById('neue-strecke').addEventListener('click', function () {
-    streckeBauen(Rennen.LandschaftWahl.nummerWuerfeln(streckenNummer, landWahl));
-    zeichner.streckeSetzen(strecke);
-    neuesRennen();
-    letzteZeit = null;
-    Rennen.Eingabe.loslassen();
-    Rennen.Rennlauf.starten(lauf);
+    if (startet) return;
+    startet = true;
+    var nummer = Rennen.LandschaftWahl.nummerWuerfeln(streckenNummer, landWahl);
+    weltLaden(nummer, function () {
+      startet = false;
+      streckeZeigen(nummer);
+      neuesRennen();
+      letzteZeit = null;
+      Rennen.Eingabe.loslassen();
+      Rennen.Rennlauf.starten(lauf);
+    });
   });
 
   document.getElementById('kontroll-ok').addEventListener('click', function () { elKontroll.style.display = 'none'; });
@@ -619,8 +663,8 @@
   garageZeigen();
   weltenMalen();
   neuesRennen();
-  // Bilder vorladen; danach Kacheln neu malen. Laeuft schon ein Rennen, gilt das Neue erst ab der naechsten Strecke.
-  Rennen.Bilder.laden(Rennen.Landschaften, function () {
+  // Nur die Bilder fuer die Kacheln vorladen; danach neu malen. Die Welten laden ihre Bilder erst beim Start (weltLaden).
+  Rennen.Bilder.laden(Rennen.Bilder.vorschauPfade(Rennen.Landschaften), null, function () {
     weltenMalen();
     if (!laeuft) zeichner.neuAufbauen();
   });

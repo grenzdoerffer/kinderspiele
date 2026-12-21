@@ -45,6 +45,19 @@ Rennen.Zeichner.prototype.streckeSetzen = function (strecke) {
   }
 };
 
+// Alle Objektbilder einmal winzig auf die Buehne zeichnen (vor dem Countdown), damit beim ersten Auftauchen
+// im Rennen nichts mehr vorbereitet werden muss. Das naechste Bild uebermalt das sofort.
+Rennen.Zeichner.prototype.vorwaermen = function () {
+  var ctx = this.ctx, name, o;
+  function einmal(b) { if (b) ctx.drawImage(b, 0, 0, 2, 2); }
+  for (name in this.objekte) {
+    o = this.objekte[name];
+    einmal(o.bild);
+    (o.varianten || []).forEach(function (v) { einmal(v.bild); });
+  }
+  einmal(this.panorama);
+};
+
 // Wie viele Bilder-Ladungen sind fertig (bilder.js)
 Rennen.Zeichner.prototype.stand = function () { return Rennen.Bilder ? Rennen.Bilder.stand : 0; };
 
