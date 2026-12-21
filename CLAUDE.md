@@ -14,12 +14,16 @@ Einfache Browser-Spiele (nur HTML, CSS, JavaScript, keine externen Bibliotheken)
 
 ## Spiele
 - Texte auf Deutsch, kurz und einfach. Nur Text und Sound, keine Sprachausgabe.
+- "Zurück" geht immer nur eine Stufe zurück: aus dem laufenden Spiel und aus dem Ergebnis zum Startbild des Spiels, vom Startbild zur Startseite. Ohne Rückfrage, ein Abbruch zählt nicht. Gilt auch für neue Bildschirme und Spiele.
 - Audio erst nach der ersten Berührung starten (iOS).
 - Mindestens drei Schwierigkeitsstufen (leicht, mittel, schwer), große Touch-Flächen, klares Feedback.
 - Bei Rhythmus- und Reaktionsspielen Touch-Verzögerung und Timing auf dem iPad beachten.
 
 ## Arbeitsweise
-- Vor jeder Arbeit den Stand von GitHub holen (`git fetch`). Bei unerwarteten Commits anhalten und nachfragen, nichts zurücksetzen.
+- Stand holen: Zu Beginn `git fetch` mit GIT_TERMINAL_PROMPT=0 und GCM_INTERACTIVE=never und höchstens 30 Sekunden Zeitlimit. Hängt es oder will es eine Anmeldung: sofort abbrechen und melden, nicht warten. Neuere Commits auf GitHub sind normal (zwei Arbeitsordner, C:\SPIELE und C:\SPIELE-RENNEN, veröffentlichen beide auf main). Versions- und Commit-Angaben im Auftrag sind nur Orientierung. Gibt es keine ungespeicherten Änderungen und keine eigenen, nicht gepushten Commits, ohne Rückfrage mit `git pull --ff-only` (auf dem Zweig rennen: origin/main zusammenführen) auf den neuesten Stand bringen und weiterarbeiten.
+- Anhalten und nachfragen nur, wenn: ungespeicherte Änderungen oder eigene, nicht gepushte Commits da sind, das Zusammenführen Konflikte hat, oder die neuen Commits den Auftrag unmöglich oder widersprüchlich machen. Kleine Abweichungen (Knopf heißt anders, Teil schon erledigt) selbst sinnvoll anpassen und im Bericht nennen.
+- Nie zurücksetzen, nie force-push, nichts zurücknehmen, was in neueren Commits steht.
+- Stand lesen sparsam: git status, git log -3 --oneline, den jüngsten Bericht in der Laufmappe. Code nur öffnen, wenn die Aufgabe ihn braucht. Jeder Befehl mit Zeitlimit.
 - Kleine Schritte, nach jedem Schritt ein lauffähiger Stand. Bei jeder Änderung die Versionsnummer erhöhen, und zwar nur mit `python version-setzen.py X.Y` (nie von Hand): Das Skript setzt die Version überall und hängt `?v=X.Y` an alle Datei- und Seitenlinks, damit das iPad nach jedem Update alle Dateien neu lädt (Safari-Zwischenspeicher). Neue Dateien und Links in HTML-Seiten einfach schreiben, das Skript ergänzt das Anhängsel; Links in JavaScript auf `.html`-Seiten brauchen es von Anfang an (`'…index.html?v=X.Y'`). Vor jedem Commit `python version-setzen.py` ohne Nummer ausführen, es muss "OK" melden.
 - Am Ende eine kurze Erklärung ohne Fachjargon und eine Testanleitung für das iPad in einfachen Schritten.
 - Offline-Fähigkeit gibt es vorerst nicht, sie kommt später bei Bedarf. Die Datei `sw.js` meldet alte Service Worker ab, bleibt vorerst liegen und kann später gelöscht werden.

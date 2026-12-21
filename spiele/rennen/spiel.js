@@ -479,6 +479,29 @@
     Rennen.Rennlauf.starten(lauf);
   }
 
+  // "Zurück" aus dem laufenden Rennen oder aus dem Ergebnis: zum Startbild, ohne Neuladen.
+  // Ein abgebrochenes Rennen wird nicht gewertet (rennenBeendet wird nur im Ziel aufgerufen).
+  function zumStartbild(ev) {
+    ev.preventDefault();          // nicht dem Link zur Startseite folgen
+    laeuft = false;
+    modus = 'tasten';
+    Rennen.Eingabe.setzeModus(modus);
+    Rennen.Eingabe.bild(0, false);   // Werte der Neigungssteuerung leeren
+    Rennen.Neigung.anhalten();
+    neuesRennen();
+    letzteZeit = null;
+    haltenBis = 0;
+    elKontroll.style.display = 'none';
+    elStatus.textContent = '';
+    elStart.style.display = '';
+    garageZeigen();
+    wahlZeigen();
+    weltenMalen();
+    anzeigeAendern();
+  }
+  document.getElementById('zurueck').addEventListener('click', zumStartbild);
+  document.getElementById('ziel-zurueck').addEventListener('click', zumStartbild);
+
   // Wo der Browser es erlaubt (Android), Querformat festhalten. Auf dem iPad geht das nicht.
   function querlageHalten() {
     try {

@@ -9,7 +9,7 @@ require('./pruefen-zeitlimit.js');
 const vm = require('vm'), fs = require('fs'), path = require('path');
 globalThis.window = globalThis;
 globalThis.document = { createElement() { return { getContext() { return new Proxy({}, { get: () => () => ({ addColorStop() {} }) }); } }; } };
-['werkzeug', 'schwierigkeit', 'strecke-daten', 'landschaft-sommerwald', 'landschaft-winterberge', 'landschaft-wueste', 'landschaft-unterwasser', 'landschaft-planet', 'strecke', 'strecke-zufall', 'fahren', 'inhalte', 'verkehr', 'autos', 'gegner', 'niveau', 'rennlauf']
+['werkzeug', 'schwierigkeit', 'strecke-daten', ...fs.readFileSync(path.join(__dirname, ['index', 'html'].join('.')), 'utf8').match(/landschaft-[\w-]+(?=\.js)/g), 'strecke', 'strecke-zufall', 'fahren', 'inhalte', 'verkehr', 'autos', 'gegner', 'niveau', 'rennlauf']
   .forEach(d => vm.runInThisContext(fs.readFileSync(path.join(__dirname, d + '.js'), 'utf8'), { filename: d }));
 const R = globalThis.Rennen, T = R.Technik, W = R.Werkzeug, Z = R.Zufallsstrecke, land = R.Landschaften[process.env.LANDSCHAFT || 'sommerwald'];
 const anzahl = parseInt(process.argv[2] || '500', 10);

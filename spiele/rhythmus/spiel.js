@@ -45,6 +45,10 @@
   let ringe = [];
   let endeZeit = 0;
   let anzeigePunkte = -1, anzeigeSerie = -1, anzeigeZaehler = '';
+  let durchlauf = 0;            // zählt jeden Start und Abbruch: ein verspäteter Start gilt dann nicht mehr
+  let bild = 0;                 // nächstes angefordertes Bild der Spielschleife
+  let ausklang = null;          // blendet nach dem Liedende noch aus: { uhr, trennen }
+  let hallAus = null;
   let W = 0, H = 0;
 
   // ---------- Daten aufbereiten ----------
@@ -177,15 +181,8 @@
     try {
       audio = new (window.AudioContext || window.webkitAudioContext)();
     } catch (e) { fertig(); return; }
-    // Hall einmalig bauen (Raumklang), so ist beim Start alles fertig.
-    try {
-      hallEin = audio.createGain();
-      const faltung = audio.createConvolver();
-      faltung.buffer = Begleitung.hallImpuls(audio);
-      const hallAus = audio.createGain();
-      hallAus.gain.value = 0.8;
-      hallEin.connect(faltung); faltung.connect(hallAus); hallAus.connect(audio.destination);
-    } catch (e) { hallEin = null; }
+    // Hall gleich bauen (Raumklang), so ist beim Start alles fertig.
+    hallBauen();
     const namen = Object.keys(KLAVIER);
     const limit = new Promise(function (_, nein) { setTimeout(function () { nein(new Error('zu langsam')); }, 20000); });
     const laden = Promise.all(namen.map(function (n) {
@@ -201,6 +198,16 @@
       klavier = k;
       fertig();
     }, function () { klavier = null; fertig(); }); // Laden fehlgeschlagen: bisheriger Klang
+  }
+  function hallBauen() {
+    try {
+      hallEin = audio.createGain();
+      const faltung = audio.createConvolver();
+      faltung.buffer = Begleitung.hallImpuls(audio);
+      hallAus = audio.createGain();
+      hallAus.gain.value = 0.8;
+      hallEin.connect(faltung); faltung.connect(hallAus); hallAus.connect(audio.destination);
+    } catch (e) { hallEin = hallAus = null; }
   }
   function klick(start) {
     const o = audio.createOscillator();
@@ -219,7 +226,8 @@
     if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)();
     if ($('start-knopf').disabled) return;
     // Erst nach dem Tipp freischalten (iOS) und warten, bis die Uhr wirklich läuft.
-    const weiter = function () { los(); };
+    const nr = ++durchlauf;
+    const weiter = function () { if (nr === durchlauf) los(); };
     const p = audio.resume();
     if (p && p.then) p.then(weiter, weiter); else weiter();
     $('start-schirm').hidden = true;
@@ -247,7 +255,7 @@
       try { master.gain.setValueAtTime(0, audio.currentTime); } catch (e) {}
     }
     const trennen = function () { alle.forEach(function (n) { try { if (n) n.disconnect(); } catch (e) {} }); };
-    if (ausblenden) setTimeout(trennen, 1500); else trennen();
+    if (ausblenden) ausklang = { uhr: setTimeout(trennen, 1500), trennen: trennen }; else trennen();
     master = melBus = begBus = hallSendM = hallSendB = null;
   }
 
@@ -299,7 +307,7 @@
     pausiert = false;
     anzeigePunkte = anzeigeSerie = -1; anzeigeZaehler = '';
     pauseAktualisieren();
-    requestAnimationFrame(zeichnen);
+    bild = requestAnimationFrame(zeichnen);
   }
 
   // Daneben oder verpasst: nur dieser Melodieton wird deutlich leiser, die Begleitung läuft weiter.
@@ -315,14 +323,28 @@
     if (!an && g) g.clearRect(0, 0, W, H);
   }
 
-  function beenden(zumMenue) {
+  // "Zurück" aus dem laufenden Lied oder aus dem Ergebnis: zum Startbild, ohne Neuladen.
+  // Ein abgebrochenes Lied wird nicht gewertet.
+  function zumStartbild() {
+    durchlauf++;
     phase = 'start';
+    cancelAnimationFrame(bild);
     dimmen(false);
     planerStoppen();
     busseAbbauen(false);
+    if (ausklang) { clearTimeout(ausklang.uhr); ausklang.trennen(); ausklang = null; }
+    if (hallAus) { hallAus.disconnect(); hallBauen(); }   // auch den Nachhall abschneiden
     if (audio && audio.state === 'suspended') audio.resume();
     pausiert = false;
-    if (zumMenue) window.location.href = MENUE;
+    noten = []; ringe = []; feedback.zeit = -99;
+    $('zaehler').textContent = ''; anzeigeZaehler = '';
+    $('punkte').textContent = '0'; $('serie').textContent = '';
+    tasten.forEach(function (t) { t.classList.remove('an'); });
+    Array.prototype.forEach.call($('hund-box').querySelectorAll('.hund-herz'), function (h) { h.remove(); });
+    Hund.ruhe();
+    sterneAktualisieren();
+    $('ergebnis-schirm').hidden = true;
+    $('start-schirm').hidden = false;
   }
 
   function ende() {
@@ -447,7 +469,7 @@
 
   function zeichnen() {
     if (phase !== 'spiel') return;
-    requestAnimationFrame(zeichnen);
+    bild = requestAnimationFrame(zeichnen);
     if (!W) groesse();
     const sz = spielzeit();
     hintergrund(sz);
@@ -510,8 +532,8 @@
   $('start-knopf').addEventListener('click', starten);
   $('nochmal-knopf').addEventListener('click', starten);
   $('menue-knopf').addEventListener('click', function () { window.location.href = MENUE; });
-  $('zurueck-knopf').addEventListener('click', function () { window.location.href = MENUE; });
-  $('ende-knopf').addEventListener('click', function () { beenden(true); });
+  $('zurueck-knopf').addEventListener('click', zumStartbild);
+  $('ende-knopf').addEventListener('click', zumStartbild);
 
   // ---------- Lied wählen (Wahl bleibt auf dem Gerät) ----------
   const LIED_KEY = 'kinderspiele.rhythmus.lied';
