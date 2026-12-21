@@ -71,6 +71,7 @@ Rennen.Bilder = (function () {
       for (k in landschaften) {
         L = landschaften[k];
         liste.push(L.vorschaubild);
+        if (L.fahrzeuge && L.fahrzeuge.kachel) liste.push(L.fahrzeuge.grau, L.fahrzeuge.maske);
         L.rand.slice(0, 6).forEach(function (r) { liste.push(L.objekte[r.objekt] && L.objekte[r.objekt].bild); });
       }
       return ohneDoppelte(liste);

@@ -63,7 +63,7 @@ Rennen.Zeichner.prototype.vorwaermen = function () {
     for (f = 0; f < Rennen.Autos.FARBEN.length; f++)
       for (b = 0; b < 2; b++) einmal(this.autoBild(0, f, b === 1));
     for (f = 0; f < Rennen.Verkehr.FARBEN.length; f++)
-      for (b = -1; b <= 1; b++) einmal(this.verkehrBild(Rennen.Verkehr.FORMEN[0], f, b));
+      for (b = -1; b <= 1; b++) Rennen.Verkehr.FORMEN.forEach(function (form) { einmal(this.verkehrBild(form, f, b)); }, this);
     if (this.spielerAuto) for (b = 0; b < 2; b++) einmal(this.spielerBild(b === 1));
   }
 };
@@ -354,6 +354,8 @@ Rennen.Zeichner.prototype.teilstueck = function (x1, y1, w1, x2, y2, w2, teil) {
     this.polygon(x1 + w1 * 0.98, y1, x1 + w1 * 1.04, y1, x2 + w2 * 1.04, y2, x2 + w2 * 0.98, y2, P.linie);
   }
 
+  if (P && P.neon) this.neonLinien(x1, y1, w1, x2, y2, w2, teil, P.neon);
+
   // gestrichelte Spurlinien
   var l1, l2, lx1, lx2, sp, sb1, sb2;
   if (P && w1 > 6) {   // Pistenspuren statt Spurlinien
@@ -404,6 +406,26 @@ Rennen.Zeichner.prototype.teilstueck = function (x1, y1, w1, x2, y2, w2, teil) {
   }
 };
 
+// Leuchtende Fahrbahn: je Rand ein weicher Schein mit hellem Kern, Energiestreifen auf den Spurgrenzen,
+// leuchtende Randmarken. Alles schmale Vierecke, kein "shadowBlur" (zu langsam auf dem iPad).
+Rennen.Zeichner.prototype.neonLinien = function (x1, y1, w1, x2, y2, w2, teil, N) {
+  var ich = this;
+  function band(u, v, farbe) { ich.polygon(x1 + w1 * u, y1, x1 + w1 * v, y1, x2 + w2 * v, y2, x2 + w2 * u, y2, farbe); }
+  var nah = w1 > 14;                       // in der Ferne nur der helle Kern
+  if (nah) { band(-1.09, -0.91, N.links[0]); band(0.91, 1.09, N.rechts[0]); }
+  band(-1.02, -0.97, N.links[1]);
+  band(0.97, 1.02, N.rechts[1]);
+  if (!teil.hell || w1 <= 6) return;
+  band(-1.155, -1.085, N.marke[0]);
+  band(1.085, 1.155, N.marke[1]);
+  var spuren = Rennen.Technik.spuren, sp, u;
+  for (sp = 1; sp < spuren; sp++) {
+    u = -1 + 2 * sp / spuren;
+    if (nah) band(u - 0.05, u + 0.05, N.streifen[0]);
+    band(u - 0.014, u + 0.014, N.streifen[1]);
+  }
+};
+
 // ---------------------------------------------------------------------------
 // Ein ganzes Bild
 // ---------------------------------------------------------------------------
@@ -428,7 +450,7 @@ Rennen.Zeichner.prototype.spielerBild = function (bremst) {
 Rennen.Zeichner.prototype.verkehrBild = function (form, farbe, blink) {
   var schluessel = 'v' + form + farbe + blink;
   var b = this.autoBilder[schluessel];
-  if (!b) b = this.autoBilder[schluessel] = Rennen.Fahrzeuge.verkehr(this.daten, farbe, blink) ||
+  if (!b) b = this.autoBilder[schluessel] = Rennen.Fahrzeuge.verkehr(this.daten, farbe, blink, form) ||
     Rennen.Objekte.verkehrBild(form, Rennen.Verkehr.FARBEN[farbe], blink);
   return b;
 };
@@ -775,7 +797,8 @@ Rennen.Zeichner.prototype.zeichneAuto = function (z, teil, anteil, tiefe) {
   ctx.fill();
 
   if (z.drehung !== 0) { ctx.translate(0, -35); ctx.rotate(z.drehung); ctx.translate(0, 35); }
-  ctx.rotate(lehnen * 0.045 + wackeln);
+  var F = this.daten.fahrzeuge;
+  ctx.rotate(lehnen * (F && F.neigen || 0.045) + wackeln);
   if (blinkt) ctx.globalAlpha = 0.5;
 
   var mobil = this.spielerBild(z.bremst);
@@ -785,9 +808,11 @@ Rennen.Zeichner.prototype.zeichneAuto = function (z, teil, anteil, tiefe) {
   // Turbo: Flammen am Heck
   if (z.turboAnteil > 0.05) {
     var k, fx, len, flackern = z.zeitGesamt * 50;
+    var fl = mobil && F.flammen || { x: 30, y: -14 };      // Lage der Duesen
+    ctx.translate(0, fl.y + 14);
     ctx.globalAlpha = Math.min(1, z.turboAnteil * 1.2);
     for (k = -1; k <= 1; k += 2) {
-      fx = k * 30;
+      fx = k * fl.x;
       len = 34 + 10 * Math.sin(flackern + k) + 6 * Math.sin(flackern * 1.7);
       ctx.fillStyle = '#ff8a1c';
       ctx.beginPath();

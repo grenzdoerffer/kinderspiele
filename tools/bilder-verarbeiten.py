@@ -576,6 +576,104 @@ def wueste():
     melde('Wueste zusammen: %.0f KB' % (summe / 1024))
 
 
+# ---------------------------------------------------------------------------------------------
+# Welt "Roter Planet": Boegen auf Gruen. Aufruf: python tools/bilder-verarbeiten.py planet
+# Rohbilder: rohbilder/planet/panorama|hindernisse|rand|besonderes|fahrzeuge.jpeg
+# ---------------------------------------------------------------------------------------------
+PLANET_ROH = os.path.join(WURZEL, 'rohbilder', 'planet')
+PLANET_ZIEL = os.path.join(WURZEL, 'spiele', 'rennen', 'bilder', 'planet')
+PLANET_DATEI = os.path.join(WURZEL, 'spiele', 'rennen', 'landschaft-planet.js')
+# (Name, hoechste Hoehe, groesste Breite), Reihenfolge im Bogen
+PLANET_BOEGEN = [
+    ('hindernisse', 2, 3, [('felsbrocken', 420, 640), ('felsplatten', 420, 640), ('kristallhaufen', 420, 640),
+                           ('rumpfteil', 420, 640), ('adergestein', 420, 640), ('truemmerbogen', 420, 640)]),
+    ('rand', 4, 2, [('felsnadel', 420, 340), ('kristallgruppe', 340, 340), ('pilzfels', 360, 340), ('dornpflanze', 300, 340),
+                    ('steinstapel', 320, 300), ('aderfels', 320, 300), ('duerrfels', 340, 300), ('sonde', 300, 280)]),
+    ('besonderes', 4, 2, [('felsbogen', 400, 440), ('kristallturm', 420, 320), ('landekapsel', 320, 360), ('felsinsel', 300, 340),
+                          ('qualle', 360, 280), ('schwarm', 300, 400), ('funkturm', 420, 320), ('rippenbogen', 340, 440)]),
+    ('fahrzeuge', 3, 2, [('schiff-grau', 320, 320), ('schiff-rot', 320, 320), ('schiff-blau', 320, 320),
+                         ('schiff-gelb', 320, 320), ('schiff-orange', 320, 320), ('schiff-weiss', 320, 320)]),
+]
+# duenne Teile (Gitter, Fangarme, Fluegel, Stacheln): keinen Rand abtragen
+PLANET_DUENN = {'funkturm', 'schwarm', 'dornpflanze', 'sonde', 'duerrfels', 'qualle'}
+
+
+def gruen_frei(a, grund, durchsichtig, abtragen):
+    voll = grund[1] - max(grund[0], grund[2])
+    m = a[..., 1] - np.maximum(a[..., 0], a[..., 2])
+    if durchsichtig:   # Qualle: Anteil des Hintergrunds = Durchsichtigkeit (weicher Lichtschein)
+        anteil = np.clip(m / voll, 0, 0.93)
+        alpha = np.clip((1 - m / voll) * 1.10 - 0.04, 0, 1)
+        rand = np.ones(m.shape, bool)
+    else:
+        alpha = np.clip((voll * 0.76 - m) / (voll * 0.76 - 30), 0, 1)
+        rand = cv2.dilate((alpha < 0.5).astype(np.uint8), np.ones((19, 19), np.uint8)) > 0
+        anteil = np.clip(m / voll, 0, 0.85) * rand
+    farbe = np.clip((a - anteil[..., None] * grund) / (1 - anteil[..., None]), 0, 255)
+    deckel = np.maximum(farbe[..., 0], farbe[..., 2])      # kein Gruen ueber Rot/Blau am Rand
+    farbe[..., 1] = np.where(rand, np.minimum(farbe[..., 1], deckel), farbe[..., 1])
+    if abtragen:
+        eng = cv2.erode(alpha, np.ones((3, 3), np.uint8))
+        alpha = np.minimum(alpha, cv2.GaussianBlur(eng, (3, 3), 0))
+    return np.dstack([farbe, alpha * 255]).clip(0, 255).astype(np.uint8)
+
+
+def planet():
+    os.makedirs(PLANET_ZIEL, exist_ok=True)
+    melde('[Planet 1/3] Panorama')
+    summe, farben = panorama(os.path.join(PLANET_ROH, 'panorama.jpeg'), PLANET_ZIEL, 0.04, 0.70, 0.82, 90, 16)
+    melde('[Planet 2/3] 28 Bilder freistellen')
+    masken, nr = {}, 0
+    for datei, spalten, zeilen, liste in PLANET_BOEGEN:
+        a = np.asarray(Image.open(os.path.join(PLANET_ROH, datei + '.jpeg')).convert('RGB')).astype(np.float32)
+        h, w = a.shape[:2]
+        melde('  Bogen %s: %d x %d' % (datei, w, h))
+        grund = np.median(np.concatenate([a[:40, :40], a[-40:, -40:], a[:40, -40:], a[-40:, :40]]).reshape(-1, 3), axis=0)
+        gruen = a[..., 1] - np.maximum(a[..., 0], a[..., 2])
+        grob = (gruen < 0.6 * (grund[1] - max(grund[0], grund[2]))).astype(np.uint8)
+        anzahl, marken, werte, mitten = cv2.connectedComponentsWithStats(grob, 8)
+        felder = [[] for _ in liste]
+        for i in range(1, anzahl):
+            if werte[i, cv2.CC_STAT_AREA] >= 150:
+                x, y = mitten[i]
+                felder[min(zeilen - 1, int(y * zeilen // h)) * spalten + min(spalten - 1, int(x * spalten // w))].append(i)
+        for (name, hoch, breit), teile in zip(liste, felder):
+            if not teile:
+                sys.exit('FEHLER: kein Objekt fuer %s in %s' % (name, datei))
+            weit = 61 if name == 'qualle' else 9
+            eigen = cv2.dilate(np.isin(marken, teile).astype(np.uint8), np.ones((weit, weit), np.uint8)) > 0
+            ys, xs = np.nonzero(eigen)
+            y0, y1, x0, x1 = max(0, ys.min() - 12), min(h, ys.max() + 13), max(0, xs.min() - 12), min(w, xs.max() + 13)
+            rgba = gruen_frei(a[y0:y1, x0:x1], grund, name == 'qualle', name not in PLANET_DUENN)
+            rgba[..., 3] = np.where(eigen[y0:y1, x0:x1], rgba[..., 3], 0)
+            ys, xs = np.nonzero(rgba[..., 3] > 12)
+            rgba = rgba[ys.min():ys.max() + 1, xs.min():xs.max() + 1].copy()
+            bild = Image.fromarray(rgba, 'RGBA')
+            f = min(1.0, hoch / bild.height, breit / bild.width)
+            bild = bild.convert('RGBa').resize((round(bild.width * f), round(bild.height * f)), Image.LANCZOS).convert('RGBA')
+            if name in ('schiff-grau', 'schiff-rot'):
+                masken[name] = np.asarray(bild).astype(np.float32)
+            nr += 1
+            melde('  %d/28' % nr)
+            summe += klein_speichern(bild, os.path.join(PLANET_ZIEL, name + '.webp'), 60 if datei == 'fahrzeuge' else 90)
+    melde('[Planet 3/3] Lackmaske und Farben')
+    g = masken['schiff-grau']
+    r = np.asarray(Image.fromarray(masken['schiff-rot'].astype(np.uint8), 'RGBA').resize((g.shape[1], g.shape[0]), Image.LANCZOS)).astype(np.float32)
+    rot = np.clip((r[..., 0] - np.maximum(r[..., 1], r[..., 2]) - 30) / 30, 0, 1) * (r[..., 1] - r[..., 2] < 38)
+    lack = cv2.dilate(rot.astype(np.float32), np.ones((3, 3), np.uint8)) * np.clip((g[..., :3].mean(axis=2) - 70) / 40, 0, 1)
+    yy, xx = np.mgrid[0:g.shape[0], 0:g.shape[1]] / np.array([g.shape[0], g.shape[1]])[:, None, None]
+    lack[(yy > 0.76) & (np.abs(xx - 0.5) > 0.06) & (np.abs(xx - 0.5) < 0.27)] = 0      # Duesen bleiben Metall
+    m = np.zeros(g.shape[:2] + (4,), np.uint8)
+    m[..., :3] = 255
+    m[..., 3] = (cv2.GaussianBlur(lack.astype(np.float32), (3, 3), 0) * g[..., 3]).clip(0, 255).astype(np.uint8)
+    summe += speichern(Image.fromarray(m, 'RGBA'), os.path.join(PLANET_ZIEL, 'schiff-maske.webp'), 30)
+    # Boden aus dem Panorama gemessen; die Fahrbahn ist dunkles Metall
+    farben.update({'strasseHell': '#2b313d', 'strasseDunkel': '#262b36', 'randHell': '#151922', 'randDunkel': '#151922',
+                   'linie': '#7ff4ff'})
+    eintragen(farben, PLANET_DATEI)
+    melde('Planet zusammen: %.0f KB' % (summe / 1024))
+
+
 def eintragen(farben, landschaft=LANDSCHAFT):
     melde('[3/3] Gemessene Farben in die Landschaftsdatei schreiben')
     block = ('  // GEMESSEN (tools/bilder-verarbeiten.py schreibt diesen Block, nicht von Hand aendern)\n'
@@ -604,7 +702,7 @@ def eintragen(farben, landschaft=LANDSCHAFT):
 
 
 def main():
-    uhr = threading.Timer(300 if sys.argv[1:] in (['winter'], ['wueste']) else ZEITLIMIT, abbruch)
+    uhr = threading.Timer(300 if sys.argv[1:] in (['winter'], ['wueste'], ['planet']) else ZEITLIMIT, abbruch)
     uhr.daemon = True
     uhr.start()
     if sys.argv[1:] == ['winter']:
@@ -613,6 +711,10 @@ def main():
         return
     if sys.argv[1:] == ['wueste']:
         wueste()
+        melde('GESAMT: OK')
+        return
+    if sys.argv[1:] == ['planet']:
+        planet()
         melde('GESAMT: OK')
         return
     if sys.argv[1:] == ['riff']:

@@ -124,8 +124,10 @@ Rennen.Vorschau = {
   },
 
   // Auto des Spielers in der Mitte
-  auto: function (c, B, H, form, farbe) {
-    var bild = Rennen.Objekte.autoBild(Rennen.Autos.FARBEN[farbe], false, form), w = B * 0.30, h = w * bild.height / bild.width;
+  auto: function (c, B, H, form, farbe, L) {
+    var F = L && L.fahrzeuge;
+    var bild = F && F.kachel && Rennen.Fahrzeuge.mobil(L, farbe, false, true) ||
+      Rennen.Objekte.autoBild(Rennen.Autos.FARBEN[farbe], false, form), w = B * 0.30, h = w * bild.height / bild.width;
     c.drawImage(bild, (B - w) / 2, H - h - H * 0.02, w, h);
   },
 
@@ -143,7 +145,7 @@ Rennen.Vorschau = {
     }
     this.boden(c, L, B, H, hz);
     this.rand(c, L, B, H, hz);
-    this.auto(c, B, H, form, farbe);
+    this.auto(c, B, H, form, farbe, L);
   },
 
   // Die Kachel "Zufall": weicher Verlauf mit einem Wuerfel
