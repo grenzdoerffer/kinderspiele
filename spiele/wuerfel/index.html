@@ -4,37 +4,33 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Würfel</title>
-<link rel="manifest" href="../../manifest.json?v=4.8">
+<link rel="manifest" href="../../manifest.json?v=4.9">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Würfel">
-<link rel="apple-touch-icon" href="../../icon-180.png?v=4.8">
+<link rel="apple-touch-icon" href="../../icon-180.png?v=4.9">
 <meta name="theme-color" content="#154F33">
-<link rel="stylesheet" href="wuerfel.css?v=4.8">
+<link rel="stylesheet" href="wuerfel.css?v=4.9">
 </head>
 <body>
-  <div id="start-schirm" class="schirm">
-    <h1>Würfel</h1>
-    <div class="wahl">
-      <button type="button" class="wahl-knopf" data-anzahl="1"><span class="mini"><i></i></span>Ein Würfel</button>
-      <button type="button" class="wahl-knopf" data-anzahl="2"><span class="mini"><i></i><i></i></span>Zwei Würfel</button>
-    </div>
+  <header>
     <button type="button" id="menue-knopf" class="knopf">Zurück</button>
-    <div class="version">Version 4.8</div>
-  </div>
+    <div id="anzahl" role="group" aria-label="Anzahl Würfel"></div>
+  </header>
+  <main>
+    <div id="tisch"></div>
+    <div id="summe"></div>
+    <div id="zeile"></div>
+  </main>
+  <footer>
+    <button type="button" id="wuerfeln" class="knopf">Würfeln</button>
+    <button type="button" id="frei" class="knopf">Alle freigeben</button>
+  </footer>
+  <span class="sr" id="ansage" aria-live="polite"></span>
+  <div class="version">Version 4.9</div>
 
-  <div id="spiel-schirm" class="schirm" hidden>
-    <button type="button" id="tisch" aria-label="Würfeln">
-      <span id="wuerfel" aria-hidden="true"></span>
-      <span id="zahl"></span>
-      <span id="hinweis"></span>
-    </button>
-    <button type="button" id="ende-knopf" class="knopf">Zurück</button>
-    <span class="sr" id="ansage" aria-live="polite"></span>
-  </div>
-
-<script src="logik.js?v=4.8"></script>
-<script src="spiel.js?v=4.8"></script>
+<script src="logik.js?v=4.9"></script>
+<script src="spiel.js?v=4.9"></script>
 </body>
 </html>
