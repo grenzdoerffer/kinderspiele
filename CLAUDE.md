@@ -45,6 +45,9 @@ Anleitung für die Zeichnungen: `C:\SPIELE-LAUFMAPPE\grafik\begleiter-anleitung.
 - Eigene Spur einer einzelnen Note: `Ton:Länge@5=2` (Spur 2 bei 5 Tasten); ohne Angabe gilt die Zuordnung nach Tonhöhe. Ein einfaches `@1` ohne Tastenzahl ist nicht erlaubt; das Prüfwerkzeug meldet es als Fehler.
 - Das Prüfwerkzeug prüft jedes Lied in allen Stufen (Zuordnung, `@`-Angaben, Spielbarkeit, Automat); `GESAMT: OK` gilt nur, wenn alle Stufen bestehen.
 
+## Strophen im Rhythmusspiel
+1 bis 4 Strophen wählbar (Schlüssel `kinderspiele.rhythmus.strophen`, Standard 1): Melodie und Begleitung laufen lückenlos hintereinander, der Schluss nur am Ende. Rekorde: bei 1 Strophe `…rekord.<lied>.<stufe>`, sonst zusätzlich `.<zahl>`. Prüfen mit `python werkzeuge/lied-pruefen.py spiele/rhythmus/lieder.js --lied ID --strophen 3`.
+
 ## Liedeinträge der lokalen KI prüfen
 Die lokale KI zählt unzuverlässig und meldet Vorgaben als erfüllt, die sie nicht erfüllt hat. Deshalb beurteilt sie ihre Liedeinträge nicht selbst, sondern prüft sie mit `python werkzeuge/lied-pruefen.py DATEI` (Optionen: `--soll "Ton:Länge ..."` oder `--soll-datei` für eine vorgegebene Melodie, `--bericht DATEI.md` für den Berichtsnamen). Das Werkzeug prüft Format samt Begleitung, zählt Noten und Dauer, bewertet die Spielbarkeit und lässt den Test-Automaten im Spiel laufen.
 - Die lokale KI überarbeitet den Liedeintrag, bis das Werkzeug `GESAMT: OK` meldet, und übernimmt die Ausgabe des Werkzeugs wörtlich in ihren Bericht.

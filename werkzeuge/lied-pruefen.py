@@ -27,6 +27,7 @@ WURZEL = pathlib.Path(__file__).resolve().parent.parent
 SPIEL_LIEDER = WURZEL / 'spiele' / 'rhythmus' / 'lieder.js'
 LIED_KEY = 'kinderspiele.rhythmus.lied'
 STUFE_KEY = 'kinderspiele.rhythmus.stufe'
+STROPHEN_KEY = 'kinderspiele.rhythmus.strophen'
 ERLAUBT = {'id', 'name', 'tempo', 'einzaehlen', 'zuordnung', 'begleitung', 'melodie', 'hintergrund'}
 OPTIONAL = {'hintergrund'}   # darf fehlen
 HINTERGRUENDE = {'sterne', 'winter'}   # müssen in spiele/rhythmus/hintergruende.js gezeichnet werden
@@ -63,6 +64,7 @@ const warte = function (ms) { return new Promise(function (r) { setTimeout(r, ms
 async function lauf() {
   localStorage.setItem(%s, q.get('id'));
   localStorage.setItem(%s, q.get('stufe'));
+  localStorage.setItem(%s, q.get('strophen'));
   const TASTEN = JSON.parse(q.get('tasten'));
   const f = document.createElement('iframe');
   f.style.cssText = 'border:0;width:100vw;height:100vh';
@@ -105,11 +107,13 @@ async function lauf() {
   senden({
     phase: T.phase(), stufe: T.stufe(), anzahl: noten.length, getippt: getippt.filter(Boolean).length,
     ergebnisse: noten.map(function (n) { return n.ergebnis; }), spuren: noten.map(function (n) { return n.spur; }),
-    punkte: T.punkte(), fehler_im_spiel: w.__fehler || []
+    punkte: T.punkte(), fehler_im_spiel: w.__fehler || [],
+    max: +d.getElementById('e-max').textContent, strophe: d.getElementById('strophe').textContent,
+    rekorde: Object.keys(w.localStorage).filter(function (k) { return k.indexOf('.rekord.') > 0; })
   });
 }
 lauf().catch(function (e) { senden({fehler: String(e)}); });
-</script>''' % (json.dumps(LIED_KEY), json.dumps(STUFE_KEY))
+</script>''' % (json.dumps(LIED_KEY), json.dumps(STUFE_KEY), json.dumps(STROPHEN_KEY))
 
 FEHLERFANG = ('<script>window.__fehler=[];window.addEventListener("error",function(e){__fehler.push(String(e.message))});'
               'window.addEventListener("unhandledrejection",function(e){__fehler.push(String(e.reason))});</script>')
@@ -437,6 +441,7 @@ def main():
     ap.add_argument('--soll'); ap.add_argument('--soll-datei')
     ap.add_argument('--lied'); ap.add_argument('--bericht')
     ap.add_argument('--ohne-automat', action='store_true')
+    ap.add_argument('--strophen', type=int, default=1, choices=(1, 2, 3, 4), help='so viele Strophen spielt der Automat')
     args = ap.parse_args()
     if not args.datei and not args.bericht: ap.error('DATEI oder --bericht angeben')
     if args.bericht: bericht_pruefen(args.bericht)
@@ -478,11 +483,14 @@ def main():
             if args.ohne_automat: warn('Automat übersprungen (--ohne-automat): das Lied ist nicht im Spiel getestet')
             elif zaehle('FEHLER') : hinweis('Automat nicht gestartet, weil die Datei schon Fehler hat')
             else:
-                dauer = (sum(n[1] for n in noten) + l['einzaehlen']) * 60.0 / l['tempo']
+                dauer = (args.strophen * sum(n[1] for n in noten) + l['einzaehlen']) * 60.0 / l['tempo']
+                zahl('Automat mit %d Strophe(n): Spieldauer %d Sekunden' % (args.strophen, round(dauer)))
                 for sid, st in stufen.items():
-                    seite = '/__automat.html?id=%s&stufe=%s&tasten=%s&klavier=%d&max=%d' % (l['id'], sid, urllib.parse.quote(json.dumps(st['tasten'])), bool(st.get('klaviatur')), int(dauer + 20))
-                    a = im_browser(srv, seite, min(int(dauer + 90), 180))  # hartes Limit: 3 Minuten je Lauf
-                    automat_auswerten(a, noten, st, sid, spuren.get(sid))
+                    seite = '/__automat.html?id=%s&stufe=%s&tasten=%s&klavier=%d&max=%d&strophen=%d' % (l['id'], sid, urllib.parse.quote(json.dumps(st['tasten'])), bool(st.get('klaviatur')), int(dauer + 20), args.strophen)
+                    a = im_browser(srv, seite, min(int(dauer + 90), 600))  # hartes Limit: 10 Minuten je Lauf
+                    n = args.strophen
+                    automat_auswerten(a, noten * n, st, sid, spuren[sid] * n if spuren.get(sid) is not None else None)
+                    strophen_auswerten(a, l, st, sid, len(noten), n)
         finally:
             srv.stop()
     ausgabe()
@@ -491,6 +499,18 @@ def spiel_lieder(srv):
     """Ids der Lieder, die schon im Spiel sind (aus der echten lieder.js, nur per Textsuche)."""
     t = SPIEL_LIEDER.read_text(encoding='utf-8')
     return [{'id': i} for i in re.findall(r"^\s*id:\s*'([^']+)'", t, re.M)]
+
+def strophen_auswerten(a, l, st, sid, noten_je_strophe, n):
+    """Höchstpunktzahl, Strophen-Anzeige und Rekord-Schlüssel nach dem Durchlauf."""
+    if 'fehler' in a: return
+    name = stufen_name(st)
+    soll_key = 'kinderspiele.rhythmus.rekord.%s.%s' % (l['id'], sid) + ('.%d' % n if n > 1 else '')
+    soll_text = 'Strophe %d von %d' % (n, n) if n > 1 else ''
+    gut = True
+    for was, ist, soll in (('Notenzahl', a['anzahl'], noten_je_strophe * n), ('Höchstpunktzahl', a['max'], 2 * noten_je_strophe * n),
+                           ('Strophen-Anzeige', a['strophe'], soll_text), ('Rekord-Schlüssel', a['rekorde'], [soll_key])):
+        if ist != soll: fehler('Automat %s: %s ist %r statt %r' % (name, was, ist, soll)); gut = False
+    if gut: ok('Automat %s: %d Strophe(n), Höchstpunktzahl %d, Rekord unter eigenem Schlüssel' % (name, n, a['max']))
 
 def automat_auswerten(a, noten, st, sid, spurliste):
     name = stufen_name(st)
