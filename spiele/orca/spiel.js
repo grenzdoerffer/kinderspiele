@@ -3,7 +3,7 @@
   'use strict';
   const O = window.Orca, Bild = window.Bild, Ton = window.Ton;
   const $ = function (id) { return document.getElementById(id); };
-  const MENUE = '../../index.html?v=5.19';
+  const MENUE = '../../index.html?v=5.20';
   const STUFE_KEY = 'kinderspiele.orca.stufe';
   const REKORD_KEY = 'kinderspiele.orca.rekord3.';   // neue Schlüssel, seit die Landung zählt
 

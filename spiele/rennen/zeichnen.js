@@ -424,22 +424,22 @@ Rennen.Zeichner.prototype.kiesFlecken = function (x1, y1, w1, x2, y2, w2, index,
 
 // Feldweg: Grasbueschel, die von beiden Seiten etwas ueber den Wegrand stehen
 Rennen.Zeichner.prototype.grasBueschel = function (x1, y1, w1, x2, y2, w2, index, farben) {
-  var ctx = this.ctx, k, i, h, v, x, w, y, r, hoch;
+  var ctx = this.ctx, k, i, h, x, r, hoch;
   for (k = -1; k <= 1; k += 2) {
     h = Math.imul(index * 2 + k + 7, -1640531535) >>> 0;
-    v = (h >>> 8 & 255) / 255;
-    y = y1 + (y2 - y1) * v; w = w1 + (w2 - w1) * v;
-    x = x1 + (x2 - x1) * v + k * w * (1.03 + (h >>> 16 & 15) / 300);
-    r = w * (0.035 + (h >>> 20 & 15) / 700);
-    hoch = r * 1.7;
+    // Fuss am nahen Ende, Spitzen bleiben im Teilstueck (das naechste wuerde sie sonst uebermalen)
+    x = x1 + k * w1 * (1.03 + (h >>> 16 & 15) / 300);
+    r = w1 * (0.035 + (h >>> 20 & 15) / 700);
+    hoch = Math.min(r * 1.7, (y1 - y2) * 0.95);
+    r = Math.min(r, hoch * 0.8);
     ctx.fillStyle = farben[h % farben.length];
     ctx.beginPath();
-    ctx.moveTo(x - r, y);
+    ctx.moveTo(x - r, y1);
     for (i = 0; i < 3; i++) {
-      ctx.lineTo(x - r + r * (0.66 * i + 0.25), y - hoch * (i === 1 ? 1 : 0.7));
-      ctx.lineTo(x - r + r * 0.66 * (i + 1), y - hoch * 0.2);
+      ctx.lineTo(x - r + r * (0.66 * i + 0.25), y1 - hoch * (i === 1 ? 1 : 0.7));
+      ctx.lineTo(x - r + r * 0.66 * (i + 1), y1 - hoch * 0.2);
     }
-    ctx.lineTo(x + r, y);
+    ctx.lineTo(x + r, y1);
     ctx.closePath();
     ctx.fill();
   }
