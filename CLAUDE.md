@@ -56,3 +56,6 @@ Die lokale KI zählt unzuverlässig und meldet Vorgaben als erfüllt, die sie ni
 
 ## Seifenblasen
 Regeln in `spiele/seifenblasen/logik.js` (Stufenwerte in `STUFEN`), Oberfläche in `spiel.js`. Nach Änderungen `python werkzeuge/seifenblasen-pruefen.py` (läuft in Edge, ohne Node); es muss "GESAMT: OK" melden. Rekorde: `kinderspiele.seifenblasen.rekord.<stufe>`, Stufennamen nie ändern.
+
+## Würfel
+Würfel für Brettspiele in `spiele/wuerfel/` (ein oder zwei Würfel). Ausnahme von den Regeln: keine Schwierigkeitsstufen, keine Rekorde. Nach Änderungen `node werkzeuge/wuerfel-pruefen.js`; es muss "GESAMT: OK" melden.

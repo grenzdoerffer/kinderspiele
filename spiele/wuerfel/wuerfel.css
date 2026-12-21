@@ -1,0 +1,48 @@
+/* Würfeltisch: grüner Filz, weiße Würfel. Alles selbst gezeichnet, keine Schriften oder Bilder von außen. */
+:root { --filz: #1E6B45; --filz-dunkel: #154F33; --wuerfel: #FFFDF8; --kante: #D9D2C3; --auge: #1A1A1A; --text: #E6F2EA;
+  --st: env(safe-area-inset-top, 0px); --sr: env(safe-area-inset-right, 0px); --sb: env(safe-area-inset-bottom, 0px); --sl: env(safe-area-inset-left, 0px); }
+@media (prefers-color-scheme: dark) { :root { --filz: #123F29; --filz-dunkel: #0B2A1B; --text: #C9DDD0; } }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
+[hidden] { display: none !important; }
+html, body {
+  margin: 0; padding: 0; height: 100%; width: 100%;
+  background: radial-gradient(circle at 50% 40%, var(--filz) 0%, var(--filz-dunkel) 100%);
+  color: var(--text);
+  font-family: ui-rounded, "SF Pro Rounded", -apple-system, system-ui, sans-serif;
+  overscroll-behavior: none; touch-action: manipulation;
+  user-select: none; -webkit-user-select: none;
+  position: fixed; inset: 0; overflow: hidden;
+}
+button { border: none; font: inherit; font-weight: 700; cursor: pointer; touch-action: manipulation; }
+.schirm { position: absolute; inset: 0; }
+.knopf { min-width: 130px; min-height: 56px; padding: 0.4rem 1.4rem; border-radius: 1rem; background: #fff; color: #154F33; font-size: 1.4rem; box-shadow: 0 4px 0 rgba(0,0,0,0.3); }
+.knopf:active, .wahl-knopf:active { transform: translateY(3px); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+/* Startbild */
+#start-schirm { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4vh; padding: calc(var(--st) + 0.5rem) calc(var(--sr) + 0.5rem) calc(var(--sb) + 1.4rem) calc(var(--sl) + 0.5rem); }
+#start-schirm h1 { margin: 0; font-size: min(3.6rem, 11vh); }
+.wahl { display: flex; gap: 4vw; justify-content: center; }
+.wahl-knopf { width: min(40vw, 300px); height: min(44vh, 260px); border-radius: 1.6rem; background: var(--filz-dunkel); border: 4px solid var(--text); color: var(--text); font-size: min(2rem, 8vh); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8%; }
+.mini { display: flex; gap: 14px; }
+.mini i { width: min(16vh, 90px); height: min(16vh, 90px); border-radius: 18%; background: var(--wuerfel) radial-gradient(circle, var(--auge) 0 13%, transparent 15%); box-shadow: inset 0 -5px 0 var(--kante); }
+.version { position: absolute; bottom: max(4px, var(--sb)); left: 0; right: 0; text-align: center; font-size: 0.75rem; opacity: 0.6; }
+
+/* Tisch: die ganze Fläche würfelt; nur "Zurück" liegt darüber */
+#tisch { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: calc(var(--st) + 0.5rem) calc(var(--sr) + 0.5rem) calc(var(--sb) + 0.5rem) calc(var(--sl) + 0.5rem); background: transparent; color: var(--text); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2vh; }
+#tisch:focus-visible { outline: 4px solid #FFD54A; outline-offset: -8px; }
+#ende-knopf { position: absolute; top: calc(var(--st) + 10px); left: calc(var(--sl) + 10px); }
+#wuerfel { --g: min(46vh, 60vw, 420px); display: flex; gap: min(6vw, 56px); }
+.zwei #wuerfel { --g: min(42vh, 34vw, 360px); }
+.wuerfel { width: var(--g); height: var(--g); padding: calc(var(--g) * 0.13); gap: calc(var(--g) * 0.03); background: var(--wuerfel); border-radius: 18%; display: grid; grid-template: repeat(3, minmax(0, 1fr)) / repeat(3, minmax(0, 1fr)); box-shadow: inset 0 calc(var(--g) * -0.033) 0 var(--kante), 0 18px 30px rgba(0,0,0,0.35); }
+.wuerfel i { width: 78%; aspect-ratio: 1; border-radius: 50%; background: var(--auge); place-self: center; box-shadow: inset 0 3px 4px rgba(0,0,0,0.5); visibility: hidden; }
+.wuerfel i.an { visibility: visible; }
+.wuerfel.rollt { animation: rollen 0.5s ease-out; }
+.wuerfel.rollt.b { animation-name: rollen-b; }
+@keyframes rollen { 0%, 100% { transform: rotate(0) scale(1); } 25% { transform: rotate(-18deg) scale(0.92); } 50% { transform: rotate(14deg) scale(1.04); } 75% { transform: rotate(-6deg) scale(0.98); } }
+@keyframes rollen-b { 0%, 100% { transform: rotate(0) scale(1); } 25% { transform: rotate(16deg) scale(0.93); } 50% { transform: rotate(-12deg) scale(1.04); } 75% { transform: rotate(5deg) scale(0.98); } }
+@media (prefers-reduced-motion: reduce) { .wuerfel.rollt { animation: none; } }
+/* Ergebnis: groß, damit man es auch vom Tischrand liest. Feste Höhe, damit die Würfel nicht springen. */
+#zahl { display: block; height: min(26vh, 30vw); line-height: min(26vh, 30vw); font-size: min(26vh, 30vw); font-weight: 900; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.zwei #zahl { font-size: min(22vh, 14vw); }
+#hinweis { display: block; min-height: 1.3em; line-height: 1.2; font-size: min(2.2rem, 6vh); font-weight: 700; }

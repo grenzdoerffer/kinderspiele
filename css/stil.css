@@ -118,3 +118,10 @@ html, body {
 @media (prefers-reduced-motion: reduce) {
   .z, #titel span, .symbol { animation: none; }
 }
+
+/* Handy quer (sehr niedrig): vier Kacheln nebeneinander */
+@media (max-height: 560px) {
+  #kacheln { gap: 0.8rem; }
+  .kachel { width: min(190px, 19vw); }
+  .kachel .name { font-size: 1.2rem; }
+}
