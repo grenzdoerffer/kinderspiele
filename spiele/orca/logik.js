@@ -20,13 +20,14 @@
   // auto: ein Tipp ist immer eine ganze Drehung (sonst dreht Salto nur, solange gehalten wird).
   // eile: höchstens so viel schneller dreht er, damit er noch fertig wird. rett: so wenig darf fehlen, dass er hilft.
   const STUFEN = {
-    leicht: { name: 'Leicht', folge: 0.8, tol: 1.0, rolle: 1.4, auto: true, eile: 1.25, rett: 1.5, ring: 2.3 },
+    leicht: { name: 'Leicht', folge: 0.8, tol: 1.0, rolle: 1.4, auto: true, eile: 1.25, rett: 1.5, ring: 2.3, neuGriff: true },
     mittel: { name: 'Mittel', folge: 0.35, tol: 1.25, rolle: 1.1, auto: false, eile: 1.1, rett: 0, ring: 1.8 },
     schwer: { name: 'Schwer', folge: 0, tol: 0.7, rolle: 0.8, auto: false, eile: 1, rett: 0, ring: 1.35 }
   };
   const PERFEKT = 0.2;                // Nase so genau voran (Bogenmaß)
   const NEIGEN = 2.5;                 // Steuerkreis in der Luft: Bogenmaß je Sekunde
   const DREHEN = TAU / 0.8;           // gehaltener Salto
+  const BEWEGT = 0.35;                // so weit muss sich der Daumen nach dem Absprung bewegen (Leicht)
 
   const wickeln = function (a) { return a - TAU * Math.round(a / TAU); };
   const klemmen = function (v, a, b) { return v < a ? a : v > b ? b : v; };
@@ -65,7 +66,7 @@
       versatz: 0, versatzTempo: 0, salti: 0, saltoRichtung: 0,
       schraube: 0, schrauben: 0, beides: 0,
       trick: null, naechste: null, vor: null,
-      omega: 0, dreht: null, summe: {}, rollRest: 0, anschub: {}, schuettel: 0, perfekt: 0,
+      halt: null, griff: [0, 0], omega: 0, dreht: null, summe: {}, rollRest: 0, anschub: {}, schuettel: 0, perfekt: 0,
       luftZeit: 0, gipfel: 0,
       lauf: 0, laufBereit: 0, flach: 0,
       punkte: 0, serie: 0, hoechster: 0, bestes: null,
@@ -151,7 +152,7 @@
     const r = st.vx >= 0 ? 1 : -1;
     st.vx = r * Math.max(Math.abs(st.vx), 2.6);       // nie ganz senkrecht, sonst kippt die Richtung ruckartig
     st.versatz = wickeln(st.winkel - Math.atan2(st.vy, st.vx));
-    st.omega = 0; st.dreht = null; st.summe = {}; st.rollRest = 0; st.anschub = {}; st.schuettel = 0;
+    st.halt = st.griff; st.omega = 0; st.dreht = null; st.summe = {}; st.rollRest = 0; st.anschub = {}; st.schuettel = 0;
     st.versatzTempo = 0; st.salti = 0; st.saltoRichtung = 0;
     st.schraube = 0; st.schrauben = 0; st.beides = 0;
     st.trick = null;
@@ -266,8 +267,19 @@
   const dreht = function (st) { return (st.trick && st.trick.art !== 'schraube') || Math.abs(st.omega) > 1; };
 
   // Steuerkreis in der Luft: die Nase neigt sich langsam dorthin. Die Flugbahn bleibt.
+  // wo der Daumen (oder die Maus) gerade liegt
+  const griffVon = function (e) { return e.lx || e.ly ? e.zeiger || [e.lx, e.ly] : [0, 0]; };
+
   function neigen(st, e, dt) {
     const zug = Math.min(1, Math.hypot(e.lx || 0, e.ly || 0));
+    // Leicht: ein Daumen, der seit dem Absprung still liegt, neigt nichts.
+    if (st.stufe.neuGriff && st.halt !== true) {
+      const p = griffVon(e);
+      if (!zug) st.halt = [0, 0];                     // einmal losgelassen: jeder neue Zug zählt
+      const vonNull = !st.halt[0] && !st.halt[1];
+      if (!zug || (!vonNull && Math.hypot(p[0] - st.halt[0], p[1] - st.halt[1]) < BEWEGT)) return;
+      st.halt = true;
+    }
     if (!zug || dreht(st)) return;
     const max = NEIGEN * zug * dt;
     st.winkel += klemmen(wickeln(Math.atan2(e.ly, e.lx) - st.winkel), -max, max);
@@ -390,6 +402,8 @@
 
     // Kurz vor dem Auftauchen gedrückt: für den Absprung merken.
     if (st.ort !== 'luft' && e.tipp && e.tipp.length) st.vor = { art: e.tipp[e.tipp.length - 1], t: st.t };
+
+    if (st.ort !== 'luft') st.griff = griffVon(e);    // so liegt der Daumen beim Absprung
 
     if (st.ort === 'wasser') imWasser(st, e, dt);
     else if (st.ort === 'luft') inDerLuft(st, e, dt);

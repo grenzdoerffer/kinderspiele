@@ -3,7 +3,7 @@
   'use strict';
   const O = window.Orca, Bild = window.Bild, Ton = window.Ton;
   const $ = function (id) { return document.getElementById(id); };
-  const MENUE = '../../index.html?v=5.12';
+  const MENUE = '../../index.html?v=5.13';
   const STUFE_KEY = 'kinderspiele.orca.stufe';
   const REKORD_KEY = 'kinderspiele.orca.rekord3.';   // neue Schlüssel, seit die Landung zählt
 
@@ -93,7 +93,9 @@
       const s = Math.min(1, Math.max(0, (d - 1.5) / 4));
       if (s > 0) l = { lx: dx / d * s, ly: dy / d * s };
     }
-    return { lx: l.lx, ly: l.ly, tipp: k.tipp, halten: k.halten };
+    // Bei der Maus zählt, ob sie selbst bewegt wurde (nicht, ob sich der Orca bewegt).
+    const zeiger = kreis.finger === null && maus ? [maus.x / 100, maus.y / 100] : null;
+    return { lx: l.lx, ly: l.ly, zeiger: zeiger, tipp: k.tipp, halten: k.halten };
   }
 
   // Steuerkreis und Knöpfe zeigen, was die Finger gerade tun.

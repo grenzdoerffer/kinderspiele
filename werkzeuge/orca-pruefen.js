@@ -58,6 +58,7 @@ for (const id of Object.keys(O.STUFEN)) {
   // Flugbahn bleibt, egal wohin der Daumen zieht
   const a = sprung(id), b = sprung(id);
   let gleich = true;
+  O.schritt(a, RUHE); O.schritt(b, RUHE);
   for (let i = 0; i < 100; i++) { O.schritt(a, RUHE); O.schritt(b, E({ lx: -1, ly: 0.3 })); if (Math.abs(a.x - b.x) > 1e-9 || Math.abs(a.y - b.y) > 1e-9) gleich = false; }
   pruefe(id + ': Steuerkreis neigt nur, die Flugbahn bleibt', gleich && Math.abs(O.wickeln(a.winkel - b.winkel)) > 0.5);
   const neig = Math.abs(O.wickeln(a.winkel - b.winkel)) / (100 * O.DT);
@@ -98,6 +99,19 @@ for (const id of Object.keys(O.STUFEN)) {
     st = sprung(id, 22);
     bisWasser(st, saltoHalten(2));
     pruefe(id + ': länger halten = Doppelsalto', st.saltiGesamt === 2 && namen(st).includes('Doppelsalto vorwärts'), namen(st).join(', '));
+  }
+
+  // Daumen bleibt seit dem Absprung liegen
+  const still = sprung(id), ohne = sprung(id);
+  still.winkel -= 0.6; ohne.winkel -= 0.6;
+  laufen(still, 1.2, function () { return zu(0.33, 1); });
+  laufen(ohne, 1.2);
+  const unterschied = Math.abs(O.wickeln(still.winkel - ohne.winkel));
+  pruefe(id + ': liegender Daumen ' + (id === 'leicht' ? 'neigt nicht' : 'neigt'), id === 'leicht' ? unterschied < 1e-9 : unterschied > 0.3);
+  if (id === 'leicht') {
+    laufen(still, 0.3, function () { return zu(0, -1); });
+    laufen(ohne, 0.3);
+    pruefe(id + ': neu bewegt -> neigt', Math.abs(O.wickeln(still.winkel - ohne.winkel)) > 0.3);
   }
 
   // kurz vor dem Auftauchen gedrückt
@@ -246,7 +260,7 @@ function viele(id, art, anzahl) {
     st.genommen = new Proxy({}, { get: function () { return 1; } });
     const k = rechts ? winkel : PI - winkel;
     Object.assign(st, { x: -500, y: -0.001, kurs: k, winkel: k, tempo: tempo });
-    O.schritt(st, RUHE);
+    O.schritt(st, art === 'oben' ? zu(Math.cos(k), Math.sin(k)) : RUHE);    // so liegt der Daumen beim Absprung
     if (st.ort !== 'luft') continue;
     const flug = flugzeit(st), gipfel = st.vy * st.vy / (2 * O.G);
     if (gipfel < 1.3) continue;
@@ -258,6 +272,7 @@ function viele(id, art, anzahl) {
     bisWasser(st, function (s) {
       t += O.DT;
       if (art === 'nichts') return RUHE;
+      if (art === 'oben') return zu(Math.cos(k), Math.sin(k));
       if (art === 'spät') {
         if (flugzeit(s) > spaet) return RUHE;
         const e = HALT(trick);
@@ -288,7 +303,7 @@ function viele(id, art, anzahl) {
 const pz = function (a, b) { return Math.round(100 * a / b) + ' %'; };
 const anteile = {};
 console.log('Bauchklatscher je 500 Sprünge          Leicht   Mittel   Schwer');
-for (const [art, titel] of [['nichts', 'nichts drücken, nicht lenken'], ['spät', 'Kunststück viel zu spät'], ['gut', 'guter Testspieler']]) {
+for (const [art, titel] of [['nichts', 'nichts drücken, nicht lenken'], ['oben', 'Daumen bleibt nach dem Absprung oben'], ['spät', 'Kunststück viel zu spät'], ['gut', 'guter Testspieler']]) {
   const r = Object.keys(O.STUFEN).map(function (id) { return anteile[art + ' ' + id] = viele(id, art, 500); });
   const zeile = function (t, fn) { console.log((t + '                                        ').slice(0, 39) + r.map(function (x) { return (fn(x) + '         ').slice(0, 9); }).join('')); };
   zeile(titel, function (x) { return pz(x.platsch, x.n); });
@@ -298,6 +313,7 @@ for (const [art, titel] of [['nichts', 'nichts drücken, nicht lenken'], ['spät
 const q = function (k) { return anteile[k].platsch / anteile[k].n; };
 pruefe('nichts drücken: Leicht unter 10 %', q('nichts leicht') < 0.1);
 pruefe('nichts drücken gibt kein "Perfekt!" geschenkt', Object.keys(O.STUFEN).every(function (id) { return anteile['nichts ' + id].perfekt < 50; }));
+pruefe('Daumen oben gelassen: Leicht unter 10 %', q('oben leicht') < 0.1);
 pruefe('nichts drücken: Mittel etwa die Hälfte', q('nichts mittel') > 0.38 && q('nichts mittel') < 0.62);
 pruefe('nichts drücken: Schwer die meisten hohen Sprünge', anteile['nichts schwer'].hochPlatsch / anteile['nichts schwer'].hoch > 0.7);
 for (const id of Object.keys(O.STUFEN)) {
