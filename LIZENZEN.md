@@ -57,3 +57,4 @@ SOFTWARE.
 
 - KI-generiert mit Googles Bildgenerator Gemini nach eigenem Konzept, Dezember 2026. Keine Rechte Dritter bekannt.
 - Für das Spiel zugeschnitten, umlaufend gemacht, freigestellt und verkleinert (tools/bilder-verarbeiten.py).
+- Auch die 24 weiteren Objekte (6 Hindernisse auf der Straße, 18 am Straßenrand: Natur, Schiff, Ruinen) sind so entstanden: KI-generiert (Gemini) nach eigenem Konzept.

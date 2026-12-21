@@ -398,7 +398,7 @@ Rennen.Zeichner.prototype.zeichne = function (z, r) {
   var maxY = H;
   var x = 0;
   var dx = -(basis.kurve * basisAnteil);
-  var n, i, t, o, s, sx, sy, dw, dh, bx, by, clipH, typ, alpha;
+  var n, i, t, o, s, sx, sy, dw, dh, bx, by, clipH, typ, alpha, bild, spiegel, h;
 
   this.zeichneHintergrund(z);
 
@@ -468,7 +468,7 @@ Rennen.Zeichner.prototype.zeichne = function (z, r) {
       for (i = 0; i < t.objekte.length; i++) {
         o = t.objekte[i];
         typ = this.objekte[o.name];
-        dw = typ.breite * s * T.strassenBreite * B / 2;
+        dw = typ.breite * (o.groesse || 1) * s * T.strassenBreite * B / 2;
         if (dw < 2) continue;
         dh = dw * typ.verhaeltnis;
         sx = t.p1.schirm.x + (s * o.versatz * T.strassenBreite * B / 2);
@@ -480,17 +480,22 @@ Rennen.Zeichner.prototype.zeichne = function (z, r) {
         if (clipH >= dh) continue;
         alpha = Math.min(1, t.nebel * 1.8);
         if (alpha < 1) ctx.globalAlpha = alpha;
-        ctx.drawImage(typ.bild, 0, 0, typ.bild.width, typ.bild.height * (1 - clipH / dh),
-                      bx, by, dw, dh - clipH);
+        this.bildAn(typ.bild, o.spiegel, 1 - clipH / dh, bx, by, dw, dh - clipH);
         if (alpha < 1) ctx.globalAlpha = 1;
       }
       // Hindernisse
       for (i = 0; i < t.hindernisse.length; i++) {
         o = t.hindernisse[i];
         typ = this.objekte[o.name];
+        spiegel = false;
+        if (typ.varianten) {   // Bild und Spiegelung fest je Stelle (ohne die Zufallsfolge der Strecke zu benutzen)
+          h = Math.imul(o.seg + 1 + this.daten.randSamen, -1640531535) >>> 0;
+          spiegel = (h >>> 30 & 1) === 1;
+          bild = typ.varianten[(h >>> 12) % typ.varianten.length];
+        } else bild = typ;
         dw = typ.breite * s * T.strassenBreite * B / 2;
         if (dw < 2) continue;
-        dh = dw * typ.verhaeltnis;
+        dh = dw * bild.verhaeltnis;
         sx = t.p1.schirm.x + (s * o.x * T.strassenBreite * B / 2);
         sy = t.p1.schirm.y;
         bx = sx - dw / 2;
@@ -499,8 +504,7 @@ Rennen.Zeichner.prototype.zeichne = function (z, r) {
         if (clipH >= dh) continue;
         alpha = Math.min(1, t.nebel * 2.2);
         if (alpha < 1) ctx.globalAlpha = alpha;
-        ctx.drawImage(typ.bild, 0, 0, typ.bild.width, typ.bild.height * (1 - clipH / dh),
-                      bx, sy - dh, dw, dh - clipH);
+        this.bildAn(bild.bild, spiegel, 1 - clipH / dh, bx, sy - dh, dw, dh - clipH);
         if (alpha < 1) ctx.globalAlpha = 1;
       }
       // Sterne (schweben, wippen und glaenzen leicht)
@@ -540,6 +544,17 @@ Rennen.Zeichner.prototype.zeichne = function (z, r) {
 
 // Leichter Schneefall (nur Landschaften mit Feld "schnee"): wenige Flocken, ein einziger Zeichenvorgang je Bild.
 // Die Lage der Flocken folgt nur aus ihrer Nummer und der Zeit; es wird nichts gespeichert und nichts Zufaelliges benutzt.
+// Ein Objektbild zeichnen (nur den oberen Anteil, der Rest liegt hinter einer Kuppe), wahlweise seitenverkehrt
+Rennen.Zeichner.prototype.bildAn = function (bild, spiegel, anteil, x, y, w, h) {
+  var ctx = this.ctx;
+  if (!spiegel) { ctx.drawImage(bild, 0, 0, bild.width, bild.height * anteil, x, y, w, h); return; }
+  ctx.save();
+  ctx.translate(x + w, y);
+  ctx.scale(-1, 1);
+  ctx.drawImage(bild, 0, 0, bild.width, bild.height * anteil, 0, 0, w, h);
+  ctx.restore();
+};
+
 Rennen.Zeichner.prototype.zeichneSchnee = function (z) {
   var c = this.daten.schnee, ctx = this.ctx, B = this.breite, H = this.hoehe;
   var zeit = (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000;

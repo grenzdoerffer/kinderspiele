@@ -4,7 +4,9 @@
 #   spiele/rennen/bilder/<welt>/vorschau.webp   kleines Bild fuer die Welten-Kachel
 #   spiele/rennen/bilder/<welt>/<objekt>.webp   sechs freigestellte Objekte
 # und traegt die aus dem Panorama gemessenen Boden-, Strassen- und Dunstfarben in die Landschaftsdatei ein.
-# Aufruf (im Projektordner):  python tools/bilder-verarbeiten.py
+# Zusaetzlich die vier Boegen mit je sechs Objekten (rohbilder/<welt>/hindernisse|natur|schiff|ruinen.jpeg).
+# Aufruf (im Projektordner):  python tools/bilder-verarbeiten.py           (alles)
+#                             python tools/bilder-verarbeiten.py boegen    (nur die vier Boegen)
 # Braucht Pillow, numpy und opencv-python-headless.
 
 import io
@@ -145,6 +147,71 @@ def objekte():
     return summe
 
 
+# Boegen: Datei, Spalten, Zeilen, Objekte von oben links nach unten rechts, groesste Breite
+BOEGEN = [
+    ('hindernisse', 2, 3, ['saeule-quer', 'marmorbalken', 'mast-quer', 'bogen-quer', 'planken', 'gelaender'], 640),
+    ('natur', 3, 2, ['roehrenkorallen', 'anemonen', 'riesenmuschel', 'felsnadel', 'seesterne', 'schildkroete'], 480),
+    ('schiff', 3, 2, ['anker', 'faesser', 'schatztruhe', 'steuerrad', 'schiffsmast', 'fischernetz'], 480),
+    ('ruinen', 3, 2, ['saeule', 'torbogen', 'statue', 'mauertreppe', 'tonkruege', 'saeulentruemmer'], 480),
+]
+OBJEKT_HOEHE = 420
+OBJEKT_KB = 84           # je Bild; alle Objekte zusammen muessen unter 2 MB bleiben
+
+
+def freistellen(pfad):
+    a = np.asarray(Image.open(pfad).convert('RGB')).astype(np.float32)
+    r, g, b = a[..., 0], a[..., 1], a[..., 2]
+    # Hintergrundfarbe an den Ecken messen
+    ecken = np.concatenate([a[:40, :40].reshape(-1, 3), a[-40:, -40:].reshape(-1, 3), a[:40, -40:].reshape(-1, 3), a[-40:, :40].reshape(-1, 3)])
+    grund = np.median(ecken, axis=0)
+    voll = grund[1] - max(grund[0], grund[2])
+    gruen = g - np.maximum(r, b)
+    alpha = np.clip((voll * 0.72 - gruen) / (voll * 0.72 - 28), 0, 1)
+    # Rand um den Hintergrund: Hintergrundanteil herausrechnen und Gruenstich nehmen
+    rand = cv2.dilate((alpha < 0.5).astype(np.uint8), np.ones((17, 17), np.uint8)) > 0
+    anteil = np.clip(gruen / voll, 0, 0.85) * rand
+    farbe = (a - anteil[..., None] * grund) / (1 - anteil[..., None])
+    farbe = np.clip(farbe, 0, 255)
+    r, g, b = farbe[..., 0], farbe[..., 1], farbe[..., 2]
+    g = np.where(rand, np.minimum(g, r * 0.55 + b * 0.45 + 6), g)
+    # ganz aussen einen Punkt abtragen und weich machen
+    eng = cv2.erode(alpha, np.ones((3, 3), np.uint8))
+    alpha = np.minimum(alpha, cv2.GaussianBlur(eng, (3, 3), 0))
+    return np.dstack([r, g, b, alpha * 255]).clip(0, 255).astype(np.uint8), alpha
+
+
+def boegen():
+    melde('[Boegen] vier Boegen freistellen')
+    summe, nr_gesamt = 0, 0
+    for datei, spalten, zeilen, namen, breite_max in BOEGEN:
+        rgba, alpha = freistellen(os.path.join(ROH, datei + '.jpeg'))
+        anzahl, marken, werte, mitten = cv2.connectedComponentsWithStats((alpha > 0.15).astype(np.uint8), 8)
+        h, w = alpha.shape
+        felder = [[] for _ in namen]
+        for i in range(1, anzahl):
+            if werte[i, cv2.CC_STAT_AREA] < 150:
+                continue
+            x, y = mitten[i]
+            felder[min(zeilen - 1, int(y * zeilen // h)) * spalten + min(spalten - 1, int(x * spalten // w))].append(i)
+        for name, teile in zip(namen, felder):
+            if not teile:
+                sys.exit('FEHLER: kein Objekt fuer %s in %s' % (name, datei))
+            eigen = cv2.dilate(np.isin(marken, teile).astype(np.uint8), np.ones((5, 5), np.uint8)) > 0
+            stueck = rgba.copy()
+            stueck[..., 3] = np.where(eigen, stueck[..., 3], 0)
+            ys, xs = np.nonzero(stueck[..., 3] > 20)
+            bild = Image.fromarray(stueck[ys.min():ys.max() + 1, xs.min():xs.max() + 1], 'RGBA')
+            f = min(1.0, OBJEKT_HOEHE / bild.height, breite_max / bild.width)
+            bild = bild.convert('RGBa').resize((round(bild.width * f), round(bild.height * f)), Image.LANCZOS).convert('RGBA')
+            nr_gesamt += 1
+            melde('  %d/24' % nr_gesamt)
+            summe += speichern(bild, os.path.join(ZIEL, name + '.webp'), OBJEKT_KB)
+    alle = sum(os.path.getsize(os.path.join(ZIEL, n)) for n in os.listdir(ZIEL) if n not in ('panorama.webp', 'vorschau.webp'))
+    melde('Alle Objekte zusammen: %.0f KB (Grenze 2048 KB)' % (alle / 1024))
+    if alle >= 2048 * 1024:
+        sys.exit('FEHLER: Objekte zusammen zu gross')
+
+
 def eintragen(farben):
     melde('[3/3] Gemessene Farben in die Landschaftsdatei schreiben')
     block = ('  // GEMESSEN (tools/bilder-verarbeiten.py schreibt diesen Block, nicht von Hand aendern)\n'
@@ -177,12 +244,17 @@ def main():
     uhr.daemon = True
     uhr.start()
     os.makedirs(ZIEL, exist_ok=True)
+    if sys.argv[1:] == ['boegen']:
+        boegen()
+        melde('GESAMT: OK')
+        return
     summe, farben = panorama()
     summe += objekte()
     eintragen(farben)
     melde('Zusammen: %.0f KB (Grenze 1024 KB)' % (summe / 1024))
     if summe >= 1024 * 1024:
         sys.exit('FEHLER: zusammen zu gross')
+    boegen()
     melde('GESAMT: OK')
 
 

@@ -22,7 +22,10 @@ Rennen.Bilder = (function () {
         if (L.panorama) pfade[L.panorama] = true;
         if (L.vorschaubild) pfade[L.vorschaubild] = true;
         for (n in L.objekte) if (L.objekte[n].bild) pfade[L.objekte[n].bild] = true;
-        for (n in L.hindernisse.arten) if (L.hindernisse.arten[n].bild) pfade[L.hindernisse.arten[n].bild] = true;
+        for (n in L.hindernisse.arten) {
+          if (L.hindernisse.arten[n].bild) pfade[L.hindernisse.arten[n].bild] = true;
+          (L.hindernisse.arten[n].bilder || []).forEach(function (p) { pfade[p] = true; });
+        }
       }
       pfade = Object.keys(pfade);
       offen = pfade.length;

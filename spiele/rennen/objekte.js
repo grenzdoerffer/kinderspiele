@@ -16,6 +16,12 @@ Rennen.Objekte = {
     for (name in beschreibungen) {
       if (!beschreibungen.hasOwnProperty(name)) continue;
       b = beschreibungen[name];
+      // Mehrere Bilder zur Auswahl (Hindernisse): jedes geladene wird eine Variante; fehlen alle, bleibt die gezeichnete Form
+      var varianten = Rennen.Objekte.varianten(b);
+      if (varianten.length) {
+        ergebnis[name] = { bild: varianten[0].bild, breite: b.breite, hoehe: varianten[0].hoehe, verhaeltnis: varianten[0].verhaeltnis, varianten: varianten };
+        continue;
+      }
       // Objekt aus einer Bilddatei (nur wenn geladen, sonst die gezeichnete Form "art")
       var foto = Rennen.Bilder && Rennen.Bilder.holen(b.bild);
       if (foto) {
@@ -36,6 +42,22 @@ Rennen.Objekte = {
       ergebnis[name] = { bild: bild, breite: b.breite, hoehe: b.hoehe, verhaeltnis: b.hoehe / b.breite };
     }
     return ergebnis;
+  },
+
+  varianten: function (b) {
+    var liste = [];
+    (b.bilder || []).forEach(function (pfad) {
+      var foto = Rennen.Bilder && Rennen.Bilder.holen(pfad);
+      if (!foto) return;
+      // nicht hoeher als "hoechstens", damit ein hohes Bild (Bogen) nicht zu viel verdeckt
+      var hoehe = Math.min(b.breite * foto.naturalHeight / foto.naturalWidth, b.hoechstens || 9);
+      var bild = document.createElement('canvas');
+      bild.width = Math.min(Math.round(b.breite * 600), foto.naturalWidth);
+      bild.height = Math.round(bild.width * hoehe / b.breite);
+      bild.getContext('2d').drawImage(foto, 0, 0, bild.width, bild.height);
+      liste.push({ bild: bild, hoehe: hoehe, verhaeltnis: hoehe / b.breite });
+    });
+    return liste;
   },
 
   schatten: function (ctx, w, h, breite) {

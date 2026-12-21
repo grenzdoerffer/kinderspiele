@@ -85,6 +85,7 @@ Rennen.Strecke = {
   },
 
   objekteSetzen: function (strecke, daten) {
+    if (daten.vielfalt) { Rennen.Strecke.objekteStreuen(strecke, daten); return; }
     var teile = strecke.teile;
     var zufall = Rennen.Werkzeug.zufallsfolge(daten.randSamen);
     var r, n, s, regel, typ, abstand, seite, seiten;
@@ -105,6 +106,67 @@ Rennen.Strecke = {
         }
       }
     }
+  },
+
+  // Abwechslungsreicher Rand (Landschaft mit "vielfalt"): "rand" ist dann ein Vorrat an Objekten (mit "abstand"), je Seite
+  // der Reihe nach gestreut: Abschnitte mit verschiedener Dichte, kleine Gruppen, Groesse und Spiegelung zufaellig, dieselbe Art
+  // erst nach "merke" anderen wieder, Blickfaenge (Objekt mit "gross") mit Abstand. Gleiche Streckennummer = gleicher Rand.
+  objekteStreuen: function (strecke, daten) {
+    var teile = strecke.teile, N = teile.length, V = daten.vielfalt;
+    var zufall = Rennen.Werkzeug.zufallsfolge((daten.randSamen ^ 0x5eed) >>> 0);
+    var blickfaenge = [];   // Teilstuecke mit Blickfang, beide Seiten zusammen
+    function zwischen(b) { return b[0] + zufall() * (b[1] - b[0]); }
+    function frei(n) {
+      for (var i = 0; i < blickfaenge.length; i++) {
+        var d = Math.abs(blickfaenge[i] - n);
+        if (Math.min(d, N - d) < V.blickfangAbstand) return false;
+      }
+      return true;
+    }
+    function dichteWaehlen() {
+      var summe = 0, i, r;
+      for (i = 0; i < V.dichten.length; i++) summe += V.dichten[i].gewicht;
+      r = zufall() * summe;
+      for (i = 0; i < V.dichten.length - 1; i++) { r -= V.dichten[i].gewicht; if (r <= 0) break; }
+      return V.dichten[i];
+    }
+    [-1, 1].forEach(function (seite) {
+      var n = Math.floor(zufall() * 8), bis = 0, dichte, zuletzt = [], anfang = [];
+      var i, k, wahl, regel, typ, anzahl, r, groesse, basis, abstand;
+      while (n < N) {
+        if (n >= bis) { dichte = dichteWaehlen(); bis = n + Math.round(zwischen(V.abschnitt)); }
+        wahl = [];
+        for (i = 0; i < daten.rand.length; i++) {
+          regel = daten.rand[i];
+          if (zuletzt.indexOf(regel.objekt) >= 0) continue;
+          if (N - n < 200 && anfang.indexOf(regel.objekt) >= 0) continue;   // auch ueber die Ziellinie hinweg
+          if (daten.objekte[regel.objekt].gross && !frei(n)) continue;
+          wahl.push(regel);
+        }
+        if (!wahl.length) { n++; continue; }
+        regel = wahl[Math.floor(zufall() * wahl.length)];
+        typ = daten.objekte[regel.objekt];
+        r = zufall();
+        anzahl = typ.gross || typ.breite > 1.4 ? 1 : r < V.gruppe[0] ? 1 : r < V.gruppe[0] + V.gruppe[1] ? 2 : 3;
+        basis = zwischen(V.groesse);
+        abstand = zwischen(regel.abstand);
+        for (k = 0; k < anzahl; k++) {
+          groesse = Rennen.Werkzeug.begrenze(basis * (0.88 + 0.24 * zufall()), V.groesse[0], V.groesse[1]);
+          if (n + k * 2 >= N) break;   // Gruppen nicht ueber die Ziellinie legen
+          teile[n + k * 2].objekte.push({
+            name: regel.objekt,
+            versatz: seite * (abstand + k * typ.breite * 0.55 + typ.breite * groesse / 2),
+            groesse: groesse,
+            spiegel: zufall() < 0.5
+          });
+        }
+        zuletzt.push(regel.objekt);
+        if (zuletzt.length > V.merke) zuletzt.shift();
+        if (anfang.length < V.merke) anfang.push(regel.objekt);
+        if (typ.gross) blickfaenge.push(n);
+        n += (anzahl - 1) * 2 + Math.max(1, Math.round(zwischen(dichte.schritt)));
+      }
+    });
   },
 
   finde: function (strecke, z) {
