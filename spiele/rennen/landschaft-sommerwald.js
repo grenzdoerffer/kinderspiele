@@ -29,7 +29,7 @@ Rennen.Landschaften.sommerwald = {
       fels:    { art: 'fels',    breite: 0.34, hoehe: 0.27, treffer: 0.14, wirkung: 'hart', hoechstens: 0.38,
                  bilder: ['bilder/sommerwald/felsblock.webp', 'bilder/sommerwald/strohballen.webp', 'bilder/sommerwald/baumstuempfe.webp'],
                  farbe: '#8d8f99', hell: '#b9bcc7', dunkel: '#62646f' },
-      stamm:   { art: 'stamm',   breite: 0.85, hoehe: 0.20, treffer: 0.40, wirkung: 'hart', hoechstens: 0.50,
+      stamm:   { art: 'stamm',   breite: 0.85, hoehe: 0.20, treffer: 0.40, wirkung: 'hart', hoechstens: 0.32,
                  bilder: ['bilder/sommerwald/baumstamm.webp', 'bilder/sommerwald/holzstapel.webp', 'bilder/sommerwald/steinmauer.webp'],
                  farbe: '#9a6236', hell: '#c08650', dunkel: '#6b4122', schnitt: '#e6c48f' },
       pfuetze: { art: 'pfuetze', breite: 0.62, hoehe: 0.10, treffer: 0.28, wirkung: 'rutschen',

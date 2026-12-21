@@ -2,7 +2,8 @@
 // Aufbau wie "Wueste am Abend": umlaufendes Panorama, roter Boden, Rand mit Streuung ("vielfalt", strecke.js),
 // eigene Fahrzeuge (Raumschiffe, fahrzeuge.js) und eine leuchtende Metall-Fahrbahn ("piste.neon", zeichnen.js).
 // Die harten Hindernisse (fels, stamm) behalten Lage, Breite und Trefferflaeche; sie zeigen je Stelle eines von
-// sechs Bildern. Die "pfuetze" bleibt das gezeichnete Staubfeld.
+// sechs Bildern, mit hohen Stuecken darauf ("aufbau") und gelbem Leuchtrand ("schein"), damit man sie
+// auf der dunklen Fahrbahn gut sieht. Die "pfuetze" bleibt das gezeichnete Staubfeld.
 // Fehlt ein Bild, zeichnet das Spiel die einfache Form "art" beziehungsweise das Auto.
 
 var Rennen = window.Rennen || {};
@@ -22,7 +23,11 @@ Rennen.Landschaften.planet = {
   hindernisse: {
     arten: {
       fels:    { art: 'fels',    breite: 0.34, hoehe: 0.27, treffer: 0.14, wirkung: 'hart', hoechstens: 0.30,
-                 bilder: ['bilder/planet/felsbrocken.webp',
+                 aufbau: [[['bilder/planet/aderfels.webp', 0.5, 1]],
+                          [['bilder/planet/kristallgruppe.webp', 0.5, 0.95]],
+                          [['bilder/planet/steinstapel.webp', 0.5, 0.92]],
+                          [['bilder/planet/landekapsel.webp', 0.5, 1]]],
+                 schein: '#ffe14a', bilder: ['bilder/planet/felsbrocken.webp',
                           'bilder/planet/felsplatten.webp',
                           'bilder/planet/kristallhaufen.webp',
                           'bilder/planet/rumpfteil.webp',
@@ -30,7 +35,13 @@ Rennen.Landschaften.planet = {
                           'bilder/planet/truemmerbogen.webp'],
                  farbe: '#8a5a52', hell: '#c79a8c', dunkel: '#51302e' },
       stamm:   { art: 'kristall', breite: 0.85, hoehe: 0.50, treffer: 0.40, wirkung: 'hart', hoechstens: 0.45,
-                 bilder: ['bilder/planet/felsbrocken.webp',
+                 aufbau: [[['bilder/planet/felsplatten.webp', 0.5, 1], ['bilder/planet/steinstapel.webp', 0.27, 0.3], ['bilder/planet/aderfels.webp', 0.7, 0.36]],
+                          [['bilder/planet/kristallhaufen.webp', 0.5, 1], ['bilder/planet/kristallgruppe.webp', 0.28, 0.34], ['bilder/planet/kristallgruppe.webp', 0.72, 0.38]],
+                          [['bilder/planet/rumpfteil.webp', 0.5, 1], ['bilder/planet/landekapsel.webp', 0.66, 0.48]],
+                          [['bilder/planet/adergestein.webp', 0.5, 1], ['bilder/planet/aderfels.webp', 0.25, 0.34], ['bilder/planet/aderfels.webp', 0.55, 0.28], ['bilder/planet/aderfels.webp', 0.8, 0.32]],
+                          [['bilder/planet/truemmerbogen.webp', 0.5, 1], ['bilder/planet/steinstapel.webp', 0.18, 0.28], ['bilder/planet/steinstapel.webp', 0.82, 0.28]],
+                          [['bilder/planet/felsbrocken.webp', 0.5, 1], ['bilder/planet/aderfels.webp', 0.5, 0.42], ['bilder/planet/kristallgruppe.webp', 0.17, 0.28], ['bilder/planet/kristallgruppe.webp', 0.83, 0.28]]],
+                 schein: '#ffe14a', bilder: ['bilder/planet/felsbrocken.webp',
                           'bilder/planet/felsplatten.webp',
                           'bilder/planet/kristallhaufen.webp',
                           'bilder/planet/rumpfteil.webp',

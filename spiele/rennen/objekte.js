@@ -44,8 +44,37 @@ Rennen.Objekte = {
     return ergebnis;
   },
 
+  // Zusammengesetzte Hindernisse ("aufbau"): je Variante mehrere Bilder [Pfad, Mitte, Breite] (Anteile der
+  // Hindernisbreite), unten buendig, das erste hinten. Der Leuchtrand ("schein") wird nur hier einmal gezeichnet,
+  // nie im laufenden Rennen.
+  aufgebaut: function (b) {
+    var liste = [], W = Math.round(b.breite * 600), rand = Math.round(W * 0.05);
+    (b.aufbau || []).forEach(function (teile) {
+      var fotos = teile.map(function (t) { return Rennen.Bilder && Rennen.Bilder.holen(t[0]); });
+      if (fotos.some(function (f) { return !f; })) return;
+      var hoch = 0, innen = W - 2 * rand;
+      var masse = teile.map(function (t, i) {
+        var w = t[2] * innen, h = w * fotos[i].naturalHeight / fotos[i].naturalWidth;
+        hoch = Math.max(hoch, h);
+        return { x: rand + t[1] * innen - w / 2, w: w, h: h };
+      });
+      var roh = document.createElement('canvas'), bild = document.createElement('canvas');
+      roh.width = bild.width = W;
+      roh.height = bild.height = Math.ceil(hoch) + rand + 2;
+      var r = roh.getContext('2d'), c = bild.getContext('2d'), i;
+      masse.forEach(function (m, i) { r.drawImage(fotos[i], m.x, roh.height - 2 - m.h, m.w, m.h); });
+      c.shadowColor = b.schein;
+      c.shadowBlur = rand * 0.8;
+      for (i = 0; i < 3; i++) c.drawImage(roh, 0, 0);
+      var hoehe = b.breite * bild.height / W;
+      liste.push({ bild: bild, hoehe: hoehe, verhaeltnis: hoehe / b.breite });
+    });
+    return liste;
+  },
+
   varianten: function (b) {
-    var liste = [];
+    var liste = Rennen.Objekte.aufgebaut(b);
+    if (liste.length) return liste;
     (b.bilder || []).forEach(function (pfad) {
       var foto = Rennen.Bilder && Rennen.Bilder.holen(pfad);
       if (!foto) return;

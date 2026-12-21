@@ -696,6 +696,10 @@ WALD_BOEGEN = [
 WALD_DUENN = {'birken', 'farn', 'bussard', 'hase', 'eichhoernchen', 'fuchs', 'hochsitz', 'baumhaus', 'kart-grau', 'kart-rot', 'kart-blau', 'kart-gelb'}
 
 
+# Drehung im Uhrzeigersinn in Grad
+WALD_DREHEN = {'baumstamm': 14, 'steinmauer': 16}
+
+
 def rosa_frei(a, grund, name):
     """Magenta samt hellrosa Schein entfernen. Alle Objekte haben eine dunkle Umrandung: was rosa ist, ist Hintergrund."""
     voll = min(grund[0], grund[2]) - grund[1]
@@ -745,6 +749,9 @@ def wald():
             ys, xs = np.nonzero(rgba[..., 3] > 20)
             rgba = rgba[ys.min():ys.max() + 1, xs.min():xs.max() + 1].copy()
             bild = Image.fromarray(rgba, 'RGBA')
+            if name in WALD_DREHEN:     # schraeg gezeichnet: flach hinlegen, damit es niedriger wird
+                bild = bild.convert('RGBa').rotate(-WALD_DREHEN[name], Image.BICUBIC, expand=True).convert('RGBA')
+                bild = bild.crop(bild.getchannel('A').point(lambda v: 255 if v > 20 else 0).getbbox())
             f = min(1.0, hoch / bild.height, breit / bild.width)
             bild = bild.convert('RGBa').resize((round(bild.width * f), round(bild.height * f)), Image.LANCZOS).convert('RGBA')
             if name in ('kart-grau', 'kart-rot'):
