@@ -59,3 +59,6 @@ Regeln in `spiele/seifenblasen/logik.js` (Stufenwerte in `STUFEN`), Oberfläche 
 
 ## Würfel
 Würfel für Brettspiele in `spiele/wuerfel/` (1 bis 6 Würfel, einzelne festhaltbar; kein eigenes Startbild, "Zurück" führt direkt zur Startseite). Ausnahme von den Regeln: keine Schwierigkeitsstufen, keine Rekorde. Nach Änderungen `node werkzeuge/wuerfel-pruefen.js`; es muss "GESAMT: OK" melden.
+
+## Sudoku
+Rechenteil in `spiele/sudoku/logik.js` (Stufen `leicht` 4×4, `mittel` 6×6, `schwer` 9×9), Oberfläche in `spiel.js`. Nach Änderungen `node werkzeuge/sudoku-pruefen.js`; es muss "GESAMT: OK" melden. Speicher: `kinderspiele.sudoku.stufe`, `kinderspiele.sudoku.bestzeit.<stufe>`, Stufennamen nie ändern.
