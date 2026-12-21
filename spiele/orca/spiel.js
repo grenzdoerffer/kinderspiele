@@ -3,9 +3,9 @@
   'use strict';
   const O = window.Orca, Bild = window.Bild, Ton = window.Ton;
   const $ = function (id) { return document.getElementById(id); };
-  const MENUE = '../../index.html?v=5.11';
+  const MENUE = '../../index.html?v=5.12';
   const STUFE_KEY = 'kinderspiele.orca.stufe';
-  const REKORD_KEY = 'kinderspiele.orca.rekord2.';   // neue Punkte seit der Zwei-Daumen-Steuerung
+  const REKORD_KEY = 'kinderspiele.orca.rekord3.';   // neue Schlüssel, seit die Landung zählt
 
   const canvas = $('buehne'), c = canvas.getContext('2d');
   let W = 0, H = 0, dpr = 1;
@@ -77,11 +77,11 @@
       const e = st.ereignisse.shift();
       Bild.ereignis(bild, st, e);
       if (e.art === 'absprung') Ton.absprung();
-      else if (e.art === 'eintauchen') { if (e.sauber) Ton.eintauchen(); }
+      else if (e.art === 'eintauchen') { if (e.note === 'perfekt') Ton.perfekt(); else if (e.sauber) Ton.eintauchen(); }
       else if (e.art === 'klatscher') Ton.klatscher();
       else if (e.art === 'ring') Ton.ring();
       else if (e.art === 'lauf') Ton.lauf();
-      else if (e.art === 'punkte' && e.name !== 'Sauber!' && e.name !== 'Ring' && e.name !== 'Schwanzlauf') Ton.kunststueck();
+      else if (e.art === 'punkte' && e.name !== 'Sauber!' && e.name !== 'Perfekt!' && e.name !== 'Ring' && e.name !== 'Schwanzlauf') Ton.kunststueck();
     }
   }
 
