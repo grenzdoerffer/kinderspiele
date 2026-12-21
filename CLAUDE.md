@@ -52,3 +52,6 @@ Die lokale KI zählt unzuverlässig und meldet Vorgaben als erfüllt, die sie ni
 - Begleitstile (Feld `begleitung.stil`): `feierlich` (ruhig), `flott` (Jingle Bells) und `wiegend` (Wiegenlied im 3/4-Takt: weicher Bass auf Schlag 1, leiser Akkord auf 2 und 3, kein Schlagzeug, ruhiger Schluss). `wiegend` verlangt `takt: 3`; das Prüfwerkzeug meldet sonst einen Fehler. Akkorde dürfen lang sein, das Muster beginnt in jedem Takt neu.
 - Notennamen sind deutsch: C D E F G A H (H = Ton unter dem C, in Stille Nacht Absicht), dazu die Oktave. `B` ist ein Halbton tiefer als H und fast immer ein Tippfehler; das Prüfwerkzeug gibt bei B einen HINWEIS aus ("ist das gewollt?").
 - Jeder Liedeintrag kann ein Feld `hintergrund` haben (`'sterne'` oder `'winter'`, gezeichnet in `spiele/rhythmus/hintergruende.js`; ohne Angabe `'sterne'`). Das Prüfwerkzeug kennt das Feld. Neuer Hintergrund: dort eintragen und im Werkzeug bei `HINTERGRUENDE` ergänzen.
+
+## Seifenblasen
+Regeln in `spiele/seifenblasen/logik.js` (Stufenwerte in `STUFEN`), Oberfläche in `spiel.js`. Nach Änderungen `python werkzeuge/seifenblasen-pruefen.py` (läuft in Edge, ohne Node); es muss "GESAMT: OK" melden. Rekorde: `kinderspiele.seifenblasen.rekord.<stufe>`, Stufennamen nie ändern.
