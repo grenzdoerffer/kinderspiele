@@ -460,6 +460,15 @@ Rennen.Zeichner.prototype.zeichne = function (z, r) {
   var blinkAn = Math.floor(r.zeit * 3.2) % 2 === 0;       // Blinker: etwa dreimal je Sekunde
 
   var zeit = z.zeitGesamt, lift, wippen;
+  // Hoechstzahl Randobjekte je Bild (Welten mit "vielfalt.hoechstens"): von nah nach fern zaehlen, dahinter keine mehr
+  var V = this.daten.vielfalt || {}, randBis = T.sichtweite, rest = V.hoechstens || 0, mindest = V.mindestBreite ? V.mindestBreite * B : 2;
+  if (rest) {
+    for (n = 1; n < T.sichtweite; n++) {
+      t = teile[(basis.index + n) % teile.length];
+      for (i = 0; i < t.objekte.length; i++) if (!(n > t.objekte[i].weit)) rest--;
+      if (rest < 0) { randBis = n; break; }
+    }
+  }
   // Randobjekte, Hindernisse, Sterne, Autos, von hinten nach vorne
   for (n = T.sichtweite - 1; n > 0; n--) {
     t = teile[(basis.index + n) % teile.length];
@@ -467,9 +476,10 @@ Rennen.Zeichner.prototype.zeichne = function (z, r) {
       s = t.p1.schirm.scale;
       for (i = 0; i < t.objekte.length; i++) {
         o = t.objekte[i];
+        if (n >= randBis || n > o.weit) continue;
         typ = this.objekte[o.name];
         dw = typ.breite * (o.groesse || 1) * s * T.strassenBreite * B / 2;
-        if (dw < 2) continue;
+        if (dw < mindest) continue;
         dh = dw * typ.verhaeltnis;
         sx = t.p1.schirm.x + (s * o.versatz * T.strassenBreite * B / 2);
         sy = t.p1.schirm.y;

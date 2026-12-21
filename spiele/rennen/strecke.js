@@ -111,6 +111,8 @@ Rennen.Strecke = {
   // Abwechslungsreicher Rand (Landschaft mit "vielfalt"): "rand" ist dann ein Vorrat an Objekten (mit "abstand"), je Seite
   // der Reihe nach gestreut: Abschnitte mit verschiedener Dichte, kleine Gruppen, Groesse und Spiegelung zufaellig, dieselbe Art
   // erst nach "merke" anderen wieder, Blickfaenge (Objekt mit "gross") mit Abstand. Gleiche Streckennummer = gleicher Rand.
+  // Wahlweise je Welt (ohne Angabe aus): "gewicht" (Haeufigkeit je Art), "begleiter" (kleine Objekte neben einem groesseren),
+  // "reihe" (zweite Reihe weiter aussen und kleiner), "fueller" (kleine einzelne dazwischen). Leere Angabe {} = Standardwerte.
   objekteStreuen: function (strecke, daten) {
     var teile = strecke.teile, N = teile.length, V = daten.vielfalt;
     var zufall = Rennen.Werkzeug.zufallsfolge((daten.randSamen ^ 0x5eed) >>> 0);
@@ -130,6 +132,13 @@ Rennen.Strecke = {
       for (i = 0; i < V.dichten.length - 1; i++) { r -= V.dichten[i].gewicht; if (r <= 0) break; }
       return V.dichten[i];
     }
+    function gewichtet(liste) {
+      var g = V.gewicht || {}, summe = 0, i, r;
+      for (i = 0; i < liste.length; i++) summe += g[liste[i].objekt] || 1;
+      r = zufall() * summe;
+      for (i = 0; i < liste.length - 1; i++) { r -= g[liste[i].objekt] || 1; if (r < 0) break; }
+      return liste[i];
+    }
     [-1, 1].forEach(function (seite) {
       var n = Math.floor(zufall() * 8), bis = 0, dichte, zuletzt = [], anfang = [];
       var i, k, wahl, regel, typ, anzahl, r, groesse, basis, abstand;
@@ -144,7 +153,7 @@ Rennen.Strecke = {
           wahl.push(regel);
         }
         if (!wahl.length) { n++; continue; }
-        regel = wahl[Math.floor(zufall() * wahl.length)];
+        regel = gewichtet(wahl);
         typ = daten.objekte[regel.objekt];
         r = zufall();
         anzahl = typ.gross || typ.breite > 1.4 ? 1 : r < V.gruppe[0] ? 1 : r < V.gruppe[0] + V.gruppe[1] ? 2 : 3;
@@ -160,6 +169,7 @@ Rennen.Strecke = {
             spiegel: zufall() < 0.5
           });
         }
+        if (V.begleiter && (typ.gross || V.begleiter.auch.indexOf(regel.objekt) >= 0)) begleiten(n, seite, regel.objekt, abstand, typ.breite * basis);
         zuletzt.push(regel.objekt);
         if (zuletzt.length > V.merke) zuletzt.shift();
         if (anfang.length < V.merke) anfang.push(regel.objekt);
@@ -167,6 +177,46 @@ Rennen.Strecke = {
         n += (anzahl - 1) * 2 + Math.max(1, Math.round(zwischen(dichte.schritt)));
       }
     });
+    if (V.begleiter === undefined && V.reihe === undefined && V.fueller === undefined) return;
+    if (V.reihe) streifen(V.reihe, { schritt: [4, 7], abstand: [3.4, 6.5], groesse: [0.5, 0.75], weit: 90 }, true);
+    if (V.fueller) streifen(V.fueller, { schritt: [6, 10], abstand: [1.85, 3], groesse: [0.45, 0.7], weit: 70 }, false);
+
+    // Kleine Objekte neben einem groesseren: leicht nach vorn oder hinten versetzt, innen oder aussen, nie in die Fahrbahn
+    function begleiten(n, seite, haupt, abstand, breite) {
+      var B = V.begleiter, anteil = B.anteil || 0.6, anzahl = B.anzahl || [2, 4], gr = B.groesse || [0.45, 0.75];
+      var i, m, name, typ, g, innen, ab, vorher = haupt;
+      if (zufall() >= anteil) return;
+      m = anzahl[0] + Math.floor(zufall() * (anzahl[1] - anzahl[0] + 1));
+      for (i = 0; i < m; i++) {
+        do name = B.arten[Math.floor(zufall() * B.arten.length)]; while (name === vorher || name === haupt);
+        vorher = name;
+        typ = daten.objekte[name];
+        g = zwischen(gr);
+        innen = abstand + zufall() * 0.3 - typ.breite * g * 0.6;            // Innenkante links neben dem grossen ...
+        ab = i % 2 === 0 ? abstand + breite * (0.7 + 0.3 * zufall()) : innen;  // ... oder rechts daneben (abwechselnd)
+        dazu(n + [-1, -2, 1, 0][i % 4], seite, name, Math.max(1.85, ab), g, B.weit || 110, false);
+      }
+    }
+    function streifen(E, standard, hinten) {
+      var k, def = {};
+      for (k in standard) def[k] = E[k] === undefined ? standard[k] : E[k];
+      [-1, 1].forEach(function (seite) {
+        var n = Math.floor(zufall() * 6), zuletzt = [], name;
+        while (n < N) {
+          do name = E.arten[Math.floor(zufall() * E.arten.length)]; while (zuletzt.indexOf(name) >= 0);
+          zuletzt.push(name);
+          if (zuletzt.length > Math.min(3, E.arten.length - 1)) zuletzt.shift();
+          dazu(n, seite, name, zwischen(def.abstand), zwischen(def.groesse), def.weit, hinten);
+          n += Math.max(1, Math.round(zwischen(def.schritt)));
+        }
+      });
+    }
+    // abstand = Innenkante; weit = nur bis zu so vielen Teilstuecken Entfernung zeichnen; hinten = von anderen verdeckt
+    function dazu(n, seite, name, abstand, groesse, weit, hinten) {
+      var o = { name: name, versatz: seite * (abstand + daten.objekte[name].breite * groesse / 2), groesse: groesse, spiegel: zufall() < 0.5, weit: weit };
+      var liste = teile[(n + N) % N].objekte;
+      if (hinten) liste.unshift(o); else liste.push(o);
+    }
   },
 
   finde: function (strecke, z) {

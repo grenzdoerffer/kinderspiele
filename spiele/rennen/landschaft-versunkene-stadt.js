@@ -123,10 +123,25 @@ Rennen.Landschaften.versunkenestadt = {
     blickfangAbstand: 20,              // Teilstuecke zwischen zwei Blickfaengen
     abschnitt: [30, 70],               // Laenge eines Abschnitts gleicher Dichte
     dichten: [                         // Teilstuecke bis zum naechsten Objekt
-      { schritt: [14, 22], gewicht: 2 },
-      { schritt: [6, 9],   gewicht: 5 },
-      { schritt: [3, 5],   gewicht: 3 }
-    ]
+      { schritt: [6, 8], gewicht: 1 },
+      { schritt: [4, 6],  gewicht: 5 },
+      { schritt: [3, 4],  gewicht: 4 }
+    ],
+    // Warme Dinge haeufiger, graue Ruinen seltener (ohne Angabe 1)
+    gewicht: { schatztruhe: 2.2, faesser: 2, anemonen: 2.2, roehrenkorallen: 1.8, seesterne: 1.8, tonkruege: 1.8,
+               saeule: 0.7, mauertreppe: 0.5, saeulentruemmer: 0.6, felsen: 0.4, felsnadel: 0.7 },
+    // Kleine Objekte neben einem groesseren (Blickfaenge und die Arten in "auch"); weit = Zeichenweite in Teilstuecken
+    begleiter: { anteil: 0.7, anzahl: [2, 4], groesse: [0.45, 0.75], weit: 110,
+                 auch: ['saeule', 'schatztruhe', 'faecherkoralle', 'roehrenkorallen'],
+                 arten: ['seesterne', 'anemonen', 'roehrenkorallen', 'faesser', 'tonkruege', 'seeigel', 'leuchtpflanze', 'felsen'] },
+    // Zweite Reihe: weiter aussen, kleiner, hinter der vorderen
+    reihe: { schritt: [4, 7], abstand: [3, 6], groesse: [0.5, 0.75], weit: 115,
+             arten: ['faecherkoralle', 'roehrenkorallen', 'anemonen', 'leuchtpflanze', 'saeule', 'faesser', 'fischernetz', 'felsen'] },
+    // Kleine Fuellobjekte einzeln dazwischen
+    fueller: { schritt: [7, 11], abstand: [1.85, 3], groesse: [0.45, 0.7], weit: 70,
+               arten: ['seesterne', 'anemonen', 'seeigel', 'leuchtpflanze', 'roehrenkorallen', 'tonkruege'] },
+    hoechstens: 90,                    // Randobjekte je Bild
+    mindestBreite: 0.008               // kleiner als dieser Anteil der Bildbreite: nicht zeichnen
   },
 
   rand: [
