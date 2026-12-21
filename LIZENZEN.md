@@ -63,3 +63,8 @@ SOFTWARE.
 
 - KI-generiert mit Googles Bildgenerator Gemini nach eigenem Konzept, Dezember 2026. Keine Rechte Dritter bekannt.
 - Panorama und 22 Objekte (Riff, Tiere, Hindernisse); zugeschnitten, umlaufend gemacht, freigestellt und verkleinert (tools/bilder-verarbeiten.py).
+
+## Bilder der Rennwelt "Winterberge" (spiele/rennen/bilder/winterberge/)
+
+- KI-generiert mit Googles Bildgenerator Gemini nach eigenem Konzept, Dezember 2026. Keine Rechte Dritter bekannt.
+- Panorama, Rand-Objekte, Tiere, Hindernisse, Schneemobile und Pistenraupen (keine Markenfahrzeuge); zugeschnitten, freigestellt und verkleinert (tools/bilder-verarbeiten.py).

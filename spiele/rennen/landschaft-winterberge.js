@@ -1,7 +1,7 @@
-// Landschaft "Winterberge": Schnee, blasser Himmel, ferne Berge mit Schneekappen, verschneite Tannen.
-// Gleiche Form wie landschaft-sommerwald.js. Die Schluessel der Hindernisse (fels, stamm, pfuetze) bleiben gleich, damit
-// Streckenerzeugung und Regeln unveraendert gelten; "art" bestimmt das Bild: der "fels" ist hier ein Eisblock,
-// die "pfuetze" eine Eisflaeche. Trefferflaechen und Wirkungen sind wie im Sommerwald.
+// Landschaft "Winterberge": verschneite Bergwelt aus Bildern (Ordner bilder/winterberge/, KI-generiert).
+// Aufbau wie "Korallenriff": umlaufendes Panorama, Schneeboden, Rand mit Streuung ("vielfalt", strecke.js).
+// Dazu eigene Fahrzeuge (fahrzeuge.js) und eine Schneepiste ("piste", zeichnen.js). Fehlt ein Bild,
+// zeichnet das Spiel die einfache Form "art" beziehungsweise das Auto.
 
 var Rennen = window.Rennen || {};
 window.Rennen = Rennen;
@@ -10,6 +10,9 @@ Rennen.Landschaften = Rennen.Landschaften || {};
 Rennen.Landschaften.winterberge = {
 
   name: 'Winterberge',
+
+  panorama: 'bilder/winterberge/panorama.webp',
+  vorschaubild: 'bilder/winterberge/vorschau.webp',
   // Kleines Bild fuer den Knopf auf dem Startbild (Innenteil einer SVG, Flaeche 60 x 50)
   symbol: '<rect x="1" y="1" width="58" height="48" rx="8" fill="#cfe6f7"/><path d="M3 44L22 12l11 16 8-9 16 25z" fill="#6f87a3"/><path d="M22 12l-7 11 5-3 4 4 4-3z" fill="#fff"/><path d="M41 19l-5 9 4-2 3 3 3-3z" fill="#fff"/><rect x="1" y="42" width="58" height="7" rx="4" fill="#fff"/>',
 
@@ -17,8 +20,18 @@ Rennen.Landschaften.winterberge = {
   hindernisse: {
     arten: {
       fels:    { art: 'eisblock', breite: 0.34, hoehe: 0.27, treffer: 0.14, wirkung: 'hart',
+                 bilder: ['bilder/winterberge/eiskristalle.webp'], hoechstens: 0.38,
                  farbe: '#8ccdee', hell: '#e6f8ff', dunkel: '#3f93cb', rand: '#2d74ad' },
-      stamm:   { art: 'stamm',    breite: 0.85, hoehe: 0.20, treffer: 0.40, wirkung: 'hart',
+      stamm:   { art: 'stamm',
+                 // eins von sechs Bildern je Stelle; Breite und Trefferflaeche wie bisher (der Bogen zaehlt ganz)
+                 hoechstens: 0.34,
+                 bilder: ['bilder/winterberge/schneefelsen.webp',
+                          'bilder/winterberge/eisbloecke.webp',
+                          'bilder/winterberge/baumstamm.webp',
+                          'bilder/winterberge/schneewehe.webp',
+                          'bilder/winterberge/eisplatte.webp',
+                          'bilder/winterberge/steinbogen.webp'],
+                 breite: 0.85, hoehe: 0.20, treffer: 0.40, wirkung: 'hart',
                  farbe: '#9a6236', hell: '#c08650', dunkel: '#6b4122', schnitt: '#e6c48f' },
       pfuetze: { art: 'eis',      breite: 0.62, hoehe: 0.10, treffer: 0.28, wirkung: 'rutschen',
                  farbe: '#8fd0f2', hell: '#e4f6ff', rand: '#4c98cc' }
@@ -48,17 +61,18 @@ Rennen.Landschaften.winterberge = {
   // Leichter Schneefall (alle Zahlen hier): anzahl Flocken, groesse und wehen als Anteil der Bildhoehe/-breite,
   // tempo = Bildhoehen pro Sekunde, hoehe = bis wohin sie fallen (Anteil der Bildhoehe).
   schnee: { anzahl: 40, farbe: '#ffffff', alpha: 0.8, groesse: 0.006, tempo: 0.16, wehen: 0.02, hoehe: 0.62 },
+  // GEMESSEN (tools/bilder-verarbeiten.py schreibt diesen Block, nicht von Hand aendern)
   farben: {
-    himmelOben: '#aebfd6',
-    himmelUnten: '#f1f6fb',
-    nebel: '#e9f0f8',
-    wolke: '#ffffff',
-    gras: { hell: '#f3f8fd', dunkel: '#e0eaf5' },          // Schnee: zwei Weissblau-Toene
-    strasse: { hell: '#6c6f76', dunkel: '#65686f' },
-    randstein: { hell: '#c3d6e8', dunkel: '#f8fbff' },
-    linie: '#f5f5f5',
+    himmelOben: '#46638f', himmelMitte: '#c2cfe8', himmelUnten: '#c2cfe8',
+    nebel: '#c2cfe8',
+    wolke: '#d6fbff', wolkenAlpha: 0.04,
+    gras: { hell: '#dbe6f8', dunkel: '#d0ddf3' },
+    strasse: { hell: '#b3c5e4', dunkel: '#acbfe0' },
+    randstein: { hell: '#e9f1fd', dunkel: '#dfe9fa' },
+    linie: '#8ea4cc',
     ziel: { hell: '#ffffff', dunkel: '#1d1d1d' }
   },
+  // ENDE GEMESSEN
 
   // form 'berge': spitze Gipfel; kappe: Schnee oben (ab = ab welcher Hoehe von 0 bis 1)
   horizont: [
@@ -69,18 +83,83 @@ Rennen.Landschaften.winterberge = {
   wolkenTempo: 0.0003,
 
   objekte: {
-    schneetanne:  { art: 'schneetanne', breite: 0.85, hoehe: 2.1, stamm: '#5d4a3c', nadeln: '#2a6a58', nadelnHell: '#3f8f78', schnee: '#f7fbff' },
-    schneetanne2: { art: 'schneetanne', breite: 1.10, hoehe: 2.5, stamm: '#5d4a3c', nadeln: '#25604f', nadelnHell: '#38806b', schnee: '#ffffff' },
-    schneebusch:  { art: 'busch',       breite: 0.75, hoehe: 0.45, farbe: '#b3c8de', hell: '#ffffff' },
-    schneefels:   { art: 'fels',        breite: 0.95, hoehe: 0.70, farbe: '#8e99ab', hell: '#f4f8fc', dunkel: '#5b6578' }
+    fichte:        { art: 'schneetanne', bild: 'bilder/winterberge/fichte.webp', breite: 1.05, hoehe: 1.70, stamm: '#5d4a3c', nadeln: '#2a6a58', nadelnHell: '#3f8f78', schnee: '#f7fbff' },
+    fichtengruppe: { art: 'schneetanne', bild: 'bilder/winterberge/fichtengruppe.webp', breite: 1.50, hoehe: 1.50, stamm: '#5d4a3c', nadeln: '#2a6a58', nadelnHell: '#3f8f78', schnee: '#f7fbff' },
+    grossefichte:  { art: 'schneetanne', bild: 'bilder/winterberge/grossefichte.webp', gross: true, breite: 1.80, hoehe: 2.15, stamm: '#5d4a3c', nadeln: '#2a6a58', nadelnHell: '#3f8f78', schnee: '#f7fbff' },
+    kahlerbaum:    { art: 'schneetanne', bild: 'bilder/winterberge/kahlerbaum.webp', breite: 1.10, hoehe: 1.23, stamm: '#5d4a3c', nadeln: '#2a6a58', nadelnHell: '#3f8f78', schnee: '#f7fbff' },
+    eiskristalle:  { art: 'fels', bild: 'bilder/winterberge/eiskristalle.webp', breite: 0.65, hoehe: 0.88, farbe: '#8e99ab', hell: '#f4f8fc', dunkel: '#5b6578' },
+    schneebusch:   { art: 'busch', bild: 'bilder/winterberge/schneebusch.webp', breite: 0.75, hoehe: 0.55, farbe: '#b3c8de', hell: '#ffffff' },
+    schilf:        { art: 'busch', bild: 'bilder/winterberge/schilf.webp', breite: 0.60, hoehe: 0.74, farbe: '#b3c8de', hell: '#ffffff' },
+    huette:        { art: 'fels', bild: 'bilder/winterberge/huette.webp', gross: true, breite: 1.45, hoehe: 1.27, farbe: '#8e99ab', hell: '#f4f8fc', dunkel: '#5b6578' },
+    brennholz:     { art: 'fels', bild: 'bilder/winterberge/brennholz.webp', einzeln: true, breite: 0.85, hoehe: 0.68, farbe: '#8e99ab', hell: '#f4f8fc', dunkel: '#5b6578' },
+    rentier:       { art: 'busch', bild: 'bilder/winterberge/rentier.webp', einzeln: true, breite: 0.90, hoehe: 1.06, farbe: '#b3c8de', hell: '#ffffff' },
+    polarfuchs:    { art: 'busch', bild: 'bilder/winterberge/polarfuchs.webp', einzeln: true, breite: 0.70, hoehe: 0.56, farbe: '#b3c8de', hell: '#ffffff' },
+    schneehase:    { art: 'busch', bild: 'bilder/winterberge/schneehase.webp', einzeln: true, breite: 0.36, hoehe: 0.52, farbe: '#b3c8de', hell: '#ffffff' },
+    adler:         { art: 'busch', bild: 'bilder/winterberge/adler.webp', einzeln: true, schweben: 1.50, breite: 1.00, hoehe: 0.76, farbe: '#b3c8de', hell: '#ffffff' },
+    steinbock:     { art: 'fels', bild: 'bilder/winterberge/steinbock.webp', einzeln: true, breite: 0.80, hoehe: 0.90, farbe: '#8e99ab', hell: '#f4f8fc', dunkel: '#5b6578' },
+    eisbogen:      { art: 'fels', bild: 'bilder/winterberge/eisbogen.webp', gross: true, breite: 2.00, hoehe: 1.95, farbe: '#8e99ab', hell: '#f4f8fc', dunkel: '#5b6578' },
+    eishoehle:     { art: 'fels', bild: 'bilder/winterberge/eishoehle.webp', gross: true, breite: 1.90, hoehe: 1.91, farbe: '#8e99ab', hell: '#f4f8fc', dunkel: '#5b6578' }
   },
 
+  // Werte wie im Korallenriff
+  vielfalt: {
+    groesse: [0.8, 1.25],
+    gruppe: [0.45, 0.33, 0.22],
+    merke: 6,
+    blickfangAbstand: 20,
+    abschnitt: [30, 70],
+    dichten: [
+      { schritt: [6, 8], gewicht: 1 },
+      { schritt: [4, 6], gewicht: 5 },
+      { schritt: [3, 4], gewicht: 4 }
+    ],
+    gewicht: { fichte: 3, fichtengruppe: 2 },
+    begleiter: { anteil: 0.6, anzahl: [2, 3], groesse: [0.4, 0.7],
+                 auch: ['fichte', 'eiskristalle', 'brennholz'],
+                 arten: ['schneebusch', 'fichte', 'eiskristalle', 'schilf'] },
+    reihe: { schritt: [4, 6], abstand: [3.2, 6], groesse: [0.55, 0.85],
+             arten: ['fichte', 'fichtengruppe', 'kahlerbaum', 'eiskristalle', 'schneebusch'] },
+    fueller: { schritt: [4, 6], abstand: [1.3, 2.2], groesse: [0.35, 0.6],
+               arten: ['schneebusch', 'eiskristalle', 'schilf', 'fichte'] },
+    einblenden: 0.12,
+    ausduennen: { anteil: 0.5, ab: 90 },
+    mindestBreite: 0.007
+  },
+
+  // Die ersten sechs stehen auch auf der Kachel
   rand: [
-    { objekt: 'schneetanne',  schritt: 6,  versatz: 0, abstand: [1.9, 3.2], seiten: 'beide' },
-    { objekt: 'schneetanne2', schritt: 7,  versatz: 3, abstand: [1.9, 3.6], seiten: 'beide' },
-    { objekt: 'schneebusch',  schritt: 4,  versatz: 1, abstand: [1.8, 2.8], seiten: 'beide' },
-    { objekt: 'schneefels',   schritt: 19, versatz: 5, abstand: [2.2, 3.6], seiten: 'beide' },
-    { objekt: 'schneetanne',  schritt: 5,  versatz: 2, abstand: [4.5, 11],  seiten: 'beide' },
-    { objekt: 'schneetanne2', schritt: 6,  versatz: 1, abstand: [6, 14],    seiten: 'beide' }
-  ]
+    { objekt: 'fichte', abstand: [1.35, 3] },
+    { objekt: 'eiskristalle', abstand: [1.35, 3] },
+    { objekt: 'huette', abstand: [1.8, 5] },
+    { objekt: 'brennholz', abstand: [1.4, 3] },
+    { objekt: 'rentier', abstand: [1.45, 3.5] },
+    { objekt: 'fichtengruppe', abstand: [1.5, 4] },
+    { objekt: 'schneebusch', abstand: [1.3, 2.6] },
+    { objekt: 'polarfuchs', abstand: [1.35, 2.8] },
+    { objekt: 'kahlerbaum', abstand: [1.5, 4] },
+    { objekt: 'schilf', abstand: [1.3, 2.6] },
+    { objekt: 'schneehase', abstand: [1.3, 2.4] },
+    { objekt: 'adler', abstand: [1.8, 6] },
+    { objekt: 'steinbock', abstand: [1.6, 4] },
+    { objekt: 'eisbogen', abstand: [2.0, 6] },
+    { objekt: 'eishoehle', abstand: [2.2, 7] },
+    { objekt: 'grossefichte', abstand: [1.8, 6] }
+  ],
+
+  // Eigene Fahrzeuge dieser Welt. Das graue Schneemobil bekommt die gewaehlte Farbe (Maske = lackierte Stellen).
+  fahrzeuge: {
+    grau: 'bilder/winterberge/mobil-grau.webp',
+    maske: 'bilder/winterberge/mobil-maske.webp',
+    farbig: ['bilder/winterberge/mobil-rot.webp', 'bilder/winterberge/mobil-blau.webp', 'bilder/winterberge/mobil-gelb.webp'],     // Rot, Blau, Gelb (Gegner)
+    verkehr: ['bilder/winterberge/raupe-orange.webp', 'bilder/winterberge/raupe-rot.webp']
+  },
+
+  // Schneepiste statt Asphalt: Spurrillen, dunkle Randlinie, orange Stangen
+  piste: {
+    rille: '#94aad2',
+    rillen: [-0.74, -0.56, -0.09, 0.09, 0.56, 0.74],
+    rillenBreite: 0.022,
+    kante: '#43587f',
+    stange: '#ff7a1a', stangenKopf: '#3a2a20', stangenAbstand: 6
+  }
 };

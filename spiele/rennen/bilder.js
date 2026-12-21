@@ -60,6 +60,8 @@ Rennen.Bilder = (function () {
         liste.push(a.bild);
         liste = liste.concat(a.bilder || []);
       }
+      var F = L.fahrzeuge;
+      if (F) liste = liste.concat([F.grau, F.maske], F.farbig, F.verkehr);
       return ohneDoppelte(liste);
     },
 

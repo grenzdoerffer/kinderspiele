@@ -314,6 +314,139 @@ def riff():
     if alle > 2560 * 1024:
         sys.exit('FEHLER: Bilder zusammen zu gross')
 
+# ---------------------------------------------------------------------------------------------
+# Welt "Winterberge": Boegen auf Magenta. Aufruf: python tools/bilder-verarbeiten.py winter
+# Rohbilder: rohbilder/winterberge/panorama|hindernisse|rand|besonderes|fahrzeuge|raupen.jpeg
+# ---------------------------------------------------------------------------------------------
+WINTER_ROH = os.path.join(WURZEL, 'rohbilder', 'winterberge')
+WINTER_ZIEL = os.path.join(WURZEL, 'spiele', 'rennen', 'bilder', 'winterberge')
+WINTER_DATEI = os.path.join(WURZEL, 'spiele', 'rennen', 'landschaft-winterberge.js')
+# Datei, Spalten, Zeilen, (Name, groesste Hoehe, groesste Breite); Name None = Feld nicht verwenden
+WINTER_BOEGEN = [
+    ('hindernisse', 2, 3, [('schneefelsen', 420, 480), ('eisbloecke', 420, 480), ('baumstamm', 420, 480),
+                           ('schneewehe', 420, 480), ('eisplatte', 420, 480), ('steinbogen', 420, 480)]),
+    ('rand', 4, 2, [('fichte', 400, 320), ('fichtengruppe', 360, 400), ('kahlerbaum', 380, 380), ('eiskristalle', 320, 300),
+                    ('schneebusch', 220, 320), ('schilf', 300, 280), ('huette', 320, 340), ('brennholz', 240, 320)]),
+    ('besonderes', 4, 2, [('eisbogen', 360, 400), ('grossefichte', 420, 360), ('rentier', 320, 320), ('polarfuchs', 260, 320),
+                          ('schneehase', 260, 220), ('adler', 240, 380), ('steinbock', 320, 300), ('eishoehle', 340, 380)]),
+    ('fahrzeuge', 2, 3, [('mobil-grau', 420, 300), ('mobil-rot', 420, 300), ('mobil-blau', 420, 300), ('mobil-gelb', 420, 300),
+                         (None, 0, 0), (None, 0, 0)]),
+    ('raupen', 2, 1, [('raupe-orange', 520, 400), ('raupe-rot', 520, 400)]),
+]
+# Objekte auf einem rechteckigen Schneestueck: (Breite des Auslaufs an den Seiten, Tiefe unten), Anteil von Breite/Hoehe
+WINTER_AUSLAUF = {'schneefelsen': (0.17, 0.17), 'eisbloecke': (0.17, 0.17), 'schneewehe': (0.20, 0.22), 'steinbogen': (0.17, 0.16),
+                  'eisbogen': (0.15, 0.14, 0.12), 'eishoehle': (0.18, 0.14, 0.12), 'steinbock': (0.10, 0.10)}
+# wie viel Violett am Rand stehen bleiben darf (weisses Fell und Schnee: wenig)
+WINTER_VIOLETT = {'polarfuchs': 0, 'schneehase': 0, 'steinbock': 0, 'eiskristalle': 14}
+
+
+def scheibe(rgba, bis, ab=8):
+    """Durchscheinendes Magenta in Scheiben (obere Zeilen bis "bis") als helles Blaugrau fuellen."""
+    teil = rgba[:int(rgba.shape[0] * bis)].astype(np.float32)
+    r, g, b = teil[..., 0], teil[..., 1], teil[..., 2]
+    ton = np.minimum(r, b) - g
+    w = np.clip((ton - ab) / 14, 0, 1) * (teil[..., 3] > 60)
+    w = cv2.GaussianBlur(w.astype(np.float32), (3, 3), 0)[..., None]
+    hell = (0.3 * r + 0.55 * g + 0.15 * b)[..., None]
+    glas = np.clip(hell * np.array([0.98, 1.08, 1.17]) + 14, 0, 255)
+    teil[..., :3] = teil[..., :3] * (1 - w) + glas * w
+    rgba[:int(rgba.shape[0] * bis)] = teil.clip(0, 255).astype(np.uint8)
+
+
+def windschild(rgba, bis):
+    """Scheibe der Schneemobile: alle hellen, blassen Stellen oben einheitlich blaugrau (nie rosa oder beige)."""
+    teil = rgba[:int(rgba.shape[0] * bis)].astype(np.float32)
+    rgb = teil[..., :3]
+    hell = 0.3 * rgb[..., 0] + 0.55 * rgb[..., 1] + 0.15 * rgb[..., 2]
+    satt = rgb.max(axis=2) - rgb.min(axis=2)
+    w = np.clip((hell - 110) / 30, 0, 1) * np.clip((105 - satt) / 30, 0, 1) * (teil[..., 3] > 60)
+    w = cv2.GaussianBlur(w.astype(np.float32), (3, 3), 0)[..., None]
+    glas = np.clip(hell[..., None] * np.array([0.96, 1.04, 1.12]) + 4, 0, 255)
+    teil[..., :3] = rgb * (1 - w) + glas * w
+    rgba[:int(rgba.shape[0] * bis)] = teil.clip(0, 255).astype(np.uint8)
+
+
+def auslaufen(rgba, seite, unten, ab=0.45):
+    h, w = rgba.shape[:2]
+    x = np.arange(w)[None, :] / max(1, w - 1)
+    y = np.arange(h)[:, None] / max(1, h - 1)
+    rand_x = np.minimum(x, 1 - x)
+    # Seiten: nur im unteren Teil (Schneestueck), nach oben weich abnehmend
+    s = np.clip(rand_x / seite, 0, 1)
+    wie_tief = np.clip((y - ab) / 0.22, 0, 1)
+    a = 1 - wie_tief * (1 - s * s * (3 - 2 * s))
+    # unten: zur Seite hin tiefer (gerundet) und leicht wellig, damit keine gerade Linie bleibt
+    tiefe = unten * (1 + 0.9 * np.clip(1 - rand_x / 0.3, 0, 1) ** 2 + 0.18 * np.sin(x * 23) + 0.10 * np.sin(x * 57))
+    u = np.clip((1 - y) / tiefe, 0, 1)
+    a = a * (u * u * (3 - 2 * u))
+    rgba[..., 3] = (rgba[..., 3] * a).astype(np.uint8)
+
+
+def winter():
+    os.makedirs(WINTER_ZIEL, exist_ok=True)
+    melde('[Winter 1/3] Panorama')
+    summe, farben = panorama(os.path.join(WINTER_ROH, 'panorama.jpeg'), WINTER_ZIEL, 0.0, 0.83, 0.86, 90, 16)
+    melde('[Winter 2/3] Objekte und Fahrzeuge freistellen')
+    masken = {}
+    for datei, spalten, zeilen, liste in WINTER_BOEGEN:
+        a = np.asarray(Image.open(os.path.join(WINTER_ROH, datei + '.jpeg')).convert('RGB')).astype(np.float32)
+        h, w = a.shape[:2]
+        melde('  Bogen %s: %d x %d' % (datei, w, h))
+        grund = np.median(np.concatenate([a[:40, :40], a[-40:, -40:], a[:40, -40:], a[-40:, :40]]).reshape(-1, 3), axis=0)
+        grob = ((np.minimum(a[..., 0], a[..., 2]) - a[..., 1]) < 0.75 * (min(grund[0], grund[2]) - grund[1])).astype(np.uint8)
+        anzahl, marken, werte, mitten = cv2.connectedComponentsWithStats(grob, 8)
+        felder = [[] for _ in liste]
+        for i in range(1, anzahl):
+            if werte[i, cv2.CC_STAT_AREA] >= 150:
+                x, y = mitten[i]
+                felder[min(zeilen - 1, int(y * zeilen // h)) * spalten + min(spalten - 1, int(x * spalten // w))].append(i)
+        for (name, hoch, breit), teile in zip(liste, felder):
+            if not name:
+                continue
+            if not teile:
+                sys.exit('FEHLER: kein Objekt fuer %s in %s' % (name, datei))
+            eigen = cv2.dilate(np.isin(marken, teile).astype(np.uint8), np.ones((9, 9), np.uint8)) > 0
+            ys, xs = np.nonzero(eigen)
+            y0, y1, x0, x1 = max(0, ys.min() - 12), min(h, ys.max() + 13), max(0, xs.min() - 12), min(w, xs.max() + 13)
+            fahrzeug = datei in ('fahrzeuge', 'raupen')
+            rgba, alpha = magenta_frei(a[y0:y1, x0:x1], grund, WINTER_VIOLETT.get(name, 4 if fahrzeug else 8), False)
+            # ganz eingeschlossene Loecher (Gitter, Luecken) sind schon durch die Schluesselfarbe durchsichtig
+            rgba[..., 3] = np.where(eigen[y0:y1, x0:x1], rgba[..., 3], 0)
+            ys, xs = np.nonzero(rgba[..., 3] > 20)
+            rgba = rgba[ys.min():ys.max() + 1, xs.min():xs.max() + 1].copy()
+            if datei == 'fahrzeuge':
+                windschild(rgba, 0.29)
+            if datei == 'raupen':
+                scheibe(rgba, 0.45, 14)
+            if name in WINTER_AUSLAUF:
+                auslaufen(rgba, *WINTER_AUSLAUF[name])
+            bild = Image.fromarray(rgba, 'RGBA')
+            f = min(1.0, hoch / bild.height, breit / bild.width)
+            bild = bild.convert('RGBa').resize((round(bild.width * f), round(bild.height * f)), Image.LANCZOS).convert('RGBA')
+            if name in ('mobil-grau', 'mobil-rot'):
+                masken[name] = np.asarray(bild).astype(np.float32)
+            kb = 62 if datei == 'raupen' else 40 if fahrzeug else 36 if datei == 'hindernisse' else 30
+            summe += klein_speichern(bild, os.path.join(WINTER_ZIEL, name + '.webp'), kb)
+    melde('[Winter 3/3] Lackmaske und Farben')
+    # Wo das rote Schneemobil rot ist und das graue hell-grau, ist Lack: diese Stellen bekommen spaeter die gewaehlte Farbe
+    g = masken['mobil-grau']
+    r = np.asarray(Image.fromarray(masken['mobil-rot'].astype(np.uint8), 'RGBA').resize((g.shape[1], g.shape[0]), Image.LANCZOS)).astype(np.float32)
+    rot = np.clip((r[..., 0] - np.maximum(r[..., 1], r[..., 2]) - 30) / 40, 0, 1)
+    grau_rot = np.clip((g[..., 0] - np.maximum(g[..., 1], g[..., 2]) - 25) / 30, 0, 1)   # Ruecklicht bleibt rot
+    lack = cv2.dilate(rot.astype(np.float32), np.ones((3, 3), np.uint8)) * (1 - grau_rot) * np.clip((g[..., :3].mean(axis=2) - 60) / 40, 0, 1)
+    lack[:int(g.shape[0] * 0.27)] *= 0   # Scheibe nie einfaerben
+    m = np.zeros(g.shape[:2] + (4,), np.uint8)
+    m[..., :3] = 255
+    m[..., 3] = (cv2.GaussianBlur(lack.astype(np.float32), (3, 3), 0) * g[..., 3]).clip(0, 255).astype(np.uint8)
+    summe += speichern(Image.fromarray(m, 'RGBA'), os.path.join(WINTER_ZIEL, 'mobil-maske.webp'), 30)
+    # Schneeboden passend zum Panorama, Piste etwas blauer und dunkler als der Schnee daneben
+    farben.update({'nebel': '#c2cfe8', 'grasHell': '#dbe6f8', 'grasDunkel': '#d0ddf3',
+                   'strasseHell': '#b3c5e4', 'strasseDunkel': '#acbfe0',
+                   'randHell': '#e9f1fd', 'randDunkel': '#dfe9fa', 'linie': '#8ea4cc'})
+    eintragen(farben, WINTER_DATEI)
+    melde('Winterberge zusammen: %.0f KB' % (summe / 1024))
+
+
 
 def eintragen(farben, landschaft=LANDSCHAFT):
     melde('[3/3] Gemessene Farben in die Landschaftsdatei schreiben')
@@ -343,9 +476,13 @@ def eintragen(farben, landschaft=LANDSCHAFT):
 
 
 def main():
-    uhr = threading.Timer(ZEITLIMIT, abbruch)
+    uhr = threading.Timer(300 if sys.argv[1:] == ['winter'] else ZEITLIMIT, abbruch)
     uhr.daemon = True
     uhr.start()
+    if sys.argv[1:] == ['winter']:
+        winter()
+        melde('GESAMT: OK')
+        return
     if sys.argv[1:] == ['riff']:
         riff()
         melde('GESAMT: OK')

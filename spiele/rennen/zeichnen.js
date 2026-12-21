@@ -32,6 +32,7 @@ Rennen.Zeichner.prototype.objekteBauen = function () {
   for (name in d.hindernisse.arten) alle[name] = d.hindernisse.arten[name];
   alle.stern = d.sterne.art;
   this.objekte = Rennen.Objekte.erzeuge(alle);
+  this.autoBilder = {};   // Fahrzeuge haengen von der Landschaft ab
 };
 
 // Neue Strecke, eventuell mit anderer Landschaft: Bilder und Hintergrund neu machen (Autos bleiben)
@@ -56,6 +57,14 @@ Rennen.Zeichner.prototype.vorwaermen = function () {
     (o.varianten || []).forEach(function (v) { einmal(v.bild); });
   }
   einmal(this.panorama);
+  // eigene Fahrzeuge (mit Einfaerben) jetzt fertig machen, nicht erst im Rennen
+  if (this.daten.fahrzeuge) {
+    var f, b;
+    for (f = 0; f < Rennen.Autos.FARBEN.length; f++)
+      for (b = 0; b < 2; b++) einmal(this.autoBild(0, f, b === 1));
+    for (f = 0; f < Rennen.Verkehr.FARBEN.length; f++)
+      for (b = -1; b <= 1; b++) einmal(this.verkehrBild(Rennen.Verkehr.FORMEN[0], f, b));
+  }
 };
 
 // Wie viele Bilder-Ladungen sind fertig (bilder.js)
@@ -331,15 +340,23 @@ Rennen.Zeichner.prototype.teilstueck = function (x1, y1, w1, x2, y2, w2, teil) {
   ctx.fillStyle = hell ? f.gras.hell : f.gras.dunkel;
   ctx.fillRect(0, y2, B, y1 - y2);
 
-  // Randstein (breiter, die Strasse wird darueber gelegt)
+  var P = this.daten.piste;
+  // Randstein (breiter, die Strasse wird darueber gelegt); auf der Schneepiste eine durchgehende dunkle Kante
   this.polygon(x1 - w1 - r1, y1, x1 + w1 + r1, y1, x2 + w2 + r2, y2, x2 - w2 - r2, y2,
-    hell ? f.randstein.hell : f.randstein.dunkel);
+    P ? P.kante : hell ? f.randstein.hell : f.randstein.dunkel);
   this.polygon(x1 - w1, y1, x1 + w1, y1, x2 + w2, y2, x2 - w2, y2,
     hell ? f.strasse.hell : f.strasse.dunkel);
 
   // gestrichelte Spurlinien
   var l1, l2, lx1, lx2, sp, sb1, sb2;
-  if (hell) {
+  if (P && w1 > 6) {   // Pistenspuren statt Spurlinien
+    var u, pb = P.rillenBreite;
+    for (sp = 0; sp < P.rillen.length; sp++) {
+      u = P.rillen[sp];
+      this.polygon(x1 + w1 * (u - pb), y1, x1 + w1 * (u + pb), y1, x2 + w2 * (u + pb), y2, x2 + w2 * (u - pb), y2, P.rille);
+    }
+  }
+  if (hell && !P) {
     sb1 = w1 * 2 / spuren;
     sb2 = w2 * 2 / spuren;
     l1 = w1 / Math.max(32, 8 * spuren);
@@ -387,14 +404,16 @@ Rennen.Zeichner.prototype.teilstueck = function (x1, y1, w1, x2, y2, w2, teil) {
 Rennen.Zeichner.prototype.autoBild = function (form, farbe, bremst) {
   var schluessel = form + farbe + (bremst ? 'b' : 'n');
   var b = this.autoBilder[schluessel];
-  if (!b) b = this.autoBilder[schluessel] = Rennen.Objekte.autoBild(Rennen.Autos.FARBEN[farbe], bremst, form);
+  if (!b) b = this.autoBilder[schluessel] = Rennen.Fahrzeuge.mobil(this.daten, farbe, bremst, false) ||
+    Rennen.Objekte.autoBild(Rennen.Autos.FARBEN[farbe], bremst, form);
   return b;
 };
 
 Rennen.Zeichner.prototype.verkehrBild = function (form, farbe, blink) {
   var schluessel = 'v' + form + farbe + blink;
   var b = this.autoBilder[schluessel];
-  if (!b) b = this.autoBilder[schluessel] = Rennen.Objekte.verkehrBild(form, Rennen.Verkehr.FARBEN[farbe], blink);
+  if (!b) b = this.autoBilder[schluessel] = Rennen.Fahrzeuge.verkehr(this.daten, farbe, blink) ||
+    Rennen.Objekte.verkehrBild(form, Rennen.Verkehr.FARBEN[farbe], blink);
   return b;
 };
 
@@ -505,6 +524,26 @@ Rennen.Zeichner.prototype.zeichne = function (z, r) {
         if (alpha < 1) ctx.globalAlpha = alpha;
         this.bildAn(typ.bild, o.spiegel, 1 - clipH / dh, bx, by, dw, dh - clipH);
         if (alpha < 1) ctx.globalAlpha = 1;
+      }
+      // Markierungsstangen am Pistenrand
+      var P = this.daten.piste;
+      if (P && t.index % P.stangenAbstand === 0) {
+        var hw = t.p1.schirm.w, hh = hw * 0.20, hb = Math.max(1.5, hw * 0.022), k;
+        sy = t.p1.schirm.y;
+        clipH = Math.max(0, sy - t.hinten);
+        if (hh > 3 && clipH < hh) {
+          alpha = Math.min(1, t.nebel * 2.2);
+          if (alpha < 1) ctx.globalAlpha = alpha;
+          for (k = -1; k <= 1; k += 2) {
+            sx = t.p1.schirm.x + k * hw * 1.09 - hb / 2;
+            if (sx > B || sx + hb < 0) continue;
+            ctx.fillStyle = P.stange;
+            ctx.fillRect(sx, sy - hh, hb, hh - clipH);
+            ctx.fillStyle = P.stangenKopf;
+            ctx.fillRect(sx, sy - hh, hb, Math.min(hh - clipH, hh * 0.18));
+          }
+          if (alpha < 1) ctx.globalAlpha = 1;
+        }
       }
       // Hindernisse
       for (i = 0; i < t.hindernisse.length; i++) {
@@ -637,7 +676,7 @@ Rennen.Zeichner.prototype.zeichneGegner = function (g, t, tiefe) {
   var angehoben = H * 0.03 * (s / (tiefe / T.autoZ));
   var fuss = sy - angehoben;
   var bild = this.autoBild(g.form, g.farbe, g.bremst);
-  var bw = 128 * einheit, bh = 105 * einheit;
+  var bw = 128 * einheit, bh = bw * bild.height / bild.width;
   var alpha = Math.min(1, t.nebel * 2.2);
   if (g.unverwundbar > 0 && g.schleudern <= 0 && Math.floor(g.unverwundbar * 10) % 2 === 0) alpha *= 0.55;
   if (alpha < 1) ctx.globalAlpha = alpha;
@@ -675,7 +714,7 @@ Rennen.Zeichner.prototype.zeichneVerkehr = function (c, t, tiefe, blinkAn) {
   var angehoben = H * 0.03 * (s / (tiefe / T.autoZ));
   var fuss = sy - angehoben;
   var bild = this.verkehrBild(c.form, c.farbe, blinkAn ? c.blinker : 0);
-  var bw = 128 * einheit, bh = 105 * einheit;
+  var bw = 128 * einheit, bh = bw * bild.height / bild.width;
   var alpha = Math.min(1, t.nebel * 2.2) * Math.max(0, c.deck);
   if (alpha < 1) ctx.globalAlpha = alpha;
   var unten = fuss + 5 * einheit;
@@ -723,7 +762,14 @@ Rennen.Zeichner.prototype.zeichneAuto = function (z, teil, anteil, tiefe) {
   ctx.rotate(lehnen * 0.045 + wackeln);
   if (blinkt) ctx.globalAlpha = 0.5;
 
-  Rennen.Objekte.auto(ctx, Rennen.Autos.FARBEN[this.spielerAuto.farbe], z.bremst, vs, this.spielerAuto.form);
+  var mobil = null;
+  if (this.daten.fahrzeuge) {
+    var mk = 'ich' + this.spielerAuto.farbe + (z.bremst ? 'b' : 'n');
+    mobil = this.autoBilder[mk];
+    if (mobil === undefined) mobil = this.autoBilder[mk] = Rennen.Fahrzeuge.mobil(this.daten, this.spielerAuto.farbe, z.bremst, true);
+  }
+  if (mobil) ctx.drawImage(mobil, -64, 5 - 128 * mobil.height / mobil.width, 128, 128 * mobil.height / mobil.width);
+  else Rennen.Objekte.auto(ctx, Rennen.Autos.FARBEN[this.spielerAuto.farbe], z.bremst, vs, this.spielerAuto.form);
 
   // Turbo: Flammen am Heck
   if (z.turboAnteil > 0.05) {
