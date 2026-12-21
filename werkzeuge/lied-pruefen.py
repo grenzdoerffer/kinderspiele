@@ -12,8 +12,8 @@
 #   --bericht      Prüft den Dateinamen des Berichts (JJJJ-MM-TT_HHMM_kurzer-titel.md, heutiges Datum).
 #   --ohne-automat Überspringt den Durchlauf im Spiel (dann gilt das Ergebnis nicht als vollständig).
 #
-# Geprüft wird jedes Lied in allen Stufen aus STUFEN (spiele/rhythmus/lieder.js), derzeit Mittel (4 Tasten)
-# und Schwer (5 Tasten): Zuordnung und "@Spur"-Angaben je Tastenzahl, Spielbarkeit und Automat je Stufe.
+# Geprüft wird jedes Lied in allen Stufen aus STUFEN (spiele/rhythmus/lieder.js), derzeit Leicht (5 Tasten)
+# und Klavier: Zuordnung und "@Spur"-Angaben je Tastenzahl, Spielbarkeit und Automat je Stufe.
 # Stufe Klavier (klaviatur: true): keine Zuordnung und keine Spurregeln; der Automat tippt die Klaviertasten
 # an und muss jede Note mit "super" treffen.
 #
@@ -180,9 +180,9 @@ def im_browser(srv, seite, warten):
         shutil.rmtree(profil, ignore_errors=True)
 
 # ---------- Prüfungen ----------
-def melodie_lesen(text, anzahlen=(4, 5)):
+def melodie_lesen(text, anzahlen=(5,)):
     """-> (Liste von (ton, laenge, eigene), Liste von Fehlertexten);
-    eigene = {Tastenzahl: Spur} aus "@4=1,5=2" oder None. anzahlen = die Tastenzahlen der Stufen."""
+    eigene = {Tastenzahl: Spur} aus "@5=2" oder None. anzahlen = die Tastenzahlen der Stufen."""
     noten, probleme = [], []
     teile = text.split()
     if not teile: probleme.append('Melodie ist leer')
@@ -190,9 +190,9 @@ def melodie_lesen(text, anzahlen=(4, 5)):
         m = NOTE.match(t)
         if not m:
             if re.match(r'^[CDEFGAHB]\d:\d+(?:\.\d+)?@\d$', t):
-                probleme.append('Note %d "%s": "@Spur" ohne Tastenzahl gilt für alle Stufen; bitte je Tastenzahl schreiben, z. B. @4=1,5=2' % (i, t))
+                probleme.append('Note %d "%s": "@Spur" ohne Tastenzahl gilt für alle Stufen; bitte je Tastenzahl schreiben, z. B. @5=2' % (i, t))
             else:
-                probleme.append('Note %d "%s" hat nicht die Form Ton:Länge oder Ton:Länge@4=Spur,5=Spur' % (i, t))
+                probleme.append('Note %d "%s" hat nicht die Form Ton:Länge oder Ton:Länge@5=Spur' % (i, t))
             continue
         ton, laenge = m.group(1), float(m.group(2))
         if laenge <= 0: probleme.append('Note %d "%s": Länge muss größer als 0 sein' % (i, t)); continue
