@@ -4,9 +4,12 @@
 //     aus der Streckennummer: dieselbe Nummer ergibt immer denselben Plan.
 //   - Regel: Ein Verkehrsauto beruehrt nie die Trefferflaeche eines harten Hindernisses (Fels, Stamm, Eisblock). Dazu plant erzeuge() fuer jedes
 //     Auto einen Spurplan, bei dem seine Spur (und die Zielspur eines Wechsels) frei von harten Hindernissen ist; es weicht durch Spurwechsel
-//     aus (mit Blinker, langsam, nie in oder kurz vor engen Kurven). Die Hindernisse stehen so dicht, dass ein Auto nicht eine ganze Runde
-//     frei bleibt: Am Ende seines freien Weges setzt es den Blinker, faehrt auf den Seitenstreifen und ist dann aus dem Spiel.
-//   - Eingesetzt wird ein Auto, wenn der Spieler noch ausserhalb der Sichtweite davor ist (setze()): es springt nie ins Bild.
+//     aus (mit Blinker, langsam, nie in oder kurz vor engen Kurven).
+//   - Regel: Ein Verkehrsauto verlaesst nie die Fahrbahn. Die Spuren (SPUREN) sind Anteile der halben Fahrbahnbreite (1 = Fahrbahnrand),
+//     das passt damit in jeder Landschaft. Die Hindernisse stehen so dicht, dass ein Auto nicht ewig frei fahren kann: Am Ende seines freien
+//     Weges ist es aus dem Spiel. Ist es dann noch zu sehen, blendet es in seiner Spur kurz aus (ausblendZeit) und trifft dabei niemanden.
+//   - Eingesetzt wird ein Auto erst kurz bevor der Spieler in Sichtweite kommt (setze()): es springt nie ins Bild, und sein freier Weg
+//     wird erst dann verbraucht, wenn man es auch sehen kann.
 //     Danach faehrt es mit gleichbleibendem Tempo; sein Weg folgt aus der Zeit seit dem Einsetzen (Weg = Start + Tempo * Zeit).
 //     Je Runde wird jedes Auto einmal eingesetzt.
 // Wer ein Verkehrsauto von hinten oder der Seite trifft (und schneller ist), wird wie von einem Fels getroffen (rennlauf.js).
@@ -16,9 +19,13 @@ window.Rennen = Rennen;
 
 Rennen.Verkehr = {
 
-  SPUREN: [-0.667, 0, 0.667],
-  SCHULTER: 1.45,          // Seitenstreifen (x): dorthin faehrt ein Auto am Ende seines freien Weges
+  SPUREN: [-0.667, 0, 0.667],   // Anteil der halben Fahrbahnbreite
   zaehler: { start: 0, spur: 0, wechselSpur: 0, wechselOrt: 0, paar: 0 },     // nur zur Diagnose: warum Kandidaten abgelehnt wurden
+  UMBLICK: 80,             // Durchfahrtspruefung eines Verkehrsautos: so viele Teilstuecke davor und danach
+  SCHRITT: 3,              // und so dicht wird sein Weg geprueft (Teilstuecke)
+  ZEIGEN: [30, 100],       // Teilstuecke vor dem Spieler: hier wird einmal je Runde ein Spurwechsel gezeigt
+  AUSBLEND: 0.6,           // Sekunden, die ein sichtbares Auto am Ende seines freien Weges zum Ausblenden braucht
+  RESERVE: 25,             // Teilstuecke vor dem naechsten Hindernis, an denen der freie Weg endet (Platz zum Ausblenden)
 
   // Formen und gedaempfte Farben (Aussehen: objekte.js). Bewusst anders als die Rennautos: eckig oder ruhig, blasse Farben.
   FORMEN: ['lieferwagen', 'kleinbus', 'limousine'],
@@ -57,32 +64,40 @@ Rennen.Verkehr = {
     var Vk = Rennen.Verkehr, I = Rennen.Inhalte, T = Rennen.Technik, W = Rennen.Werkzeug;
     var V = regeln.verkehr;
     strecke.verkehr = [];
+    strecke.verkehrPlan = null;
     if (!V || !(V.proRunde > 0) || !strecke.erlaubt) return strecke.verkehr;
     var teile = strecke.teile, N = teile.length, L = strecke.segLaenge, laenge = strecke.laenge;
     var zufall = W.zufallsfolge((Math.imul(daten.inhaltSamen | 0, 2654435761) + 977) >>> 0);
     var erlaubt = strecke.erlaubt, hoechst = T.hoechstTempo, rand = V.hindernisRand;
-    var q, w, i, k, j, o, s, SCH = Vk.SCHULTER;
+    var q, w, i, k, j, o, s;
 
-    // Gesperrt fuer ein Verkehrsauto: Spur k (0 bis 2) oder Seitenstreifen (3 links, 4 rechts) im Teilstueck q, wenn dort ein hartes Hindernis
+    // Gesperrt fuer ein Verkehrsauto: Spur k (0 bis 2) im Teilstueck q, wenn dort ein hartes Hindernis
     // das Auto beruehren wuerde (mit Rand; das Auto ist 260 lang, ein Hindernis wirkt auf die Teilstuecke q-3 bis q+3).
-    var X = [Vk.SPUREN[0], Vk.SPUREN[1], Vk.SPUREN[2], -SCH, SCH];
+    var X = Vk.SPUREN;
     var B = [], PB = [], LEN = 2 * N + 600;
-    for (k = 0; k < 5; k++) B.push(new Uint8Array(N));
+    for (k = 0; k < 3; k++) B.push(new Uint8Array(N));
     for (q = 0; q < N; q++) {
       var hl = teile[q].hindernisse;
       for (i = 0; i < hl.length; i++) {
         o = hl[i];
         if (o.wirkung !== 'hart') continue;
-        for (k = 0; k < 5; k++) {
+        for (k = 0; k < 3; k++) {
           if (Math.abs(o.x - X[k]) >= o.treffer + I.AUTO_HALB + rand) continue;
           for (w = q - 3; w <= q + 3; w++) B[k][((w % N) + N) % N] = 1;
         }
       }
     }
     // Summen ueber zwei Runden (Index mod N), damit jede Strecke mit einer Abfrage geprueft wird
-    for (k = 0; k < 5; k++) {
+    for (k = 0; k < 3; k++) {
       PB.push(new Int32Array(LEN + 1));
       for (j = 0; j < LEN; j++) PB[k][j + 1] = PB[k][j] + B[k][j % N];
+    }
+    // NB[k][j] = erstes gesperrtes Teilstueck ab j in Spur k
+    var NB = [];
+    for (k = 0; k < 3; k++) {
+      NB.push(new Int32Array(LEN + 1));
+      NB[k][LEN] = LEN;
+      for (j = LEN - 1; j >= 0; j--) NB[k][j] = B[k][j % N] ? j : NB[k][j + 1];
     }
     var PE = new Int32Array(LEN + 1);
     for (j = 0; j < LEN; j++) PE[j + 1] = PE[j] + (erlaubt[j % N] ? 0 : 1);
@@ -92,12 +107,12 @@ Rennen.Verkehr = {
     var JMAX = Math.min(N - 40, Math.floor(V.laengeMax * N)), INF = 1e9;
     var kost = new Float64Array((JMAX + 1) * 3), vor = new Int32Array((JMAX + 1) * 3);
 
-    // Plan eines Autos ab Teilstueck e mit Tempo v: von Spur k0 aus so weit wie moeglich fahren (wenige Wechsel), am Ende auf den Seitenstreifen.
+    // Plan eines Autos ab Teilstueck e mit Tempo v: von Spur k0 aus so weit wie moeglich fahren (wenige Wechsel). Es bleibt immer auf der Fahrbahn.
     // Zustand (j, k): j Teilstuecke nach dem Einsetzen in Spur k. Wechsel: Blinker bl Teilstuecke, dann Wechsel ch Teilstuecke (beide Spuren frei, Ort erlaubt).
     function plane(e, v, k0, vorliebe, rausch) {
       var blinkerWeg = v * V.blinkerZeit, wechselWeg = v * V.wechselZeit;
       var bl = Math.ceil(blinkerWeg / L), ch = Math.ceil(wechselWeg / L) + 1, dauer = bl + ch;
-      var j, k, k2, c0, idx, j2, best = -INF, bj = -1, bk = -1, bs = 0, side, sc;
+      var j, k, k2, c0, idx, j2, best = -INF, bj = -1, bk = -1, reich, br = 0, sc;
       kost.fill(INF); vor.fill(-1);
       if (!frei(k0, e, e)) return null;
       kost[k0] = 0;
@@ -106,14 +121,10 @@ Rennen.Verkehr = {
           c0 = kost[j * 3 + k];
           if (c0 >= INF) continue;
           j2 = j + dauer;
-          // Ende: von einer Aussenspur auf den Seitenstreifen
-          if (k !== 1) {
-            side = k === 0 ? 3 : 4;
-            if (frei(k, e + j, e + j2) && frei(side, e + j + bl, e + j2) && ortOK(e + j - 1, e + j2 + 4)) {
-              sc = j - 40 * c0;
-              if (sc > best && j >= V.minLeben) { best = sc; bj = j; bk = k; bs = side; }
-            }
-          }
+          // Ende: in dieser Spur geradeaus weiter bis kurz vor das naechste harte Hindernis
+          reich = Math.min(NB[k][e + j] - e, N - 40) - Vk.RESERVE;
+          sc = reich - 40 * c0;
+          if (sc > best && reich >= V.minLeben && reich >= j) { best = sc; bj = j; bk = k; br = reich; }
           if (j >= JMAX) continue;
           if (frei(k, e + j + 1, e + j + 1)) {                                    // weiterfahren
             idx = (j + 1) * 3 + k;
@@ -135,11 +146,40 @@ Rennen.Verkehr = {
         if (Math.floor(cur / 3) - pj === dauer) wechsel.unshift({ von: pj * L + blinkerWeg, bis: pj * L + blinkerWeg + wechselWeg, x0: X[pk], x1: X[cur % 3] });
         cur = pv;
       }
-      var nWechsel = wechsel.length;
-      wechsel.push({ von: bj * L + blinkerWeg, bis: bj * L + blinkerWeg + wechselWeg, x0: X[bk], x1: X[bs] });     // Ausfahrt
-      if (nWechsel > V.wechselMax) return null;
-      return { leben: bj + dauer, wechsel: wechsel, blinkerWeg: blinkerWeg, wechselWeg: wechselWeg, wechsel0: nWechsel };
+      if (wechsel.length > V.wechselMax) return null;
+      return { leben: br, wechsel: wechsel, blinkerWeg: blinkerWeg, wechselWeg: wechselWeg, wechsel0: wechsel.length };
     }
+
+    // Durchfahrtsregel (inhalte.js) auch mit Verkehr: Steht das Auto irgendwo auf seinem Weg (Plan p, ab Teilstueck e) wie ein hartes
+    // Hindernis, muss zusammen mit den Hindernissen immer noch eine erreichbare Luecke bleiben. Geprueft wird nur in der Naehe harter
+    // Hindernisse.
+    var nahe = new Uint8Array(N), D = regeln.durchfahrt, kurz = null;
+    if (D) {
+      kurz = {}; for (q in regeln) kurz[q] = regeln[q];
+      kurz.durchfahrt = {}; for (q in D) kurz.durchfahrt[q] = D[q];
+      kurz.durchfahrt.umblick = Vk.UMBLICK;
+      for (q = 0; q < N; q++)
+        for (i = 0; i < teile[q].hindernisse.length; i++)
+          if (teile[q].hindernisse[i].wirkung === 'hart') for (w = q - 12; w <= q + 12; w++) nahe[((w % N) + N) % N] = 1;
+    }
+    function passt(p, e, leben) {      // Ergebnis: -1 = passt, sonst der erste Weg, an dem es nicht passt
+      if (!kurz) return -1;
+      var d, q2, liste0, ok, ort = {};
+      for (d = 0; d <= leben; d += Vk.SCHRITT * L) {
+        q2 = (e + Math.floor(d / L)) % N;
+        if (!nahe[q2]) continue;
+        Vk.spurBei(p, d, ort);
+        liste0 = teile[q2].hindernisse;
+        teile[q2].hindernisse = liste0.concat([{ x: ort.x, treffer: V.treffer, wirkung: 'hart' }]);
+        ok = I.durchfahrbar(strecke, kurz, q2, q2);
+        teile[q2].hindernisse = liste0;
+        if (!ok) return d;
+      }
+      return -1;
+    }
+
+    // Fuer den Spurwechsel vor den Augen des Spielers (zeigeWechsel)
+    strecke.verkehrPlan = { plane: plane, frei: frei, ortOK: ortOK, passt: passt };
 
     var liste = [], formVersatz = Math.floor(zufall() * 3), farbVersatz = Math.floor(zufall() * Vk.FARBEN.length), n = V.proRunde;
     var tempos = [];
@@ -169,8 +209,19 @@ Rennen.Verkehr = {
         xStart: X[bestK], wechsel: bestP.wechsel, leben: bestP.leben * L, wechsel0: bestP.wechsel0
       });
     }
-    strecke.verkehr = liste;
-    return liste;
+    // Der Weg eines Autos endet vor der ersten Stelle, an der es mit den Hindernissen die Fahrbahn sperren wuerde (dort blendet es aus).
+    // Nichts wird verschoben; bleibt weniger als minLeben Weg, entfaellt das Auto.
+    var behalten = [], c;
+    for (i = 0; i < liste.length; i++) {
+      c = liste[i];
+      var bad = passt(c, c.e, c.leben); if (bad >= 0) c.leben = bad - Vk.RESERVE * L; if (c.leben < V.minLeben * L) continue;
+      c.wechsel = c.wechsel.filter(function (x) { return x.von - c.blinkerWeg < c.leben; });      // Wechsel nach dem Ende gibt es nicht
+      c.wechsel0 = c.wechsel.length;
+      c.id = behalten.length;
+      behalten.push(c);
+    }
+    strecke.verkehr = behalten;
+    return behalten;
   },
 
   // ---------------------------------------------------------------------------------------------
@@ -183,18 +234,19 @@ Rennen.Verkehr = {
     for (i = 0; i < liste.length; i++) {
       c = liste[i];
       aus.push({ id: i, art: 'verkehr', form: Rennen.Verkehr.FORMEN[c.form], farbe: c.farbe, tempo: c.v, treffer: c.treffer,
-                 weg: c.w0, x: c.xStart, xZiel: c.xStart, blinker: 0, aktiv: false, runde: 0, start: 0, seit: 0 });
+                 weg: c.w0, x: c.xStart, xZiel: c.xStart, blinker: 0, deck: 1, plan: null, aktiv: false, runde: 0, start: 0, seit: 0 });
     }
     return aus;
   },
 
-  // Verkehr fuer die Rennzeit t. Ein Auto wird eingesetzt, wenn sein Einsatzort noch ausserhalb der Sichtweite des Spielers liegt,
-  // aber nicht weiter als "vorlauf" Welteinheiten davon (und nur, wenn er zu Rennbeginn noch nicht zu sehen waere). Es ist aus dem Spiel,
-  // wenn sein Weg zu Ende ist.
+  // Verkehr fuer die Rennzeit t. Ein Auto wird eingesetzt, wenn sein Einsatzort knapp ausserhalb der Sichtweite des Spielers liegt
+  // (hoechstens "vorlauf" Teilstuecke dahinter). Aus dem Spiel ist es, wenn es weit hinter dem Spieler ist oder sein freier Weg zu Ende ist.
+  // deck = Deckkraft (1 = normal, kleiner = es blendet gerade aus und trifft niemanden).
   setze: function (r, t) {
     var liste = r.strecke.verkehr, V = r.verkehr, i, c, z, d, dist, sp = r.spieler, T = Rennen.Technik, S = r.strecke;
     var reg = r.regeln.verkehr, sicht = (T.sichtweite + 15) * S.segLaenge, vorlauf = reg.vorlauf * S.segLaenge;
     if (!liste) return;
+    var runde = Math.floor(sp.weg / S.laenge);
     for (i = 0; i < V.length; i++) {
       c = liste[i]; z = V[i];
       if (!z.aktiv) {
@@ -202,15 +254,50 @@ Rennen.Verkehr = {
         dist = c.w0 + z.runde * S.laenge - sp.weg;            // so weit liegt der Einsatzort vor dem Spieler
         if (dist < sicht) { z.runde++; continue; }           // schon zu nah (oder vorbei): in dieser Runde nicht einsetzen
         if (dist > sicht + vorlauf) continue;
-        z.aktiv = true; z.start = t;
+        z.aktiv = true; z.start = t; z.deck = 1; z.plan = c;
       }
       d = c.v * (t - z.start);
       z.weg = c.w0 + z.runde * S.laenge + d;
-      Rennen.Verkehr.spurBei(c, d, z);
-      if (d > c.leben && z.x === z.xZiel && Math.abs(z.x) > 1) {
-        dist = z.weg - sp.weg;                                // aus dem Spiel, sobald es nicht mehr zu sehen ist (weit vorn oder hinter uns)
-        if (dist > sicht || dist < -3 * S.segLaenge * 10) { z.aktiv = false; z.runde++; z.blinker = 0; }
+      Rennen.Verkehr.spurBei(z.plan, d, z);
+      dist = z.weg - sp.weg;
+      // Einmal je Runde wechselt ein Auto gut sichtbar vor dem Spieler die Spur (wenn dort Platz ist)
+      if (r.wechselGezeigt !== runde && z.deck === 1 && dist > Rennen.Verkehr.ZEIGEN[0] * S.segLaenge && dist < Rennen.Verkehr.ZEIGEN[1] * S.segLaenge) {
+        if (z.blinker !== 0 || Rennen.Verkehr.zeigeWechsel(S, z, d)) r.wechselGezeigt = runde;
+      }
+      c = z.plan;
+      if (d > c.leben) z.deck = 1 - (d - c.leben) / (c.v * Rennen.Verkehr.AUSBLEND);
+      // Aus dem Spiel: weit hinter uns, oder am Ende des freien Weges und nicht (mehr) zu sehen
+      if (dist < -100 * S.segLaenge || z.deck <= 0 || (d > c.leben && (dist > sicht || dist < -10 * S.segLaenge))) {
+        z.aktiv = false; z.runde++; z.blinker = 0;
       }
     }
+  },
+
+  // Zusaetzlicher Spurwechsel fuer das Auto z (Weg d seit dem Einsetzen): Blinker ab jetzt, dann in eine freie Nachbarspur. Danach wird
+  // von dort aus neu geplant. Gleiche Regeln wie beim Planen (Spuren frei von harten Hindernissen, Ort erlaubt). Ergebnis: true, wenn er stattfindet.
+  zeigeWechsel: function (S, z, d) {
+    var P = S.verkehrPlan, Vk = Rennen.Verkehr, c = z.plan, L = S.segLaenge, N = S.teile.length, X = Vk.SPUREN;
+    var k = X.indexOf(z.x), m, k2, p, i;
+    if (!P || k < 0) return false;
+    var bl = Math.ceil(c.blinkerWeg / L), dauer = bl + Math.ceil(c.wechselWeg / L) + 2;
+    var jetzt = Math.floor(d / L), a = (c.e + jetzt) % N, b = a + dauer;
+    for (m = -1; m <= 1; m += 2) {
+      k2 = k + m;
+      if (k2 < 0 || k2 > 2 || !P.frei(k, a, b) || !P.frei(k2, a + bl, b) || !P.ortOK((a || N) - 1, (a || N) - 1 + dauer + 5)) continue;
+      p = P.plane(b % N, c.v, k2, k2, 0);
+      if (!p) continue;
+      var ab = (jetzt + dauer) * L, wechsel = [];
+      for (i = 0; i < c.wechsel.length && c.wechsel[i].bis <= d; i++) wechsel.push(c.wechsel[i]);
+      wechsel.push({ von: d + c.blinkerWeg, bis: d + c.blinkerWeg + c.wechselWeg, x0: X[k], x1: X[k2] });
+      for (i = 0; i < p.wechsel.length; i++)
+        wechsel.push({ von: p.wechsel[i].von + ab, bis: p.wechsel[i].bis + ab, x0: p.wechsel[i].x0, x1: p.wechsel[i].x1 });
+      var neu = { id: c.id, e: c.e, v: c.v, w0: c.w0, laenge: c.laenge, treffer: c.treffer, blinkerWeg: c.blinkerWeg, wechselWeg: c.wechselWeg,
+                  xStart: c.xStart, wechsel: wechsel, leben: ab + p.leben * L };
+      if (P.passt(neu, c.e, neu.leben) >= 0) continue;
+      z.plan = neu;
+      Vk.spurBei(z.plan, d, z);
+      return true;
+    }
+    return false;
   }
 };

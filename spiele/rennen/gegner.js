@@ -85,7 +85,7 @@ Rennen.Gegner = {
     var V = r.verkehr, laenge = S.laenge;
     if (V) for (i = 0; i < V.length; i++) {
       a = V[i];
-      if (!a.aktiv) continue;
+      if (!a.aktiv || a.deck < 1) continue;
       d = a.weg - g.weg;
       d -= laenge * Math.round(d / laenge);
       if (d < -300 || d > 5200) continue;
@@ -142,7 +142,7 @@ Rennen.Gegner = {
     var V = r.verkehr, laenge = r.strecke.laenge;
     if (V) for (i = 0; i < V.length; i++) {
       a = V[i];
-      if (!a.aktiv) continue;
+      if (!a.aktiv || a.deck < 1) continue;
       d = a.weg - g.weg;
       d -= laenge * Math.round(d / laenge);
       if (d > 0 && d < 2600 && (g.x > Math.min(a.x, a.xZiel) - 0.30 && g.x < Math.max(a.x, a.xZiel) + 0.30)) ziel = Math.min(ziel, a.tempo * 0.92);

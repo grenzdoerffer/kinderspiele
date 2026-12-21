@@ -2,6 +2,7 @@
 // In simulierten Rennen (7 Gegner, Verkehr, Fahrer "mittel") wird in jedem Bild geprueft, ob ein Gegner- oder Verkehrsauto die
 // Trefferflaeche eines harten Hindernisses beruehrt (gleiche Masse wie beim Spieler). Pfuetzen und Eis zaehlen nicht.
 // Aufruf (im Projektordner):   node spiele/rennen/pruefen-ueberlappung.js [Rennen, Standard 200]     Umgebung: LANDSCHAFT=sommerwald|winterberge|wueste, START=Nummer des ersten Rennens
+require('./pruefen-zeitlimit.js');
 const vm = require('vm'), fs = require('fs'), path = require('path');
 globalThis.window = globalThis;
 globalThis.document = { createElement() { return { getContext() { return new Proxy({}, { get: () => () => ({ addColorStop() {} }) }); } }; } };

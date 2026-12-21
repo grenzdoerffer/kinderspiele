@@ -4,6 +4,7 @@
 // Die Pruefungen laufen mit den Werten aus neigung-werte.js. Aendert man dort Werte, koennen
 // einzelne Pruefungen anschlagen: dann ist der neue Wert absichtlich oder die Pruefung anzupassen.
 
+require('./pruefen-zeitlimit.js');
 const vm = require('vm');
 const fs = require('fs');
 const path = require('path');

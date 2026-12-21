@@ -54,10 +54,10 @@ Rennen.Schwierigkeit = {
         hindernisRand: 0.05,         // so viel Platz (x) bleibt zwischen einem Verkehrsauto und der Trefferflaeche eines harten Hindernisses
         blinkerZeit: 1.55,           // Sekunden Blinker vor dem Wechsel (mindestens 1,5)
         wechselZeit: 2.0,            // Sekunden, die der Spurwechsel selbst dauert (langsam)
-        laengeMax: 0.45,             // laengster Weg eines Autos in Runden, bis es auf den Seitenstreifen faehrt
+        laengeMax: 0.45,             // so weit (in Runden) plant ein Auto hoechstens Spurwechsel
         minLeben: 200,               // kuerzester erlaubter freier Weg in Teilstuecken (sonst wird das Auto nicht gesetzt)
         gutLeben: 900,               // so weit (Teilstuecke) reicht ein guter Weg: die Suche hoert dann auf
-        vorlauf: 200,                // Teilstuecke: ein Auto wird eingesetzt, wenn sein Einsatzort so weit hinter der Sichtweite liegt (oder naeher, aber noch nicht zu sehen)
+        vorlauf: 20,                 // Teilstuecke: ein Auto wird eingesetzt, wenn sein Einsatzort hoechstens so weit hinter der Sichtweite liegt (noch nicht zu sehen)
         versuche: 60                 // Versuche je Auto, eine gute Einsatzstelle zu finden
       },
 

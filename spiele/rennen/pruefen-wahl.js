@@ -6,6 +6,7 @@
 //   4. Bildratenunabhaengigkeit: dasselbe Rennen mit 1/60 s und mit 1/120 s je Bild (und 1/30 s zum Vergleich) mit festen Eingaben.
 //      Ohne Hindernisse (ein Treffer ist ein Einzelereignis, nach dem sich Rennen mit verschiedener Bildrate zwangslaeufig trennen).
 // Die Speicherung der Auswahl wird im Browser geprueft (siehe Bericht).
+require('./pruefen-zeitlimit.js');
 const vm = require('vm'), fs = require('fs'), path = require('path');
 globalThis.window = globalThis;
 globalThis.document = { createElement() { return { getContext() { return new Proxy({}, { get: () => () => ({ addColorStop() {} }) }); } }; } };

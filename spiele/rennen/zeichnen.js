@@ -610,7 +610,7 @@ Rennen.Zeichner.prototype.zeichneVerkehr = function (c, t, tiefe, blinkAn) {
   var fuss = sy - angehoben;
   var bild = this.verkehrBild(c.form, c.farbe, blinkAn ? c.blinker : 0);
   var bw = 128 * einheit, bh = 105 * einheit;
-  var alpha = Math.min(1, t.nebel * 2.2);
+  var alpha = Math.min(1, t.nebel * 2.2) * Math.max(0, c.deck);
   if (alpha < 1) ctx.globalAlpha = alpha;
   var unten = fuss + 5 * einheit;
   var clipH = Math.max(0, unten - t.hinten);

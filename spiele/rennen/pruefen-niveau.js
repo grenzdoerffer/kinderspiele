@@ -2,6 +2,7 @@
 // das Niveau der Gegner wird wie im Spiel nach jedem Rennen angepasst.
 // Aufruf (im Projektordner):   node spiele/rennen/pruefen-niveau.js [Rennen je Fahrer] [Fahrer ...]
 // Beispiel:                     node spiele/rennen/pruefen-niveau.js 15 anfaenger mittel gut schwach
+require('./pruefen-zeitlimit.js');
 const vm = require('vm'), fs = require('fs'), path = require('path');
 const w = { console, Math, Date, performance, Uint8Array, Array, Object, JSON, Number, String, isNaN, Promise, setTimeout };
 w.window = w;

@@ -152,7 +152,7 @@ Rennen.Rennlauf = {
     if (auto.unverwundbar > 0) return;
     for (k = 0; k < V.length; k++) {
       c = V[k];
-      if (!c.aktiv) continue;
+      if (!c.aktiv || c.deck < 1) continue;
       dz = c.weg - auto.weg;
       dz -= laenge * Math.round(dz / laenge);
       if (dz >= T.autoLaenge || dz <= -T.autoLaenge * 0.25) continue;     // das Verkehrsauto muss vor der Mitte unseres Autos sein (ein Auto, das uns von hinten einholt, trifft nicht)

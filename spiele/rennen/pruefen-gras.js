@@ -4,6 +4,7 @@
 //   bremser: nimmt das Gas weg und bremst so, dass die Kurven (fast) ohne Gras gehen (Sicherheit 0,97 und 1,02)
 // Verglichen werden die alten Grasregeln (Bremswirkung 1,0, Untergrenze 0,2, volle Beschleunigung) und die jetzigen.
 // Aufruf (im Projektordner):   node spiele/rennen/pruefen-gras.js
+require('./pruefen-zeitlimit.js');
 const vm = require('vm'), fs = require('fs'), path = require('path');
 const w = { console, Math, Date, performance, Uint8Array, Array, Object, JSON, Number, String, isNaN, Promise, setTimeout };
 w.window = w;

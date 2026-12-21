@@ -4,6 +4,7 @@
 //      Hindernisse nur an erlaubten Stellen, Sterne je Runde +-10 Prozent, Erzeugung unter 50 ms.
 //   2. Gleiche Nummer = gleiche Daten (Verlauf, Hindernisse, Sterne).
 //   3. Fahrer (Anfaenger, mittel, gut, dazu Vollgas fuer die Rundenzeit) fahren je Strecke ein Rennen mit den Gegnern.
+require('./pruefen-zeitlimit.js');
 const vm = require('vm'), fs = require('fs'), path = require('path');
 // Die Dateien laufen im normalen Rahmen (nicht in einer abgeschotteten Huelle), damit die Zeiten dem Browser nahekommen.
 globalThis.window = globalThis;

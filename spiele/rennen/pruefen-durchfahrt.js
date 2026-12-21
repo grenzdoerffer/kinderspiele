@@ -5,6 +5,7 @@
 // Aufruf (im Projektordner):   node spiele/rennen/pruefen-durchfahrt.js [Anzahl Nummern] [Niveau] [ohne]
 //   "ohne" schaltet die Durchfahrtsregel beim Setzen der Hindernisse ab (Zustand vor der Aenderung, zum Vergleich).
 // Geprueft werden die feste Sommerstrecke und die Nummern 1000, 1018, 1036 ... (verteilt ueber alle vierstelligen).
+require('./pruefen-zeitlimit.js');
 const vm = require('vm'), fs = require('fs'), path = require('path');
 globalThis.window = globalThis;
 globalThis.document = { createElement() { return { getContext() { return new Proxy({}, { get: () => () => ({ addColorStop() {} }) }); } }; } };
@@ -67,7 +68,7 @@ function fahre(S, regeln, samen) {
     const plaene = r.strecke.verkehr || [], tmpS = {};
     for (let ci = 0; ci < (r.verkehr || []).length; ci++) {
       const c = r.verkehr[ci];
-      if (!c.aktiv) continue;
+      if (!c.aktiv || c.deck < 1) continue;
       let d = c.weg - z.weg; d -= S.laenge * Math.round(d / S.laenge); d /= L;
       if (d < -2 || d > FAHRER.horizont) continue;
       const ratio = c.tempo / T.hoechstTempo;            // schlimmster Fall: der Fahrer faehrt gleich mit Hoechsttempo
@@ -76,7 +77,7 @@ function fahre(S, regeln, samen) {
         // Wo ist das Auto, wenn wir es erreichen? Der Fahrer kennt den Blinker und den Wechsel und rechnet mit dem Ort zur Begegnung (nicht mit der Zielspur schon jetzt)
         let lo = Math.min(c.x, c.xZiel), hi = Math.max(c.x, c.xZiel);
         if (plaene[ci] && d > 0) {
-          const pl = plaene[ci], d0 = c.weg - pl.w0 - c.runde * S.laenge, te = km * L / T.hoechstTempo; lo = 9; hi = -9;
+          const pl = c.plan || plaene[ci], d0 = c.weg - pl.w0 - c.runde * S.laenge, te = km * L / T.hoechstTempo; lo = 9; hi = -9;
           for (let dt = -0.4; dt <= 0.401; dt += 0.2) { R.Verkehr.spurBei(pl, d0 + pl.v * Math.max(0, te + dt), tmpS); lo = Math.min(lo, tmpS.x); hi = Math.max(hi, tmpS.x); }
         }
         const b = [lo - c.treffer - R.Inhalte.AUTO_HALB - FAHRER.luft, hi + c.treffer + R.Inhalte.AUTO_HALB + FAHRER.luft];
