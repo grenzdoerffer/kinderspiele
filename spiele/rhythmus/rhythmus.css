@@ -1,4 +1,9 @@
-:root { color-scheme: light; --hund-breite: clamp(200px, 26vw, 320px); }
+:root {
+  color-scheme: light; --hund-breite: clamp(200px, 26vw, 320px);
+  /* Sicherheitsabstände für Geräte mit Aussparung (Notch) und Heimbalken */
+  --st: env(safe-area-inset-top, 0px); --sr: env(safe-area-inset-right, 0px);
+  --sb: env(safe-area-inset-bottom, 0px); --sl: env(safe-area-inset-left, 0px);
+}
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
 [hidden] { display: none !important; }
 html, body {
@@ -20,7 +25,7 @@ button { border: none; font-family: inherit; font-size: inherit; font-weight: 70
 #spiel.laeuft #dimm { opacity: 1; }
 #kopf {
   display: flex; align-items: center; gap: 1.5rem;
-  padding: calc(env(safe-area-inset-top, 0px) + 0.5rem) 1rem 0.5rem 1rem;
+  padding: calc(var(--st) + 0.5rem) max(1rem, var(--sr)) 0.5rem max(1rem, var(--sl));
   min-height: 3.5rem;
 }
 #ende-knopf {
@@ -29,13 +34,13 @@ button { border: none; font-family: inherit; font-size: inherit; font-weight: 70
 }
 #punkte { font-size: 1.6rem; font-weight: 700; }
 #serie { font-size: 1.2rem; opacity: 0.9; }
-#mitte { flex: 1; min-height: 0; display: flex; }
+#mitte { flex: 1; min-height: 0; display: flex; padding: 0 var(--sr) 0 var(--sl); }
 #feld { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 #buehne { flex: 1; min-height: 0; width: 100%; display: block; }
 #hund {
   width: var(--hund-breite); flex: none;
   display: flex; align-items: flex-end; justify-content: center;
-  padding: 0 6px calc(env(safe-area-inset-bottom, 0px) + 10px) 6px;
+  padding: 0 6px calc(var(--sb) + 10px) 6px;
   pointer-events: none;
 }
 #hund-box { position: relative; width: 100%; aspect-ratio: 1 / 1; max-height: 100%; }
@@ -45,7 +50,7 @@ button { border: none; font-family: inherit; font-size: inherit; font-weight: 70
 #tasten {
   display: flex; width: 100%;
   height: 30vh; min-height: 110px;
-  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-bottom: var(--sb);
 }
 .taste {
   flex: 1; border-radius: 22px; margin: 0 4px 6px 4px;
@@ -56,13 +61,16 @@ button { border: none; font-family: inherit; font-size: inherit; font-weight: 70
 .taste.an { transform: translateY(5px); filter: brightness(1.35); box-shadow: 0 1px 0 rgba(0,0,0,0.25); }
 
 .schirm {
-  position: absolute; top: 0; bottom: 0; left: 0; right: var(--hund-breite); z-index: 5;
+  position: absolute; top: 0; bottom: 0; left: var(--sl); right: calc(var(--hund-breite) + var(--sr)); z-index: 5;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 0.6rem; text-align: center; padding: 1rem;
+  text-align: center; padding: calc(var(--st) + 0.5rem) 0.5rem calc(var(--sb) + 2rem);
 }
+/* Der Inhalt liegt in einem eigenen Kasten; passt er einmal nicht in das Fenster, verkleinert ihn spiel.js. */
+.inhalt { flex: none; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 0.6rem; }
+.wahl-reihe, .gruppe { display: contents; }
 /* Weiche Abdunkelung hinter dem Text; reicht über die Begleiter-Spalte hinaus und läuft ganz aus (keine Kante). */
 .schirm::before {
-  content: ''; position: absolute; top: 0; bottom: 0; left: 0; right: calc(-1 * var(--hund-breite)); z-index: -1; pointer-events: none;
+  content: ''; position: absolute; top: 0; bottom: 0; left: calc(-1 * var(--sl)); right: calc(-1 * (var(--hund-breite) + var(--sr))); z-index: -1; pointer-events: none;
   background: radial-gradient(ellipse 52% 72% at calc(50% - var(--hund-breite) / 2) 50%, rgba(10,20,55,0.76) 0, rgba(10,20,55,0.5) 50%, rgba(10,20,55,0) 100%);
 }
 .schirm h1 { margin: 0; font-size: 2.2rem; text-shadow: 0 2px 10px rgba(0,0,0,0.45); }
@@ -112,11 +120,11 @@ button { border: none; font-family: inherit; font-size: inherit; font-weight: 70
 #e-rekord.neu { color: #FFE066; }
 .werte .e-zeile { font-size: 1.2rem; }
 .werte .e-zeile b { font-size: 1.4rem; }
-.version { position: absolute; bottom: max(12px, env(safe-area-inset-bottom)); left: 0; right: 0; font-size: 0.85rem; color: rgba(255,255,255,0.6); }
+.version { position: absolute; bottom: max(8px, var(--sb)); left: 0; right: 0; font-size: 0.85rem; color: rgba(255,255,255,0.6); }
 
 #zaehler {
-  position: absolute; left: 0; right: var(--hund-breite); top: 28%; z-index: 3; pointer-events: none;
-  text-align: center; font-size: 7rem; font-weight: 800; text-shadow: 0 4px 16px rgba(0,0,0,0.3);
+  position: absolute; left: var(--sl); right: calc(var(--hund-breite) + var(--sr)); top: 28%; z-index: 3; pointer-events: none;
+  text-align: center; font-size: min(7rem, 22vh); font-weight: 800; text-shadow: 0 4px 16px rgba(0,0,0,0.3);
 }
 #quer-hinweis {
   position: absolute; inset: 0; z-index: 20; background: #3D5A80;
@@ -127,4 +135,79 @@ button { border: none; font-family: inherit; font-size: inherit; font-weight: 70
 button:disabled { opacity: 0.6; }
 /* Solange Start- oder Ergebnisbild offen ist, bleiben die Tasten unsichtbar (nur der Hintergrund soll wirken). */
 #spiel:has(#start-schirm:not([hidden])) #tasten,
-#spiel:has(#ergebnis-schirm:not([hidden])) #tasten { visibility: hidden; }
+#spiel:has(#ergebnis-schirm:not([hidden])) #tasten,
+/* Auch die Kopfzeile: ihr "Zurück" läge dort unter dem Bild und ließe sich nicht antippen. */
+#spiel:has(#start-schirm:not([hidden])) #kopf,
+#spiel:has(#ergebnis-schirm:not([hidden])) #kopf { visibility: hidden; }
+
+/* ---------- Niedrigere Fenster (kleines Notebook-Fenster): alles etwas dichter ---------- */
+@media (max-height: 700px) {
+  .inhalt { gap: 0.35rem; }
+  .schirm h1 { font-size: 1.8rem; }
+  .schirm p { font-size: 1.1rem; }
+  .begleiter-titel { font-size: 1.05rem; margin-top: 0; }
+  .lied-knopf { min-height: 68px; font-size: 1.15rem; }
+  .stufe-knopf { min-height: 58px; font-size: 1.35rem; }
+  .begleiter-knopf { width: auto; min-width: 132px; min-height: 58px; flex-direction: row; justify-content: center; gap: 0.4rem; }
+  .begleiter-knopf img { width: 42px; height: 42px; }
+  .gross { min-height: 58px; font-size: 1.5rem; }
+  .knoepfe { margin-top: 0.3rem; }
+  #e-sterne .stern-bild { width: 80px; height: 80px; }
+  #e-krone .krone-bild { width: 72px; height: 58px; }
+  .werte { line-height: 1.35; }
+  .werte b { font-size: 2.1rem; }
+}
+
+/* ---------- Handy quer (sehr niedrig) ---------- */
+@media (max-height: 560px) {
+  :root { --hund-breite: clamp(110px, 18vw, 170px); }
+  #kopf { min-height: 0; padding-top: calc(var(--st) + 0.25rem); padding-bottom: 0.25rem; }
+  .schirm { padding: calc(var(--st) + 0.25rem) 0.4rem calc(var(--sb) + 1.2rem); }
+  .inhalt { gap: 0.3rem; }
+  .schirm h1 { font-size: 1.35rem; line-height: 1.15; }
+  .schirm p { font-size: 0.95rem; }
+  .begleiter-titel { font-size: 0.9rem; }
+  #lied-wahl { gap: 0.4rem; flex-wrap: nowrap; }
+  .lied-knopf { flex-basis: 0; min-width: auto; min-height: 66px; padding: 0.15rem 0.2rem; font-size: 0.92rem; border-width: 3px; border-radius: 0.8rem; gap: 0; }
+  .lied-sterne { min-height: 18px; }
+  .lied-sterne .stern-bild { width: 16px; height: 16px; }
+  .lied-sterne .krone-bild { width: 22px; height: 18px; }
+  .wahl-reihe { display: flex; justify-content: center; align-items: flex-end; gap: 1.2rem; }
+  .gruppe { display: flex; flex-direction: column; align-items: center; gap: 0.2rem; }
+  #stufe-wahl, #begleiter-wahl { gap: 0.4rem; flex-wrap: nowrap; }
+  .stufe-knopf, .begleiter-knopf { min-height: 52px; border-width: 3px; border-radius: 0.8rem; }
+  .stufe-knopf { min-width: 92px; padding: 0.1rem 0.5rem; font-size: 1.1rem; }
+  .stufe-tasten { font-size: 0.8rem; }
+  .begleiter-knopf { min-width: 0; padding: 0.1rem 0.5rem; font-size: 0.95rem; }
+  .begleiter-knopf img { width: 34px; height: 34px; }
+  .knoepfe { gap: 1rem; margin-top: 0.15rem; }
+  .gross { min-width: 160px; min-height: 48px; padding: 0.2rem 1rem; font-size: 1.3rem; border-radius: 0.9rem; box-shadow: 0 4px 0 rgba(0,0,0,0.25); }
+  .version { font-size: 0.65rem; bottom: max(3px, var(--sb)); }
+
+  /* Ergebnis: links Titel, Krone und Sterne, rechts die Zahlen, unten die Knöpfe */
+  #ergebnis-schirm .inhalt {
+    display: grid; grid-template-columns: auto auto; justify-content: center; align-content: center;
+    align-items: center; justify-items: center; column-gap: 1.5rem; row-gap: 0.3rem;
+    grid-template-areas: "titel werte" "krone werte" "sterne werte" "nett werte" "knoepfe knoepfe";
+  }
+  #ergebnis-schirm h1 { grid-area: titel; }
+  #e-krone { grid-area: krone; }
+  #e-sterne { grid-area: sterne; }
+  #e-nett { grid-area: nett; font-size: 0.95rem; max-width: 15rem; }
+  #ergebnis-schirm .werte { grid-area: werte; font-size: 1.05rem; }
+  #ergebnis-schirm .knoepfe { grid-area: knoepfe; margin-top: 0.4rem; }
+  .werte b { font-size: 1.8rem; }
+  .werte #e-ziel, #e-rekord { font-size: 1.05rem; }
+  .werte .e-zeile { font-size: 0.95rem; }
+  .werte .e-zeile b { font-size: 1.1rem; }
+  #e-sterne .stern-bild { width: 60px; height: 60px; }
+  #e-krone .krone-bild { width: 54px; height: 43px; }
+}
+
+/* Niedrig und zugleich schmal (sehr kleines Fenster): Lieder in zwei Reihen */
+@media (max-height: 560px) and (max-width: 600px) {
+  #lied-wahl { flex-wrap: wrap; }
+  .lied-knopf { flex-basis: 40%; min-height: 56px; }
+  .wahl-reihe { gap: 0.4rem; }
+  .stufe-knopf { min-width: 72px; padding: 0.1rem 0.3rem; }
+}

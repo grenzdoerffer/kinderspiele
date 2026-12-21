@@ -3,7 +3,7 @@
 (function () {
   'use strict';
 
-  const MENUE = '../../index.html?v=4.2';
+  const MENUE = '../../index.html?v=4.3';
   const SPURFARBEN = ['#EE6C4D', '#F4B942', '#5BBF8A', '#6CB4EE', '#9B5DE5']; // orange, gelb, grün, blau, violett
   // Tasten am PC (nur zum Testen) stehen je Stufe in lieder.js (stufe.tasten).
   const PUNKTE = { super: 2, gut: 1, daneben: 0 };   // je Note, kein Serienbonus
@@ -101,6 +101,7 @@
     (function (spur) {
       b.addEventListener('pointerdown', function (e) {
         e.preventDefault();
+        if (e.pointerType === 'mouse' && e.button !== 0) return; // nur die linke Maustaste spielt
         b.classList.add('an');
         tipp(spur, e.timeStamp);
       });
@@ -111,6 +112,11 @@
       b.addEventListener('contextmenu', function (e) { e.preventDefault(); });
     })(i);
   }
+  // Fenster verliert den Fokus, während eine Taste gehalten wird: loslassen.
+  window.addEventListener('blur', function () { tasten.forEach(function (t) { t.classList.remove('an'); }); });
+  // Kein Menü beim langen Drücken (oder Rechtsklick), nichts zum Wegziehen.
+  $('spiel').addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  $('spiel').addEventListener('dragstart', function (e) { e.preventDefault(); });
   // Tastatur (nur zum Testen am PC)
   window.addEventListener('keydown', function (e) {
     if (e.repeat) return;
@@ -414,9 +420,28 @@
     }
   }
 
+  // ---------- Start- und Ergebnisbild ins Fenster einpassen ----------
+  // Die üblichen Größen regelt das Stylesheet. Nur wenn ein Fenster noch kleiner ist, wird verkleinert.
+  function einpassen() {
+    Array.prototype.forEach.call(document.querySelectorAll('.schirm'), function (s) {
+      if (s.hidden) return;
+      const inhalt = s.querySelector('.inhalt');
+      const stil = getComputedStyle(s);
+      const breit = s.clientWidth - parseFloat(stil.paddingLeft) - parseFloat(stil.paddingRight);
+      const hoch = s.clientHeight - parseFloat(stil.paddingTop) - parseFloat(stil.paddingBottom);
+      const f = Math.min(1, hoch / inhalt.offsetHeight, breit / inhalt.scrollWidth);
+      inhalt.style.transform = f < 1 ? 'scale(' + f + ')' : '';
+    });
+  }
+  if (window.ResizeObserver) {
+    const waechter = new ResizeObserver(einpassen);
+    Array.prototype.forEach.call(document.querySelectorAll('.schirm, .inhalt'), function (el) { waechter.observe(el); });
+  }
+
   // ---------- Pause bei Hochkant oder wenn die App im Hintergrund ist ----------
   function pauseAktualisieren() {
-    const hoch = window.innerHeight > window.innerWidth;
+    // Die Fensterform entscheidet, nicht das Gerät: nur hochkant UND schmal (Handy) kommt der Hinweis.
+    const hoch = window.innerHeight > window.innerWidth && window.innerWidth < 600;
     $('quer-hinweis').hidden = !hoch;
     const soll = hoch || document.hidden;
     if (phase === 'spiel' && audio) {
@@ -424,7 +449,7 @@
       else if (!soll && pausiert) { pausiert = false; audio.resume(); }
     }
   }
-  window.addEventListener('resize', function () { groesse(); pauseAktualisieren(); });
+  window.addEventListener('resize', function () { groesse(); einpassen(); pauseAktualisieren(); });
   window.addEventListener('orientationchange', function () { setTimeout(function () { groesse(); pauseAktualisieren(); }, 200); });
   document.addEventListener('visibilitychange', pauseAktualisieren);
 
