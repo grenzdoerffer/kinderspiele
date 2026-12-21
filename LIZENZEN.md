@@ -1,5 +1,9 @@
 # Lizenzen
 
+## Bilder der Liedkacheln und Liedhintergründe (spiele/rhythmus/bilder/lieder/)
+
+- Die Bilder der Liedkacheln und Liedhintergründe sind selbst erzeugt mit Googles Bildgenerator Gemini (KI-generiert), Dezember 2026.
+
 ## Klavier-Töne (klang/klavier/)
 
 - Werk: Salamander Grand Piano V3, Yamaha C5, aufgenommen von Alexander Holm

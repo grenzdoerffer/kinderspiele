@@ -3,7 +3,7 @@
 (function () {
   'use strict';
 
-  const MENUE = '../../index.html?v=4.9';
+  const MENUE = '../../index.html?v=5.0';
   const SPURFARBEN = ['#EE6C4D', '#F4B942', '#5BBF8A', '#6CB4EE', '#9B5DE5']; // orange, gelb, grün, blau, violett
   // Tasten am PC (nur zum Testen) stehen je Stufe in lieder.js (stufe.tasten).
   const PUNKTE = { super: 2, gut: 1, daneben: 0 };   // je Note, kein Serienbonus
@@ -341,7 +341,7 @@
     if ($('start-knopf').disabled) return;
     // Erst nach dem Tipp freischalten (iOS) und warten, bis die Uhr wirklich läuft.
     const nr = ++durchlauf;
-    const weiter = function () { if (nr === durchlauf) los(); };
+    const weiter = function () { Hintergruende.bereit(function () { if (nr === durchlauf) los(); }); };
     const p = audio.resume();
     if (p && p.then) p.then(weiter, weiter); else weiter();
     $('start-schirm').hidden = true;
@@ -727,7 +727,7 @@
     lied = LIEDER.filter(function (l) { return l.id === id; })[0] || LIEDER[0];
     sek = 60 / (lied.tempo * stufe.tempoFaktor);
     try { localStorage.setItem(LIED_KEY, lied.id); } catch (e) { /* ignorieren */ }
-    Hintergruende.waehle(lied.hintergrund);
+    Hintergruende.waehle(lied.hintergrund, lied.id);
     stufeAnwenden();
     Array.prototype.forEach.call($('lied-wahl').children, function (b) {
       b.classList.toggle('gewaehlt', b.dataset.id === lied.id);
@@ -746,14 +746,24 @@
       const knopf = document.createElement('button');
       knopf.className = 'lied-knopf';
       knopf.dataset.id = l.id;
+      const kachel = document.createElement('img');
+      kachel.className = 'lied-bild';
+      kachel.alt = '';
+      kachel.onerror = function () { kachel.remove(); };
+      kachel.src = 'bilder/lieder/' + l.id + '-kachel.jpeg' + SKRIPT_V;
+      const text = document.createElement('span');
+      text.className = 'lied-text';
       const name = document.createElement('span');
-      name.textContent = l.name;
+      // Weiche Trennstellen: lange Wörter passen so auch in schmale Kacheln.
+      name.textContent = l.name.replace('Weihnachtsmann', 'Weihnachts\u00ADmann').replace('klingelingeling', 'klingelin\u00ADgeling');
       const klein = document.createElement('span');
       klein.className = 'lied-sterne';
-      knopf.appendChild(name); knopf.appendChild(klein);
+      text.appendChild(name); text.appendChild(klein);
+      knopf.appendChild(kachel); knopf.appendChild(text);
       knopf.addEventListener('click', function () { liedWaehlen(l.id); });
       wahl.appendChild(knopf);
     });
+    Hintergruende.vorladen(LIEDER.map(function (l) { return l.id; }));
     let gespeichert = null;
     try { gespeichert = localStorage.getItem(LIED_KEY); } catch (e) { /* ignorieren */ }
     liedWaehlen(gespeichert);
