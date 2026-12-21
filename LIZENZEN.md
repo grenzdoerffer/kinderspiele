@@ -40,3 +40,11 @@ SOFTWARE.
 
 - Alles selbst erzeugt: Bassdrum, Snare, Besen, Hi-Hat, Schellenkranz und Bass entstehen beim Spielen aus einfachen Schwingungen und Rauschen (Web Audio), der Raumklang aus selbst berechnetem Rauschen. Es wird keine fremde Aufnahme verwendet, deshalb ist keine Namensnennung nötig.
 - Die Begleit-Akkorde (linke Hand) spielen dieselben Klavier-Töne wie oben (Salamander Grand Piano, CC BY 3.0).
+
+## Weihnachtslieder im Rhythmusspiel (spiele/rhythmus/lieder.js)
+
+- "Alle Jahre wieder": Lied gemeinfrei, Noten abgeglichen mit de.wikibooks (Liederbuch) und de.wikipedia.
+- "Lasst uns froh und munter sein": Lied gemeinfrei, Noten abgeglichen mit de.wikibooks (Liederbuch) und de.wikipedia.
+- "Kling, Glöckchen, klingelingeling": Lied gemeinfrei, Noten abgeglichen mit de.wikibooks (Liederbuch) und de.wikipedia.
+- "Morgen, Kinder, wird's was geben": Lied gemeinfrei, Noten abgeglichen mit de.wikibooks (Liederbuch) und de.wikipedia.
+- "O du fröhliche": Lied gemeinfrei; Melodie nur aus de.wikipedia, Akkorde aus de.wikibooks.

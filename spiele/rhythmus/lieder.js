@@ -157,5 +157,90 @@ const LIEDER = [
     },
     // H4 ist hier Absicht (deutsche Notennamen): B4 wäre ein Halbton tiefer und klänge falsch.
     melodie: 'G4:1.5 A4:0.5 G4:1 E4:3 G4:1.5 A4:0.5 G4:1 E4:3 D5:2 D5:1 H4:3 C5:2 C5:1 G4:3 A4:2 A4:1 C5:1.5 H4:0.5 A4:1 G4:1.5 A4:0.5 G4:1 E4:3 A4:2 A4:1 C5:1.5 H4:0.5 A4:1 G4:1.5 A4:0.5 G4:1 E4:3 D5:2 D5:1 F5:1.5 D5:0.5 H4:1 C5:3 E5:3 C5:1 G4:1 E4:1 G4:1.5 F4:0.5 D4:1 C4:6'
+  },
+  {
+    id: 'alle-jahre-wieder',
+    name: 'Alle Jahre wieder',
+    hintergrund: 'sterne',
+    tempo: 90,
+    einzaehlen: 4,
+    zuordnung: {
+      4: { C4: 0, D4: 0, E4: 1, F4: 2, G4: 2, A4: 3, H4: 3, C5: 3 },
+      5: { C4: 0, D4: 0, E4: 1, F4: 2, G4: 3, A4: 4, H4: 4, C5: 4 }
+    },
+    begleitung: {
+      stil: 'feierlich',
+      takt: 4,
+      akkorde: 'C:4 C:2 G:2 C:2 F:2 G:4 C:4 F:2 G:2 C:2 G:2 C:4'
+    },
+    melodie: 'G4:1.5 A4:0.5 G4:1 F4:1 E4:2 D4:2 C4:1 D4:0.5 E4:0.5 F4:1 E4:1 D4:4 E4:1 G4:1 A4:1 G4:1 C5:2 H4:1 A4:1 G4:1 F4:0.5 E4:0.5 F4:1 G4:1 E4:4'
+  },
+  {
+    id: 'lasst-uns-froh',
+    name: 'Lasst uns froh und munter sein',
+    hintergrund: 'winter',
+    tempo: 110,
+    einzaehlen: 4,
+    zuordnung: {
+      4: { C4: 0, D4: 0, E4: 0, F4: 1, G4: 2, A4: 3, C5: 3 },
+      5: { C4: 0, D4: 0, E4: 1, F4: 2, G4: 3, A4: 4, C5: 4 }
+    },
+    begleitung: {
+      stil: 'flott',
+      takt: 4,
+      akkorde: 'C:8 Dm:4 G:4 C:4 C:4 C:4 G:2 C:2 C:4 G:2 C:2'
+    },
+    melodie: 'G4:1 G4:1 G4:0.5 A4:0.5 G4:0.5 F4:0.5 E4:1 E4:1 E4:2 F4:1 F4:1 F4:0.5 G4:0.5 F4:0.5 E4:0.5 D4:1 D4:1 D4:2 C4:1 D4:1 E4:1 F4:1 G4:0.5 A4:0.5 G4:0.5 A4:0.5 G4:2 C5:1 G4:1 G4:0.5 A4:0.5 G4:0.5 F4:0.5 E4:1 D4:1 G4:2 C5:1 G4:1 G4:0.5 A4:0.5 G4:0.5 F4:0.5 E4:1 D4:1 C4:2'
+  },
+  {
+    id: 'kling-gloeckchen',
+    name: 'Kling, Glöckchen, klingelingeling',
+    hintergrund: 'winter',
+    tempo: 80,
+    einzaehlen: 4,
+    zuordnung: {
+      4: { F4: 0, G4: 0, A4: 1, B4: 1, H4: 1, C5: 2, D5: 3 },
+      5: { F4: 0, G4: 0, A4: 1, B4: 2, H4: 2, C5: 3, D5: 4 }
+    },
+    begleitung: {
+      stil: 'flott',
+      takt: 4,
+      akkorde: 'F:2 F:2 C7:2 F:2 C:1 F:1 F:1 C:1 C7:2 C7:1 F:1 C:1 G:1 C:2 Dm:1 G:1 G:1 C:1 F:2 F:2 C7:2 F:2'
+    },
+    melodie: 'C5:1 A4:0.5 B4:0.5 C5:0.25 D5:0.25 C5:0.25 D5:0.25 C5:1 B4:1 G4:0.5 C5:0.5 A4:2 G4:0.5 G4:0.5 A4:0.5 F4:0.5 A4:1 G4:1 B4:0.5 B4:0.5 C5:0.5 G4:0.5 B4:1 A4:1 G4:0.5 G4:0.5 A4:0.5 H4:0.5 C5:1 G4:1 A4:0.5 D5:0.5 C5:0.5 H4:0.5 D5:1 C5:1 C5:1 A4:0.5 B4:0.5 C5:0.25 D5:0.25 C5:0.25 D5:0.25 C5:1 B4:1 G4:0.5 C5:0.5 F4:2'
+  },
+  {
+    id: 'morgen-kinder',
+    name: "Morgen, Kinder, wird's was geben",
+    hintergrund: 'winter',
+    tempo: 110,
+    einzaehlen: 4,
+    zuordnung: {
+      4: { G3: 0, A3: 0, H3: 0, C4: 1, D4: 2, E4: 2, F4: 3, G4: 3, A4: 3 },
+      5: { G3: 0, A3: 1, H3: 1, C4: 2, D4: 3, E4: 3, F4: 4, G4: 4, A4: 4 }
+    },
+    begleitung: {
+      stil: 'flott',
+      takt: 4,
+      akkorde: 'C:2 F:1 G7:1 Dm:1 G7:1 C:6 Dm:2 G7:2 C:2 F:1 G7:1 Dm:1 G7:1 C:6 Dm:2 G7:2 F:2 Dm:2 G7:2 C:2 Am:2 Dm:2 G7:2 C:2'
+    },
+    melodie: 'C4:1 G3:1 A3:1 G3:1 A3:0.5 C4:0.5 H3:0.5 D4:0.5 C4:1 G3:1 E4:1 E4:0.5 F4:0.5 G4:1 E4:1 F4:1 E4:1 D4:2 C4:1 G3:1 A3:1 G3:1 A3:0.5 C4:0.5 H3:0.5 D4:0.5 C4:1 G3:1 E4:1 E4:0.5 F4:0.5 G4:1 E4:1 F4:1 E4:1 D4:2 F4:1 F4:1 A4:1 A4:1 D4:1 D4:1 G4:2 C4:1 C4:1 F4:1 F4:1 E4:0.5 D4:0.5 C4:0.5 H3:0.5 C4:2'
+  },
+  {
+    id: 'o-du-froehliche',
+    name: 'O du fröhliche',
+    hintergrund: 'sterne',
+    tempo: 90,
+    einzaehlen: 4,
+    zuordnung: {
+      4: { C4: 0, D4: 0, E4: 0, F4: 1, G4: 2, A4: 3, H4: 3, C5: 3 },
+      5: { C4: 0, D4: 0, E4: 0, F4: 1, G4: 2, A4: 3, H4: 4, C5: 4 }
+    },
+    begleitung: {
+      stil: 'feierlich',
+      takt: 4,
+      akkorde: 'C:2 F:2 C:4 C:2 F:2 C:4 C:2 G:2 D:4 G:2 D:2 G:4 G:4 G7:4 C:4 C:4 C:2 F:2 C:3 G:1 C:8'
+    },
+    melodie: 'G4:2 A4:2 G4:1.5 F4:0.5 E4:1 F4:1 G4:2 A4:2 G4:1.5 F4:0.5 E4:1 F4:1 G4:2 G4:2 A4:2 H4:1 C5:1 H4:2 A4:2 G4:4 D4:1.5 E4:0.5 D4:1 E4:1 F4:1.5 G4:0.5 F4:2 E4:1.5 F4:0.5 E4:1 F4:1 G4:1.5 A4:0.5 G4:2 C5:1 H4:1 A4:1 G4:1 C5:1 A4:1 G4:1 F4:1 E4:2 D4:2 C4:4'
   }
 ];
