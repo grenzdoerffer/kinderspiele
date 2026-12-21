@@ -133,8 +133,14 @@ Rennen.Vorschau = {
   welt: function (leinwand, L, form, farbe) {
     var B = leinwand.width, H = leinwand.height, c = leinwand.getContext('2d'), hz = Math.round(H * 0.48);
     c.clearRect(0, 0, B, H);
-    this.himmel(c, L, B, hz);
-    this.horizont(c, L, B, hz);
+    var foto = Rennen.Bilder && Rennen.Bilder.holen(L.vorschaubild);
+    if (foto) {   // verkleinertes Panorama, unten buendig am Horizont
+      var bh = Math.max(hz + 4, B * foto.naturalHeight / foto.naturalWidth), bb = bh * foto.naturalWidth / foto.naturalHeight;
+      c.drawImage(foto, (B - bb) / 2, hz + 4 - bh, bb, bh);
+    } else {
+      this.himmel(c, L, B, hz);
+      this.horizont(c, L, B, hz);
+    }
     this.boden(c, L, B, H, hz);
     this.rand(c, L, B, H, hz);
     this.auto(c, B, H, form, farbe);

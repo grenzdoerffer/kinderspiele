@@ -39,10 +39,19 @@ Rennen.Zeichner.prototype.streckeSetzen = function (strecke) {
   var alt = this.daten && this.daten.landschaftName;
   this.strecke = strecke;
   this.daten = strecke.daten;
-  if (this.daten.landschaftName !== alt) {
+  if (this.daten.landschaftName !== alt || this.bildStand !== this.stand()) {
     this.objekteBauen();
     if (this.breite) this.baueHintergrund();
   }
+};
+
+// Wie viele Bilder-Ladungen sind fertig (bilder.js)
+Rennen.Zeichner.prototype.stand = function () { return Rennen.Bilder ? Rennen.Bilder.stand : 0; };
+
+// Alles neu aufbauen (Bilder sind inzwischen geladen)
+Rennen.Zeichner.prototype.neuAufbauen = function () {
+  this.objekteBauen();
+  if (this.breite) this.baueHintergrund();
 };
 
 Rennen.Zeichner.prototype.groesse = function (breite, hoehe) {
@@ -72,6 +81,16 @@ Rennen.Zeichner.prototype.neueFlaeche = function (b, h) {
 Rennen.Zeichner.prototype.baueHintergrund = function () {
   var B = this.breite, H = this.hoehe, f = this.daten.farben;
   var horizont = Math.round(H / 2);
+
+  // Panorama aus einer Bilddatei: einmal auf die Bildschirmgroesse bringen, spaeter nur noch verschieben
+  this.bildStand = this.stand();
+  this.panorama = null;
+  var foto = Rennen.Bilder && Rennen.Bilder.holen(this.daten.panorama);
+  if (foto) {
+    var ph = horizont + 3, pb = Math.max(B, Math.round(foto.naturalWidth * ph / foto.naturalHeight));
+    this.panorama = this.neueFlaeche(pb, ph);
+    this.panorama.getContext('2d').drawImage(foto, 0, 0, pb, ph);
+  }
 
   // Himmel: Verlauf bis zum Horizont, darunter Dunst
   this.himmelBild = this.neueFlaeche(B, H);
@@ -252,6 +271,15 @@ Rennen.Zeichner.prototype.zeichneHintergrund = function (z) {
   var horizont = Math.round(H / 2);
   var n, e, off;
   ctx.drawImage(this.himmelBild, 0, 0);
+  if (this.panorama) {
+    // ersetzt Wolken und Huegel; Start in der Mitte des Bildes, Verschiebung wie bei der ersten Huegelkette
+    var P = this.panorama.width;
+    off = Math.floor((z.huegel[0] * P + (P / 2 - B) / 2) % P);
+    if (off < 0) off += P;
+    ctx.drawImage(this.panorama, -off, 0);
+    if (P - off < B) ctx.drawImage(this.panorama, P - off, 0);
+    return;
+  }
   // Wolken
   off = Math.floor(z.himmel * B);
   ctx.drawImage(this.wolkenBild, -off, Math.round(H * 0.04));

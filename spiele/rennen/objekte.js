@@ -16,6 +16,17 @@ Rennen.Objekte = {
     for (name in beschreibungen) {
       if (!beschreibungen.hasOwnProperty(name)) continue;
       b = beschreibungen[name];
+      // Objekt aus einer Bilddatei (nur wenn geladen, sonst die gezeichnete Form "art")
+      var foto = Rennen.Bilder && Rennen.Bilder.holen(b.bild);
+      if (foto) {
+        var hoehe = b.breite * foto.naturalHeight / foto.naturalWidth, gesamt = hoehe + (b.schweben || 0);
+        bild = document.createElement('canvas');
+        bild.width = Math.min(Math.max(Rennen.Objekte.BILD_BREITE, Math.round(b.breite * 200)), foto.naturalWidth);
+        bild.height = Math.round(bild.width * gesamt / b.breite);
+        bild.getContext('2d').drawImage(foto, 0, 0, bild.width, Math.round(bild.width * hoehe / b.breite));
+        ergebnis[name] = { bild: bild, breite: b.breite, hoehe: gesamt, verhaeltnis: gesamt / b.breite };
+        continue;
+      }
       zeichner = Rennen.Objekte.arten[b.art];
       bild = document.createElement('canvas');
       bild.width = Rennen.Objekte.BILD_BREITE;

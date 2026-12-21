@@ -6,7 +6,7 @@ window.Rennen = Rennen;
 
 Rennen.LandschaftWahl = {
 
-  reihenfolge: ['sommerwald', 'winterberge', 'wueste', 'unterwasser', 'planet'],
+  reihenfolge: ['sommerwald', 'winterberge', 'wueste', 'unterwasser', 'planet', 'versunkenestadt'],
 
   // Bild fuer den Knopf "Zufall" (Innenteil einer SVG, Flaeche 60 x 50); die anderen Bilder stehen in den Landschaften (symbol)
   zufallSymbol: '<rect x="1" y="1" width="58" height="48" rx="8" fill="#2b3f5c"/><rect x="14" y="7" width="32" height="32" rx="7" fill="#fff" transform="rotate(-8 30 23)"/><g fill="#3D5A80" transform="rotate(-8 30 23)"><circle cx="22" cy="15" r="3.2"/><circle cx="38" cy="15" r="3.2"/><circle cx="30" cy="23" r="3.2"/><circle cx="22" cy="31" r="3.2"/><circle cx="38" cy="31" r="3.2"/></g>',

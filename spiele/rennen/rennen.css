@@ -394,7 +394,7 @@ button.klein {
 .pille canvas { height: 38px; width: auto; display: block; }
 .pille svg { height: 30px; width: 30px; display: block; }
 #startschirm .hinweis-status { color: #FF8A2B; font-weight: 800; margin: 0; min-height: 0; font-size: 16px; flex: none; }
-#welten { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(12px, 2vw, 26px); flex: none; align-content: start; }
+#welten { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(12px, 2vw, 26px); flex: none; align-content: start; }
 .welt {
   position: relative; display: block; padding: 0; overflow: hidden; border-radius: 30px; background: #1a2250; color: #fff; text-align: left;
   border: 2px solid rgba(255,255,255,0.28); box-shadow: 0 10px 26px rgba(0,0,0,0.38); min-height: 120px;
@@ -405,6 +405,8 @@ button.klein {
   position: absolute; left: 14px; top: 14px; max-width: calc(100% - 28px); padding: 5px 16px; border-radius: 999px;
   background: rgba(14,20,52,0.72); color: #fff; font-weight: 900; font-size: clamp(16px, 2.3vw, 26px); line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
+/* quer stehen vier Kacheln nebeneinander: kleinere Namen, damit sie ganz hineinpassen */
+@media (orientation: landscape) { .welt-name { left: 10px; top: 10px; max-width: calc(100% - 20px); padding: 4px 12px; font-size: clamp(14px, 1.7vw, 22px); } }
 .welt-play {
   position: absolute; right: 14px; bottom: 14px; width: 64px; height: 64px; border-radius: 50%; background: #FF8A2B; box-shadow: 0 5px 14px rgba(0,0,0,0.35);
 }

@@ -52,3 +52,8 @@ SOFTWARE.
 - "Kling, Glöckchen, klingelingeling": Lied gemeinfrei, Noten abgeglichen mit de.wikibooks (Liederbuch) und de.wikipedia.
 - "Morgen, Kinder, wird's was geben": Lied gemeinfrei, Noten abgeglichen mit de.wikibooks (Liederbuch) und de.wikipedia.
 - "O du fröhliche": Lied gemeinfrei; Melodie nur aus de.wikipedia, Akkorde aus de.wikibooks.
+
+## Bilder der Rennwelt "Versunkene Stadt" (spiele/rennen/bilder/versunkene-stadt/)
+
+- KI-generiert mit Googles Bildgenerator Gemini nach eigenem Konzept, Dezember 2026. Keine Rechte Dritter bekannt.
+- Für das Spiel zugeschnitten, umlaufend gemacht, freigestellt und verkleinert (tools/bilder-verarbeiten.py).

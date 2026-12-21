@@ -619,6 +619,11 @@
   garageZeigen();
   weltenMalen();
   neuesRennen();
+  // Bilder vorladen; danach Kacheln neu malen. Laeuft schon ein Rennen, gilt das Neue erst ab der naechsten Strecke.
+  Rennen.Bilder.laden(Rennen.Landschaften, function () {
+    weltenMalen();
+    if (!laeuft) zeichner.neuAufbauen();
+  });
   Rennen.Eingabe.start();
   anzeigeAendern();
   requestAnimationFrame(rahmen);
