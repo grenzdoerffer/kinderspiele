@@ -38,7 +38,8 @@ WAHL.reihenfolge.forEach(k => {
 console.log('== 2. Auswahl');
 const zaehl = {};
 for (let n = 1000; n <= 9999; n++) { const k = WAHL.schluessel(n); zaehl[k] = (zaehl[k] || 0) + 1; pruefe(WAHL.schluessel(n) === k, 'Auswahl nicht gleichbleibend'); }
-WAHL.reihenfolge.forEach(k => { const anteil = (zaehl[k] || 0) / 9000; console.log('  ' + k + ': ' + (100 * anteil).toFixed(1) + ' %'); pruefe(Math.abs(anteil * WAHL.reihenfolge.length - 1) < 0.1, k + ' nicht gleich haeufig'); });
+WAHL.basis.forEach(k => { const anteil = (zaehl[k] || 0) / 9000; console.log('  ' + k + ': ' + (100 * anteil).toFixed(1) + ' %'); pruefe(Math.abs(anteil * WAHL.basis.length - 1) < 0.1, k + ' nicht gleich haeufig'); });
+Object.keys(WAHL.bereiche).forEach(k => { const b = WAHL.bereiche[k]; let ok = true; for (let n = b[0]; n <= b[1]; n++) ok = ok && WAHL.schluessel(n) === k; console.log('  ' + k + ': eigene Nummern ' + b[0] + ' bis ' + b[1]); pruefe(ok, k + ' Nummernbereich falsch'); });
 let gleich = 0, nr = 4711;
 for (let k = 0; k < 500; k++) { const n2 = WAHL.nummerWuerfeln(nr); if (WAHL.schluessel(n2) === WAHL.schluessel(nr)) gleich++; nr = n2; }
 console.log('  "Neue Strecke": gleiche Landschaft wie vorher in ' + gleich + ' von 500');

@@ -41,8 +41,11 @@ let ungleich = 0;
 for (let k = 0; k < 60; k++) { const n = WAHL.nummerWuerfeln(undefined, WAHL.reihenfolge.concat('zufall')[k % (WAHL.reihenfolge.length + 1)]); const a = bauen(n), b = bauen(n); if (a.json !== b.json || a.name !== b.name || a.name !== WAHL.fuer(n).name) ungleich++; }
 console.log('  60 Nummern zweimal gebaut: ungleich ' + ungleich); pruefe(ungleich === 0, 'Nummer ergibt nicht dieselbe Strecke');
 const feste = { 1000: 'sommerwald' }; // Ableitung unveraendert: Stichprobe gegen die Formel
-let abw = 0; for (let n = 1000; n < 1100; n++) { const h0 = (function (x) { let h = Math.imul(x | 0, 2654435761) >>> 0; h = (h ^ (h >>> 15)) >>> 0; h = Math.imul(h, 2246822519) >>> 0; h = (h ^ (h >>> 13)) >>> 0; return WAHL.reihenfolge[h % WAHL.reihenfolge.length]; })(n); if (WAHL.schluessel(n) !== h0) abw++; }
+let abw = 0; for (let n = 1000; n < 1100; n++) { const h0 = (function (x) { let h = Math.imul(x | 0, 2654435761) >>> 0; h = (h ^ (h >>> 15)) >>> 0; h = Math.imul(h, 2246822519) >>> 0; h = (h ^ (h >>> 13)) >>> 0; return WAHL.basis[h % WAHL.basis.length]; })(n); if (WAHL.schluessel(n) !== h0) abw++; }
 console.log('  Ableitung Nummer -> Landschaft gegen die urspruengliche Formel (100 Nummern): Abweichungen ' + abw); pruefe(abw === 0, 'Ableitung geaendert');
+
+let fremd = 0; for (const k in WAHL.bereiche) for (let n = WAHL.bereiche[k][0]; n <= WAHL.bereiche[k][1]; n++) if (WAHL.schluessel(n) !== k || !Z.nummerGueltig(n)) fremd++;
+console.log('  eigene Nummernbereiche: falsch ' + fremd); pruefe(fremd === 0, 'Nummernbereich falsch');
 
 console.log('== 4. Bildratenunabhaengigkeit (60 Hz = 1/60 s je Bild, 120 Hz = 1/120 s je Bild)');
 vm.runInThisContext(fs.readFileSync(path.join(__dirname, 'pruefen-simulation.js'), 'utf8'), { filename: 'pruefen-simulation' });

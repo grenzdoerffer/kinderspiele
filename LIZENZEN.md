@@ -58,3 +58,8 @@ SOFTWARE.
 - KI-generiert mit Googles Bildgenerator Gemini nach eigenem Konzept, Dezember 2026. Keine Rechte Dritter bekannt.
 - Für das Spiel zugeschnitten, umlaufend gemacht, freigestellt und verkleinert (tools/bilder-verarbeiten.py).
 - Auch die 24 weiteren Objekte (6 Hindernisse auf der Straße, 18 am Straßenrand: Natur, Schiff, Ruinen) sind so entstanden: KI-generiert (Gemini) nach eigenem Konzept.
+
+## Bilder der Rennwelt "Korallenriff" (spiele/rennen/bilder/korallenriff/)
+
+- KI-generiert mit Googles Bildgenerator Gemini nach eigenem Konzept, Dezember 2026. Keine Rechte Dritter bekannt.
+- Panorama und 22 Objekte (Riff, Tiere, Hindernisse); zugeschnitten, umlaufend gemacht, freigestellt und verkleinert (tools/bilder-verarbeiten.py).

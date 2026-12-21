@@ -61,15 +61,15 @@ def farbe(rgb):
     return '#%02x%02x%02x' % tuple(int(round(max(0, min(255, v)))) for v in rgb)
 
 
-def panorama():
+def panorama(quelle=None, ziel=ZIEL, oben=OBEN, unten=UNTEN, sand_ab=SAND_AB, kb=400, kb_klein=40):
     melde('[1/3] Panorama')
-    a = np.asarray(Image.open(os.path.join(ROH, 'panorama.png')).convert('RGB')).astype(np.float32)
+    a = np.asarray(Image.open(quelle or os.path.join(ROH, 'panorama.png')).convert('RGB')).astype(np.float32)
     h = a.shape[0]
-    teil = a[int(h * OBEN):int(h * UNTEN)].copy()
+    teil = a[int(h * oben):int(h * unten)].copy()
 
     # Farben messen: Dunst = unterster Rand des Ausschnitts, Sand = der Streifen darunter
     nebel = np.median(teil[-int(len(teil) * 0.04):].reshape(-1, 3), axis=0)
-    sand = a[int(h * SAND_AB):].reshape(-1, 3)
+    sand = a[int(h * sand_ab):].reshape(-1, 3)
     hell_werte = sand.mean(axis=1)
     mitte = np.median(sand, axis=0)
     sand_hell = sand[hell_werte >= np.percentile(hell_werte, 60)].mean(axis=0)
@@ -91,9 +91,9 @@ def panorama():
     neu = p[:, :breite - ueber].copy()
     neu[:, :ueber] = p[:, breite - ueber:] * (1 - t) + p[:, :ueber] * t
     rund = Image.fromarray(np.clip(neu, 0, 255).astype(np.uint8))
-    groesse = speichern(rund, os.path.join(ZIEL, 'panorama.webp'), 400)
+    groesse = speichern(rund, os.path.join(ziel, 'panorama.webp'), kb)
     klein = bild.resize((480, round(480 * bild.height / bild.width)), Image.LANCZOS)
-    groesse += speichern(klein, os.path.join(ZIEL, 'vorschau.webp'), 40)
+    groesse += speichern(klein, os.path.join(ziel, 'vorschau.webp'), kb_klein)
 
     weiss = np.array([255.0, 255.0, 255.0])
     farben = {
@@ -212,7 +212,110 @@ def boegen():
         sys.exit('FEHLER: Objekte zusammen zu gross')
 
 
-def eintragen(farben):
+# ---------------------------------------------------------------------------------------------
+# Welt "Korallenriff": Boegen auf Magenta. Aufruf: python tools/bilder-verarbeiten.py riff
+# Rohbilder: rohbilder/korallenriff/panorama|tiere|riff|hindernisse.jpeg
+# ---------------------------------------------------------------------------------------------
+RIFF_ROH = os.path.join(WURZEL, 'rohbilder', 'korallenriff')
+RIFF_ZIEL = os.path.join(WURZEL, 'spiele', 'rennen', 'bilder', 'korallenriff')
+RIFF_DATEI = os.path.join(WURZEL, 'spiele', 'rennen', 'landschaft-korallenriff.js')
+# Datei, Spalten, Zeilen, (Name, groesste Hoehe, groesste Breite) von oben links nach unten rechts
+RIFF_BOEGEN = [
+    ('riff', 4, 2, [('faecherkoralle', 360, 420), ('roehrenschwaemme', 320, 400), ('hirnkoralle', 260, 360), ('seetang', 340, 300),
+                    ('geweihkoralle', 340, 400), ('seeigel', 220, 300), ('anemone', 280, 400), ('felsnadel', 400, 400)]),
+    ('tiere', 4, 2, [('schildkroete', 260, 380), ('manta', 260, 420), ('qualle', 300, 300), ('fischschwarm', 260, 400),
+                     ('seepferdchen', 300, 200), ('kugelfisch', 240, 300), ('riesenmuschel', 340, 420), ('felsbogen', 380, 440)]),
+    ('hindernisse', 2, 3, [('felsbrocken', 420, 480), ('zwei-felsen', 420, 480), ('korallenbank', 420, 480),
+                           ('steinbogen', 420, 480), ('muschelhaufen', 420, 480), ('steinplatte', 420, 480)]),
+]
+RIFF_KB, RIFF_KB_HIND = 29, 33
+# wie viel Violett am Rand stehen bleiben darf (Objekte, die selbst violett oder rosa sind)
+RIFF_VIOLETT = {'seeigel': 42, 'riesenmuschel': 24, 'anemone': 24, 'roehrenschwaemme': 20, 'manta': 24}
+ANDERE_WELTEN = os.path.join(WURZEL, 'spiele', 'rennen', 'bilder')
+
+
+def magenta_frei(a, grund, violett, durchsichtig):
+    voll = min(grund[0], grund[2]) - grund[1]
+    m = np.minimum(a[..., 0], a[..., 2]) - a[..., 1]
+    if durchsichtig:   # Qualle: Anteil des Hintergrunds = Durchsichtigkeit, ueberall
+        anteil = np.clip(m / voll, 0, 0.93)
+        alpha = np.clip((1 - m / voll) * 1.12, 0, 1)
+        rand = np.ones(m.shape, bool)
+    else:
+        alpha = np.clip((voll * 0.80 - m) / (voll * 0.80 - 40), 0, 1)
+        rand = cv2.dilate((alpha < 0.5).astype(np.uint8), np.ones((19, 19), np.uint8)) > 0
+        anteil = np.clip((m - violett) / voll, 0, 0.85) * rand
+    farbe = np.clip((a - anteil[..., None] * grund) / (1 - anteil[..., None]), 0, 255)
+    # Rest-Violett am Rand wegnehmen (Rot und Blau nicht ueber Gruen)
+    zuviel = np.maximum(np.minimum(farbe[..., 0], farbe[..., 2]) - farbe[..., 1] - violett, 0) * rand
+    farbe[..., 0] -= zuviel
+    farbe[..., 2] -= zuviel
+    eng = cv2.erode(alpha, np.ones((3, 3), np.uint8))
+    alpha = np.minimum(alpha, cv2.GaussianBlur(eng, (3, 3), 0))
+    return np.dstack([farbe, alpha * 255]).clip(0, 255).astype(np.uint8), alpha
+
+
+def klein_speichern(bild, pfad, kb):
+    # erst Qualitaet senken (speichern), reicht das nicht, etwas kleiner machen
+    while True:
+        p = io.BytesIO()
+        bild.save(p, 'WEBP', quality=62, method=6)
+        if p.tell() <= kb * 1024:
+            return speichern(bild, pfad, kb)
+        bild = bild.convert('RGBa').resize((round(bild.width * 0.92), round(bild.height * 0.92)), Image.LANCZOS).convert('RGBA')
+
+
+def riff():
+    os.makedirs(RIFF_ZIEL, exist_ok=True)
+    melde('[Riff 1/3] Panorama')
+    summe, farben = panorama(os.path.join(RIFF_ROH, 'panorama.jpeg'), RIFF_ZIEL, 0.08, 0.745, 0.82, 90, 16)
+    melde('[Riff 2/3] 22 Objekte freistellen')
+    nr = 0
+    for datei, spalten, zeilen, objekte_liste in RIFF_BOEGEN:
+        a = np.asarray(Image.open(os.path.join(RIFF_ROH, datei + '.jpeg')).convert('RGB')).astype(np.float32)
+        h, w = a.shape[:2]
+        melde('  Bogen %s: %d x %d Pixel' % (datei, w, h))
+        grund = np.median(np.concatenate([a[:40, :40], a[-40:, -40:], a[:40, -40:], a[-40:, :40]]).reshape(-1, 3), axis=0)
+        grob = ((np.minimum(a[..., 0], a[..., 2]) - a[..., 1]) < 0.75 * (min(grund[0], grund[2]) - grund[1])).astype(np.uint8)
+        anzahl, marken, werte, mitten = cv2.connectedComponentsWithStats(grob, 8)
+        felder = [[] for _ in objekte_liste]
+        for i in range(1, anzahl):
+            if werte[i, cv2.CC_STAT_AREA] >= 150:
+                x, y = mitten[i]
+                felder[min(zeilen - 1, int(y * zeilen // h)) * spalten + min(spalten - 1, int(x * spalten // w))].append(i)
+        for (name, hoch, breit), teile in zip(objekte_liste, felder):
+            if not teile:
+                sys.exit('FEHLER: kein Objekt fuer %s in %s' % (name, datei))
+            eigen = cv2.dilate(np.isin(marken, teile).astype(np.uint8), np.ones((9, 9), np.uint8)) > 0
+            ys, xs = np.nonzero(eigen)
+            y0, y1, x0, x1 = max(0, ys.min() - 12), min(h, ys.max() + 13), max(0, xs.min() - 12), min(w, xs.max() + 13)
+            rgba, alpha = magenta_frei(a[y0:y1, x0:x1], grund, RIFF_VIOLETT.get(name, 10), name == 'qualle')
+            rgba[..., 3] = np.where(eigen[y0:y1, x0:x1], rgba[..., 3], 0)
+            ys, xs = np.nonzero(rgba[..., 3] > 20)
+            bild = Image.fromarray(rgba[ys.min():ys.max() + 1, xs.min():xs.max() + 1], 'RGBA')
+            f = min(1.0, hoch / bild.height, breit / bild.width)
+            bild = bild.convert('RGBa').resize((round(bild.width * f), round(bild.height * f)), Image.LANCZOS).convert('RGBA')
+            nr += 1
+            melde('  %d/22' % nr)
+            kb = 56 if name == 'faecherkoralle' else RIFF_KB_HIND if datei == 'hindernisse' else RIFF_KB
+            summe += klein_speichern(bild, os.path.join(RIFF_ZIEL, name + '.webp'), kb)
+    melde('[Riff 3/3] Farben eintragen')
+    # helle, freundliche Farben: Dunst = heller Sand, Strasse ein kuehles Sandgrau, Rand weiss und korallenrot
+    a = np.asarray(Image.open(os.path.join(RIFF_ROH, 'panorama.jpeg')).convert('RGB')).astype(np.float32)
+    sand = np.median(a[int(a.shape[0] * 0.82):].reshape(-1, 3), axis=0)
+    fern = np.median(a[int(a.shape[0] * 0.735):int(a.shape[0] * 0.745)].reshape(-1, 3), axis=0)
+    strasse = sand * 0.30 + np.array([70.0, 100.0, 125.0]) * 0.70
+    farben.update({'nebel': farbe(fern), 'grasHell': farbe(sand * 1.02), 'grasDunkel': farbe(sand * 0.945),
+                   'strasseHell': farbe(strasse), 'strasseDunkel': farbe(strasse * 0.93),
+                   'randHell': '#ffffff', 'randDunkel': '#ff8d84', 'linie': '#fff8e6'})
+    eintragen(farben, RIFF_DATEI)
+    alle = sum(os.path.getsize(os.path.join(d, n)) for d, _, ns in os.walk(ANDERE_WELTEN) for n in ns)
+    melde('Riff: %.0f KB, Bilder aller Welten: %.0f KB (Grenze 2560 KB)' % (summe / 1024, alle / 1024))
+    if alle > 2560 * 1024:
+        sys.exit('FEHLER: Bilder zusammen zu gross')
+
+
+def eintragen(farben, landschaft=LANDSCHAFT):
     melde('[3/3] Gemessene Farben in die Landschaftsdatei schreiben')
     block = ('  // GEMESSEN (tools/bilder-verarbeiten.py schreibt diesen Block, nicht von Hand aendern)\n'
              '  farben: {\n'
@@ -227,14 +330,14 @@ def eintragen(farben):
              '  },\n'
              '  // ENDE GEMESSEN')
     block = block.replace('  farben: {\n', '  farben: {{\n').replace('  },\n  // ENDE', '  }},\n  // ENDE').format(**farben)
-    with open(LANDSCHAFT, encoding='utf-8', newline='') as f:
+    with open(landschaft, encoding='utf-8', newline='') as f:
         text = f.read()
     if '\r\n' in text:
         block = block.replace('\n', '\r\n')
     neu, n = re.subn(r'  // GEMESSEN.*?// ENDE GEMESSEN', lambda m: block, text, flags=re.S)
     if n != 1:
         sys.exit('FEHLER: Block GEMESSEN nicht gefunden')
-    with open(LANDSCHAFT, 'w', encoding='utf-8', newline='') as f:
+    with open(landschaft, 'w', encoding='utf-8', newline='') as f:
         f.write(neu)
     melde('  ' + ', '.join('%s=%s' % kv for kv in farben.items()))
 
@@ -243,6 +346,10 @@ def main():
     uhr = threading.Timer(ZEITLIMIT, abbruch)
     uhr.daemon = True
     uhr.start()
+    if sys.argv[1:] == ['riff']:
+        riff()
+        melde('GESAMT: OK')
+        return
     os.makedirs(ZIEL, exist_ok=True)
     if sys.argv[1:] == ['boegen']:
         boegen()
