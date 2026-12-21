@@ -1,11 +1,11 @@
 // Pruefwerkzeug (wird im Spiel NICHT geladen): Fahren Gegner oder Verkehrsautos durch harte Hindernisse (Fels, Stamm, Eisblock)?
 // In simulierten Rennen (7 Gegner, Verkehr, Fahrer "mittel") wird in jedem Bild geprueft, ob ein Gegner- oder Verkehrsauto die
 // Trefferflaeche eines harten Hindernisses beruehrt (gleiche Masse wie beim Spieler). Pfuetzen und Eis zaehlen nicht.
-// Aufruf (im Projektordner):   node spiele/rennen/pruefen-ueberlappung.js [Rennen, Standard 200]     Umgebung: LANDSCHAFT=sommerwald|winterberge|wueste, START=Nummer des ersten Rennens
+// Aufruf (im Projektordner):   node spiele/rennen/pruefen-ueberlappung.js [Rennen, Standard 200]     Umgebung: LANDSCHAFT=Name aus landschaften.js, START=Nummer des ersten Rennens
 const vm = require('vm'), fs = require('fs'), path = require('path');
 globalThis.window = globalThis;
 globalThis.document = { createElement() { return { getContext() { return new Proxy({}, { get: () => () => ({ addColorStop() {} }) }); } }; } };
-['werkzeug', 'schwierigkeit', 'strecke-daten', 'landschaft-sommerwald', 'landschaft-winterberge', 'landschaft-wueste', 'landschaft-unterwasser', 'landschaft-planet', 'strecke', 'strecke-zufall', 'landschaften', 'fahren', 'inhalte', 'verkehr', 'autos', 'gegner', 'niveau', 'rennlauf', 'pruefen-simulation']
+['werkzeug', 'schwierigkeit', 'strecke-daten', ...fs.readFileSync(path.join(__dirname, ['index', 'html'].join('.')), 'utf8').match(/landschaft-[\w-]+(?=\.js)/g), 'strecke', 'strecke-zufall', 'landschaften', 'fahren', 'inhalte', 'verkehr', 'autos', 'gegner', 'niveau', 'rennlauf', 'pruefen-simulation']
   .forEach(d => vm.runInThisContext(fs.readFileSync(path.join(__dirname, d + '.js'), 'utf8'), { filename: d }));
 const R = globalThis.Rennen, T = R.Technik, W = R.Werkzeug, Z = R.Zufallsstrecke, RL = R.Rennlauf;
 const key = process.env.LANDSCHAFT || 'sommerwald', land = R.Landschaften[key];
