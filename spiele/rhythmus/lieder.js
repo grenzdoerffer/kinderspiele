@@ -3,22 +3,14 @@
 
 // Eine Stufe legt fest, wie viele Spuren es gibt, wie schnell gespielt wird
 // und wie großzügig die Trefferfenster (in Sekunden) sind.
-// Der Schlüssel (z. B. 'normal') ist der interne Name: Rekorde hängen daran, er bleibt für immer.
+// Der Schlüssel (z. B. 'leicht') ist der interne Name: Rekorde hängen daran, er bleibt für immer.
 // tasten = Testtasten am PC (nur zum Testen), von links nach rechts, ' ' ist die Leertaste.
-// Eine neue Stufe (z. B. 'leicht' mit 3 Tasten) = neuer Eintrag hier + je Lied eine Zuordnung
+// Eine neue Stufe = neuer Eintrag hier + je Lied eine Zuordnung
 // für diese Spurenzahl; das Spiel baut Tasten und Spuren aus der Stufe.
 const STUFEN = {
-  normal: {
-    name: 'Mittel',
-    spuren: 4,
-    tasten: ['D', 'F', 'J', 'K'],
-    tempoFaktor: 1,   // 1 = Tempo des Lieds, kleiner = langsamer
-    fallzeit: 2.0,    // so lange fällt eine Note von oben bis zur Linie
-    fenster: { super: 0.10, gut: 0.20, daneben: 0.30 }
-  },
-  schwer: {
-    name: 'Schwer',
-    spuren: 5,        // gleiches Tempo, gleiche Fallzeit und Fenster wie Mittel, nur eine Taste mehr
+  leicht: {
+    name: 'Leicht',
+    spuren: 5,
     tasten: ['D', 'F', ' ', 'J', 'K'],
     tempoFaktor: 1,
     fallzeit: 2.0,
@@ -39,9 +31,9 @@ const STUFEN = {
 
 // Ein Lied: Tempo in Schlägen pro Minute, Einzählen in Schlägen, dazu die Melodie.
 // Melodie = "Ton:Länge" in Schlägen, getrennt durch Leerzeichen.
-// Zuordnung = welche Tonhöhe auf welche Spur fällt, getrennt nach Spurenzahl (4 und 5).
-// Optional: "Ton:Länge@4=1,5=2" legt für eine einzelne Note die Spur fest (0 = ganz links),
-// getrennt je Tastenzahl: hier Spur 1 bei 4 Tasten und Spur 2 bei 5 Tasten. Praktisch, damit
+// Zuordnung = welche Tonhöhe auf welche Spur fällt, getrennt nach Spurenzahl (derzeit 5).
+// Optional: "Ton:Länge@5=2" legt für eine einzelne Note die Spur fest (0 = ganz links),
+// je Tastenzahl: hier Spur 2 bei 5 Tasten. Praktisch, damit
 // schnelle Wiederholungen nicht alle auf derselben Taste landen. Für eine Tastenzahl ohne
 // Angabe (oder ohne "@") gilt die Zuordnung nach Tonhöhe. Ein einfaches "@1" ohne Tastenzahl
 // ist nicht erlaubt (es würde für alle Tastenzahlen gelten).
@@ -72,7 +64,6 @@ const LIEDER = [
     tempo: 100,
     einzaehlen: 4,
     zuordnung: {
-      4: { G3: 0, C4: 0, D4: 1, E4: 2, F4: 3, G4: 3 },
       5: { G3: 0, C4: 0, D4: 1, E4: 2, F4: 3, G4: 4 }
     },
     begleitung: {
@@ -101,9 +92,8 @@ const LIEDER = [
     hintergrund: 'winter',
     tempo: 120,
     einzaehlen: 4,
-    // C und D teilen sich eine Spur, damit E, F und G je eine eigene haben.
+    // Jeder Ton hat hier seine eigene Spur.
     zuordnung: {
-      4: { C4: 0, D4: 0, E4: 1, F4: 2, G4: 3 },
       5: { C4: 0, D4: 1, E4: 2, F4: 3, G4: 4 }
     },
     begleitung: {
@@ -119,9 +109,9 @@ const LIEDER = [
     // sonst müsste ein Finger 4-mal pro Sekunde dieselbe Taste tippen.
     melodie: [
       'E4:1 E4:1 E4:2 E4:1 E4:1 E4:2 E4:1 G4:1 C4:1.5 D4:0.5 E4:4',
-      'F4:1 F4:1 F4:1.5 F4:0.5 F4:1@4=1,5=4 E4:1 E4:1 E4:0.5 E4:0.5@4=2,5=1 E4:1 D4:1 D4:1 E4:1 D4:2 G4:2',
+      'F4:1 F4:1 F4:1.5 F4:0.5 F4:1@5=4 E4:1 E4:1 E4:0.5 E4:0.5@5=1 E4:1 D4:1 D4:1 E4:1 D4:2 G4:2',
       'E4:1 E4:1 E4:2 E4:1 E4:1 E4:2 E4:1 G4:1 C4:1.5 D4:0.5 E4:4',
-      'F4:1 F4:1 F4:1.5 F4:0.5 F4:1@4=1,5=4 E4:1 E4:1 E4:0.5 E4:0.5@4=2,5=1 G4:1 G4:1 F4:1 D4:1 C4:4'
+      'F4:1 F4:1 F4:1.5 F4:0.5 F4:1@5=4 E4:1 E4:1 E4:0.5 E4:0.5@5=1 G4:1 G4:1 F4:1 D4:1 C4:4'
     ].join(' ')
   },
   {
@@ -131,7 +121,6 @@ const LIEDER = [
     tempo: 110,
     einzaehlen: 4,
     zuordnung: {
-      4: { C4: 0, D4: 1, E4: 1, F4: 2, G4: 3, A4: 3 },
       5: { C4: 0, D4: 1, E4: 2, F4: 3, G4: 4, A4: 4 }
     },
     begleitung: {
@@ -147,7 +136,6 @@ const LIEDER = [
     tempo: 90,
     einzaehlen: 3,
     zuordnung: {
-      4: { C4: 0, D4: 0, E4: 0, F4: 1, G4: 1, A4: 2, H4: 2, C5: 3, D5: 3, E5: 3, F5: 3 },
       5: { C4: 0, D4: 0, E4: 0, F4: 1, G4: 1, A4: 2, H4: 3, C5: 3, D5: 4, E5: 4, F5: 4 }
     },
     begleitung: {
@@ -165,7 +153,6 @@ const LIEDER = [
     tempo: 90,
     einzaehlen: 4,
     zuordnung: {
-      4: { C4: 0, D4: 0, E4: 1, F4: 2, G4: 2, A4: 3, H4: 3, C5: 3 },
       5: { C4: 0, D4: 0, E4: 1, F4: 2, G4: 3, A4: 4, H4: 4, C5: 4 }
     },
     begleitung: {
@@ -182,7 +169,6 @@ const LIEDER = [
     tempo: 110,
     einzaehlen: 4,
     zuordnung: {
-      4: { C4: 0, D4: 0, E4: 0, F4: 1, G4: 2, A4: 3, C5: 3 },
       5: { C4: 0, D4: 0, E4: 1, F4: 2, G4: 3, A4: 4, C5: 4 }
     },
     begleitung: {
@@ -199,7 +185,6 @@ const LIEDER = [
     tempo: 80,
     einzaehlen: 4,
     zuordnung: {
-      4: { F4: 0, G4: 0, A4: 1, B4: 1, H4: 1, C5: 2, D5: 3 },
       5: { F4: 0, G4: 0, A4: 1, B4: 2, H4: 2, C5: 3, D5: 4 }
     },
     begleitung: {
@@ -216,7 +201,6 @@ const LIEDER = [
     tempo: 110,
     einzaehlen: 4,
     zuordnung: {
-      4: { G3: 0, A3: 0, H3: 0, C4: 1, D4: 2, E4: 2, F4: 3, G4: 3, A4: 3 },
       5: { G3: 0, A3: 1, H3: 1, C4: 2, D4: 3, E4: 3, F4: 4, G4: 4, A4: 4 }
     },
     begleitung: {
@@ -233,7 +217,6 @@ const LIEDER = [
     tempo: 90,
     einzaehlen: 4,
     zuordnung: {
-      4: { C4: 0, D4: 0, E4: 0, F4: 1, G4: 2, A4: 3, H4: 3, C5: 3 },
       5: { C4: 0, D4: 0, E4: 0, F4: 1, G4: 2, A4: 3, H4: 4, C5: 4 }
     },
     begleitung: {

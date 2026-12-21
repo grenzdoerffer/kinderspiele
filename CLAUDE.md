@@ -16,7 +16,7 @@ Einfache Browser-Spiele (nur HTML, CSS, JavaScript, keine externen Bibliotheken)
 - Texte auf Deutsch, kurz und einfach. Nur Text und Sound, keine Sprachausgabe.
 - "Zurück" geht immer nur eine Stufe zurück: aus dem laufenden Spiel und aus dem Ergebnis zum Startbild des Spiels, vom Startbild zur Startseite. Ohne Rückfrage, ein Abbruch zählt nicht. Gilt auch für neue Bildschirme und Spiele.
 - Audio erst nach der ersten Berührung starten (iOS).
-- Mindestens drei Schwierigkeitsstufen (leicht, mittel, schwer), große Touch-Flächen, klares Feedback.
+- Mindestens zwei Schwierigkeitsstufen je Spiel, große Touch-Flächen, klares Feedback.
 - Bei Rhythmus- und Reaktionsspielen Touch-Verzögerung und Timing auf dem iPad beachten.
 
 ## Arbeitsweise
@@ -39,10 +39,10 @@ Der Begleiter neben den Spuren ist auf dem Startbildschirm wählbar (Wahl lokal 
 Anleitung für die Zeichnungen: `C:\SPIELE-LAUFMAPPE\grafik\begleiter-anleitung.md`.
 
 ## Stufen und Spuren im Rhythmusspiel
-- Stufen stehen in `spiele/rhythmus/lieder.js` (`STUFEN`): Mittel (interner Name `normal`, 4 Tasten) und Schwer (`schwer`, 5 Tasten, gleiches Tempo und gleiche Fenster, nur eine Taste mehr). Die Wahl ist lokal gespeichert (Schlüssel `kinderspiele.rhythmus.stufe`). Interne Namen nie ändern: Rekorde hängen daran (`kinderspiele.rhythmus.rekord.<lied>.<stufe>`). Eine neue Stufe (z. B. `leicht` mit 3 Tasten) ist ein neuer Eintrag in `STUFEN` samt `tasten` (Testtasten am PC) plus je Lied eine Zuordnung für diese Tastenzahl.
+- Stufen stehen in `spiele/rhythmus/lieder.js` (`STUFEN`): Das Rhythmusspiel hat zwei Stufen, Leicht (interner Name `leicht`, 5 Tasten) und Klavier (`klavier`). Vorausgewählt ist Leicht; eine unbekannte gespeicherte Stufe gilt als Leicht. Die Wahl ist lokal gespeichert (Schlüssel `kinderspiele.rhythmus.stufe`). Interne Namen nie ändern: Rekorde hängen daran (`kinderspiele.rhythmus.rekord.<lied>.<stufe>`).
 - Stufe Klavier (`klavier`, `klaviatur: true`): echte Klaviertastatur, Bereich je Lied aus der Melodie (je eine weiße Taste Rand, mindestens 8), weiße Tasten mindestens 44 px, sonst ist sie für dieses Lied nicht wählbar. Die Melodie spielt nicht von allein. Keine `zuordnung`, `@`-Angaben und die 45-%-Spurregel gelten hier nicht; der Automat muss alle Noten mit "super" treffen.
-- Jedes Lied braucht `zuordnung` für jede vorhandene Tastenzahl (`4: {...}`, `5: {...}`), 0 = ganz links.
-- Eigene Spur einer einzelnen Note: `Ton:Länge@4=1,5=2` (Spur 1 bei 4 Tasten, Spur 2 bei 5 Tasten); für eine Tastenzahl ohne Angabe gilt die Zuordnung nach Tonhöhe. Ein einfaches `@1` ohne Tastenzahl ist nicht erlaubt; das Prüfwerkzeug meldet es als Fehler.
+- Jedes Lied braucht `zuordnung` für jede vorhandene Tastenzahl (derzeit `5: {...}`), 0 = ganz links.
+- Eigene Spur einer einzelnen Note: `Ton:Länge@5=2` (Spur 2 bei 5 Tasten); ohne Angabe gilt die Zuordnung nach Tonhöhe. Ein einfaches `@1` ohne Tastenzahl ist nicht erlaubt; das Prüfwerkzeug meldet es als Fehler.
 - Das Prüfwerkzeug prüft jedes Lied in allen Stufen (Zuordnung, `@`-Angaben, Spielbarkeit, Automat); `GESAMT: OK` gilt nur, wenn alle Stufen bestehen.
 
 ## Liedeinträge der lokalen KI prüfen

@@ -12,10 +12,10 @@
   const AUSGLEICH = 0;
 
   let lied = LIEDER[0];
-  // Die Stufe wählt Spurenzahl, Tempo und Trefferfenster. Ihr interner Name (z. B. 'normal')
+  // Die Stufe wählt Spurenzahl, Tempo und Trefferfenster. Ihr interner Name (z. B. 'leicht')
   // hängt an den Rekorden und darf sich nicht mehr ändern.
   const STUFE_KEY = 'kinderspiele.rhythmus.stufe';
-  let STUFE_ID = 'normal';
+  let STUFE_ID = 'leicht';
   let stufe = STUFEN[STUFE_ID];
   let N = stufe.spuren;
   let sek = 60 / (lied.tempo * stufe.tempoFaktor); // Sekunden pro Schlag
@@ -773,16 +773,16 @@
   // ---------- Stufe wählen (Wahl bleibt auf dem Gerät) ----------
   let wunschStufe = null; // vom Kind gewählt und gespeichert
   function stufeWaehlen(id) {
-    wunschStufe = STUFEN[id] ? id : 'normal';
+    wunschStufe = STUFEN.hasOwnProperty(id) ? id : 'leicht';
     try { localStorage.setItem(STUFE_KEY, wunschStufe); } catch (e) { /* ignorieren */ }
     stufeAnwenden();
   }
-  // Passt das Klavier beim gewählten Lied nicht auf den Bildschirm, gilt vorübergehend Mittel.
+  // Passt das Klavier beim gewählten Lied nicht auf den Bildschirm, gilt vorübergehend Leicht.
   // Die gespeicherte Wahl bleibt, beim nächsten passenden Lied ist wieder Klavier dran.
   function stufeAnwenden() {
     if (wunschStufe === null) return;
     const passt = klavierPasst(lied);
-    const id = STUFEN[wunschStufe].klaviatur && !passt ? 'normal' : wunschStufe;
+    const id = STUFEN[wunschStufe].klaviatur && !passt ? 'leicht' : wunschStufe;
     STUFE_ID = id; stufe = STUFEN[id]; N = stufe.spuren; F = stufe.fenster;
     sek = 60 / (lied.tempo * stufe.tempoFaktor);
     if (!stufe.klaviatur) tastenAufbauen();
@@ -796,7 +796,7 @@
   }
   function stufeAufbauen() {
     const wahl = $('stufe-wahl');
-    // Nach Tastenzahl sortiert (später kommt "Leicht" mit 3 Tasten davor), Klavier zuletzt.
+    // Nach Tastenzahl sortiert, Klavier zuletzt.
     const rang = function (id) { return STUFEN[id].klaviatur ? 99 : STUFEN[id].spuren; };
     Object.keys(STUFEN).sort(function (a, b) { return rang(a) - rang(b); }).forEach(function (id) {
       const knopf = document.createElement('button');
