@@ -12,6 +12,11 @@ Rennen.Landschaften = Rennen.Landschaften || {};
 Rennen.Landschaften.sommerwald = {
 
   name: 'Sommerwald',
+
+  // Bilder: KI-generiert, verarbeitet mit tools/bilder-verarbeiten.py ("wald"). Fehlt eines, zeichnet das Spiel
+  // die einfache Form "art" beziehungsweise das Auto.
+  panorama: 'bilder/sommerwald/panorama.webp',
+  vorschaubild: 'bilder/sommerwald/vorschau.webp',
   // Kleines Bild fuer den Knopf auf dem Startbild (Innenteil einer SVG, Flaeche 60 x 50)
   symbol: '<rect x="1" y="1" width="58" height="48" rx="8" fill="#9fd6ff"/><rect x="1" y="36" width="58" height="13" rx="6" fill="#4caf50"/><rect x="27" y="28" width="6" height="14" fill="#7a4a21"/><path d="M30 6L15 26h30z" fill="#2e8b3a"/><path d="M30 14L12 36h36z" fill="#37a047"/>',
 
@@ -21,9 +26,11 @@ Rennen.Landschaften.sommerwald = {
   //   wirkung: 'hart' (Tempoverlust und Schleudern) oder 'rutschen' (Pfuetze)
   hindernisse: {
     arten: {
-      fels:    { art: 'fels',    breite: 0.34, hoehe: 0.27, treffer: 0.14, wirkung: 'hart',
+      fels:    { art: 'fels',    breite: 0.34, hoehe: 0.27, treffer: 0.14, wirkung: 'hart', hoechstens: 0.38,
+                 bilder: ['bilder/sommerwald/felsblock.webp', 'bilder/sommerwald/strohballen.webp', 'bilder/sommerwald/baumstuempfe.webp'],
                  farbe: '#8d8f99', hell: '#b9bcc7', dunkel: '#62646f' },
-      stamm:   { art: 'stamm',   breite: 0.85, hoehe: 0.20, treffer: 0.40, wirkung: 'hart',
+      stamm:   { art: 'stamm',   breite: 0.85, hoehe: 0.20, treffer: 0.40, wirkung: 'hart', hoechstens: 0.50,
+                 bilder: ['bilder/sommerwald/baumstamm.webp', 'bilder/sommerwald/holzstapel.webp', 'bilder/sommerwald/steinmauer.webp'],
                  farbe: '#9a6236', hell: '#c08650', dunkel: '#6b4122', schnitt: '#e6c48f' },
       pfuetze: { art: 'pfuetze', breite: 0.62, hoehe: 0.10, treffer: 0.28, wirkung: 'rutschen',
                  farbe: '#5aa8d6', hell: '#bfe5f7' }
@@ -59,17 +66,18 @@ Rennen.Landschaften.sommerwald = {
     beiHindernis: 0.2           // Anteil der Hindernisse mit einer Sternreihe in der freien Nachbarspur
   },
 
+  // GEMESSEN (tools/bilder-verarbeiten.py schreibt diesen Block, nicht von Hand aendern)
   farben: {
-    himmelOben: '#4d9de0',
-    himmelUnten: '#d9eefb',
-    nebel: '#d9eefb',
-    wolke: '#ffffff',
-    gras: { hell: '#5dbd51', dunkel: '#52b248' },
-    strasse: { hell: '#7b7d83', dunkel: '#74767c' },
-    randstein: { hell: '#e63b40', dunkel: '#ffffff' },
-    linie: '#f5f5f5',
+    himmelOben: '#3d8fc9', himmelMitte: '#8cc4ea', himmelUnten: '#d9eefb',
+    nebel: '#69823d',
+    wolke: '#d6fbff', wolkenAlpha: 0.04,
+    gras: { hell: '#66913c', dunkel: '#5e8837' },
+    strasse: { hell: '#a8774a', dunkel: '#a17146' },
+    randstein: { hell: '#6b4a28', dunkel: '#6b4a28' },
+    linie: '#c9a06c',
     ziel: { hell: '#ffffff', dunkel: '#1d1d1d' }
   },
+  // ENDE GEMESSEN
 
   // Landschaft am Horizont, von hinten (fern) nach vorne (nah).
   // wellen: [Zacken pro Bildbreite (ganze Zahl), Staerke 0 bis 1, Verschiebung]
@@ -83,22 +91,90 @@ Rennen.Landschaften.sommerwald = {
 
   // Aussehen der Randobjekte. breite und hoehe in halben Strassenbreiten.
   objekte: {
-    laubbaum: { art: 'laubbaum', breite: 1.15, hoehe: 1.9,  stamm: '#7b4d2c', krone: '#2f9b47', kroneHell: '#52c065' },
-    tanne:    { art: 'tanne',    breite: 0.85, hoehe: 2.1,  stamm: '#6d4529', nadeln: '#1e7c55', nadelnHell: '#34a36d' },
-    busch:    { art: 'busch',    breite: 0.75, hoehe: 0.45, farbe: '#3f9d4b', hell: '#5fc06a' },
-    rundbaum: { art: 'laubbaum', breite: 1.35, hoehe: 1.7,  stamm: '#85552f', krone: '#e0a82e', kroneHell: '#f1c95a' }
+    eiche:         { art: 'laubbaum', bild: 'bilder/sommerwald/eiche.webp', breite: 1.70, hoehe: 1.75, stamm: '#7b4d2c', krone: '#2f9b47', kroneHell: '#52c065' },
+    fichte:        { art: 'tanne', bild: 'bilder/sommerwald/fichte.webp', breite: 1.10, hoehe: 1.80, stamm: '#6d4529', nadeln: '#1e7c55', nadelnHell: '#34a36d' },
+    birken:        { art: 'laubbaum', bild: 'bilder/sommerwald/birken.webp', breite: 1.20, hoehe: 1.55, stamm: '#7b4d2c', krone: '#2f9b47', kroneHell: '#52c065' },
+    beerenbusch:   { art: 'busch', bild: 'bilder/sommerwald/beerenbusch.webp', breite: 0.80, hoehe: 0.70, farbe: '#3f9d4b', hell: '#5fc06a' },
+    farn:          { art: 'busch', bild: 'bilder/sommerwald/farn.webp', breite: 0.70, hoehe: 0.55, farbe: '#3f9d4b', hell: '#5fc06a' },
+    sonnenblumen:  { art: 'busch', bild: 'bilder/sommerwald/sonnenblumen.webp', breite: 0.75, hoehe: 0.90, farbe: '#3f9d4b', hell: '#5fc06a' },
+    zaun:          { art: 'fels', bild: 'bilder/sommerwald/zaun.webp', einzeln: true, breite: 0.95, hoehe: 0.62, farbe: '#8d8f99', hell: '#b9bcc7', dunkel: '#62646f' },
+    pilze:         { art: 'busch', bild: 'bilder/sommerwald/pilze.webp', breite: 0.34, hoehe: 0.36, farbe: '#3f9d4b', hell: '#5fc06a' },
+    hirsch:        { art: 'busch', bild: 'bilder/sommerwald/hirsch.webp', einzeln: true, breite: 0.90, hoehe: 1.05, farbe: '#3f9d4b', hell: '#5fc06a' },
+    reh:           { art: 'busch', bild: 'bilder/sommerwald/reh.webp', einzeln: true, breite: 0.75, hoehe: 0.90, farbe: '#3f9d4b', hell: '#5fc06a' },
+    fuchs:         { art: 'busch', bild: 'bilder/sommerwald/fuchs.webp', einzeln: true, breite: 0.55, hoehe: 0.54, farbe: '#3f9d4b', hell: '#5fc06a' },
+    eichhoernchen: { art: 'busch', bild: 'bilder/sommerwald/eichhoernchen.webp', einzeln: true, breite: 0.42, hoehe: 0.44, farbe: '#3f9d4b', hell: '#5fc06a' },
+    hase:          { art: 'busch', bild: 'bilder/sommerwald/hase.webp', einzeln: true, breite: 0.30, hoehe: 0.42, farbe: '#3f9d4b', hell: '#5fc06a' },
+    bussard:       { art: 'busch', bild: 'bilder/sommerwald/bussard.webp', einzeln: true, schweben: 1.50, breite: 1.00, hoehe: 0.60, farbe: '#3f9d4b', hell: '#5fc06a' },
+    hochsitz:      { art: 'fels', bild: 'bilder/sommerwald/hochsitz.webp', gross: true, breite: 0.95, hoehe: 1.85, farbe: '#8d8f99', hell: '#b9bcc7', dunkel: '#62646f' },
+    baumhaus:      { art: 'laubbaum', bild: 'bilder/sommerwald/baumhaus.webp', gross: true, breite: 2.20, hoehe: 2.20, stamm: '#7b4d2c', krone: '#2f9b47', kroneHell: '#52c065' }
   },
 
-  // Wo Randobjekte stehen. Jede Zeile gilt fuer die ganze Strecke:
-  //   schritt: alle wie viele Teilstuecke ein Objekt kommt
-  //   abstand: Abstand der Innenkante von der Strassenmitte (Strassenrand = 1)
-  //   Der Abstand muss groesser als 1,75 bleiben, damit das Auto nie hineinfaehrt.
+  // Werte wie im Korallenriff
+  vielfalt: {
+    groesse: [0.8, 1.25],
+    gruppe: [0.45, 0.33, 0.22],
+    merke: 6,
+    blickfangAbstand: 20,
+    abschnitt: [30, 70],
+    dichten: [
+      { schritt: [6, 8], gewicht: 1 },
+      { schritt: [4, 6], gewicht: 5 },
+      { schritt: [3, 4], gewicht: 4 }
+    ],
+    gewicht: { eiche: 2, fichte: 2, birken: 2, sonnenblumen: 2 },
+    begleiter: { anteil: 0.6, anzahl: [2, 3], groesse: [0.4, 0.7],
+                 auch: ['fichte', 'birken', 'zaun'],
+                 arten: ['beerenbusch', 'farn', 'pilze', 'sonnenblumen'] },
+    reihe: { schritt: [4, 6], abstand: [3.2, 6], groesse: [0.55, 0.85],
+             arten: ['eiche', 'fichte', 'birken', 'beerenbusch'] },
+    fueller: { schritt: [4, 6], abstand: [1.3, 2.2], groesse: [0.35, 0.6],
+               arten: ['farn', 'beerenbusch', 'pilze', 'sonnenblumen'] },
+    einblenden: 0.12,
+    ausduennen: { anteil: 0.5, ab: 90 },
+    mindestBreite: 0.007
+  },
+
+  // Die ersten sechs stehen auch auf der Kachel
   rand: [
-    { objekt: 'laubbaum', schritt: 6, versatz: 0, abstand: [1.9, 3.2], seiten: 'beide' },
-    { objekt: 'tanne',    schritt: 7, versatz: 3, abstand: [1.9, 3.6], seiten: 'beide' },
-    { objekt: 'busch',    schritt: 4, versatz: 1, abstand: [1.8, 2.8], seiten: 'beide' },
-    { objekt: 'rundbaum', schritt: 23, versatz: 5, abstand: [2.2, 3.6], seiten: 'beide' },
-    { objekt: 'tanne',    schritt: 5, versatz: 2, abstand: [4.5, 11],  seiten: 'beide' },
-    { objekt: 'laubbaum', schritt: 6, versatz: 1, abstand: [6, 14],    seiten: 'beide' }
-  ]
+    { objekt: 'eiche', abstand: [1.5, 4] },
+    { objekt: 'fichte', abstand: [1.4, 3.5] },
+    { objekt: 'sonnenblumen', abstand: [1.3, 2.8] },
+    { objekt: 'birken', abstand: [1.4, 3.5] },
+    { objekt: 'hirsch', abstand: [1.6, 4] },
+    { objekt: 'beerenbusch', abstand: [1.3, 2.6] },
+    { objekt: 'farn', abstand: [1.3, 2.4] },
+    { objekt: 'zaun', abstand: [1.35, 2.2] },
+    { objekt: 'pilze', abstand: [1.3, 2.3] },
+    { objekt: 'reh', abstand: [1.5, 3.5] },
+    { objekt: 'fuchs', abstand: [1.4, 3] },
+    { objekt: 'eichhoernchen', abstand: [1.35, 2.8] },
+    { objekt: 'hase', abstand: [1.3, 2.4] },
+    { objekt: 'bussard', abstand: [1.8, 6] },
+    { objekt: 'hochsitz', abstand: [1.8, 6] },
+    { objekt: 'baumhaus', abstand: [2.2, 7] }
+  ],
+
+  // Eigene Fahrzeuge dieser Welt: Gokarts fuer Spieler und Gegner (das graue bekommt die gewaehlte Farbe,
+  // Maske = lackierte Stellen), Traktoren als Verkehr. bremse/blinker: Lage als Anteil von Breite und Hoehe.
+  fahrzeuge: {
+    kachel: true,     // auch auf der Kachel steht das Gokart
+    grau: 'bilder/sommerwald/kart-grau.webp',
+    maske: 'bilder/sommerwald/kart-maske.webp',
+    farbig: ['bilder/sommerwald/kart-rot.webp', 'bilder/sommerwald/kart-blau.webp', 'bilder/sommerwald/kart-gelb.webp'],     // Rot, Blau, Gelb (Gegner)
+    bremse: [[-0.37, 0.60, 8], [0.37, 0.60, 8]],
+    verkehr: ['bilder/sommerwald/traktor-orange.webp', 'bilder/sommerwald/traktor-gruen.webp'],
+    stauchen: 0.86,
+    blinker: { x: 0.35, y: 0.37 }
+  },
+
+  // Feldweg statt Asphalt: Spurrillen, Kiesflecken, Grasbueschel am Rand, weisse Leitpfosten
+  piste: {
+    rille: '#80552f',
+    rillen: [-0.42, 0.42],
+    rillenBreite: 0.085,
+    kante: '#5f4022',
+    kies: ['#c59a68', '#b88a58', '#8c623a'],
+    bueschel: ['#4f7f2a', '#74a83a'],
+    stange: '#f4f4ee', stangenKopf: '#2a2a2a', stangenAbstand: 6
+  }
 };

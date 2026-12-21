@@ -674,6 +674,109 @@ def planet():
     melde('Planet zusammen: %.0f KB' % (summe / 1024))
 
 
+# ---------------------------------------------------------------------------------------------
+# Welt "Sommerwald": Boegen auf Magenta mit hellrosa Leuchtschein. Aufruf: python tools/bilder-verarbeiten.py wald
+# Rohbilder: rohbilder/sommerwald/panorama|hindernisse|rand|besonderes|fahrzeuge.jpeg
+# ---------------------------------------------------------------------------------------------
+WALD_ROH = os.path.join(WURZEL, 'rohbilder', 'sommerwald')
+WALD_ZIEL = os.path.join(WURZEL, 'spiele', 'rennen', 'bilder', 'sommerwald')
+WALD_DATEI = os.path.join(WURZEL, 'spiele', 'rennen', 'landschaft-sommerwald.js')
+# Datei, Spalten, Zeilen, (Name, groesste Hoehe, groesste Breite) von oben links nach unten rechts
+WALD_BOEGEN = [
+    ('hindernisse', 3, 2, [('baumstamm', 420, 560), ('felsblock', 420, 480), ('strohballen', 420, 480),
+                           ('baumstuempfe', 420, 480), ('holzstapel', 420, 560), ('steinmauer', 420, 560)]),
+    ('rand', 4, 2, [('eiche', 420, 420), ('fichte', 420, 320), ('birken', 420, 340), ('beerenbusch', 260, 340),
+                    ('farn', 240, 340), ('sonnenblumen', 340, 320), ('zaun', 230, 340), ('pilze', 220, 260)]),
+    ('besonderes', 4, 2, [('hirsch', 360, 320), ('reh', 320, 300), ('fuchs', 280, 300), ('eichhoernchen', 280, 280),
+                          ('hase', 280, 220), ('bussard', 280, 420), ('hochsitz', 420, 260), ('baumhaus', 420, 420)]),
+    ('fahrzeuge', 3, 2, [('kart-grau', 420, 320), ('kart-rot', 420, 320), ('kart-blau', 420, 320), ('kart-gelb', 420, 320),
+                         ('traktor-orange', 420, 360), ('traktor-gruen', 420, 360)]),
+]
+# feine Teile (Halme, Barthaare, Federn, Birkenaeste, Rohre): weicher ansetzen und nichts abtragen
+WALD_DUENN = {'birken', 'farn', 'bussard', 'hase', 'eichhoernchen', 'fuchs', 'hochsitz', 'baumhaus', 'kart-grau', 'kart-rot', 'kart-blau', 'kart-gelb'}
+
+
+def rosa_frei(a, grund, name):
+    """Magenta samt hellrosa Schein entfernen. Alle Objekte haben eine dunkle Umrandung: was rosa ist, ist Hintergrund."""
+    voll = min(grund[0], grund[2]) - grund[1]
+    m = np.minimum(a[..., 0], a[..., 2]) - a[..., 1]
+    ab, bis = (45.0, 130.0) if name in WALD_DUENN else (25.0, 85.0)
+    alpha = np.clip((bis - m) / (bis - ab), 0, 1)
+    rand = cv2.dilate((alpha < 0.5).astype(np.uint8), np.ones((15, 15), np.uint8)) > 0
+    anteil = np.clip(m / voll, 0, 0.8) * rand
+    farbe = np.clip((a - anteil[..., None] * grund) / (1 - anteil[..., None]), 0, 255)
+    # Rest-Rosa: am Rand ueberall, bei Fahrzeugen (violette Stellen an Kupplung und Sitz) im ganzen Bild
+    ueberall = name.startswith(('kart', 'traktor'))
+    zuviel = np.maximum(np.minimum(farbe[..., 0], farbe[..., 2]) - farbe[..., 1] - 2, 0) * (1 if ueberall else rand)
+    farbe[..., 0] -= zuviel
+    farbe[..., 2] -= zuviel
+    if name not in WALD_DUENN:
+        eng = cv2.erode(alpha, np.ones((3, 3), np.uint8))
+        alpha = np.minimum(alpha, cv2.GaussianBlur(eng, (3, 3), 0))
+    return np.dstack([farbe, alpha * 255]).clip(0, 255).astype(np.uint8)
+
+
+def wald():
+    os.makedirs(WALD_ZIEL, exist_ok=True)
+    melde('[Wald 1/3] Panorama')
+    summe, farben = panorama(os.path.join(WALD_ROH, 'panorama.jpeg'), WALD_ZIEL, 0.04, 0.84, 0.85, 90, 16)
+    melde('[Wald 2/3] 28 Bilder freistellen')
+    masken, nr = {}, 0
+    for datei, spalten, zeilen, liste in WALD_BOEGEN:
+        a = np.asarray(Image.open(os.path.join(WALD_ROH, datei + '.jpeg')).convert('RGB')).astype(np.float32)
+        h, w = a.shape[:2]
+        melde('  Bogen %s: %d x %d' % (datei, w, h))
+        grund = np.median(np.concatenate([a[:40, :40], a[-40:, -40:], a[:40, -40:], a[-40:, :40]]).reshape(-1, 3), axis=0)
+        grob = ((np.minimum(a[..., 0], a[..., 2]) - a[..., 1]) < 85).astype(np.uint8)
+        anzahl, marken, werte, mitten = cv2.connectedComponentsWithStats(grob, 8)
+        felder = [[] for _ in liste]
+        for i in range(1, anzahl):
+            if werte[i, cv2.CC_STAT_AREA] >= 150:
+                x, y = mitten[i]
+                felder[min(zeilen - 1, int(y * zeilen // h)) * spalten + min(spalten - 1, int(x * spalten // w))].append(i)
+        for (name, hoch, breit), teile in zip(liste, felder):
+            if not teile:
+                sys.exit('FEHLER: kein Objekt fuer %s in %s' % (name, datei))
+            eigen = cv2.dilate(np.isin(marken, teile).astype(np.uint8), np.ones((9, 9), np.uint8)) > 0
+            ys, xs = np.nonzero(eigen)
+            y0, y1, x0, x1 = max(0, ys.min() - 12), min(h, ys.max() + 13), max(0, xs.min() - 12), min(w, xs.max() + 13)
+            rgba = rosa_frei(a[y0:y1, x0:x1], grund, name)
+            rgba[..., 3] = np.where(eigen[y0:y1, x0:x1], rgba[..., 3], 0)
+            ys, xs = np.nonzero(rgba[..., 3] > 20)
+            rgba = rgba[ys.min():ys.max() + 1, xs.min():xs.max() + 1].copy()
+            bild = Image.fromarray(rgba, 'RGBA')
+            f = min(1.0, hoch / bild.height, breit / bild.width)
+            bild = bild.convert('RGBa').resize((round(bild.width * f), round(bild.height * f)), Image.LANCZOS).convert('RGBA')
+            if name in ('kart-grau', 'kart-rot'):
+                masken[name] = np.asarray(bild).astype(np.float32)
+            nr += 1
+            melde('  %d/28' % nr)
+            summe += klein_speichern(bild, os.path.join(WALD_ZIEL, name + '.webp'), 70 if datei == 'fahrzeuge' else 90 if datei == 'hindernisse' else 60)
+    melde('[Wald 3/3] Lackmaske und Farben')
+    # Wo das rote Kart rot ist (Rohre, Seitenkaesten, Lenkradnabe), bekommt das graue die gewaehlte Farbe
+    g = masken['kart-grau']
+    r = np.asarray(Image.fromarray(masken['kart-rot'].astype(np.uint8), 'RGBA').resize((g.shape[1], g.shape[0]), Image.LANCZOS)).astype(np.float32)
+    rot = np.clip((r[..., 0] - np.maximum(r[..., 1], r[..., 2]) - 35) / 35, 0, 1)
+    lack = cv2.dilate(rot.astype(np.float32), np.ones((3, 3), np.uint8)) * np.clip((g[..., :3].mean(axis=2) - 60) / 40, 0, 1)
+    yy, xx = np.mgrid[0:g.shape[0], 0:g.shape[1]] / np.array([g.shape[0], g.shape[1]])[:, None, None]
+    lack[(yy > 0.64) & (np.abs(xx - 0.5) > 0.30)] = 0      # Hinterreifen samt Felgen bleiben
+    m = np.zeros(g.shape[:2] + (4,), np.uint8)
+    m[..., :3] = 255
+    m[..., 3] = (cv2.GaussianBlur(lack.astype(np.float32), (3, 3), 0) * g[..., 3]).clip(0, 255).astype(np.uint8)
+    summe += speichern(Image.fromarray(m, 'RGBA'), os.path.join(WALD_ZIEL, 'kart-maske.webp'), 30)
+    # Wiese aus dem Panorama gemessen; der Feldweg ist warmes Braun
+    farben.update({'grasHell': '#66913c', 'grasDunkel': '#5e8837', 'strasseHell': '#a8774a', 'strasseDunkel': '#a17146', 'randHell': '#6b4a28', 'randDunkel': '#6b4a28',
+                   'linie': '#c9a06c'})
+    eintragen(farben, WALD_DATEI)
+    # der Himmel ohne Bild bleibt hellblau (nur der Dunst am Boden ist wiesengruen)
+    with open(WALD_DATEI, encoding='utf-8', newline='') as f:
+        text = f.read()
+    text = re.sub(r"himmelMitte: '#\w+', himmelUnten: '#\w+'", "himmelMitte: '#8cc4ea', himmelUnten: '#d9eefb'", text)
+    with open(WALD_DATEI, 'w', encoding='utf-8', newline='') as f:
+        f.write(text)
+    melde('Sommerwald zusammen: %.0f KB' % (summe / 1024))
+
+
 def eintragen(farben, landschaft=LANDSCHAFT):
     melde('[3/3] Gemessene Farben in die Landschaftsdatei schreiben')
     block = ('  // GEMESSEN (tools/bilder-verarbeiten.py schreibt diesen Block, nicht von Hand aendern)\n'
@@ -702,9 +805,13 @@ def eintragen(farben, landschaft=LANDSCHAFT):
 
 
 def main():
-    uhr = threading.Timer(300 if sys.argv[1:] in (['winter'], ['wueste'], ['planet']) else ZEITLIMIT, abbruch)
+    uhr = threading.Timer(300 if sys.argv[1:] in (['winter'], ['wueste'], ['planet'], ['wald']) else ZEITLIMIT, abbruch)
     uhr.daemon = True
     uhr.start()
+    if sys.argv[1:] == ['wald']:
+        wald()
+        melde('GESAMT: OK')
+        return
     if sys.argv[1:] == ['winter']:
         winter()
         melde('GESAMT: OK')

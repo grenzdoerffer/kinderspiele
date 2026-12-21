@@ -78,3 +78,8 @@ SOFTWARE.
 
 - KI-generiert mit Googles Bildgenerator Gemini nach eigenem Konzept, Dezember 2026. Keine Rechte Dritter bekannt.
 - Panorama, Rand-Objekte, Hindernisse und Raumschiffe; die Schiffe sind eigene Entwuerfe ohne Vorbild aus Film oder Spiel. Zugeschnitten, freigestellt und verkleinert (tools/bilder-verarbeiten.py).
+
+## Bilder der Rennwelt "Sommerwald" (spiele/rennen/bilder/sommerwald/)
+
+- KI-generiert mit Googles Bildgenerator Gemini nach eigenem Konzept, Dezember 2026. Keine Rechte Dritter bekannt.
+- Panorama, Rand-Objekte, Tiere, Hindernisse, Gokarts und Traktoren (keine Markenfahrzeuge); zugeschnitten, freigestellt und verkleinert (tools/bilder-verarbeiten.py).

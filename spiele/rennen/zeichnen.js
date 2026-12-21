@@ -365,6 +365,8 @@ Rennen.Zeichner.prototype.teilstueck = function (x1, y1, w1, x2, y2, w2, teil) {
       this.polygon(x1 + w1 * (u - pb), y1, x1 + w1 * (u + pb), y1, x2 + w2 * (u + pb), y2, x2 + w2 * (u - pb), y2, P.rille);
     }
   }
+  if (P && P.kies && w1 > 24) this.kiesFlecken(x1, y1, w1, x2, y2, w2, teil.index, P.kies);
+  if (P && P.bueschel && w1 > 12) this.grasBueschel(x1, y1, w1, x2, y2, w2, teil.index, P.bueschel);
   if (hell && !P) {
     sb1 = w1 * 2 / spuren;
     sb2 = w2 * 2 / spuren;
@@ -403,6 +405,43 @@ Rennen.Zeichner.prototype.teilstueck = function (x1, y1, w1, x2, y2, w2, teil) {
     ctx.fillStyle = f.nebel;
     ctx.fillRect(0, y2, B, y1 - y2);
     ctx.globalAlpha = 1;
+  }
+};
+
+// Feldweg: helle und dunklere Kiesflecken. Lage fest je Teilstueck (ohne die Zufallsfolge der Strecke zu benutzen).
+Rennen.Zeichner.prototype.kiesFlecken = function (x1, y1, w1, x2, y2, w2, index, farben) {
+  var i, h, u, v, g, x, y, w;
+  for (i = 0; i < 4; i++) {
+    h = Math.imul(index * 4 + i + 1, -1640531535) >>> 0;
+    u = (h >>> 8 & 255) / 255 * 1.8 - 0.9;      // quer
+    v = (h >>> 16 & 255) / 255;                 // laengs im Teilstueck
+    g = 0.012 + (h >>> 24 & 15) / 900;
+    x = x1 + (x2 - x1) * v; y = y1 + (y2 - y1) * v; w = w1 + (w2 - w1) * v;
+    this.polygon(x + w * (u - g), y, x + w * u, y + w * g * 0.35, x + w * (u + g), y, x + w * u, y - w * g * 0.35,
+      farben[h % farben.length]);
+  }
+};
+
+// Feldweg: Grasbueschel, die von beiden Seiten etwas ueber den Wegrand stehen
+Rennen.Zeichner.prototype.grasBueschel = function (x1, y1, w1, x2, y2, w2, index, farben) {
+  var ctx = this.ctx, k, i, h, v, x, w, y, r, hoch;
+  for (k = -1; k <= 1; k += 2) {
+    h = Math.imul(index * 2 + k + 7, -1640531535) >>> 0;
+    v = (h >>> 8 & 255) / 255;
+    y = y1 + (y2 - y1) * v; w = w1 + (w2 - w1) * v;
+    x = x1 + (x2 - x1) * v + k * w * (1.03 + (h >>> 16 & 15) / 300);
+    r = w * (0.035 + (h >>> 20 & 15) / 700);
+    hoch = r * 1.7;
+    ctx.fillStyle = farben[h % farben.length];
+    ctx.beginPath();
+    ctx.moveTo(x - r, y);
+    for (i = 0; i < 3; i++) {
+      ctx.lineTo(x - r + r * (0.66 * i + 0.25), y - hoch * (i === 1 ? 1 : 0.7));
+      ctx.lineTo(x - r + r * 0.66 * (i + 1), y - hoch * 0.2);
+    }
+    ctx.lineTo(x + r, y);
+    ctx.closePath();
+    ctx.fill();
   }
 };
 
