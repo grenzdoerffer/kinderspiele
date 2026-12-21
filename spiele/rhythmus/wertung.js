@@ -1,7 +1,7 @@
 // Wertung im Rhythmusspiel: Punkte, Sterne, Krone, Rekord je Lied und Stufe.
 // Pro Note gibt es 0 Punkte (daneben oder verpasst), 1 (gut) oder 2 (super).
 // Sterne ab 50 %, 75 % und 90 % der Höchstzahl, die Krone nur bei 100 %.
-// Rekorde liegen nur auf dem Gerät (localStorage), je Lied und Stufe, und
+// Rekorde liegen nur auf dem Gerät (localStorage), je Lied, Stufe und Strophenzahl, und
 // zählen nur für zu Ende gespielte Lieder.
 const Wertung = (function () {
   'use strict';
@@ -10,8 +10,8 @@ const Wertung = (function () {
   const REKORD_KEY = 'kinderspiele.rhythmus.rekord.';
   const GOLD = '#FFC93C', GOLD_RAND = '#E0902A', LEER = 'rgba(255,255,255,0.28)', LEER_RAND = 'rgba(255,255,255,0.5)';
 
-  function hoechstzahl(lied) {
-    return 2 * lied.melodie.split(/\s+/).filter(Boolean).length;
+  function hoechstzahl(lied, strophen) {
+    return 2 * (strophen || 1) * lied.melodie.split(/\s+/).filter(Boolean).length;
   }
   function sterne(punkte, max) {
     let n = 0;
@@ -31,18 +31,22 @@ const Wertung = (function () {
   }
 
   // ---------- Rekord (nur auf dem Gerät) ----------
-  function rekordLesen(liedId, stufeId) {
+  // Eine Strophe behält den bisherigen Schlüssel, ab zwei hängt die Zahl hinten dran.
+  function schluessel(liedId, stufeId, strophen) {
+    return REKORD_KEY + liedId + '.' + stufeId + (strophen > 1 ? '.' + strophen : '');
+  }
+  function rekordLesen(liedId, stufeId, strophen) {
     try {
-      const w = localStorage.getItem(REKORD_KEY + liedId + '.' + stufeId);
+      const w = localStorage.getItem(schluessel(liedId, stufeId, strophen));
       const z = w === null ? NaN : parseInt(w, 10);
       return isNaN(z) ? null : z;
     } catch (e) { return null; }
   }
   // Gibt { neu, alt } zurück. Gespeichert wird nur eine echte Verbesserung (mehr als 0 Punkte).
-  function rekordSpeichern(liedId, stufeId, punkte) {
-    const alt = rekordLesen(liedId, stufeId);
+  function rekordSpeichern(liedId, stufeId, punkte, strophen) {
+    const alt = rekordLesen(liedId, stufeId, strophen);
     const neu = punkte > 0 && (alt === null || punkte > alt);
-    if (neu) { try { localStorage.setItem(REKORD_KEY + liedId + '.' + stufeId, String(punkte)); } catch (e) { /* ignorieren */ } }
+    if (neu) { try { localStorage.setItem(schluessel(liedId, stufeId, strophen), String(punkte)); } catch (e) { /* ignorieren */ } }
     return { neu: neu, alt: alt };
   }
 
@@ -76,9 +80,9 @@ const Wertung = (function () {
   }
 
   // Kleine Anzeige auf einem Lied-Knopf: beste Sterne oder Krone der gewählten Stufe.
-  function kleinZeigen(box, lied, stufeId) {
-    const r = rekordLesen(lied.id, stufeId);
-    const max = hoechstzahl(lied);
+  function kleinZeigen(box, lied, stufeId, strophen) {
+    const r = rekordLesen(lied.id, stufeId, strophen);
+    const max = hoechstzahl(lied, strophen);
     if (r !== null && krone(r, max)) { box.innerHTML = kroneSvg(30); box.title = 'Krone'; return; }
     const n = r === null ? 0 : sterne(r, max);
     let html = '';

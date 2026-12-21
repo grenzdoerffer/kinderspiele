@@ -3,7 +3,7 @@
 (function () {
   'use strict';
 
-  const MENUE = '../../index.html?v=5.17';
+  const MENUE = '../../index.html?v=5.18';
   const SPURFARBEN = ['#EE6C4D', '#F4B942', '#5BBF8A', '#6CB4EE', '#9B5DE5']; // orange, gelb, grün, blau, violett
   // Tasten am PC (nur zum Testen) stehen je Stufe in lieder.js (stufe.tasten).
   const PUNKTE = { super: 2, gut: 1, daneben: 0 };   // je Note, kein Serienbonus
@@ -17,6 +17,10 @@
   const STUFE_KEY = 'kinderspiele.rhythmus.stufe';
   let STUFE_ID = 'leicht';
   let stufe = STUFEN[STUFE_ID];
+  // Strophen: Melodie und Begleitung laufen so oft hintereinander (1 bis 4).
+  const STROPHEN_KEY = 'kinderspiele.rhythmus.strophen';
+  let strophen = 1;
+  let strophenSchlaege = 0; // Länge einer Strophe in Schlägen
   let N = stufe.spuren;
   let sek = 60 / (lied.tempo * stufe.tempoFaktor); // Sekunden pro Schlag
   let F = stufe.fenster;
@@ -80,6 +84,13 @@
       liste.push({ ton: p[0], typ: 'tipp', schlag: schlag, dauer: dauer, spur: spur, ergebnis: null });
       schlag += dauer;
     });
+    strophenSchlaege = schlag;
+    const eine = liste.slice();
+    for (let k = 1; k < strophen; k++) {
+      eine.forEach(function (n) {
+        liste.push({ ton: n.ton, typ: n.typ, schlag: n.schlag + k * schlag, dauer: n.dauer, spur: n.spur, ergebnis: null });
+      });
+    }
     return liste;
   }
 
@@ -408,7 +419,7 @@
       // Der Ton dauert so lange wie die Note (Viertel, Halbe, Ganze) und klingt dann aus.
       n.daempfer = klavierTon(halbtonNr(n.ton), n.zeit, n.dauer * sek, 2.6, melBus);
     });
-    begleitPlan = Begleitung.plan(lied);
+    begleitPlan = Begleitung.plan(lied, strophen);
     planNr = 0;
     if (begleitPlan.length) {
       begleitungPlanen();
@@ -456,6 +467,7 @@
     pausiert = false;
     noten = []; ringe = []; feedback.zeit = -99;
     $('zaehler').textContent = ''; anzeigeZaehler = '';
+    $('strophe').textContent = '';
     $('punkte').textContent = '0'; $('serie').textContent = '';
     allesLoslassen();
     Array.prototype.forEach.call($('hund-box').querySelectorAll('.hund-herz'), function (h) { h.remove(); });
@@ -483,7 +495,7 @@
     $('e-ziel').textContent = Wertung.ziel(punkte, max);
     $('e-nett').hidden = Wertung.sterne(punkte, max) > 0;
     // Rekord je Lied und Stufe: nur zu Ende gespielte Lieder zählen (Abbruch mit "Zurück" kommt nie hierher).
-    const rek = Wertung.rekordSpeichern(lied.id, STUFE_ID, punkte);
+    const rek = Wertung.rekordSpeichern(lied.id, STUFE_ID, punkte, strophen);
     $('e-rekord').textContent = rek.neu ? 'Neuer Rekord!' : (rek.alt !== null ? 'Dein Rekord: ' + rek.alt + ' Punkte' : '');
     $('e-rekord').classList.toggle('neu', rek.neu);
     sterneAktualisieren();
@@ -708,6 +720,13 @@
     else if (sz < 0.5) z = 'Los!';
     if (z !== anzeigeZaehler) { $('zaehler').textContent = z; anzeigeZaehler = z; }
 
+    let s = '';
+    if (strophen > 1) {
+      const nr = Math.floor(sz / (strophenSchlaege * sek));
+      s = 'Strophe ' + (Math.max(0, Math.min(strophen - 1, nr)) + 1) + ' von ' + strophen;
+    }
+    if (s !== $('strophe').textContent) $('strophe').textContent = s;
+
     if (punkte !== anzeigePunkte) { $('punkte').textContent = punkte; anzeigePunkte = punkte; }
     if (serie !== anzeigeSerie) { $('serie').textContent = serie >= 2 ? 'Serie: ' + serie : ''; anzeigeSerie = serie; }
 
@@ -737,7 +756,7 @@
   function sterneAktualisieren() {
     Array.prototype.forEach.call($('lied-wahl').children, function (b) {
       const l = LIEDER.filter(function (x) { return x.id === b.dataset.id; })[0];
-      Wertung.kleinZeigen(b.querySelector('.lied-sterne'), l, STUFE_ID);
+      Wertung.kleinZeigen(b.querySelector('.lied-sterne'), l, STUFE_ID, strophen);
     });
   }
   function liedAufbauen() {
@@ -816,6 +835,29 @@
     stufeWaehlen(gespeichert);
   }
 
+  // ---------- Strophen wählen (Wahl bleibt auf dem Gerät) ----------
+  function strophenWaehlen(n) {
+    strophen = n;
+    try { localStorage.setItem(STROPHEN_KEY, String(n)); } catch (e) { /* ignorieren */ }
+    Array.prototype.forEach.call($('strophen-wahl').children, function (b) {
+      b.classList.toggle('gewaehlt', +b.dataset.n === n);
+    });
+    sterneAktualisieren();
+  }
+  function strophenAufbauen() {
+    [1, 2, 3, 4].forEach(function (n) {
+      const knopf = document.createElement('button');
+      knopf.className = 'strophen-knopf';
+      knopf.dataset.n = n;
+      knopf.textContent = n;
+      knopf.addEventListener('click', function () { strophenWaehlen(n); });
+      $('strophen-wahl').appendChild(knopf);
+    });
+    let gespeichert = null;
+    try { gespeichert = localStorage.getItem(STROPHEN_KEY); } catch (e) { /* ignorieren */ }
+    strophenWaehlen(/^[1-4]$/.test(gespeichert) ? +gespeichert : 1);
+  }
+
   // ---------- Begleiter wählen (Wahl bleibt auf dem Gerät) ----------
   const BG_KEY = 'kinderspiele.rhythmus.begleiter';
   const BG_V = '?v=' + ((document.currentScript && document.currentScript.src.split('?v=')[1]) || '');
@@ -854,6 +896,7 @@
   Hintergruende.start($('grund'));
   liedAufbauen();
   stufeAufbauen();
+  strophenAufbauen();
   begleiterAufbauen();
   // Nur für den Testautomaten am PC (Adresse mit ?test=1): liest Zeit und Noten, ändert nichts.
   if (/[?&]test=1/.test(window.location.search)) {
