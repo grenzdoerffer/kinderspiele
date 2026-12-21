@@ -64,6 +64,7 @@ Rennen.Zeichner.prototype.vorwaermen = function () {
       for (b = 0; b < 2; b++) einmal(this.autoBild(0, f, b === 1));
     for (f = 0; f < Rennen.Verkehr.FARBEN.length; f++)
       for (b = -1; b <= 1; b++) einmal(this.verkehrBild(Rennen.Verkehr.FORMEN[0], f, b));
+    if (this.spielerAuto) for (b = 0; b < 2; b++) einmal(this.spielerBild(b === 1));
   }
 };
 
@@ -341,11 +342,17 @@ Rennen.Zeichner.prototype.teilstueck = function (x1, y1, w1, x2, y2, w2, teil) {
   ctx.fillRect(0, y2, B, y1 - y2);
 
   var P = this.daten.piste;
-  // Randstein (breiter, die Strasse wird darueber gelegt); auf der Schneepiste eine durchgehende dunkle Kante
+  // Randstein (breiter, die Strasse wird darueber gelegt); auf der Schneepiste eine durchgehende dunkle Kante,
+  // auf der Sandpiste (piste.steine) wechselnde Randsteine mit dunkler Linie zur Fahrbahn
   this.polygon(x1 - w1 - r1, y1, x1 + w1 + r1, y1, x2 + w2 + r2, y2, x2 - w2 - r2, y2,
-    P ? P.kante : hell ? f.randstein.hell : f.randstein.dunkel);
+    P && !P.steine ? P.kante : hell ? f.randstein.hell : f.randstein.dunkel);
   this.polygon(x1 - w1, y1, x1 + w1, y1, x2 + w2, y2, x2 - w2, y2,
     hell ? f.strasse.hell : f.strasse.dunkel);
+
+  if (P && P.linie) {
+    this.polygon(x1 - w1 * 1.04, y1, x1 - w1 * 0.98, y1, x2 - w2 * 0.98, y2, x2 - w2 * 1.04, y2, P.linie);
+    this.polygon(x1 + w1 * 0.98, y1, x1 + w1 * 1.04, y1, x2 + w2 * 1.04, y2, x2 + w2 * 0.98, y2, P.linie);
+  }
 
   // gestrichelte Spurlinien
   var l1, l2, lx1, lx2, sp, sb1, sb2;
@@ -406,6 +413,15 @@ Rennen.Zeichner.prototype.autoBild = function (form, farbe, bremst) {
   var b = this.autoBilder[schluessel];
   if (!b) b = this.autoBilder[schluessel] = Rennen.Fahrzeuge.mobil(this.daten, farbe, bremst, false) ||
     Rennen.Objekte.autoBild(Rennen.Autos.FARBEN[farbe], bremst, form);
+  return b;
+};
+
+// eigenes Fahrzeug der Landschaft fuer den Spieler (mit der gewaehlten Farbe); null = Auto zeichnen
+Rennen.Zeichner.prototype.spielerBild = function (bremst) {
+  if (!this.daten.fahrzeuge) return null;
+  var mk = 'ich' + this.spielerAuto.farbe + (bremst ? 'b' : 'n');
+  var b = this.autoBilder[mk];
+  if (b === undefined) b = this.autoBilder[mk] = Rennen.Fahrzeuge.mobil(this.daten, this.spielerAuto.farbe, bremst, true);
   return b;
 };
 
@@ -527,7 +543,7 @@ Rennen.Zeichner.prototype.zeichne = function (z, r) {
       }
       // Markierungsstangen am Pistenrand
       var P = this.daten.piste;
-      if (P && t.index % P.stangenAbstand === 0) {
+      if (P && P.stange && t.index % P.stangenAbstand === 0) {
         var hw = t.p1.schirm.w, hh = hw * 0.20, hb = Math.max(1.5, hw * 0.022), k;
         sy = t.p1.schirm.y;
         clipH = Math.max(0, sy - t.hinten);
@@ -762,12 +778,7 @@ Rennen.Zeichner.prototype.zeichneAuto = function (z, teil, anteil, tiefe) {
   ctx.rotate(lehnen * 0.045 + wackeln);
   if (blinkt) ctx.globalAlpha = 0.5;
 
-  var mobil = null;
-  if (this.daten.fahrzeuge) {
-    var mk = 'ich' + this.spielerAuto.farbe + (z.bremst ? 'b' : 'n');
-    mobil = this.autoBilder[mk];
-    if (mobil === undefined) mobil = this.autoBilder[mk] = Rennen.Fahrzeuge.mobil(this.daten, this.spielerAuto.farbe, z.bremst, true);
-  }
+  var mobil = this.spielerBild(z.bremst);
   if (mobil) ctx.drawImage(mobil, -64, 5 - 128 * mobil.height / mobil.width, 128, 128 * mobil.height / mobil.width);
   else Rennen.Objekte.auto(ctx, Rennen.Autos.FARBEN[this.spielerAuto.farbe], z.bremst, vs, this.spielerAuto.form);
 

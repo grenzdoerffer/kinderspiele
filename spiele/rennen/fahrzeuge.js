@@ -1,4 +1,5 @@
-// Eigene Fahrzeuge einer Landschaft (Feld "fahrzeuge"): Schneemobile fuer Spieler und Gegner, Pistenraupen als Verkehr.
+// Eigene Fahrzeuge einer Landschaft (Feld "fahrzeuge"): Schneemobile oder Buggys fuer Spieler und Gegner,
+// Pistenraupen oder Laster als Verkehr.
 // Die Bilder werden einmal fertig gemacht (auch das Einfaerben) und dann nur noch skaliert.
 // Jede Flaeche ist 128 Einheiten breit, der Fuss liegt 5 Einheiten ueber dem unteren Rand (wie bei den Autos).
 // Fehlt ein Bild, kommt null zurueck und das Spiel nimmt das Auto.
@@ -76,7 +77,10 @@ Rennen.Fahrzeuge = (function () {
       }
       if (!quelle) return null;
       var c = setzen(quelle, 1);
-      if (bremst) leuchte(c.getContext('2d'), c.width / 2, c.oben + c.hoch * 0.615, 13 * PX, 'rgba(255,40,30,0.95)');
+      // Bremslicht: [Anteil der Breite von der Mitte, Anteil der Hoehe, Radius]; ohne Angabe wie beim Schneemobil
+      if (bremst) (F.bremse || [[0, 0.615, 13]]).forEach(function (l) {
+        leuchte(c.getContext('2d'), c.width / 2 + l[0] * BREITE * PX, c.oben + c.hoch * l[1], l[2] * PX, 'rgba(255,40,30,0.95)');
+      });
       return c;
     },
 
@@ -85,8 +89,8 @@ Rennen.Fahrzeuge = (function () {
       var F = daten.fahrzeuge;
       var foto = F && holen(F.verkehr[farbe % F.verkehr.length]);
       if (!foto) return null;
-      var c = setzen(foto, STAUCHEN);
-      if (blink) leuchte(c.getContext('2d'), c.width / 2 + blink * BREITE * 0.27 * PX, c.oben + c.hoch * 0.15, 10 * PX, 'rgba(255,190,0,1)');
+      var c = setzen(foto, F.stauchen || STAUCHEN), l = F.blinker || { x: 0.27, y: 0.15 };
+      if (blink) leuchte(c.getContext('2d'), c.width / 2 + blink * BREITE * l.x * PX, c.oben + c.hoch * l.y, 10 * PX, 'rgba(255,190,0,1)');
       return c;
     }
   };

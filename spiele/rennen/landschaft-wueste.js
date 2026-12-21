@@ -1,7 +1,8 @@
-// Landschaft "Wueste am Abend": Sand, tiefe Sonne, Himmel von Orange ueber Rosa nach Violett, Duenen und Tafelberge, Kakteen.
-// Gleiche Form wie landschaft-sommerwald.js. Die Schluessel der Hindernisse (fels, pfuetze) bleiben gleich, damit
-// Streckenerzeugung und Regeln unveraendert gelten; "art" bestimmt das Bild: die "pfuetze" ist hier ein Oelfleck.
-// Statt des Baumstamms steht ein Kaktus (hart, so schmal wie ein Fels).
+// Landschaft "Wueste am Abend": warme Abendwueste aus Bildern (Ordner bilder/wueste/, KI-generiert).
+// Aufbau wie "Winterberge": umlaufendes Panorama, Sandboden, Rand mit Streuung ("vielfalt", strecke.js), eigene
+// Fahrzeuge (fahrzeuge.js) und eine Sandpiste ("piste", zeichnen.js). Die harten Hindernisse (fels, kaktus) behalten
+// Lage, Breite und Trefferflaeche; sie zeigen je Stelle eines von sechs Bildern. Die "pfuetze" bleibt ein Oelfleck.
+// Fehlt ein Bild, zeichnet das Spiel die einfache Form "art" beziehungsweise das Auto.
 
 var Rennen = window.Rennen || {};
 window.Rennen = Rennen;
@@ -10,15 +11,31 @@ Rennen.Landschaften = Rennen.Landschaften || {};
 Rennen.Landschaften.wueste = {
 
   name: 'Wüste am Abend',
+
+  panorama: 'bilder/wueste/panorama.webp',
+  vorschaubild: 'bilder/wueste/vorschau.webp',
   // Kleines Bild fuer den Knopf auf dem Startbild (Innenteil einer SVG, Flaeche 60 x 50)
   symbol: '<rect x="1" y="1" width="58" height="48" rx="8" fill="#f4a261"/><circle cx="46" cy="30" r="9" fill="#ffd166"/><rect x="1" y="38" width="58" height="11" rx="5" fill="#d98c4a"/><rect x="26" y="12" width="9" height="30" rx="4.5" fill="#2e7d4f"/><path d="M26 28h-6a3 3 0 0 1-3-3v-7" stroke="#2e7d4f" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M35 24h6a3 3 0 0 0 3-3v-5" stroke="#2e7d4f" stroke-width="5" fill="none" stroke-linecap="round"/>',
 
 
   hindernisse: {
     arten: {
-      fels:    { art: 'fels',    breite: 0.34, hoehe: 0.27, treffer: 0.14, wirkung: 'hart',
+      // beide harten Hindernisse zeigen eins von sechs Bildern je Stelle (nicht hoeher als "hoechstens")
+      fels:    { art: 'fels',    breite: 0.34, hoehe: 0.27, treffer: 0.14, wirkung: 'hart', hoechstens: 0.34,
+                 bilder: ['bilder/wueste/felsbrocken.webp',
+                          'bilder/wueste/felsbloecke.webp',
+                          'bilder/wueste/baumstamm.webp',
+                          'bilder/wueste/sandhaufen.webp',
+                          'bilder/wueste/kaktusstamm.webp',
+                          'bilder/wueste/steinbruecke.webp'],
                  farbe: '#c79a5e', hell: '#ecc98f', dunkel: '#8a5f33' },
-      kaktus:  { art: 'kaktus',  breite: 0.30, hoehe: 0.50, treffer: 0.14, wirkung: 'hart',
+      kaktus:  { art: 'kaktus',  breite: 0.30, hoehe: 0.50, treffer: 0.14, wirkung: 'hart', hoechstens: 0.34,
+                 bilder: ['bilder/wueste/felsbrocken.webp',
+                          'bilder/wueste/felsbloecke.webp',
+                          'bilder/wueste/baumstamm.webp',
+                          'bilder/wueste/sandhaufen.webp',
+                          'bilder/wueste/kaktusstamm.webp',
+                          'bilder/wueste/steinbruecke.webp'],
                  farbe: '#4f9b4c', hell: '#8fd36f', dunkel: '#2b6532' },
       pfuetze: { art: 'oelfleck', breite: 0.62, hoehe: 0.10, treffer: 0.28, wirkung: 'rutschen',
                  farbe: '#241d2c', hell: '#4d4060', rand: '#120e18' }
@@ -45,20 +62,18 @@ Rennen.Landschaften.wueste = {
     beiHindernis: 0.2
   },
 
+  // GEMESSEN (tools/bilder-verarbeiten.py schreibt diesen Block, nicht von Hand aendern)
   farben: {
-    himmelOben: '#4e3a8c',
-    himmelMitte: '#e07aa4',          // Rosa, bei 55 Prozent der Himmelshoehe
-    himmelUnten: '#ffb56a',
-    nebel: '#f6b274',
-    wolke: '#ffd3c4',
-    wolkenAlpha: 0.55,
-    gras: { hell: '#e9c47c', dunkel: '#dcb46c' },          // Sand: zwei warme Toene
-    strasse: { hell: '#4d4a54', dunkel: '#46434d' },
-    randstein: { hell: '#fff1d2', dunkel: '#f0b878' },
-    linie: '#f7f0dc',
+    himmelOben: '#554b77', himmelMitte: '#c98a68', himmelUnten: '#c98a68',
+    nebel: '#c98a68',
+    wolke: '#d6fbff', wolkenAlpha: 0.04,
+    gras: { hell: '#e2ab6d', dunkel: '#d9a163' },
+    strasse: { hell: '#a97450', dunkel: '#a16d4a' },
+    randstein: { hell: '#fff0cc', dunkel: '#6e3f30' },
+    linie: '#d4a67c',
     ziel: { hell: '#ffffff', dunkel: '#1d1d1d' }
   },
-
+  // ENDE GEMESSEN
   // Tiefstehende Sonne am Horizont (x: Lage in der Bildbreite, hoehe/radius in Bildhoehe)
   sonne: { x: 0.64, hoehe: 0.05, radius: 0.10, farbe: '#fff4c8', rand: '#ffc070', glut: 'rgba(255,170,90,0.55)' },
 
@@ -71,19 +86,87 @@ Rennen.Landschaften.wueste = {
   wolkenTempo: 0.0003,
 
   objekte: {
-    kaktusGross:   { art: 'kaktus', breite: 0.55, hoehe: 1.30, farbe: '#4f9b4c', hell: '#8fd36f', dunkel: '#2b6532' },
-    kaktusKlein:   { art: 'kaktus', breite: 0.40, hoehe: 0.85, farbe: '#5aa653', hell: '#9ad97a', dunkel: '#2f6d36' },
-    steppenbusch:  { art: 'busch',  breite: 0.70, hoehe: 0.40, farbe: '#a3935a', hell: '#cdbf80' },
-    randfels:      { art: 'fels',   breite: 1.10, hoehe: 0.80, farbe: '#b98655', hell: '#e3b985', dunkel: '#7a5330' },
-    tafelfels:     { art: 'fels',   breite: 3.00, hoehe: 1.70, farbe: '#a8704a', hell: '#d29a6b', dunkel: '#6e432b' }
+    saeulenkaktus:  { art: 'kaktus', bild: 'bilder/wueste/saeulenkaktus.webp', breite: 0.80, hoehe: 1.54, farbe: '#4f9b4c', hell: '#8fd36f', dunkel: '#2b6532' },
+    kugelkakteen:   { art: 'kaktus', bild: 'bilder/wueste/kugelkakteen.webp', breite: 0.80, hoehe: 0.54, farbe: '#4f9b4c', hell: '#8fd36f', dunkel: '#2b6532' },
+    agave:          { art: 'busch', bild: 'bilder/wueste/agave.webp', breite: 0.90, hoehe: 0.71, farbe: '#a3935a', hell: '#cdbf80' },
+    dornbusch:      { art: 'busch', bild: 'bilder/wueste/dornbusch.webp', breite: 0.90, hoehe: 0.66, farbe: '#a3935a', hell: '#cdbf80' },
+    trockengras:    { art: 'busch', bild: 'bilder/wueste/trockengras.webp', breite: 0.70, hoehe: 0.65, farbe: '#a3935a', hell: '#cdbf80' },
+    steinmaennchen: { art: 'fels', bild: 'bilder/wueste/steinmaennchen.webp', breite: 0.65, hoehe: 0.75, farbe: '#b98655', hell: '#e3b985', dunkel: '#7a5330' },
+    yucca:          { art: 'kaktus', bild: 'bilder/wueste/yucca.webp', breite: 1.35, hoehe: 1.57, farbe: '#4f9b4c', hell: '#8fd36f', dunkel: '#2b6532' },
+    lehmmauer:      { art: 'fels', bild: 'bilder/wueste/lehmmauer.webp', gross: true, breite: 1.30, hoehe: 1.17, farbe: '#b98655', hell: '#e3b985', dunkel: '#7a5330' },
+    felsbogen:      { art: 'fels', bild: 'bilder/wueste/felsbogen.webp', gross: true, breite: 2.20, hoehe: 1.97, farbe: '#b98655', hell: '#e3b985', dunkel: '#7a5330' },
+    kamel:          { art: 'busch', bild: 'bilder/wueste/kamel.webp', einzeln: true, breite: 1.20, hoehe: 1.15, farbe: '#a3935a', hell: '#cdbf80' },
+    fennek:         { art: 'busch', bild: 'bilder/wueste/fennek.webp', einzeln: true, breite: 0.55, hoehe: 0.63, farbe: '#a3935a', hell: '#cdbf80' },
+    adler:          { art: 'busch', bild: 'bilder/wueste/adler.webp', einzeln: true, schweben: 1.50, breite: 1.00, hoehe: 0.71, farbe: '#a3935a', hell: '#cdbf80' },
+    eidechse:       { art: 'fels', bild: 'bilder/wueste/eidechse.webp', einzeln: true, breite: 0.80, hoehe: 0.62, farbe: '#b98655', hell: '#e3b985', dunkel: '#7a5330' },
+    palmen:         { art: 'busch', bild: 'bilder/wueste/palmen.webp', gross: true, breite: 1.60, hoehe: 1.84, farbe: '#a3935a', hell: '#cdbf80' },
+    felsturm:       { art: 'fels', bild: 'bilder/wueste/felsturm.webp', gross: true, breite: 1.80, hoehe: 1.95, farbe: '#b98655', hell: '#e3b985', dunkel: '#7a5330' },
+    erdmaennchen:   { art: 'busch', bild: 'bilder/wueste/erdmaennchen.webp', einzeln: true, breite: 0.60, hoehe: 0.73, farbe: '#a3935a', hell: '#cdbf80' }
   },
 
+  // Werte wie im Korallenriff
+  vielfalt: {
+    groesse: [0.8, 1.25],
+    gruppe: [0.45, 0.33, 0.22],
+    merke: 6,
+    blickfangAbstand: 20,
+    abschnitt: [30, 70],
+    dichten: [
+      { schritt: [6, 8], gewicht: 1 },
+      { schritt: [4, 6], gewicht: 5 },
+      { schritt: [3, 4], gewicht: 4 }
+    ],
+    gewicht: { saeulenkaktus: 3, yucca: 2, agave: 2 },
+    begleiter: { anteil: 0.6, anzahl: [2, 3], groesse: [0.4, 0.7],
+                 auch: ['saeulenkaktus', 'yucca', 'steinmaennchen'],
+                 arten: ['trockengras', 'agave', 'kugelkakteen', 'dornbusch'] },
+    reihe: { schritt: [4, 6], abstand: [3.2, 6], groesse: [0.55, 0.85],
+             arten: ['saeulenkaktus', 'yucca', 'dornbusch', 'agave', 'kugelkakteen'] },
+    fueller: { schritt: [4, 6], abstand: [1.3, 2.2], groesse: [0.35, 0.6],
+               arten: ['trockengras', 'kugelkakteen', 'agave', 'dornbusch'] },
+    einblenden: 0.12,
+    ausduennen: { anteil: 0.5, ab: 90 },
+    mindestBreite: 0.007
+  },
+
+  // Die ersten sechs stehen auch auf der Kachel
   rand: [
-    { objekt: 'kaktusGross',  schritt: 7,  versatz: 0, abstand: [1.9, 3.4], seiten: 'beide' },
-    { objekt: 'kaktusKlein',  schritt: 6,  versatz: 3, abstand: [1.9, 3.6], seiten: 'beide' },
-    { objekt: 'steppenbusch', schritt: 4,  versatz: 1, abstand: [1.8, 2.8], seiten: 'beide' },
-    { objekt: 'randfels',     schritt: 17, versatz: 5, abstand: [2.2, 3.8], seiten: 'beide' },
-    { objekt: 'kaktusGross',  schritt: 9,  versatz: 2, abstand: [4.5, 11],  seiten: 'beide' },
-    { objekt: 'tafelfels',    schritt: 31, versatz: 7, abstand: [9, 18],    seiten: 'beide' }
-  ]
+    { objekt: 'saeulenkaktus', abstand: [1.35, 3] },
+    { objekt: 'kugelkakteen', abstand: [1.35, 2.8] },
+    { objekt: 'lehmmauer', abstand: [1.8, 5] },
+    { objekt: 'agave', abstand: [1.35, 2.8] },
+    { objekt: 'kamel', abstand: [1.6, 3.5] },
+    { objekt: 'yucca', abstand: [1.5, 4] },
+    { objekt: 'trockengras', abstand: [1.3, 2.6] },
+    { objekt: 'fennek', abstand: [1.3, 2.6] },
+    { objekt: 'dornbusch', abstand: [1.4, 3.5] },
+    { objekt: 'steinmaennchen', abstand: [1.3, 2.8] },
+    { objekt: 'erdmaennchen', abstand: [1.35, 2.8] },
+    { objekt: 'eidechse', abstand: [1.45, 3] },
+    { objekt: 'adler', abstand: [1.8, 6] },
+    { objekt: 'felsbogen', abstand: [2.2, 7] },
+    { objekt: 'felsturm', abstand: [2.0, 7] },
+    { objekt: 'palmen', abstand: [1.9, 6] }
+  ],
+
+  // Eigene Fahrzeuge dieser Welt. Der graue Buggy bekommt die gewaehlte Farbe (Maske = lackierte Stellen).
+  fahrzeuge: {
+    grau: 'bilder/wueste/buggy-grau.webp',
+    maske: 'bilder/wueste/buggy-maske.webp',
+    farbig: ['bilder/wueste/buggy-rot.webp', 'bilder/wueste/buggy-blau.webp', 'bilder/wueste/buggy-gelb.webp'],     // Rot, Blau, Gelb (Gegner)
+    verkehr: ['bilder/wueste/laster-sand.webp', 'bilder/wueste/laster-rost.webp'],
+    // Lage der Lampen als Anteil von Fahrzeugbreite (von der Mitte) und -hoehe (von oben)
+    bremse: [[-0.26, 0.36, 7], [0.26, 0.36, 7]],
+    blinker: { x: 0.41, y: 0.43 },
+    stauchen: 0.9
+  },
+
+  // Sandpiste: festgefahrener Sand mit hellen Reifenspuren, dunkle Randlinie, helle und dunkle Randsteine
+  piste: {
+    rille: '#bd8b63',
+    rillen: [-0.70, -0.52, -0.09, 0.09, 0.52, 0.70],
+    rillenBreite: 0.035,
+    steine: true,
+    linie: '#4a281c'
+  }
 };

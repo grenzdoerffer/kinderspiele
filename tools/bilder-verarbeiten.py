@@ -448,6 +448,134 @@ def winter():
 
 
 
+# ---------------------------------------------------------------------------------------------
+# Welt "Wueste am Abend": Boegen auf Cyan. Aufruf: python tools/bilder-verarbeiten.py wueste
+# Rohbilder: rohbilder/wueste/panorama|hindernisse|rand|besonderes|fahrzeuge.jpeg
+# Cyan wird durch Tauschen von Rot und Gruen zu Magenta, dann greift magenta_frei().
+# ---------------------------------------------------------------------------------------------
+WUESTE_ROH = os.path.join(WURZEL, 'rohbilder', 'wueste')
+WUESTE_ZIEL = os.path.join(WURZEL, 'spiele', 'rennen', 'bilder', 'wueste')
+WUESTE_DATEI = os.path.join(WURZEL, 'spiele', 'rennen', 'landschaft-wueste.js')
+TAUSCH = [1, 0, 2]
+WUESTE_BOEGEN = [
+    ('hindernisse', 3, 2, [('felsbrocken', 420, 480), ('felsbloecke', 420, 480), ('baumstamm', 420, 480),
+                           ('sandhaufen', 420, 480), ('kaktusstamm', 420, 480), ('steinbruecke', 420, 480)]),
+    ('rand', 4, 2, [('saeulenkaktus', 400, 320), ('kugelkakteen', 240, 320), ('agave', 260, 360), ('dornbusch', 280, 380),
+                    ('trockengras', 260, 320), ('steinmaennchen', 300, 280), ('yucca', 400, 340), ('lehmmauer', 340, 380)]),
+    ('besonderes', 4, 2, [('felsbogen', 400, 420), ('kamel', 340, 380), ('fennek', 300, 300), ('adler', 280, 420),
+                          ('eidechse', 280, 380), ('palmen', 420, 380), ('felsturm', 420, 360), ('erdmaennchen', 300, 280)]),
+    ('fahrzeuge', 3, 2, [('buggy-grau', 420, 300), ('buggy-rot', 420, 300), ('buggy-blau', 420, 300), ('buggy-gelb', 420, 300),
+                         ('laster-sand', 420, 340), ('laster-rost', 420, 340)]),
+]
+# Sandsockel: (ab welcher Hoehe der Cyan-Schleier herausgerechnet wird, Auslauf Seiten, unten, ab)
+WUESTE_SOCKEL = {'sandhaufen': (0.0, 0.18, 0.20, 0.45), 'felsbogen': (0.68, 0.14, 0.13, 0.72),
+                 'felsturm': (0.72, 0.14, 0.12, 0.75), 'palmen': (0.84, 0.16, 0.08, 0.84)}
+# duenne Halme, Aeste, Federn, Stacheln: keinen Rand abtragen
+WUESTE_DUENN = {'dornbusch', 'trockengras', 'adler', 'saeulenkaktus', 'kugelkakteen', 'agave', 'yucca', 'palmen', 'kaktusstamm'}
+WUESTE_BLAU = {'agave': 22, 'buggy-blau': 26, 'laster-sand': 14, 'laster-rost': 14, 'dornbusch': -35, 'trockengras': -35,
+               'yucca': -12, 'palmen': -12, 'kugelkakteen': -4, 'saeulenkaktus': -4, 'eidechse': -12}
+
+
+def schleier_weg(a, ab):
+    """Bild ist schon getauscht (Hintergrund magenta). Sand/Fels hat kaum "Magenta"; alles darueber ist Hintergrundanteil."""
+    m = np.minimum(a[..., 0], a[..., 2]) - a[..., 1]
+    t = np.clip((m + 75) / 330, 0, 1)
+    y = np.arange(a.shape[0])[:, None] / max(1, a.shape[0] - 1)
+    return t * np.clip((y - ab) / 0.05 + (1 if ab <= 0 else 0), 0, 1)
+
+
+def schatten_weg(a, rgba):
+    """Glatte grau-violette Schattenflecken neben den Reifen (ohne Umrandung) durchsichtig machen."""
+    h = a.shape[0]
+    nah = (np.abs(a - np.array([70.0, 70.0, 81.0])).max(axis=2) < 16).astype(np.uint8)
+    grau = a.mean(axis=2).astype(np.float32)
+    streu = cv2.blur(grau * grau, (5, 5)) - cv2.blur(grau, (5, 5)) ** 2
+    kern = ((nah > 0) & (streu < 9)).astype(np.uint8)
+    kern[:int(h * 0.62)] = 0
+    anzahl, marken, werte, _ = cv2.connectedComponentsWithStats(kern, 8)
+    gut = [i for i in range(1, anzahl) if werte[i, cv2.CC_STAT_AREA] >= 250]
+    if not gut:
+        return 0
+    flaeche = cv2.dilate(np.isin(marken, gut).astype(np.uint8), np.ones((7, 7), np.uint8)) > 0
+    weg = flaeche & ((np.abs(a - np.array([70.0, 70.0, 81.0])).max(axis=2) < 26) | (rgba[..., 3] < 250))
+    rgba[..., 3] = np.where(weg, 0, rgba[..., 3])
+    return int(weg.sum())
+
+
+def wueste():
+    os.makedirs(WUESTE_ZIEL, exist_ok=True)
+    melde('[Wueste 1/3] Panorama')
+    summe, farben = panorama(os.path.join(WUESTE_ROH, 'panorama.jpeg'), WUESTE_ZIEL, 0.05, 0.785, 0.82, 90, 16)
+    melde('[Wueste 2/3] 28 Bilder freistellen')
+    masken, nr = {}, 0
+    for datei, spalten, zeilen, liste in WUESTE_BOEGEN:
+        a = np.asarray(Image.open(os.path.join(WUESTE_ROH, datei + '.jpeg')).convert('RGB')).astype(np.float32)[..., TAUSCH]
+        h, w = a.shape[:2]
+        melde('  Bogen %s: %d x %d' % (datei, w, h))
+        grund = np.median(np.concatenate([a[:40, :40], a[-40:, -40:], a[:40, -40:], a[-40:, :40]]).reshape(-1, 3), axis=0)
+        grob = ((np.minimum(a[..., 0], a[..., 2]) - a[..., 1]) < 0.75 * (min(grund[0], grund[2]) - grund[1])).astype(np.uint8)
+        anzahl, marken, werte, mitten = cv2.connectedComponentsWithStats(grob, 8)
+        felder = [[] for _ in liste]
+        for i in range(1, anzahl):
+            if werte[i, cv2.CC_STAT_AREA] >= 150:
+                x, y = mitten[i]
+                felder[min(zeilen - 1, int(y * zeilen // h)) * spalten + min(spalten - 1, int(x * spalten // w))].append(i)
+        for (name, hoch, breit), teile in zip(liste, felder):
+            if not teile:
+                sys.exit('FEHLER: kein Objekt fuer %s in %s' % (name, datei))
+            eigen = cv2.dilate(np.isin(marken, teile).astype(np.uint8), np.ones((9, 9), np.uint8)) > 0
+            ys, xs = np.nonzero(eigen)
+            y0, y1, x0, x1 = max(0, ys.min() - 12), min(h, ys.max() + 13), max(0, xs.min() - 12), min(w, xs.max() + 13)
+            teil = a[y0:y1, x0:x1]
+            rgba, alpha = magenta_frei(teil, grund, WUESTE_BLAU.get(name, 8), False)
+            if name in WUESTE_DUENN:   # ohne Abtragen: alpha aus der Schluesselfarbe unveraendert
+                m = np.minimum(teil[..., 0], teil[..., 2]) - teil[..., 1]
+                voll = min(grund[0], grund[2]) - grund[1]
+                rgba[..., 3] = (np.clip((voll * 0.80 - m) / (voll * 0.80 - 40), 0, 1) * 255).astype(np.uint8)
+            rgba[..., 3] = np.where(eigen[y0:y1, x0:x1], rgba[..., 3], 0)
+            if name in WUESTE_SOCKEL:
+                t = schleier_weg(teil, WUESTE_SOCKEL[name][0])
+                stark = t > 0.02
+                rein = np.clip((teil - t[..., None] * grund) / (1 - np.minimum(t, 0.9))[..., None], 0, 255)
+                rgba[..., :3] = np.where(stark[..., None], rein.astype(np.uint8), rgba[..., :3])
+                rgba[..., 3] = np.where(stark, np.minimum(rgba[..., 3], (255 * (1 - t)).astype(np.uint8)), rgba[..., 3])
+            rgb = rgba[..., :3][..., TAUSCH]                # zurueck tauschen
+            rgba = np.dstack([rgb, rgba[..., 3]])
+            if datei == 'fahrzeuge' and name.startswith('buggy'):
+                melde('    Schatten entfernt: %d Punkte' % schatten_weg(teil[..., TAUSCH], rgba))
+            elif datei == 'fahrzeuge':
+                schatten_weg(teil[..., TAUSCH], rgba)
+            ys, xs = np.nonzero(rgba[..., 3] > 20)
+            rgba = rgba[ys.min():ys.max() + 1, xs.min():xs.max() + 1].copy()
+            if name in WUESTE_SOCKEL:
+                auslaufen(rgba, *WUESTE_SOCKEL[name][1:])
+            bild = Image.fromarray(rgba, 'RGBA')
+            f = min(1.0, hoch / bild.height, breit / bild.width)
+            bild = bild.convert('RGBa').resize((round(bild.width * f), round(bild.height * f)), Image.LANCZOS).convert('RGBA')
+            if name in ('buggy-grau', 'buggy-rot'):
+                masken[name] = np.asarray(bild).astype(np.float32)
+            nr += 1
+            melde('  %d/28' % nr)
+            kb = 60 if datei == 'fahrzeuge' else 40
+            summe += klein_speichern(bild, os.path.join(WUESTE_ZIEL, name + '.webp'), kb)
+    melde('[Wueste 3/3] Lackmaske und Farben')
+    g = masken['buggy-grau']
+    r = np.asarray(Image.fromarray(masken['buggy-rot'].astype(np.uint8), 'RGBA').resize((g.shape[1], g.shape[0]), Image.LANCZOS)).astype(np.float32)
+    rot = np.clip((r[..., 0] - np.maximum(r[..., 1], r[..., 2]) - 30) / 40, 0, 1)
+    grau_rot = np.clip((g[..., 0] - np.maximum(g[..., 1], g[..., 2]) - 25) / 30, 0, 1)   # Ruecklichter bleiben
+    lack = cv2.dilate(rot.astype(np.float32), np.ones((3, 3), np.uint8)) * (1 - grau_rot) * np.clip((g[..., :3].mean(axis=2) - 60) / 40, 0, 1)
+    m = np.zeros(g.shape[:2] + (4,), np.uint8)
+    m[..., :3] = 255
+    m[..., 3] = (cv2.GaussianBlur(lack.astype(np.float32), (3, 3), 0) * g[..., 3]).clip(0, 255).astype(np.uint8)
+    summe += speichern(Image.fromarray(m, 'RGBA'), os.path.join(WUESTE_ZIEL, 'buggy-maske.webp'), 30)
+    # warmer Sand; die Piste deutlich dunkler, Rand mit dunkler Linie und hell-dunklen Randsteinen
+    farben.update({'nebel': '#c98a68', 'grasHell': '#e2ab6d', 'grasDunkel': '#d9a163',
+                   'strasseHell': '#a97450', 'strasseDunkel': '#a16d4a',
+                   'randHell': '#fff0cc', 'randDunkel': '#6e3f30', 'linie': '#d4a67c'})
+    eintragen(farben, WUESTE_DATEI)
+    melde('Wueste zusammen: %.0f KB' % (summe / 1024))
+
+
 def eintragen(farben, landschaft=LANDSCHAFT):
     melde('[3/3] Gemessene Farben in die Landschaftsdatei schreiben')
     block = ('  // GEMESSEN (tools/bilder-verarbeiten.py schreibt diesen Block, nicht von Hand aendern)\n'
@@ -476,11 +604,15 @@ def eintragen(farben, landschaft=LANDSCHAFT):
 
 
 def main():
-    uhr = threading.Timer(300 if sys.argv[1:] == ['winter'] else ZEITLIMIT, abbruch)
+    uhr = threading.Timer(300 if sys.argv[1:] in (['winter'], ['wueste']) else ZEITLIMIT, abbruch)
     uhr.daemon = True
     uhr.start()
     if sys.argv[1:] == ['winter']:
         winter()
+        melde('GESAMT: OK')
+        return
+    if sys.argv[1:] == ['wueste']:
+        wueste()
         melde('GESAMT: OK')
         return
     if sys.argv[1:] == ['riff']:
