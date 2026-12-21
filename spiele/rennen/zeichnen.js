@@ -39,7 +39,6 @@ Rennen.Zeichner.prototype.streckeSetzen = function (strecke) {
   var alt = this.daten && this.daten.landschaftName;
   this.strecke = strecke;
   this.daten = strecke.daten;
-  this.randGlatt = undefined;
   if (this.daten.landschaftName !== alt || this.bildStand !== this.stand()) {
     this.objekteBauen();
     if (this.breite) this.baueHintergrund();
@@ -474,34 +473,10 @@ Rennen.Zeichner.prototype.zeichne = function (z, r) {
   var blinkAn = Math.floor(r.zeit * 3.2) % 2 === 0;       // Blinker: etwa dreimal je Sekunde
 
   var zeit = z.zeitGesamt, lift, wippen;
-  // Hoechstzahl Randobjekte je Bild (Welten mit "vielfalt.hoechstens"): von nah nach fern zaehlen, dahinter keine mehr
-  var V = this.daten.vielfalt || {}, randBis = T.sichtweite, rest = V.hoechstens || 0, mindest = V.mindestBreite ? V.mindestBreite * B : 2;
-  // Zeichengrenze je Objekt: seine Zeichenweite ("weit", ohne Angabe die Sichtweite) mal "vielfalt.weitFaktor".
-  // "vielfalt.einblenden": Anteil vor der Grenze, in dem ein Objekt durchsichtig beginnt und nach und nach deckend wird.
-  var faktor = V.weitFaktor || 1, ein = V.einblenden || 0, sicht = T.sichtweite, grenze, d;
-  // "vielfalt.fernBreite": weit hinten muss ein Objekt groesser sein, um gezeichnet zu werden (Anteil der Bildbreite).
-  // Die Mindestbreite steigt von 60 bis 90 Teilstuecken (also erst hinter dem bisherigen Rand) stufenlos an, so verschwindet beim Naeherkommen nie etwas.
-  var fern = V.fernBreite ? V.fernBreite * B - mindest : 0;
-  function klein(n) { return mindest + fern * Math.max(0, Math.min(1, (n - 60) / 30)); }
-  function breit(o, n) {
-    return this_.objekte[o.name].breite * (o.groesse || 1) * t.p1.schirm.scale * T.strassenBreite * B / 2;
-  }
-  var this_ = this, ab;
-  if (rest) {
-    for (n = 1; n < T.sichtweite; n++) {
-      t = teile[(basis.index + n) % teile.length];
-      ab = klein(n);
-      for (i = 0; i < t.objekte.length; i++) {
-        if (n > (t.objekte[i].weit || sicht) * faktor) continue;
-        if (fern && breit(t.objekte[i], n) < ab) continue;   // zu klein: zaehlt nicht zur Hoechstzahl
-        rest--;
-      }
-      if (rest < 0) { randBis = n; break; }
-    }
-  }
-  // Die Grenze aus der Hoechstzahl springt von Bild zu Bild; sie wandert deshalb nur langsam mit (kein Flackern)
-  if (this.randGlatt === undefined || Math.abs(randBis - this.randGlatt) > 60) this.randGlatt = randBis;
-  else this.randGlatt += (randBis - this.randGlatt) * 0.08;
+  // Randobjekte werden bis zur Sichtweite gezeichnet. "vielfalt.einblenden": Anteil vor der Grenze, in dem ein Objekt
+  // durchsichtig beginnt. "vielfalt.ausduennen": ein fester Anteil der kleinen Objekte (ohne "gross") endet schon bei "ab".
+  var V = this.daten.vielfalt || {}, mindest = V.mindestBreite ? V.mindestBreite * B : 2;
+  var ein = V.einblenden || 0, duenn = V.ausduennen, sicht = T.sichtweite, grenze, d;
   // Randobjekte, Hindernisse, Sterne, Autos, von hinten nach vorne
   for (n = T.sichtweite - 1; n > 0; n--) {
     t = teile[(basis.index + n) % teile.length];
@@ -509,13 +484,13 @@ Rennen.Zeichner.prototype.zeichne = function (z, r) {
       s = t.p1.schirm.scale;
       for (i = 0; i < t.objekte.length; i++) {
         o = t.objekte[i];
-        grenze = Math.min((o.weit || sicht) * faktor, sicht, this.randGlatt);
+        // welche Objekte ausgeduennt werden, folgt fest aus ihrer Lage (keine Zufallszahl, kein Flackern)
+        grenze = duenn && !this.daten.objekte[o.name].gross && (Math.abs(o.versatz) * 97.13) % 1 < duenn.anteil ? duenn.ab : sicht;
         d = n - basisAnteil;                 // stufenlose Entfernung
         if (d >= grenze) continue;
         typ = this.objekte[o.name];
         dw = typ.breite * (o.groesse || 1) * s * T.strassenBreite * B / 2;
-        ab = fern ? klein(d) : mindest;
-        if (dw < ab) continue;
+        if (dw < mindest) continue;
         dh = dw * typ.verhaeltnis;
         sx = t.p1.schirm.x + (s * o.versatz * T.strassenBreite * B / 2);
         sy = t.p1.schirm.y;
@@ -526,7 +501,6 @@ Rennen.Zeichner.prototype.zeichne = function (z, r) {
         if (clipH >= dh) continue;
         alpha = Math.min(1, t.nebel * 1.8);
         if (ein && d > grenze * (1 - ein)) alpha *= (grenze - d) / (grenze * ein);
-        if (ein && d > 40) alpha *= Math.min(1, (dw - ab) / (ab * 0.3));      // gerade erst gross genug: auch durchsichtig
         if (this.beobachter) this.beobachter(o, alpha, n);   // nur fuer Pruefungen
         if (alpha < 1) ctx.globalAlpha = alpha;
         this.bildAn(typ.bild, o.spiegel, 1 - clipH / dh, bx, by, dw, dh - clipH);

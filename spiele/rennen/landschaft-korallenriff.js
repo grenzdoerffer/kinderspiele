@@ -114,7 +114,7 @@ Rennen.Landschaften.korallenriff = {
       { schritt: [7, 10],  gewicht: 5 },
       { schritt: [4, 6],   gewicht: 3 }
     ],
-    einblenden: 0.2                    // letzter Teil der Zeichenweite: durchsichtig beginnen
+    einblenden: 0.12                   // letzter Teil der Zeichenweite: durchsichtig beginnen
   },
 
   // Die ersten sechs stehen auch auf der Kachel

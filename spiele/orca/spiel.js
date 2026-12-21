@@ -3,7 +3,7 @@
   'use strict';
   const O = window.Orca, Bild = window.Bild, Ton = window.Ton;
   const $ = function (id) { return document.getElementById(id); };
-  const MENUE = '../../index.html?v=5.9';
+  const MENUE = '../../index.html?v=5.10';
   const STUFE_KEY = 'kinderspiele.orca.stufe';
   const REKORD_KEY = 'kinderspiele.orca.rekord2.';   // neue Punkte seit der Zwei-Daumen-Steuerung
 

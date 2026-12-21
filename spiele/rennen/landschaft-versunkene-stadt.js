@@ -140,11 +140,9 @@ Rennen.Landschaften.versunkenestadt = {
     // Kleine Fuellobjekte einzeln dazwischen
     fueller: { schritt: [7, 11], abstand: [1.85, 3], groesse: [0.45, 0.7], weit: 70,
                arten: ['seesterne', 'anemonen', 'seeigel', 'leuchtpflanze', 'roehrenkorallen', 'tonkruege'] },
-    hoechstens: 220,                   // Randobjekte je Bild (Zeichengrenze, keine Dichte)
-    weitFaktor: 2,                     // Zeichenweite "weit" beim Zeichnen mal so viel
-    einblenden: 0.2,                   // letzter Teil der Zeichenweite: durchsichtig beginnen
-    fernBreite: 0.095,                  // weit hinten nur Objekte ab diesem Anteil der Bildbreite
-    mindestBreite: 0.008               // kleiner als dieser Anteil der Bildbreite: nicht zeichnen
+    einblenden: 0.12,                  // nur ganz am Ende der Sichtweite durchsichtig beginnen
+    ausduennen: { anteil: 0.4, ab: 120 },   // so viele der kleinen Objekte erst ab dieser Entfernung (Rechenzeit)
+    mindestBreite: 0.006               // kleiner als dieser Anteil der Bildbreite: nicht zeichnen
   },
 
   rand: [
