@@ -14,6 +14,8 @@
 #
 # Geprüft wird jedes Lied in allen Stufen aus STUFEN (spiele/rhythmus/lieder.js), derzeit Mittel (4 Tasten)
 # und Schwer (5 Tasten): Zuordnung und "@Spur"-Angaben je Tastenzahl, Spielbarkeit und Automat je Stufe.
+# Stufe Klavier (klaviatur: true): keine Zuordnung und keine Spurregeln; der Automat tippt die Klaviertasten
+# an und muss jede Note mit "super" treffen.
 #
 # Ausgabe: Zeilen mit "OK:", "WARNUNG:", "FEHLER:", "ZAHL:" und am Ende "GESAMT: OK" oder "GESAMT: NICHT OK".
 # Beendet sich mit 0 nur bei "GESAMT: OK". Braucht Python 3 und Microsoft Edge oder Chrome (nur zum Lesen
@@ -77,6 +79,7 @@ async function lauf() {
   while (T.phase() !== 'spiel' && t++ < 100) await warte(50);
   if (T.phase() !== 'spiel') return senden({fehler: 'Spiel startete nicht'});
   const noten = T.noten();
+  const klavier = q.get('klavier') === '1';
   const getippt = new Array(noten.length).fill(false);
   const ende = Date.now() + parseFloat(q.get('max')) * 1000;
   while (T.phase() === 'spiel' && Date.now() < ende) {
@@ -84,6 +87,14 @@ async function lauf() {
     for (let i = 0; i < noten.length; i++) {
       if (!getippt[i] && z >= noten[i].zeit) {
         getippt[i] = true;
+        if (klavier) {
+          const k = d.querySelector('.ktaste[data-nr="' + noten[i].spur + '"]');
+          if (!k) return senden({fehler: 'Klaviertaste ' + noten[i].spur + ' fehlt'});
+          const o = {bubbles: true, pointerType: 'touch', pointerId: i + 1};
+          k.dispatchEvent(new w.PointerEvent('pointerdown', o));
+          k.dispatchEvent(new w.PointerEvent('pointerup', o));
+          continue;
+        }
         w.dispatchEvent(new w.KeyboardEvent('keydown', {key: TASTEN[noten[i].spur]}));
         w.dispatchEvent(new w.KeyboardEvent('keyup', {key: TASTEN[noten[i].spur]}));
       }
@@ -203,6 +214,32 @@ def melodie_lesen(text, anzahlen=(4, 5)):
 
 def hinweis_warn(t): hinweis('(fertiges Lied, keine Warnung) ' + t)
 
+HALBTON = {'C': 0, 'D': 2, 'E': 4, 'F': 5, 'G': 7, 'A': 9, 'H': 11, 'B': 10}
+def halbton_nr(ton): return 60 + HALBTON[ton[0]] + (int(ton[1:]) - 4) * 12
+def ist_weiss(nr): return nr % 12 in (0, 2, 4, 5, 7, 9, 11)
+
+def klavier_bereich(noten):
+    """Wie im Spiel: tiefster bis höchster Ton, je eine weiße Taste Rand, mindestens 8 weiße Tasten."""
+    nrs = [halbton_nr(n[0]) for n in noten]
+    tief, hoch = min(nrs), max(nrs)
+    a, b = tief - 1, hoch + 1
+    while not ist_weiss(a): a -= 1
+    while not ist_weiss(b): b += 1
+    weiss = lambda: sum(1 for n in range(a, b + 1) if ist_weiss(n))
+    oben = True
+    while weiss() < 8:
+        if oben:
+            b += 1
+            while not ist_weiss(b): b += 1
+        else:
+            a -= 1
+            while not ist_weiss(a): a -= 1
+        oben = not oben
+    ton = lambda nr: next(t for t, _, _ in noten if halbton_nr(t) == nr)
+    schwarz = sorted({n[0] for n in noten if not ist_weiss(halbton_nr(n[0]))})
+    zahl('Klavier: tiefster Ton %s, höchster Ton %s, %d weiße Tasten (mit Rand), Halbtöne (schwarze Tasten): %s'
+         % (ton(tief), ton(hoch), weiss(), ', '.join(schwarz) if schwarz else 'keine'))
+
 def lied_pruefen(l, args, stufen):
     warn = hinweis_warn if args.lied else globals()['warn']  # fertige, abgenommene Lieder: Spielbarkeit nur als Hinweis
     unbekannt = set(l.keys()) - ERLAUBT
@@ -251,6 +288,7 @@ def lied_pruefen(l, args, stufen):
         if not isinstance(z, dict): fehler('zuordnung muss je Tastenzahl eine Zuordnung Ton -> Spur enthalten')
         else:
             for sid, st in stufen.items():
+                if st.get('klaviatur'): continue
                 n = st['spuren']
                 karte = z.get(str(n), z.get(n))
                 if not isinstance(karte, dict): fehler('zuordnung braucht einen Eintrag für %d Tasten (Stufe %s)' % (n, st['name'])); continue
@@ -261,7 +299,7 @@ def lied_pruefen(l, args, stufen):
                 ok('Zuordnung für %d Tasten (%s) gültig' % (n, st['name']))
                 if len(set(karte.values())) < n:
                     warn('Zuordnung für %d Tasten nutzt nur %d von %d Spuren (nach Tonhöhe)' % (n, len(set(karte.values())), n))
-            bekannt = {str(st['spuren']) for st in stufen.values()}
+            bekannt = {str(n) for n in anzahlen_von(stufen)}
             for k in z:
                 if str(k) not in bekannt: fehler('zuordnung hat einen Eintrag für %s Tasten, aber keine Stufe dafür' % k)
 
@@ -296,6 +334,9 @@ def lied_pruefen(l, args, stufen):
     spuren = {}
     if noten:
         for sid, st in stufen.items():
+            if st.get('klaviatur'):
+                spuren[sid] = [halbton_nr(ton) for ton, _, _ in noten]
+                continue
             n, karte, liste = st['spuren'], karten.get(sid), []
             for i, (ton, laenge, eigene) in enumerate(noten, 1):
                 if eigene is not None and n in eigene: liste.append(eigene[n])
@@ -311,6 +352,7 @@ def lied_pruefen(l, args, stufen):
         zahl('Noten gesamt: %d' % len(noten))
         for sid, st in stufen.items():
             sp = spuren[sid]
+            if st.get('klaviatur'): klavier_bereich(noten); continue
             if None in sp: continue
             n = st['spuren']
             je = [sp.count(x) for x in range(n)]
@@ -333,7 +375,7 @@ def lied_pruefen(l, args, stufen):
             for _, laenge, _ in noten: start.append(t); t += laenge
             for sid, st in stufen.items():
                 sp = spuren[sid]
-                if None in sp: continue
+                if st.get('klaviatur') or None in sp: continue
                 n, vorher = st['spuren'], zaehle('WARNUNG') + zaehle('HINWEIS: (fertiges')
                 for x in range(n):
                     anteil = sp.count(x) / gesamt
@@ -352,8 +394,11 @@ def lied_pruefen(l, args, stufen):
                     ok('Spielbarkeit %s (%d Tasten): keine Spur über %d %% der Noten, keine Taste schneller als %d-mal pro Sekunde' % (st['name'], n, round(MAX_ANTEIL * 100), round(1 / MIN_ABSTAND)))
     return noten, spuren
 
+def stufen_name(st):
+    return '%s (Klaviertastatur)' % st['name'] if st.get('klaviatur') else '%s (%d Tasten)' % (st['name'], st['spuren'])
+
 def anzahlen_von(stufen):
-    return tuple(st['spuren'] for st in stufen.values())
+    return tuple(st['spuren'] for st in stufen.values() if not st.get('klaviatur'))
 
 def soll_vergleichen(noten, soll_text, stufen):
     soll, probleme = melodie_lesen(soll_text, anzahlen_von(stufen))
@@ -410,8 +455,8 @@ def main():
             eintraege = r['lieder']
             stufen = r.get('stufen')
             if not isinstance(stufen, dict) or not stufen: fehler('STUFEN fehlt in der Datei oder ist leer'); return ausgabe()
-            stufen = dict(sorted(stufen.items(), key=lambda kv: kv[1]['spuren']))
-            ok('Stufen: ' + ', '.join('%s (%d Tasten)' % (st['name'], st['spuren']) for st in stufen.values()))
+            stufen = dict(sorted(stufen.items(), key=lambda kv: (bool(kv[1].get('klaviatur')), kv[1]['spuren'])))
+            ok('Stufen: ' + ', '.join(stufen_name(st) for st in stufen.values()))
             if not isinstance(eintraege, list): fehler('LIEDER ist keine Liste'); return ausgabe()
             if args.lied:
                 gefunden = [e for e in eintraege if e.get('id') == args.lied]
@@ -435,7 +480,8 @@ def main():
             else:
                 dauer = (sum(n[1] for n in noten) + l['einzaehlen']) * 60.0 / l['tempo']
                 for sid, st in stufen.items():
-                    a = im_browser(srv, '/__automat.html?id=%s&stufe=%s&tasten=%s&max=%d' % (l['id'], sid, urllib.parse.quote(json.dumps(st['tasten'])), int(dauer + 20)), int(dauer + 90))
+                    seite = '/__automat.html?id=%s&stufe=%s&tasten=%s&klavier=%d&max=%d' % (l['id'], sid, urllib.parse.quote(json.dumps(st['tasten'])), bool(st.get('klaviatur')), int(dauer + 20))
+                    a = im_browser(srv, seite, min(int(dauer + 90), 180))  # hartes Limit: 3 Minuten je Lauf
                     automat_auswerten(a, noten, st, sid, spuren.get(sid))
         finally:
             srv.stop()
@@ -447,7 +493,7 @@ def spiel_lieder(srv):
     return [{'id': i} for i in re.findall(r"^\s*id:\s*'([^']+)'", t, re.M)]
 
 def automat_auswerten(a, noten, st, sid, spurliste):
-    name = '%s (%d Tasten)' % (st['name'], st['spuren'])
+    name = stufen_name(st)
     if 'fehler' in a: fehler('Automat %s: %s' % (name, a['fehler'])); return
     if a.get('stufe') != sid: fehler('Automat %s: das Spiel lief in Stufe "%s" statt "%s"' % (name, a.get('stufe'), sid)); return
     erg = a['ergebnisse']
@@ -463,7 +509,10 @@ def automat_auswerten(a, noten, st, sid, spurliste):
         fehler('Automat %s: Note %d (%s) nicht getroffen (Ergebnis: %s)' % (name, i + 1, n[0], erg[i] or 'nicht getippt'))
     if len(schlecht) > 20: fehler('Automat %s: und %d weitere Noten nicht getroffen' % (name, len(schlecht) - 20))
     if a['fehler_im_spiel']: fehler('Automat %s: Fehlermeldungen im Spiel: ' % name + ' | '.join(a['fehler_im_spiel'][:5]))
-    if not schlecht and a['phase'] == 'ende' and not a['fehler_im_spiel']:
+    nur_super = True
+    if st.get('klaviatur') and (erg.count('super') != a['anzahl'] or a['punkte']['daneben']):
+        fehler('Automat %s: nicht alles "super" (super %d von %d, daneben %d)' % (name, erg.count('super'), a['anzahl'], a['punkte']['daneben'])); nur_super = False
+    if not schlecht and nur_super and a['phase'] == 'ende' and not a['fehler_im_spiel']:
         ok('Automat %s: alle %d Noten treffbar, keine Fehlermeldungen im Spiel' % (name, a['anzahl']))
 
 def ausgabe():

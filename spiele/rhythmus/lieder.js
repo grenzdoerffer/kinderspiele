@@ -23,6 +23,17 @@ const STUFEN = {
     tempoFaktor: 1,
     fallzeit: 2.0,
     fenster: { super: 0.10, gut: 0.20, daneben: 0.30 }
+  },
+  // Klavier: echte Tastatur statt Spuren. Der Tastenbereich kommt aus der Melodie des Lieds,
+  // eine "zuordnung" braucht es nicht. Die Melodie spielt hier nicht von allein.
+  klavier: {
+    name: 'Klavier',
+    klaviatur: true,
+    spuren: 0,
+    tasten: [],
+    tempoFaktor: 1,
+    fallzeit: 2.0,
+    fenster: { super: 0.10, gut: 0.20, daneben: 0.30 }
   }
 };
 

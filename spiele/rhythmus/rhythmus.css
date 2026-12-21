@@ -140,6 +140,30 @@ button:disabled { opacity: 0.6; }
 #spiel:has(#start-schirm:not([hidden])) #kopf,
 #spiel:has(#ergebnis-schirm:not([hidden])) #kopf { visibility: hidden; }
 
+/* ---------- Stufe Klavier ---------- */
+#klavier-hinweis { font-size: 0.95rem; text-shadow: 0 1px 6px rgba(0,0,0,0.6); }
+#tasten.klaviatur { display: block; position: relative; height: 34vh; }
+.ktaste { position: absolute; top: 0; margin: 0; padding: 0; }
+.ktaste.weiss {
+  bottom: calc(var(--sb) + 4px); background: #fff; color: #3D5A80;
+  border: 1px solid #33415c; border-radius: 0 0 10px 10px;
+  display: flex; align-items: flex-end; justify-content: center; padding-bottom: 8px;
+  font-size: 1.4rem; font-weight: 800;
+}
+.ktaste.weiss.an { background: #FFE066; }
+.ktaste.schwarz {
+  height: calc((100% - var(--sb) - 4px) * 0.6); z-index: 2; background: #1c2333;
+  border-radius: 0 0 7px 7px; box-shadow: 0 3px 0 rgba(0,0,0,0.35);
+}
+.ktaste.schwarz.an { background: #EE6C4D; }
+/* Im laufenden Klavier-Spiel nutzt die Tastatur die ganze Breite; der Begleiter sitzt oben rechts in der Kopfzeile. */
+#spiel.klavier { --klavier-kopf: clamp(56px, 15vh, 130px); }
+#spiel.klavier #kopf { min-height: calc(var(--klavier-kopf) + var(--st)); padding-top: var(--st); padding-bottom: 0; }
+#spiel.klavier #hund {
+  position: absolute; top: var(--st); right: var(--sr); width: var(--klavier-kopf); height: var(--klavier-kopf); padding: 0;
+}
+#spiel.klavier #zaehler { right: var(--sr); }
+
 /* ---------- Niedrigere Fenster (kleines Notebook-Fenster): alles etwas dichter ---------- */
 @media (max-height: 700px) {
   .inhalt { gap: 0.35rem; }

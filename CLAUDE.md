@@ -39,6 +39,7 @@ Anleitung für die Zeichnungen: `C:\SPIELE-LAUFMAPPE\grafik\begleiter-anleitung.
 
 ## Stufen und Spuren im Rhythmusspiel
 - Stufen stehen in `spiele/rhythmus/lieder.js` (`STUFEN`): Mittel (interner Name `normal`, 4 Tasten) und Schwer (`schwer`, 5 Tasten, gleiches Tempo und gleiche Fenster, nur eine Taste mehr). Die Wahl ist lokal gespeichert (Schlüssel `kinderspiele.rhythmus.stufe`). Interne Namen nie ändern: Rekorde hängen daran (`kinderspiele.rhythmus.rekord.<lied>.<stufe>`). Eine neue Stufe (z. B. `leicht` mit 3 Tasten) ist ein neuer Eintrag in `STUFEN` samt `tasten` (Testtasten am PC) plus je Lied eine Zuordnung für diese Tastenzahl.
+- Stufe Klavier (`klavier`, `klaviatur: true`): echte Klaviertastatur, Bereich je Lied aus der Melodie (je eine weiße Taste Rand, mindestens 8), weiße Tasten mindestens 44 px, sonst ist sie für dieses Lied nicht wählbar. Die Melodie spielt nicht von allein. Keine `zuordnung`, `@`-Angaben und die 45-%-Spurregel gelten hier nicht; der Automat muss alle Noten mit "super" treffen.
 - Jedes Lied braucht `zuordnung` für jede vorhandene Tastenzahl (`4: {...}`, `5: {...}`), 0 = ganz links.
 - Eigene Spur einer einzelnen Note: `Ton:Länge@4=1,5=2` (Spur 1 bei 4 Tasten, Spur 2 bei 5 Tasten); für eine Tastenzahl ohne Angabe gilt die Zuordnung nach Tonhöhe. Ein einfaches `@1` ohne Tastenzahl ist nicht erlaubt; das Prüfwerkzeug meldet es als Fehler.
 - Das Prüfwerkzeug prüft jedes Lied in allen Stufen (Zuordnung, `@`-Angaben, Spielbarkeit, Automat); `GESAMT: OK` gilt nur, wenn alle Stufen bestehen.
