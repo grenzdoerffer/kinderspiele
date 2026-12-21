@@ -31,18 +31,30 @@
     if (e.art === 'absprung') spritzen(b, st.x, 26, e.tempo * 0.55);
     else if (e.art === 'eintauchen') {
       if (!e.sprung) spritzen(b, st.x, 8, 4);
-      else if (e.sauber) {
+      else if (e.note === 'perfekt') {
+        // schmal und edel: hoher dünner Strahl, goldene Sterne, Blasenspur
+        for (let i = 0; i < 16; i++) teil(b, 'tropfen', st.x + (Math.random() - 0.5) * 0.3, 0.05, (Math.random() - 0.5) * 1.2, 6 + Math.random() * 7, 1.4, 0.07 + Math.random() * 0.07);
+        for (let i = 0; i < 22; i++) { const a = i / 22 * TAU; teil(b, 'stern', st.x, 0.6, Math.cos(a) * 7, Math.sin(a) * 7, 1.0, i % 2 ? 0.22 : 0.4); }
+        for (let i = 0; i < 18; i++) teil(b, 'blase', st.x + (Math.random() - 0.5) * 0.3, -i * 0.3, st.vx * 0.15, -3 - Math.random() * 2, 1.4, 0.07 + Math.random() * 0.1);
+        teil(b, 'welle', st.x, 0, 0, 0, 0.9, 1);
+      } else if (e.sauber) {
         spritzen(b, st.x, 18, 6);
         for (let i = 0; i < 28; i++) teil(b, 'blase', st.x + (Math.random() - 0.5), -Math.random() * 2, (Math.random() - 0.5) * 2 + st.vx * 0.2, -Math.random() * 5, 1.4, 0.08 + Math.random() * 0.16);
       } else {
-        spritzen(b, st.x, 90, 14);
-        for (let i = 0; i < 20; i++) teil(b, 'blase', st.x + (Math.random() - 0.5) * 4, -Math.random(), (Math.random() - 0.5) * 3, -Math.random() * 2, 1.6, 0.15 + Math.random() * 0.25);
+        // große Fontäne: breit, hoch und schaumig, das Bild wackelt
+        spritzen(b, st.x, 90, 17);
+        spritzen(b, st.x - 1.6, 35, 11, true);
+        spritzen(b, st.x + 1.6, 35, 11, true);
+        teil(b, 'welle', st.x, 0, 0, 0, 1.3, 7);
+        for (let i = 0; i < 26; i++) teil(b, 'schaum', st.x + (Math.random() - 0.5) * 5, Math.random() * 1.2, (Math.random() - 0.5) * 3, Math.random() * 2, 0.9 + Math.random() * 0.6, 0.3 + Math.random() * 0.45);
+        b.wackel = 0.5;
       }
     } else if (e.art === 'punkte') {
       b.worte.forEach(function (w) { w.dy += 1; });
-      b.worte.push({ text: e.name + ' +' + e.punkte, t: 0, dy: 0 });
+      const art = e.name === 'Perfekt!' ? 'perfekt' : e.name === 'Sauber!' ? 'sauber' : '';
+      b.worte.push({ text: (art === 'perfekt' ? '★ ' : '') + e.name + ' +' + e.punkte + (art === 'perfekt' ? ' ★' : ''), art: art, t: 0, dy: 0 });
     } else if (e.art === 'klatscher') {
-      b.worte.push({ text: 'Platsch!', t: 0, dy: 0 });
+      b.worte.push({ text: 'Platsch!', art: 'platsch', t: 0, dy: 0 });
     } else if (e.art === 'ring') {
       for (let i = 0; i < 16; i++) { const a = i / 16 * TAU; teil(b, 'funke', e.x, e.y, Math.cos(a) * 6, Math.sin(a) * 6, 0.7, 0.14); }
     }
@@ -51,6 +63,7 @@
   // Zeit läuft weiter: Kamera folgt weich und zoomt bei hohen Sprüngen heraus.
   function weiter(b, st, dt) {
     b.t += dt;
+    b.wackel = Math.max(0, (b.wackel || 0) - dt);
     const hoch = Math.max(0, st.y);
     const soll = 15 + hoch * 0.85 + (st.ort === 'wasser' ? st.tempo * 0.12 : 0);
     b.hoehe = nah(b.hoehe, soll, soll > b.hoehe ? 3.2 : 1.6, dt);
@@ -70,6 +83,7 @@
     b.teile.forEach(function (p) {
       p.t += dt;
       if (p.art === 'tropfen') { p.vy -= 17 * dt; if (p.y < 0 && p.vy < 0) p.t = p.dauer; }
+      else if (p.art === 'stern' || p.art === 'schaum') { p.vx *= 1 - 3 * dt; p.vy *= 1 - 3 * dt; }
       else if (p.art === 'blase') { p.vy = nah(p.vy, 1.4, 3, dt); p.vx = nah(p.vx, 0, 3, dt); if (p.y > -0.1) p.t = p.dauer; }
       p.x += p.vx * dt; p.y += p.vy * dt;
     });
@@ -225,7 +239,16 @@
   function teilchen(c, v, b) {
     b.teile.forEach(function (p) {
       const rest = 1 - p.t / p.dauer, x = v.px(p.x), y = v.py(p.y);
-      if (p.art === 'blase') {
+      if (p.art === 'stern') {
+        const r = p.r * v.m * (0.5 + rest);
+        c.fillStyle = 'rgba(255,208,30,' + Math.min(1, rest * 1.8) + ')';
+        c.beginPath();
+        for (let i = 0; i < 8; i++) { const a = i / 8 * TAU, d = i % 2 ? r * 0.35 : r; c[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * d, y + Math.sin(a) * d); }
+        c.fill();
+      } else if (p.art === 'schaum') {
+        c.fillStyle = 'rgba(255,255,255,' + (0.8 * rest) + ')';
+        c.beginPath(); c.arc(x, y, p.r * v.m * (1.4 - rest * 0.4), 0, TAU); c.fill();
+      } else if (p.art === 'blase') {
         c.strokeStyle = 'rgba(230,250,255,' + (0.75 * rest) + ')'; c.lineWidth = 1.5;
         c.beginPath(); c.arc(x, y, p.r * v.m, 0, TAU); c.stroke();
       } else if (p.art === 'welle') {
@@ -243,13 +266,15 @@
   // k = Anteil zwischen letztem und aktuellem Rechenschritt (0..1)
   function zeichnen(c, W, H, st, b, k) {
     const v = sicht(b, W, H);
+    c.save();
+    if (b.wackel > 0) c.translate(Math.sin(b.t * 57) * b.wackel * 16, Math.cos(b.t * 43) * b.wackel * 20);
     himmel(c, v, b);
     meer(c, v, b);
     ringe(c, v, st, b, false);
     const x = b.alt.x + (st.x - b.alt.x) * k, y = b.alt.y + (st.y - b.alt.y) * k;
     Figur.zeichnen(c, {
       x: v.px(x), y: v.py(y), mass: v.m,
-      winkel: zwischen(b.alt.winkel, st.winkel, k),
+      winkel: zwischen(b.alt.winkel, st.winkel, k) + Math.sin(b.t * 34) * 0.3 * Math.min(1, st.schuettel || 0),
       rolle: zwischen(b.alt.rolle, st.rolle, k),
       biegung: st.biegung, phase: st.schwanz,
       schlag: st.ort === 'luft' ? 0.12 : st.ort === 'lauf' ? 0.55 : klemmen(0.18 + st.tempo * 0.012, 0, 0.45)
@@ -257,20 +282,27 @@
     ringe(c, v, st, b, true);
     oberflaeche(c, v, b);
     teilchen(c, v, b);
+    c.restore();
 
     // Namen der Kunststücke: oben; ist der Orca selbst oben, dann unten zwischen Knöpfen und Steuerkreis
     const gr = Math.round(klemmen(H * 0.047, 18, 40));
     c.font = '900 ' + gr + 'px ui-rounded, system-ui, sans-serif';
     c.textAlign = 'center'; c.lineJoin = 'round';
     const worte = b.worte.slice(-2);
-    const oben = gr + Math.min(72, H * 0.14);
+    const oben = gr + Math.min(104, H * 0.21);          // unter Zeit und Serie
     const platz = v.py(y) - v.m * 2.4 > oben + gr * 1.5;
-    worte.forEach(function (w, i) {
-      const ty = platz ? oben + i * gr * 1.15 : H - 14 - (worte.length - 1 - i) * gr * 1.15;
+    const FARBEN = { perfekt: ['#ffd21f', '#7a4300', 1.5], sauber: ['#c9ffe0', '#0d5c46', 1.2], platsch: ['#ffffff', '#c22f2f', 1.8] };
+    let ty = platz ? oben : H - 14;
+    (platz ? worte : worte.slice().reverse()).forEach(function (w) {
+      const f = FARBEN[w.art] || ['#ffe45c', 'rgba(20,40,90,0.85)', 1];
+      const g = Math.round(gr * f[2] * (w.art ? 1 + Math.max(0, 0.18 - w.t) * 2 : 1));
+      if (platz && w !== worte[0]) ty += g * 1.1;
+      c.font = '900 ' + g + 'px ui-rounded, system-ui, sans-serif';
       c.globalAlpha = klemmen((1.6 - w.t) / 0.4, 0, 1);
-      c.lineWidth = gr * 0.22; c.strokeStyle = 'rgba(20,40,90,0.85)'; c.strokeText(w.text, W / 2, ty);
-      c.fillStyle = w.text === 'Platsch!' ? '#9fe8ff' : '#ffe45c'; c.fillText(w.text, W / 2, ty);
+      c.lineWidth = g * 0.22; c.strokeStyle = f[1]; c.strokeText(w.text, W / 2, ty);
+      c.fillStyle = f[0]; c.fillText(w.text, W / 2, ty);
       c.globalAlpha = 1;
+      if (!platz) ty -= g * 1.1;
     });
     return v;
   }

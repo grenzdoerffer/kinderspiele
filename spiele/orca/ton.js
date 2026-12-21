@@ -50,7 +50,9 @@
     wecken: wecken,
     absprung: function () { wasser(500, 4000, 0.45, 0.22, 0.05); ton(180, 520, 0.3, 0.07); },
     eintauchen: function () { wasser(3200, 300, 0.55, 0.28); ton(520, 150, 0.22, 0.1); },
-    klatscher: function () { wasser(5000, 250, 1.0, 0.6); ton(150, 50, 0.35, 0.35, 0, 'triangle'); ton(520, 180, 0.3, 0.12, 0.12, 'square'); },
+    perfekt: function () { wasser(2500, 700, 0.25, 0.16); ton(900, 300, 0.12, 0.12); [1047, 1319, 1568, 2093].forEach(function (f, i) { ton(f, f, 0.5, 0.13, 0.08 + i * 0.07); }); },
+    // Platsch: dumpfer Schlag, große Fontäne, dann schüttelt er sich
+    klatscher: function () { wasser(6000, 200, 1.3, 0.7); ton(140, 40, 0.45, 0.45, 0, 'triangle'); for (let i = 0; i < 6; i++) ton(i % 2 ? 260 : 330, i % 2 ? 230 : 300, 0.08, 0.1, 0.45 + i * 0.09, 'triangle'); },
     kunststueck: function () { [660, 880, 1175].forEach(function (f, i) { ton(f, f, 0.28, 0.12, i * 0.07); }); },
     ring: function () { ton(1320, 1320, 0.5, 0.15); ton(1760, 1760, 0.6, 0.1, 0.08); },
     lauf: function () { for (let i = 0; i < 9; i++) ton(300 + i * 40, 480 + i * 40, 0.1, 0.08, i * 0.15, 'triangle'); },

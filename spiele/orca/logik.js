@@ -16,11 +16,18 @@
   const KREIS = 56, TOT = 8;          // Steuerkreis in Bildschirmpixeln: voller Zug / Ruhezone
   const LAUF_DAUER = 1.7;
 
+  // folge: wie sehr der Körper der Flugbahn folgt. tol/rolle: so schief darf er eintauchen.
+  // auto: ein Tipp ist immer eine ganze Drehung (sonst dreht Salto nur, solange gehalten wird).
+  // eile: höchstens so viel schneller dreht er, damit er noch fertig wird. rett: so wenig darf fehlen, dass er hilft.
   const STUFEN = {
-    leicht: { name: 'Leicht', tol: 1.25, hilfe: 2, ring: 2.3 },
-    mittel: { name: 'Mittel', tol: 0.8, hilfe: 1, ring: 1.8 },
-    schwer: { name: 'Schwer', tol: 0.45, hilfe: 0, ring: 1.35 }
+    leicht: { name: 'Leicht', folge: 0.8, tol: 1.0, rolle: 1.4, auto: true, eile: 1.25, rett: 1.5, ring: 2.3, neuGriff: true },
+    mittel: { name: 'Mittel', folge: 0.35, tol: 1.25, rolle: 1.1, auto: false, eile: 1.1, rett: 0, ring: 1.8 },
+    schwer: { name: 'Schwer', folge: 0, tol: 0.7, rolle: 0.8, auto: false, eile: 1, rett: 0, ring: 1.35 }
   };
+  const PERFEKT = 0.2;                // Nase so genau voran (Bogenmaß)
+  const NEIGEN = 2.5;                 // Steuerkreis in der Luft: Bogenmaß je Sekunde
+  const DREHEN = TAU / 0.8;           // gehaltener Salto
+  const BEWEGT = 0.35;                // so weit muss sich der Daumen nach dem Absprung bewegen (Leicht)
 
   const wickeln = function (a) { return a - TAU * Math.round(a / TAU); };
   const klemmen = function (v, a, b) { return v < a ? a : v > b ? b : v; };
@@ -59,6 +66,7 @@
       versatz: 0, versatzTempo: 0, salti: 0, saltoRichtung: 0,
       schraube: 0, schrauben: 0, beides: 0,
       trick: null, naechste: null, vor: null,
+      halt: null, griff: [0, 0], omega: 0, dreht: null, summe: {}, rollRest: 0, anschub: {}, schuettel: 0, perfekt: 0,
       luftZeit: 0, gipfel: 0,
       lauf: 0, laufBereit: 0, flach: 0,
       punkte: 0, serie: 0, hoechster: 0, bestes: null,
@@ -72,7 +80,7 @@
   function werten(st, name, grund) {
     const p = Math.round(grund * faktor(st));
     st.punkte += p;
-    if (name !== 'Sauber!' && (!st.bestes || p > st.bestes.punkte)) st.bestes = { name: name, punkte: p };
+    if (name !== 'Sauber!' && name !== 'Perfekt!' && (!st.bestes || p > st.bestes.punkte)) st.bestes = { name: name, punkte: p };
     st.ereignisse.push({ art: 'punkte', name: name, punkte: p });
   }
 
@@ -144,10 +152,12 @@
     const r = st.vx >= 0 ? 1 : -1;
     st.vx = r * Math.max(Math.abs(st.vx), 2.6);       // nie ganz senkrecht, sonst kippt die Richtung ruckartig
     st.versatz = wickeln(st.winkel - Math.atan2(st.vy, st.vx));
+    st.halt = st.griff; st.omega = 0; st.dreht = null; st.summe = {}; st.rollRest = 0; st.anschub = {}; st.schuettel = 0;
     st.versatzTempo = 0; st.salti = 0; st.saltoRichtung = 0;
     st.schraube = 0; st.schrauben = 0; st.beides = 0;
     st.trick = null;
-    st.naechste = st.vor && st.t - st.vor.t <= VORMERKEN ? st.vor.art : null;
+    st.naechste = null;
+    if (st.vor && st.t - st.vor.t <= VORMERKEN) vormerken(st, st.vor.art);
     st.vor = null;
     st.luftZeit = 0; st.gipfel = 0;
     st.seite = st.seiteZiel = Math.cos(st.winkel) >= 0 ? 0 : PI;
@@ -179,37 +189,36 @@
     }
   }
 
-  function trickStart(st, art, e) {
-    // Mit Hilfe beginnt so kurz vor dem Wasser keine neue Drehung mehr.
-    if (st.stufe.hilfe && zeitBisWasser(st) < (st.stufe.hilfe === 2 ? 0.35 : 0.3)) return;
-    const r = st.vx >= 0 ? 1 : -1;
-    const vor = (e.lx || 0) * r < -0.35 ? -1 : 1;     // Steuerkreis gegen die Flugrichtung: rückwärts
-    st.trick = { art: art, p: 0, vor: vor, sinn: -vor * r };
+  // Ganze Drehung (Schraube und alles auf Leicht) oder kurzer Anstoß zum Drehen
+  function vormerken(st, art) {
+    if (st.stufe.auto || art === 'schraube') st.naechste = art;
+    else st.anschub[art] = 0.1;
   }
 
-  function kunststuecke(st, e, dt) {
-    const tipp = e.tipp || [], halten = e.halten || {};
-    for (let i = 0; i < tipp.length; i++) st.naechste = tipp[i];
+  const richtungVon = function (st, e) {             // Steuerkreis gegen die Flugrichtung: rückwärts
+    const r = st.vx >= 0 ? 1 : -1;
+    const vor = (e.lx || 0) * r < -0.35 ? -1 : 1;
+    return { vor: vor, sinn: -vor * r };
+  };
+
+  // Ganze Drehungen: Schraube immer, auf Leicht auch Salto und Beides.
+  function ganzeDrehung(st, e, dt, halten) {
+    const ganz = function (a) { return st.stufe.auto || a === 'schraube'; };
     if (!st.trick && st.y > 0) {
-      const art = st.naechste || ARTEN.filter(function (a) { return halten[a]; })[0];
+      const art = st.naechste || ARTEN.filter(function (a) { return halten[a] && ganz(a); })[0];
       st.naechste = null;
-      if (art) trickStart(st, art, e);
+      if (art) {
+        const r = richtungVon(st, e);
+        st.trick = { art: art, p: 0, vor: r.vor, sinn: r.sinn };
+      }
     }
     const t = st.trick;
-    if (!t) {                                         // ohne Kunststück liegt er ruhig in der Flugbahn
-      st.versatzTempo = 0;
-      st.versatz = nah(st.versatz, TAU * Math.round(st.versatz / TAU), 5, dt);
-      return;
-    }
-    // Hilfe: schneller drehen, damit die Drehung vor dem Wasser fertig wird.
-    const dauer = DREHZEIT[t.art], fehlt = (1 - t.p) * dauer, rest = zeitBisWasser(st);
-    let eile = 1;
-    if (st.stufe.hilfe === 2) eile = Math.max(1, fehlt / Math.max(0.05, rest - 0.12));
-    else if (st.stufe.hilfe === 1) eile = klemmen(fehlt / Math.max(0.05, rest - 0.05), 1, 1.2);
+    if (!t) return;
+    const dauer = DREHZEIT[t.art], fehlt = (1 - t.p) * dauer;
+    const eile = klemmen(fehlt / Math.max(0.05, zeitBisWasser(st) - 0.1), 1, st.stufe.eile);
     const d = Math.min(1 - t.p, dt * eile / dauer);
     t.p += d;
-    st.versatzTempo = 0;
-    if (t.art !== 'schraube') { st.versatz += t.sinn * TAU * d; st.versatzTempo = t.sinn * TAU * d / dt; }
+    if (t.art !== 'schraube') { st.winkel += t.sinn * TAU * d; st.versatzTempo = t.sinn * TAU * d / dt; }
     if (t.art !== 'salto') st.schraube += TAU * d;
     if (t.p >= 1 - 1e-9) {
       st.trick = null;
@@ -219,14 +228,89 @@
     }
   }
 
+  // Mittel und Schwer: dreht, solange gehalten wird, und schwingt nach dem Loslassen kurz aus.
+  function freiesDrehen(st, e, dt, halten) {
+    if (st.stufe.auto) return;
+    const an = ['beides', 'salto'].filter(function (a) { return halten[a] || st.anschub[a] > 0; })[0];
+    for (const a in st.anschub) st.anschub[a] -= dt;
+    if (an && st.y > 0) {
+      if (!st.dreht || st.dreht.art !== an) {
+        const r = richtungVon(st, e);
+        st.dreht = { art: an, vor: r.vor, sinn: r.sinn };
+      }
+      st.omega = nah(st.omega, st.dreht.sinn * DREHEN, 14, dt);
+      if (an === 'beides' && st.rollRest <= 0) st.rollRest = TAU;
+    } else st.omega = nah(st.omega, 0, 11, dt);
+
+    if (st.rollRest > 0) {                            // die Schraube in "Beides" dreht ihre Runde fertig
+      const d = Math.min(st.rollRest, TAU / DREHZEIT.beides * dt);
+      st.schraube += d; st.rollRest -= d;
+    }
+    const t = st.dreht;
+    if (!t) return;
+    st.winkel += st.omega * dt;
+    st.versatzTempo = st.omega;
+    // Volle Drehungen zählen, auch mit Pause dazwischen.
+    const k = t.art + t.vor, s = st.summe[k] || (st.summe[k] = { weg: 0, n: 0 });
+    s.weg += Math.max(0, st.omega * t.sinn) * dt;
+    if (s.weg >= (s.n + 1) * TAU - 0.35) { s.n++; zaehlen(st, t); }
+  }
+
+  function kunststuecke(st, e, dt) {
+    const tipp = e.tipp || [], halten = e.halten || {};
+    for (let i = 0; i < tipp.length; i++) vormerken(st, tipp[i]);
+    st.versatzTempo = 0;
+    ganzeDrehung(st, e, dt, halten);
+    freiesDrehen(st, e, dt, halten);
+  }
+
+  const dreht = function (st) { return (st.trick && st.trick.art !== 'schraube') || Math.abs(st.omega) > 1; };
+
+  // Steuerkreis in der Luft: die Nase neigt sich langsam dorthin. Die Flugbahn bleibt.
+  // wo der Daumen (oder die Maus) gerade liegt
+  const griffVon = function (e) { return e.lx || e.ly ? e.zeiger || [e.lx, e.ly] : [0, 0]; };
+
+  function neigen(st, e, dt) {
+    const zug = Math.min(1, Math.hypot(e.lx || 0, e.ly || 0));
+    // Leicht: ein Daumen, der seit dem Absprung still liegt, neigt nichts.
+    if (st.stufe.neuGriff && st.halt !== true) {
+      const p = griffVon(e);
+      if (!zug) st.halt = [0, 0];                     // einmal losgelassen: jeder neue Zug zählt
+      const vonNull = !st.halt[0] && !st.halt[1];
+      if (!zug || (!vonNull && Math.hypot(p[0] - st.halt[0], p[1] - st.halt[1]) < BEWEGT)) return;
+      st.halt = true;
+    }
+    if (!zug || dreht(st)) return;
+    const max = NEIGEN * zug * dt;
+    st.winkel += klemmen(wickeln(Math.atan2(e.ly, e.lx) - st.winkel), -max, max);
+  }
+
+  // Leicht: fehlt kurz vor dem Wasser nur wenig, hilft das Spiel.
+  function helfen(st, bahn, dt) {
+    if (!st.stufe.rett || st.vy >= 0 || zeitBisWasser(st) > 0.35) return;
+    const ab = wickeln(bahn - st.winkel);
+    // nur bis "sauber": "Perfekt!" muss man selbst schaffen
+    const zuViel = ab - klemmen(ab, -PERFEKT - 0.15, PERFEKT + 0.15);
+    if (!dreht(st) && Math.abs(ab) <= st.stufe.rett) st.winkel += klemmen(zuViel, -3.5 * dt, 3.5 * dt);
+    const rolle = wickeln(st.schraube);
+    if (!st.trick && st.rollRest <= 0 && Math.abs(rolle) <= 1.8) st.schraube -= klemmen(rolle, -4 * dt, 4 * dt);
+  }
+
   function inDerLuft(st, e, dt) {
     st.luftZeit += dt;
+    const bahnVorher = Math.atan2(st.vy, st.vx);
     st.vy -= G * dt;
     st.x += st.vx * dt;
     st.y += st.vy * dt;
     st.gipfel = Math.max(st.gipfel, st.y);
+    const bahn = Math.atan2(st.vy, st.vx);
+    st.winkel += st.stufe.folge * wickeln(bahn - bahnVorher);
 
     kunststuecke(st, e, dt);
+    neigen(st, e, dt);
+    helfen(st, bahn, dt);
+    st.winkel = wickeln(st.winkel);
+    st.versatz = wickeln(st.winkel - bahn);
 
     // Ringe
     const i = Math.floor(st.x / 28);
@@ -240,7 +324,6 @@
       }
     }
 
-    st.winkel = wickeln(Math.atan2(st.vy, st.vx) + st.versatz);
     if (st.y <= 0 && st.vy < 0) eintauchen(st);
   }
 
@@ -249,10 +332,12 @@
     const rolle = wickeln(st.schraube);
     // Kleine Hüpfer zählen nicht und schaden nicht.
     const sprung = st.gipfel >= 1.2;
-    const sauber = !sprung || (Math.abs(schief) <= st.stufe.tol && Math.abs(rolle) <= st.stufe.tol);
+    const perfekt = sprung && Math.abs(schief) <= PERFEKT && Math.abs(rolle) <= 0.5;
+    const sauber = !sprung || perfekt || (Math.abs(schief) <= st.stufe.tol && Math.abs(rolle) <= st.stufe.rolle);
     // Eine fast fertige Drehung zählt bei sauberem Eintauchen mit.
-    if (sprung && sauber && st.trick && st.trick.p > 0.6) zaehlen(st, st.trick);
+    if (sprung && sauber && st.trick && st.trick.p > 0.85) zaehlen(st, st.trick);
     st.trick = null; st.naechste = null; st.versatzTempo = 0;
+    st.dreht = null; st.omega = 0; st.rollRest = 0; st.anschub = {};
     const wucht = Math.hypot(st.vx, st.vy);
     st.ort = 'wasser';
     st.y = -0.01;
@@ -269,15 +354,17 @@
       st.hoechster = Math.max(st.hoechster, st.gipfel);
       if (sauber) {
         st.sauber++;
-        werten(st, 'Sauber!', 10 + Math.round(st.gipfel) * 5);
+        if (perfekt) st.perfekt++;
+        werten(st, perfekt ? 'Perfekt!' : 'Sauber!', 10 + Math.round(st.gipfel) * 5 + (perfekt ? 100 : 0));
         st.serie++;
       } else {
         st.klatscher++;
         st.serie = 0;
+        st.schuettel = 0.9;                           // er schüttelt sich kurz, passiert ist nichts
         st.ereignisse.push({ art: 'klatscher' });
       }
     }
-    st.ereignisse.push({ art: 'eintauchen', sauber: sauber, sprung: sprung, wucht: wucht });
+    st.ereignisse.push({ art: 'eintauchen', note: !sprung ? 'klein' : perfekt ? 'perfekt' : sauber ? 'sauber' : 'platsch', sauber: sauber, sprung: sprung, wucht: wucht });
   }
 
   // ---------- Schwanzlauf ----------
@@ -316,11 +403,14 @@
     // Kurz vor dem Auftauchen gedrückt: für den Absprung merken.
     if (st.ort !== 'luft' && e.tipp && e.tipp.length) st.vor = { art: e.tipp[e.tipp.length - 1], t: st.t };
 
+    if (st.ort !== 'luft') st.griff = griffVon(e);    // so liegt der Daumen beim Absprung
+
     if (st.ort === 'wasser') imWasser(st, e, dt);
     else if (st.ort === 'luft') inDerLuft(st, e, dt);
     else aufDemSchwanz(st, e, dt);
 
     // Darstellung: Flossenschlag, Körperbiegung, Rolle
+    st.schuettel = Math.max(0, st.schuettel - dt);
     st.schwanz += dt * (st.ort === 'luft' ? 4 : 3.5 + st.tempo * 0.55);
     const dreht = st.ort === 'wasser' ? st.dreh * 0.17 : st.ort === 'luft' ? st.versatzTempo * 0.085 - 0.15 * Math.sign(st.vx) * Math.cos(st.seite) : 0;
     st.biegung = nah(st.biegung, klemmen(dreht, -0.75, 0.75), 8, dt);
@@ -379,7 +469,7 @@
   }
 
   const Orca = {
-    DT: DT, DAUER: DAUER, GRUND: GRUND, VMAX: VMAX, G: G, KREIS: KREIS, DREHZEIT: DREHZEIT, STUFEN: STUFEN,
+    DT: DT, DAUER: DAUER, GRUND: GRUND, VMAX: VMAX, G: G, KREIS: KREIS, DREHZEIT: DREHZEIT, PERFEKT: PERFEKT, STUFEN: STUFEN,
     neu: neu, schritt: schritt, ring: ring, knoepfe: knoepfe, steuerkreis: steuerkreis, faktor: faktor, wickeln: wickeln
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = Orca;

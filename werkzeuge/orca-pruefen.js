@@ -28,53 +28,109 @@ function sprung(stufe, tempo) {
 function bisWasser(st, fn) { let i = 0; while (st.ort === 'luft' && i < 2000) { O.schritt(st, fn ? fn(st) : RUHE); i++; } return i < 2000; }
 const namen = function (st) { return st.ereignisse.filter(function (e) { return e.art === 'punkte'; }).map(function (e) { return e.name; }); };
 
+// Ein geübter Spieler neigt die Nase dorthin, wo er eintauchen wird.
+function zielen(st, fehl) {
+  const unten = -Math.sqrt(st.vy * st.vy + 2 * O.G * Math.max(0, st.y));
+  const soll = Math.atan2(unten, st.vx) + (fehl || 0), ab = O.wickeln(soll - st.winkel);
+  return Math.abs(ab) < 0.06 ? {} : { lx: Math.cos(soll), ly: Math.sin(soll) };
+}
+const flugzeit = function (st) { return (st.vy + Math.sqrt(st.vy * st.vy + 2 * O.G * Math.max(0, st.y))) / O.G; };
+const schief = function (st) { return Math.abs(O.wickeln(st.winkel - Math.atan2(st.vy, st.vx))); };
+const punkte = function (st, name) { const p = st.ereignisse.filter(function (x) { return x.name === name; })[0]; return p ? p.punkte : 0; };
+// Salto halten, rechtzeitig loslassen, dann ausrichten
+function saltoHalten(anzahl, art, mehr) {
+  return function (s) {
+    const k = (art || 'salto') + (mehr && mehr.lx < 0 ? -1 : 1), weg = s.summe[k] ? s.summe[k].weg : 0;
+    if (weg < anzahl * TAU - 0.8) { const h = {}; h[art || 'salto'] = true; return E(Object.assign({ halten: h }, mehr)); }
+    return Math.abs(s.omega) > 1 ? RUHE : E(zielen(s));
+  };
+}
+
 console.log('--- Kunststücke ---');
 for (const id of Object.keys(O.STUFEN)) {
+  const auto = O.STUFEN[id].auto;
   let st = sprung(id);
   pruefe(id + ': Absprung', st.ort === 'luft');
-  bisWasser(st);
-  pruefe(id + ': gerader Sprung taucht sauber ein', st.sauber === 1 && st.klatscher === 0 && st.saltiGesamt === 0 && st.schraubenGesamt === 0, 'Höhe ' + st.hoechster.toFixed(1) + ' m');
+  st = sprung(id);
+  bisWasser(st, function (s) { return E(zielen(s)); });
+  pruefe(id + ': nur ausgerichtet -> Perfekt mit Extrapunkten', st.perfekt === 1 && punkte(st, 'Perfekt!') >= 100, punkte(st, 'Perfekt!') + ' Punkte, Höhe ' + st.hoechster.toFixed(1) + ' m');
+
+  // Flugbahn bleibt, egal wohin der Daumen zieht
+  const a = sprung(id), b = sprung(id);
+  let gleich = true;
+  O.schritt(a, RUHE); O.schritt(b, RUHE);
+  for (let i = 0; i < 100; i++) { O.schritt(a, RUHE); O.schritt(b, E({ lx: -1, ly: 0.3 })); if (Math.abs(a.x - b.x) > 1e-9 || Math.abs(a.y - b.y) > 1e-9) gleich = false; }
+  pruefe(id + ': Steuerkreis neigt nur, die Flugbahn bleibt', gleich && Math.abs(O.wickeln(a.winkel - b.winkel)) > 0.5);
+  const neig = Math.abs(O.wickeln(a.winkel - b.winkel)) / (100 * O.DT);
+  pruefe(id + ': Neigen ist viel langsamer als ein Salto', neig < TAU / O.DREHZEIT.salto / 2.5, neig.toFixed(1) + ' gegen ' + (TAU / O.DREHZEIT.salto).toFixed(1) + ' rad/s');
 
   st = sprung(id);
-  bisWasser(st, tippenBei('salto', [5]));
-  pruefe(id + ': ein Tipp = genau ein Salto vorwärts', st.saltiGesamt === 1 && namen(st).includes('Salto vorwärts') && st.sauber === 1, namen(st).join(', ') + ', schief ' + O.wickeln(st.versatz).toFixed(2));
-  st = sprung(id); let n = 0;
-  bisWasser(st, function () { return n++ === 5 ? TIPP('salto', { lx: -1 }) : E({ lx: -1 }); });
-  pruefe(id + ': Steuerkreis gegen die Flugrichtung = Salto rückwärts', st.saltiGesamt === 1 && namen(st).includes('Salto rückwärts') && st.sauber === 1, namen(st).join(', '));
-  st = sprung(id, 22); n = 0;
-  bisWasser(st, function (s) { const h = s.saltiGesamt === 0 || (s.saltiGesamt === 1 && s.trick && s.trick.p < 0.5); return n++ === 0 ? TIPP('salto', { halten: { salto: true } }) : E({ halten: { salto: h } }); });
-  pruefe(id + ': gehalten dreht weiter, Loslassen dreht zu Ende (Doppelsalto)', st.saltiGesamt === 2 && namen(st).includes('Doppelsalto vorwärts') && st.sauber === 1, namen(st).join(', '));
+  bisWasser(st, auto ? function () { let n = 0; return function (s) { return n++ === 5 ? TIPP('salto') : s.trick ? RUHE : E(zielen(s)); }; }() : saltoHalten(1));
+  pruefe(id + ': ein Salto vorwärts und sauber gelandet', st.saltiGesamt === 1 && namen(st).includes('Salto vorwärts') && st.klatscher === 0, namen(st).join(', '));
   st = sprung(id);
-  bisWasser(st, tippenBei('schraube', [10]));
-  pruefe(id + ': Schraube', st.schraubenGesamt === 1 && namen(st).includes('Schraube') && st.saltiGesamt === 0 && st.sauber === 1, namen(st).join(', '));
-  st = sprung(id, 22);
-  bisWasser(st, tippenBei('schraube', [10, 30]));
-  pruefe(id + ': zweimal tippen = Doppelschraube', st.schraubenGesamt === 2 && namen(st).includes('Doppelschraube'));
+  bisWasser(st, auto ? function () { let n = 0; return function (s) { return n++ === 5 ? TIPP('salto', { lx: -1 }) : s.trick ? E({ lx: -1 }) : E(zielen(s)); }; }() : saltoHalten(1, 'salto', { lx: -1 }));
+  pruefe(id + ': Steuerkreis gegen die Flugrichtung = Salto rückwärts', st.saltiGesamt === 1 && namen(st).includes('Salto rückwärts'), namen(st).join(', '));
   st = sprung(id);
-  bisWasser(st, tippenBei('beides', [5]));
-  const punkte = function (name) { const p = st.ereignisse.filter(function (x) { return x.name === name; })[0]; return p ? p.punkte : 0; };
-  pruefe(id + ': Beides = Schraubensalto, mehr als Salto und Schraube zusammen', st.beidesGesamt === 1 && st.sauber === 1 && punkte('Schraubensalto') > 100 + 120, punkte('Schraubensalto') + ' Punkte');
+  let n = 0;
+  bisWasser(st, function (s) { return n++ === 10 ? TIPP('schraube') : s.trick ? RUHE : E(zielen(s)); });
+  pruefe(id + ': Schraube tippen = eine ganze Drehung', st.schraubenGesamt === 1 && namen(st).includes('Schraube') && st.saltiGesamt === 0 && st.klatscher === 0, namen(st).join(', '));
+  st = sprung(id);
+  n = 0;
+  bisWasser(st, auto ? function (s) { return n++ === 5 ? TIPP('beides') : s.trick ? RUHE : E(zielen(s)); } : saltoHalten(1, 'beides'));
+  pruefe(id + ': Schraubensalto, mehr als Salto und Schraube zusammen', st.beidesGesamt === 1 && st.klatscher === 0 && punkte(st, 'Schraubensalto') > 100 + 120, punkte(st, 'Schraubensalto') + ' Punkte');
+
+  if (auto) {
+    st = sprung(id);
+    n = 0;
+    bisWasser(st, function (s) { return n++ === 5 ? TIPP('salto') : s.trick ? RUHE : E(zielen(s)); });
+    pruefe(id + ': einmal tippen = eine ganze Drehung', st.saltiGesamt === 1 && st.klatscher === 0);
+  } else {
+    // Loslassen stoppt mitten im Salto, nach kurzem Ausschwingen
+    st = sprung(id);
+    laufen(st, 0.25, function () { return HALT('salto'); });
+    const w0 = st.winkel;
+    laufen(st, 0.4);
+    const aus = Math.abs(O.wickeln(st.winkel - w0));
+    pruefe(id + ': Loslassen stoppt weich mitten im Salto', Math.abs(st.omega) < 0.3 && aus > 0.3 && aus < 1.3 && st.saltiGesamt === 0, 'Ausschwingen ' + (aus * 180 / PI).toFixed(0) + ' Grad');
+    // mit Pause dazwischen zählt die volle Drehung trotzdem
+    laufen(st, 0.5, function () { return HALT('salto'); });
+    laufen(st, 0.3);
+    pruefe(id + ': Salto mit Unterbrechung zählt', st.saltiGesamt === 1, 'Salti ' + st.saltiGesamt);
+    st = sprung(id, 22);
+    bisWasser(st, saltoHalten(2));
+    pruefe(id + ': länger halten = Doppelsalto', st.saltiGesamt === 2 && namen(st).includes('Doppelsalto vorwärts'), namen(st).join(', '));
+  }
+
+  // Daumen bleibt seit dem Absprung liegen
+  const still = sprung(id), ohne = sprung(id);
+  still.winkel -= 0.6; ohne.winkel -= 0.6;
+  laufen(still, 1.2, function () { return zu(0.33, 1); });
+  laufen(ohne, 1.2);
+  const unterschied = Math.abs(O.wickeln(still.winkel - ohne.winkel));
+  pruefe(id + ': liegender Daumen ' + (id === 'leicht' ? 'neigt nicht' : 'neigt'), id === 'leicht' ? unterschied < 1e-9 : unterschied > 0.3);
+  if (id === 'leicht') {
+    laufen(still, 0.3, function () { return zu(0, -1); });
+    laufen(ohne, 0.3);
+    pruefe(id + ': neu bewegt -> neigt', Math.abs(O.wickeln(still.winkel - ohne.winkel)) > 0.3);
+  }
 
   // kurz vor dem Auftauchen gedrückt
   st = O.neu(id, 1);
   Object.assign(st, { x: -500, y: -3, kurs: 1.25, winkel: 1.25, tempo: 19 });
   n = 0;
   laufen(st, 0.6, function (s) { return s.ort === 'wasser' ? zu(0.33, 1, n++ === 0 ? { tipp: ['salto'] } : {}) : RUHE; });
-  pruefe(id + ': vor dem Auftauchen getippt -> Salto gleich nach dem Absprung', st.ort === 'luft' && !!st.trick && st.trick.art === 'salto');
+  pruefe(id + ': vor dem Auftauchen getippt -> dreht gleich nach dem Absprung', st.ort === 'luft' && (auto ? !!st.trick : !!st.dreht));
   st = O.neu(id, 1);
   Object.assign(st, { x: -500, y: -12, kurs: 1.25, winkel: 1.25, tempo: 3 });
   n = 0;
   laufen(st, 1.6, function (s) { return s.ort === 'wasser' ? zu(0.33, 1, n++ === 0 ? { tipp: ['salto'] } : {}) : RUHE; });
-  pruefe(id + ': viel zu früh getippt -> verfällt', !st.trick && st.saltiGesamt === 0);
-  // zu spät gedrückt
-  st = sprung(id); n = 0;
-  bisWasser(st, function (s) { return s.vy < 0 && s.y < 2.5 && n++ === 0 ? TIPP('salto') : RUHE; });
-  pruefe(id + ': viel zu spät getippt -> ' + (id === 'schwer' ? 'Klatscher' : 'sauber'), id === 'schwer' ? st.klatscher === 1 : st.sauber === 1, 'Salti ' + st.saltiGesamt);
-  // zu lange gehalten: verschieden hohe Sprünge, bis ins Wasser gehalten
-  let platsch = 0;
-  const tempi = [15, 16, 17, 18, 19, 20, 21, 22];
-  tempi.forEach(function (v) { const h = sprung(id, v); bisWasser(h, function () { return HALT('salto'); }); platsch += h.klatscher; });
-  pruefe(id + ': bis ins Wasser gehalten', id === 'leicht' ? platsch === 0 : id === 'schwer' ? platsch >= 5 : true, platsch + ' von ' + tempi.length + ' Sprüngen sind Klatscher');
+  pruefe(id + ': viel zu früh getippt -> verfällt', !st.trick && !st.dreht && st.saltiGesamt === 0);
+
+  // kleiner Hüpfer schadet nie
+  st = O.neu(id, 1);
+  Object.assign(st, { ort: 'luft', x: -500, y: 0.01, vx: 3, vy: 4.6, winkel: 2.8 });
+  bisWasser(st, function () { return HALT('salto'); });
+  pruefe(id + ': kleiner Hüpfer schadet nicht', st.klatscher === 0 && st.sprunge === 0);
 
   // Schwanzlauf
   st = O.neu(id, 1);
@@ -93,22 +149,17 @@ for (const id of Object.keys(O.STUFEN)) {
   pruefe(id + ': knapp vorbei zählt nicht', st.ringe === 0);
 }
 
-console.log('--- Sauber oder Bauchklatscher ---');
+console.log('--- Perfekt, Sauber oder Platsch ---');
 for (const id of Object.keys(O.STUFEN)) {
   const tol = O.STUFEN[id].tol;
-  for (const [schief, soll] of [[0, true], [tol - 0.08, true], [-(tol - 0.08), true], [tol + 0.08, false], [-(tol + 0.08), false], [PI, false]]) {
+  for (const [w, soll] of [[0, 'perfekt'], [O.PERFEKT - 0.05, 'perfekt'], [O.PERFEKT + 0.08, 'sauber'], [-(tol - 0.08), 'sauber'], [tol + 0.08, 'platsch'], [-(tol + 0.08), 'platsch'], [PI, 'platsch']]) {
     const st = sprung(id);
-    Object.assign(st, { y: 0.01, vx: 6, vy: -12, versatz: schief, versatzTempo: 0, gipfel: 6, serie: 2 });
-    st.stufe = Object.assign({}, st.stufe, { hilfe: 0 });
+    Object.assign(st, { y: 0.01, vx: 6, vy: -12, winkel: Math.atan2(-12 - O.G * O.DT, 6) + w, gipfel: 6, serie: 2 });
+    st.stufe = Object.assign({}, st.stufe, { folge: 0, rett: 0 });
     O.schritt(st, RUHE);
-    const sauber = st.klatscher === 0 && st.serie === 3;
-    const klatsch = st.klatscher === 1 && st.serie === 0 && st.tempo < 6;
-    pruefe(id + ': schief ' + schief.toFixed(2) + ' -> ' + (soll ? 'sauber' : 'Klatscher'), soll ? sauber : klatsch);
+    const note = st.ereignisse.filter(function (e) { return e.art === 'eintauchen'; })[0].note;
+    pruefe(id + ': schief ' + w.toFixed(2) + ' -> ' + soll, note === soll && (soll === 'platsch' ? st.serie === 0 && st.tempo < 8 && st.schuettel > 0 : st.serie === 3), note);
   }
-  // Kurz vor dem Wasser getippt, Drehung nicht fertig: nur Leicht rettet immer
-  const st = sprung(id);
-  bisWasser(st, function (s) { return s.vy < 0 && s.y < 8 && !s.trick && !s.saltiGesamt ? TIPP('salto') : RUHE; });
-  pruefe(id + ': später Salto -> ' + (id === 'schwer' ? 'darf klatschen' : 'sauber'), id === 'schwer' || st.sauber === 1, 'Klatscher ' + st.klatscher);
 }
 
 console.log('--- Steuerkreis und Knöpfe (zwei Daumen) ---');
@@ -197,66 +248,100 @@ for (const id of Object.keys(O.STUFEN)) {
   pruefe(id + ': 40 s bei 60 und 120 Bildern gleich', a.every(function (v, i) { return Math.abs(v - b[i]) < 0.001; }), '60: x ' + a[0].toFixed(2) + ', Punkte ' + a[2] + ' / 120: x ' + b[0].toFixed(2) + ', Punkte ' + b[2]);
 }
 
-console.log('--- Test-Automaten ---');
-// einfach: schwimmt Bögen, tippt in jedem Sprung einmal Salto.
-// gut: holt tiefer Schwung, tippt genau so oft, wie in den Sprung passt.
-// wackelig: wie ein Kind – drückt irgendwann, irgendeinen Knopf, hält mal kurz, mal viel zu lange.
-function automat(art, id, runde) {
-  const st = O.neu(id, runde);
-  let saat = runde * 7919 + 17;
+console.log('--- Landungen: viele verschiedene Sprünge ---');
+// Absprung mit zufälligem Tempo (12 bis 22) und Winkel (35 bis 80 Grad), nach links und rechts.
+function viele(id, art, anzahl) {
+  let saat = 4711;
   const z = function () { saat = (saat * 16807) % 2147483647; return saat / 2147483647; };
-  let phase = 'ab', seit = 0, ersterSprung = null, ersterSalto = null, vorher = 'wasser', zaehler = 0;
-  let inLuft = 0, plan = null, getippt = 0, warte = 0;
+  const w = { n: 0, platsch: 0, perfekt: 0, hoch: 0, hochPlatsch: 0, salti: 0 };
+  while (w.n < anzahl) {
+    const tempo = 12 + z() * 10, winkel = 0.6 + z() * 0.8, rechts = z() < 0.5;
+    const st = O.neu(id, w.n);
+    st.genommen = new Proxy({}, { get: function () { return 1; } });
+    const k = rechts ? winkel : PI - winkel;
+    Object.assign(st, { x: -500, y: -0.001, kurs: k, winkel: k, tempo: tempo });
+    O.schritt(st, art === 'oben' ? zu(Math.cos(k), Math.sin(k)) : RUHE);    // so liegt der Daumen beim Absprung
+    if (st.ort !== 'luft') continue;
+    const flug = flugzeit(st), gipfel = st.vy * st.vy / (2 * O.G);
+    if (gipfel < 1.3) continue;
+    const trick = ['salto', 'schraube', 'beides'][Math.floor(z() * 3)];
+    const spaet = 0.1 + z() * 0.35;                  // so viel Zeit vor dem Wasser beginnt der Späte
+    const reaktion = 0.1 + z() * 0.15, ungenau = (z() - 0.5) * 0.3, wann = (z() - 0.5) * 0.4;
+    const gutArt = gipfel > 4 && flug > 1.7 ? (z() < 0.5 ? 'salto' : 'beides') : null;
+    let t = 0, getippt = false;
+    bisWasser(st, function (s) {
+      t += O.DT;
+      if (art === 'nichts') return RUHE;
+      if (art === 'oben') return zu(Math.cos(k), Math.sin(k));
+      if (art === 'spät') {
+        if (flugzeit(s) > spaet) return RUHE;
+        const e = HALT(trick);
+        if (!getippt) { e.tipp = [trick]; getippt = true; }
+        return e;
+      }
+      if (t < reaktion) return RUHE;
+      if (gutArt) {
+        if (s.stufe.auto) {
+          if (!getippt) { getippt = true; return TIPP(gutArt); }
+          if (s.trick) return RUHE;
+        } else {
+          const su = s.summe[gutArt + '1'];
+          if ((su ? su.weg : 0) < TAU - 0.75 + wann) return HALT(gutArt);
+          if (Math.abs(s.omega) > 1) return RUHE;
+        }
+      }
+      return E(zielen(s, ungenau));
+    });
+    w.n++;
+    if (st.klatscher) w.platsch++;
+    if (st.perfekt) w.perfekt++;
+    if (st.saltiGesamt || st.beidesGesamt) w.salti++;
+    if (gipfel >= 5) { w.hoch++; if (st.klatscher) w.hochPlatsch++; }
+  }
+  return w;
+}
+const pz = function (a, b) { return Math.round(100 * a / b) + ' %'; };
+const anteile = {};
+console.log('Bauchklatscher je 500 Sprünge          Leicht   Mittel   Schwer');
+for (const [art, titel] of [['nichts', 'nichts drücken, nicht lenken'], ['oben', 'Daumen bleibt nach dem Absprung oben'], ['spät', 'Kunststück viel zu spät'], ['gut', 'guter Testspieler']]) {
+  const r = Object.keys(O.STUFEN).map(function (id) { return anteile[art + ' ' + id] = viele(id, art, 500); });
+  const zeile = function (t, fn) { console.log((t + '                                        ').slice(0, 39) + r.map(function (x) { return (fn(x) + '         ').slice(0, 9); }).join('')); };
+  zeile(titel, function (x) { return pz(x.platsch, x.n); });
+  if (art === 'nichts') { zeile('  davon nur hohe Sprünge (ab 5 m)', function (x) { return pz(x.hochPlatsch, x.hoch); }); zeile('  "Perfekt!" ohne eigenes Zutun', function (x) { return pz(x.perfekt, x.n); }); }
+  if (art === 'gut') { zeile('  davon "Perfekt!"', function (x) { return pz(x.perfekt, x.n); }); zeile('  Sprünge mit Salto', function (x) { return pz(x.salti, x.n); }); }
+}
+const q = function (k) { return anteile[k].platsch / anteile[k].n; };
+pruefe('nichts drücken: Leicht unter 10 %', q('nichts leicht') < 0.1);
+pruefe('nichts drücken gibt kein "Perfekt!" geschenkt', Object.keys(O.STUFEN).every(function (id) { return anteile['nichts ' + id].perfekt < 50; }));
+pruefe('Daumen oben gelassen: Leicht unter 10 %', q('oben leicht') < 0.1);
+pruefe('nichts drücken: Mittel etwa die Hälfte', q('nichts mittel') > 0.38 && q('nichts mittel') < 0.62);
+pruefe('nichts drücken: Schwer die meisten hohen Sprünge', anteile['nichts schwer'].hochPlatsch / anteile['nichts schwer'].hoch > 0.7);
+for (const id of Object.keys(O.STUFEN)) {
+  pruefe(id + ': viel zu spät -> mindestens jeder vierte platscht', q('spät ' + id) >= 0.25);
+  pruefe(id + ': guter Spieler höchstens 10 %', q('gut ' + id) <= 0.1);
+}
+
+console.log('--- Ganze Runde ---');
+// einfach: schwimmt Bögen, tippt in jedem Sprung einmal Salto.
+for (const id of Object.keys(O.STUFEN)) {
+  const st = O.neu(id, 1);
+  let phase = 'ab', seit = 0, vorher = 'wasser', erster = null, getippt = false;
   while (!st.ende) {
     seit += O.DT;
     let e = RUHE;
     if (st.ort === 'wasser') {
-      if (vorher !== 'wasser') { phase = 'ab'; seit = 0; zaehler++; }
-      if (art === 'gut' && zaehler % 6 === 5) e = zu(9, -0.4 - st.y);
-      else if (phase === 'ab') {
-        e = zu(7, (art === 'einfach' ? -10 : -13) - st.y);
-        if (seit > (art === 'einfach' ? 1.3 : 1.7)) { phase = 'auf'; seit = 0; }
-      } else {
-        e = zu(3, 9 - st.y);
-        if (seit > 5) { phase = 'ab'; seit = 0; }
-      }
-      plan = null;
-    } else if (st.ort === 'luft') {
-      if (ersterSprung === null && st.y > 1.2) ersterSprung = st.t;
-      const flug = (st.vy + Math.sqrt(st.vy * st.vy + 2 * O.G * Math.max(0, st.y))) / O.G;
-      if (!plan) {
-        inLuft = 0; getippt = 0; warte = 0;
-        if (art === 'einfach') plan = { art: 'salto', n: 1, ab: 0.15, halten: 0 };
-        else if (art === 'gut') { const beides = flug > 1.2; plan = { art: beides ? 'beides' : 'salto', n: Math.max(0, Math.floor((flug - 0.2) / O.DREHZEIT[beides ? 'beides' : 'salto'])), ab: 0.08, halten: 0 }; }
-        else plan = { art: ['salto', 'schraube', 'beides'][Math.floor(z() * 3)], n: 1, ab: z() * flug, halten: 0.1 + z() * 1.5 };      // irgendwann im Flug, auch viel zu spät
-      }
-      inLuft += O.DT;
-      e = E({ tipp: [], halten: {} });
-      if (plan.halten) {                               // wackelig: einmal drücken und eine Weile halten
-        if (inLuft >= plan.ab && inLuft < plan.ab + plan.halten) { e.halten[plan.art] = true; if (!getippt) { e.tipp = [plan.art]; getippt = 1; } }
-      } else if (inLuft >= plan.ab && !st.trick && getippt < plan.n) { e.tipp = [plan.art]; getippt++; }
-    }
+      if (vorher !== 'wasser') { phase = 'ab'; seit = 0; }
+      if (phase === 'ab') { e = zu(7, -10 - st.y); if (seit > 1.3) { phase = 'auf'; seit = 0; } }
+      else { e = zu(3, 9 - st.y); if (seit > 5) { phase = 'ab'; seit = 0; } }
+      getippt = false;
+    } else if (st.ort === 'luft' && !getippt && st.y > 0.5) { e = TIPP('salto'); getippt = true; }
     vorher = st.ort;
     O.schritt(st, e);
-    if (ersterSalto === null && (st.saltiGesamt > 0 || st.beidesGesamt > 0)) ersterSalto = st.t;
+    if (erster === null && st.sprunge > 0) erster = st.t;
     st.ereignisse.length = 0;
   }
-  return { st: st, ersterSprung: ersterSprung, ersterSalto: ersterSalto };
+  pruefe(id + ': in 15 s gesprungen, Runde endet', erster !== null && erster < 15, st.punkte + ' Punkte, ' + st.sprunge + ' Sprünge, ' + st.klatscher + ' Klatscher');
 }
-const mittelwerte = {};
-for (const art of ['einfach', 'gut', 'wackelig']) {
-  for (const id of Object.keys(O.STUFEN)) {
-    const r = [];
-    for (let i = 0; i < 20; i++) r.push(automat(art, id, i * 17 + 1));
-    const m = function (fn) { return r.reduce(function (a, x) { return a + fn(x); }, 0) / r.length; };
-    const w = mittelwerte[art + ' ' + id] = { punkte: m(function (x) { return x.st.punkte; }), klatscher: m(function (x) { return x.st.klatscher; }), sprunge: m(function (x) { return x.st.sprunge; }) };
-    console.log(art + ' · ' + id + ' (20 Runden, Mittel): ' + Math.round(w.punkte) + ' Punkte | Sprünge ' + w.sprunge.toFixed(1) + ', Klatscher ' + w.klatscher.toFixed(1) + ' | Saltos ' + m(function (x) { return x.st.saltiGesamt; }).toFixed(1) + ', Schrauben ' + m(function (x) { return x.st.schraubenGesamt; }).toFixed(1) + ', Schraubensaltos ' + m(function (x) { return x.st.beidesGesamt; }).toFixed(1) + ' | höchster Sprung ' + m(function (x) { return x.st.hoechster; }).toFixed(1) + ' m');
-    if (art === 'einfach' && id === 'leicht') pruefe('einfacher Spieler auf Leicht: in 15 s aus dem Wasser und ein Salto', r.every(function (x) { return x.ersterSprung !== null && x.ersterSprung < 15 && x.ersterSalto !== null && x.ersterSalto < 15; }));
-  }
-}
-const wl = mittelwerte['wackelig leicht'], ws = mittelwerte['wackelig schwer'];
-pruefe('ungenaues Timing: Leicht deutlich mehr Punkte als Schwer', wl.punkte > ws.punkte * 1.5, Math.round(wl.punkte) + ' gegen ' + Math.round(ws.punkte));
-pruefe('ungenaues Timing: Leicht viel weniger Klatscher als Schwer', wl.klatscher * 3 < ws.klatscher, wl.klatscher.toFixed(1) + ' gegen ' + ws.klatscher.toFixed(1));
 
 console.log(fehler ? 'GESAMT: FEHLER (' + fehler + ')' : 'GESAMT: OK');
 process.exit(fehler ? 1 : 0);
