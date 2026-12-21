@@ -62,3 +62,6 @@ Würfel für Brettspiele in `spiele/wuerfel/` (1 bis 6 Würfel, einzelne festhal
 
 ## Sudoku
 Rechenteil in `spiele/sudoku/logik.js` (Stufen `leicht` 4×4, `mittel` 6×6, `schwer` 9×9), Oberfläche in `spiel.js`. Nach Änderungen `node werkzeuge/sudoku-pruefen.js`; es muss "GESAMT: OK" melden. Speicher: `kinderspiele.sudoku.stufe`, `kinderspiele.sudoku.bestzeit.<stufe>`, Stufennamen nie ändern.
+
+## Orca-Sprung
+Regeln und Bewegung in `spiele/orca/logik.js` (feste Rechenschritte, Stufen `leicht`, `mittel`, `schwer`), Figur in `figur.js` (weitere Figur = Eintrag in `FIGUREN`), Welt und Effekte in `bild.js`, Oberfläche in `spiel.js`. Nach Änderungen `node werkzeuge/orca-pruefen.js`; es muss "GESAMT: OK" melden. Speicher: `kinderspiele.orca.stufe`, `kinderspiele.orca.rekord.<stufe>`, Stufennamen nie ändern.

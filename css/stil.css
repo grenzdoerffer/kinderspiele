@@ -67,10 +67,14 @@ html, body {
 }
 
 /* Kacheln: groß, weich, mit kleinem Symbol. Mehr Spiele ordnen sich von selbst daneben ein. */
-#kacheln { display: flex; flex-wrap: wrap; justify-content: center; gap: clamp(1rem, 3vmin, 2rem); }
+#kacheln {
+  --k: clamp(120px, min(29vw, (100vh - 250px) / 2), 290px);   /* Kantenlänge: zwei Reihen passen immer */
+  --k: clamp(120px, min(29vw, (100dvh - 250px) / 2), 290px);
+  display: grid; grid-template-columns: repeat(3, var(--k)); justify-content: center; gap: clamp(0.8rem, 3vmin, 2rem);
+}
 .kachel {
   position: relative;
-  width: clamp(190px, 30vmin, 290px); aspect-ratio: 1 / 1;
+  width: var(--k); height: var(--k);
   border-radius: 14%;
   background: linear-gradient(160deg, var(--f1), var(--f2));
   box-shadow: 0 10px 0 rgba(90, 40, 110, 0.18), 0 18px 34px rgba(90, 40, 110, 0.22);
@@ -92,7 +96,7 @@ html, body {
   animation: wiegen 5s ease-in-out infinite;
 }
 .symbol svg { width: 72%; height: 72%; }
-.name { font-size: clamp(1.4rem, 4.2vmin, 2.2rem); font-weight: 800; text-shadow: 0 2px 6px rgba(0,0,0,0.25); }
+.name { font-size: calc(var(--k) * 0.13); white-space: nowrap; font-weight: 800; text-shadow: 0 2px 6px rgba(0,0,0,0.25); }
 @keyframes wiegen {
   0%, 100% { transform: rotate(-4deg); }
   50%      { transform: rotate(4deg); }
@@ -119,15 +123,14 @@ html, body {
   .z, #titel span, .symbol { animation: none; }
 }
 
-/* Quer: fünf Kacheln nebeneinander */
-@media (orientation: landscape) {
-  .kachel { width: min(clamp(190px, 30vmin, 290px), 17vw); }
-  .kachel .name { font-size: min(clamp(1.4rem, 4.2vmin, 2.2rem), 2.2vw); }
+/* Hochkant: zwei Spalten, drei Reihen */
+@media (orientation: portrait) {
+  #kacheln { --k: clamp(120px, min(40vw, (100vh - 330px) / 3), 290px); grid-template-columns: repeat(2, var(--k)); }
 }
 
 /* Handy quer (sehr niedrig) */
 @media (max-height: 560px) {
-  #kacheln { gap: 0.8rem; }
-  .kachel { width: min(190px, 16.5vw); }
-  .kachel .name { font-size: 1.1rem; }
+  #menue { gap: 0.6rem; padding-top: 0.5rem; padding-bottom: 1.6rem; }
+  #titel { font-size: 2.6rem; }
+  #kacheln { --k: min(29vw, (100vh - 110px) / 2); gap: 0.7rem; }
 }

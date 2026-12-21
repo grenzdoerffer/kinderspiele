@@ -1,0 +1,54 @@
+:root { color-scheme: light; --st: env(safe-area-inset-top, 0px); --sr: env(safe-area-inset-right, 0px); --sb: env(safe-area-inset-bottom, 0px); --sl: env(safe-area-inset-left, 0px); }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
+[hidden] { display: none !important; }
+html, body {
+  margin: 0; padding: 0; height: 100%; width: 100%;
+  background: #135e97;
+  font-family: ui-rounded, "SF Pro Rounded", -apple-system, system-ui, sans-serif;
+  overscroll-behavior: none; touch-action: none;
+  user-select: none; -webkit-user-select: none;
+  position: fixed; inset: 0; overflow: hidden; color: #24406b;
+}
+button { border: none; font-family: inherit; font-weight: 700; cursor: pointer; touch-action: none; color: #3D5A80; }
+#spiel, .schirm, #buehne { position: absolute; inset: 0; }
+#buehne { width: 100%; height: 100%; display: block; touch-action: none; }
+
+/* Obere Leiste: nur der Knopf fängt Berührungen ab */
+#leiste { position: absolute; top: calc(var(--st) + 0.6rem); left: calc(var(--sl) + 0.7rem); right: calc(var(--sr) + 0.7rem); display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; }
+#ende-knopf { pointer-events: auto; min-width: 110px; min-height: 52px; padding: 0.4rem 1.2rem; border-radius: 1rem; background: rgba(255,255,255,0.9); font-size: 1.2rem; box-shadow: 0 4px 0 rgba(20,40,90,0.25); }
+.mitte { position: absolute; left: 0; right: 0; top: 0; text-align: center; font-weight: 800; }
+#zeit { display: inline-block; background: rgba(255,255,255,0.8); border-radius: 1rem; padding: 0.3rem 1.1rem; font-size: 1.5rem; }
+#serie { color: #fff; font-size: 1.2rem; text-shadow: 0 2px 4px rgba(10,30,70,0.8); margin-top: 0.3rem; min-height: 1.4em; }
+.tafel { background: rgba(255,255,255,0.8); border-radius: 1rem; padding: 0.3rem 1rem; font-weight: 700; min-width: 130px; text-align: center; }
+.tafel b { font-size: 1.7rem; }
+
+.schirm { z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: min(1.1rem, 2.4vh); text-align: center; padding: calc(var(--st) + 0.5rem) calc(var(--sr) + 0.5rem) calc(var(--sb) + 1.4rem) calc(var(--sl) + 0.5rem); background: rgba(225,242,255,0.86); }
+.schirm h1 { margin: 0; font-size: min(3.4rem, 11vh); color: #2b5c9e; text-shadow: 0 3px 0 #fff; }
+#hilfe { list-style: none; margin: 0; padding: 0; display: grid; gap: min(0.6rem, 1.4vh); text-align: left; font-size: 1.25rem; font-weight: 600; }
+#hilfe li { display: flex; align-items: center; gap: 0.8rem; }
+#hilfe svg { width: min(44px, 8vh); height: min(44px, 8vh); flex: none; }
+#stufe-wahl, .knoepfe { display: flex; gap: 1rem; flex-wrap: wrap; justify-content: center; }
+.stufe-knopf { min-width: 170px; min-height: 76px; padding: 0.4rem 1rem; border-radius: 1.2rem; background: #fff; border: 5px solid transparent; font-size: 1.6rem; box-shadow: 0 4px 0 rgba(40,60,110,0.18); }
+.stufe-knopf small { display: block; font-size: 0.95rem; font-weight: 600; }
+.stufe-knopf.gewaehlt { border-color: #EE6C4D; box-shadow: 0 0 0 4px rgba(238,108,77,0.4); }
+.gross { min-width: 190px; min-height: 72px; padding: 0.5rem 1.6rem; border-radius: 1.2rem; font-size: 1.8rem; background: #EE6C4D; color: #fff; box-shadow: 0 6px 0 rgba(0,0,0,0.2); }
+.gross.leise { background: #fff; color: #3D5A80; }
+.gross:active, .stufe-knopf:active, #ende-knopf:active { transform: translateY(3px); }
+.werte { font-size: 1.5rem; }
+.werte b { font-size: 2.8rem; }
+.zeile { font-size: 1.3rem; }
+#e-rekord { font-size: 1.4rem; font-weight: 700; }
+.version { position: absolute; bottom: max(4px, var(--sb)); left: 0; right: 0; font-size: 0.75rem; opacity: 0.6; }
+
+#quer-hinweis { position: absolute; inset: 0; z-index: 20; background: #3D5A80; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 2rem; font-weight: 700; text-align: center; padding: 2rem; }
+
+/* Handy quer (sehr niedrig) */
+@media (max-height: 560px) {
+  #hilfe { font-size: 1rem; }
+  .stufe-knopf { min-width: 140px; min-height: 54px; font-size: 1.3rem; }
+  .stufe-knopf small { font-size: 0.8rem; }
+  .gross { min-width: 160px; min-height: 52px; font-size: 1.4rem; }
+  .werte { font-size: 1.2rem; }
+  .werte b { font-size: 2rem; }
+  .zeile { font-size: 1.05rem; }
+}

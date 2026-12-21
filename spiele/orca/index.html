@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Orca-Sprung</title>
+<link rel="manifest" href="../../manifest.json?v=5.7">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Orca-Sprung">
+<link rel="apple-touch-icon" href="../../icon-180.png?v=5.7">
+<meta name="theme-color" content="#3D5A80">
+<link rel="stylesheet" href="orca.css?v=5.7">
+</head>
+<body>
+<div id="spiel">
+  <canvas id="buehne"></canvas>
+  <div id="leiste" hidden>
+    <button id="ende-knopf">Zurück</button>
+    <div class="mitte"><div id="zeit">2:00</div><div id="serie"></div></div>
+    <div class="tafel"><b id="punkte">0</b> Punkte</div>
+  </div>
+
+  <div id="start-schirm" class="schirm">
+    <h1>Orca-Sprung</h1>
+    <ul id="hilfe">
+      <li><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M6 38 Q14 14 38 12" fill="none" stroke="#2f8fd6" stroke-width="5" stroke-linecap="round" stroke-dasharray="3 8"/><circle cx="38" cy="12" r="8" fill="#ee6c4d"/></svg>Unter Wasser: Der Orca folgt deinem Finger.</li>
+      <li><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M8 24 H40 M16 16 L8 24 L16 32 M32 16 L40 24 L32 32" fill="none" stroke="#2f8fd6" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>In der Luft: Zur Seite ziehen macht einen Salto.</li>
+      <li><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 42 V8 M13 19 L24 8 L35 19" fill="none" stroke="#2f8fd6" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>Kurz nach oben wischen macht eine Schraube.</li>
+    </ul>
+    <div id="stufe-wahl"></div>
+    <div class="knoepfe">
+      <button id="start-knopf" class="gross">Start</button>
+      <button id="menue-knopf" class="gross leise">Zurück</button>
+    </div>
+    <div class="version">Version 5.7</div>
+  </div>
+
+  <div id="ergebnis-schirm" class="schirm" hidden>
+    <h1>Toll gesprungen!</h1>
+    <div class="werte"><b id="e-punkte">0</b> Punkte</div>
+    <div class="zeile">Höchster Sprung: <strong id="e-hoehe"></strong></div>
+    <div class="zeile">Bestes Kunststück: <strong id="e-bestes"></strong></div>
+    <div id="e-rekord"></div>
+    <div class="knoepfe">
+      <button id="nochmal-knopf" class="gross">Nochmal</button>
+      <button id="zurueck-knopf" class="gross leise">Zurück</button>
+    </div>
+  </div>
+
+  <div id="quer-hinweis" hidden>Bitte das Gerät quer halten.</div>
+</div>
+
+<script src="logik.js?v=5.7"></script>
+<script src="figur.js?v=5.7"></script>
+<script src="bild.js?v=5.7"></script>
+<script src="ton.js?v=5.7"></script>
+<script src="spiel.js?v=5.7"></script>
+</body>
+</html>
