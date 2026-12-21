@@ -15,9 +15,9 @@
   const TREFFER = 1.72;                     // Abstand der Mitten, ab dem die Blase anstößt
 
   const STUFEN = {
-    leicht: { name: 'Leicht', farben: 4, reihen: 5, fehler: 8, gleich: 0.55 },
-    mittel: { name: 'Mittel', farben: 5, reihen: 5, fehler: 5, gleich: 0.45 },
-    schwer: { name: 'Schwer', farben: 6, reihen: 6, fehler: 4, gleich: 0.35 }
+    leicht: { name: 'Leicht', farben: 4, reihen: 7, fehler: 4, gleich: 0.35 },
+    mittel: { name: 'Mittel', farben: 5, reihen: 7, fehler: 4, gleich: 0.25 },
+    schwer: { name: 'Schwer', farben: 6, reihen: 7, fehler: 3, gleich: 0.35 }
   };
 
   const eingerueckt = (st, z) => (z + st.versatz) % 2 === 1;
