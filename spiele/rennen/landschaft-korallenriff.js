@@ -105,36 +105,48 @@ Rennen.Landschaften.korallenriff = {
 
   vielfalt: {
     groesse: [0.8, 1.25],
-    gruppe: [0.65, 0.22, 0.13],
+    gruppe: [0.45, 0.33, 0.22],        // Anteil 1, 2 oder 3 Stueck derselben Art
     merke: 6,
     blickfangAbstand: 20,
     abschnitt: [30, 70],
-    dichten: [
-      { schritt: [16, 24], gewicht: 2 },
-      { schritt: [7, 10],  gewicht: 5 },
-      { schritt: [4, 6],   gewicht: 3 }
+    dichten: [                         // Teilstuecke bis zum naechsten Objekt
+      { schritt: [6, 8], gewicht: 1 },
+      { schritt: [4, 6], gewicht: 5 },
+      { schritt: [3, 4], gewicht: 4 }
     ],
-    einblenden: 0.12                   // letzter Teil der Zeichenweite: durchsichtig beginnen
+    // Kleine Objekte als Gruppe neben einem groesseren
+    begleiter: { anteil: 0.6, anzahl: [2, 3], groesse: [0.4, 0.7],
+                 auch: ['geweihkoralle', 'faecherkoralle', 'hirnkoralle', 'roehrenschwaemme'],
+                 arten: ['seetang', 'geweihkoralle', 'seeigel', 'anemone', 'roehrenschwaemme'] },
+    // Zweite Reihe weiter aussen und kleiner
+    reihe: { schritt: [4, 6], abstand: [3.2, 6], groesse: [0.55, 0.85],
+             arten: ['seetang', 'geweihkoralle', 'faecherkoralle', 'roehrenschwaemme', 'anemone', 'hirnkoralle'] },
+    // Kleine Fuellobjekte einzeln nahe an der Strasse (hinter dem Randstreifen, der bei 1,17 endet)
+    fueller: { schritt: [4, 6], abstand: [1.3, 2.2], groesse: [0.35, 0.6],
+               arten: ['seetang', 'geweihkoralle', 'seeigel', 'anemone', 'roehrenschwaemme'] },
+    einblenden: 0.12,                  // letzter Teil der Sichtweite: durchsichtig beginnen
+    ausduennen: { anteil: 0.5, ab: 90 },   // so viele der kleinen Objekte nur bis zu dieser Entfernung (Rechenzeit)
+    mindestBreite: 0.007               // kleiner als dieser Anteil der Bildbreite: nicht zeichnen
   },
 
   // Die ersten sechs stehen auch auf der Kachel
   rand: [
-    { objekt: 'geweihkoralle',    abstand: [1.9, 3.6] },
-    { objekt: 'roehrenschwaemme', abstand: [1.9, 3.4] },
-    { objekt: 'seetang',          abstand: [1.85, 3.4] },
-    { objekt: 'anemone',          abstand: [1.9, 3.4] },
-    { objekt: 'faecherkoralle',   abstand: [1.9, 4] },
-    { objekt: 'hirnkoralle',      abstand: [1.9, 4] },
-    { objekt: 'schildkroete',     abstand: [2, 5] },
-    { objekt: 'seepferdchen',     abstand: [1.9, 3.4] },
-    { objekt: 'felsbogen',        abstand: [2.2, 6] },
-    { objekt: 'seeigel',          abstand: [1.85, 3] },
-    { objekt: 'manta',            abstand: [2.4, 7] },
-    { objekt: 'qualle',           abstand: [2, 6] },
-    { objekt: 'riesenmuschel',    abstand: [2, 5] },
-    { objekt: 'fischschwarm',     abstand: [2.4, 6] },
-    { objekt: 'kugelfisch',       abstand: [1.9, 4] },
-    { objekt: 'felsnadel',        abstand: [2.4, 8] },
-    { objekt: 'grosseFaecher',    abstand: [2.6, 8] }
+    { objekt: 'geweihkoralle',    abstand: [1.35, 2.8] },
+    { objekt: 'roehrenschwaemme', abstand: [1.35, 2.6] },
+    { objekt: 'seetang',          abstand: [1.3, 2.6] },
+    { objekt: 'anemone',          abstand: [1.3, 2.6] },
+    { objekt: 'faecherkoralle',   abstand: [1.4, 3] },
+    { objekt: 'hirnkoralle',      abstand: [1.35, 3] },
+    { objekt: 'schildkroete',     abstand: [1.5, 4] },
+    { objekt: 'seepferdchen',     abstand: [1.35, 2.6] },
+    { objekt: 'felsbogen',        abstand: [1.7, 5] },
+    { objekt: 'seeigel',          abstand: [1.3, 2.3] },
+    { objekt: 'manta',            abstand: [1.8, 6] },
+    { objekt: 'qualle',           abstand: [1.5, 5] },
+    { objekt: 'riesenmuschel',    abstand: [1.5, 4] },
+    { objekt: 'fischschwarm',     abstand: [1.8, 5] },
+    { objekt: 'kugelfisch',       abstand: [1.4, 3] },
+    { objekt: 'felsnadel',        abstand: [1.8, 6] },
+    { objekt: 'grosseFaecher',    abstand: [2, 6] }
   ]
 };
