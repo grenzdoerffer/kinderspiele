@@ -1,18 +1,19 @@
-// Oberfläche von "Orca-Sprung": Finger oder Maus, Bildschleife, Start- und Ergebnisbild.
+// Oberfläche von "Orca-Sprung": zwei Daumen oder Maus und Tasten, Bildschleife, Start- und Ergebnisbild.
 (function () {
   'use strict';
   const O = window.Orca, Bild = window.Bild, Ton = window.Ton;
   const $ = function (id) { return document.getElementById(id); };
-  const MENUE = '../../index.html?v=5.8';
+  const MENUE = '../../index.html?v=5.9';
   const STUFE_KEY = 'kinderspiele.orca.stufe';
-  const REKORD_KEY = 'kinderspiele.orca.rekord.';
+  const REKORD_KEY = 'kinderspiele.orca.rekord2.';   // neue Punkte seit der Zwei-Daumen-Steuerung
 
   const canvas = $('buehne'), c = canvas.getContext('2d');
   let W = 0, H = 0, dpr = 1;
   let st = null, bild = null, phase = 'start';         // start | spiel | ende
   let stufeId = lesen(STUFE_KEY) || 'leicht';
   if (!O.STUFEN[stufeId]) stufeId = 'leicht';
-  let finger = null, gesten = O.gesten();
+  const knoepfe = O.knoepfe(), kreis = O.steuerkreis();
+  let maus = null;                                     // Mauszeiger über dem Spielfeld (PC)
   let letzte = 0, speicher = 0, endeIn = 0, hochkant = false;
   const schau = O.neu('leicht'), schauBild = Bild.neu(schau);   // Meer hinter dem Startbild
 
@@ -38,17 +39,19 @@
     Ton.wecken();
     st = O.neu(stufeId, Math.floor(Math.random() * 1000));
     bild = Bild.neu(st);
-    gesten = O.gesten(); finger = null; speicher = 0; endeIn = 0;
+    allesLos(); maus = null; speicher = 0; endeIn = 0;
     phase = 'spiel';
     $('start-schirm').hidden = true;
     $('ergebnis-schirm').hidden = true;
     $('leiste').hidden = false;
+    $('steuer').hidden = false;
     groesse();
     anzeigen();
   }
 
   function zumStart() {
-    st = null; finger = null; phase = 'start';
+    st = null; allesLos(); phase = 'start';
+    $('steuer').hidden = true;
     $('ergebnis-schirm').hidden = true;
     $('leiste').hidden = true;
     $('start-schirm').hidden = false;
@@ -65,7 +68,7 @@
     $('e-rekord').textContent = neuerRekord ? 'Neuer Rekord!' : 'Rekord (' + st.stufe.name + '): ' + rekord(st.id);
     $('ergebnis-schirm').hidden = false;
     $('leiste').hidden = true;
-    finger = null; gesten.loslassen();
+    allesLos(); $('steuer').hidden = true;
     Ton.ende();
   }
 
@@ -83,13 +86,26 @@
   }
 
   function eingabe() {
-    const g = gesten.lesen(st.ort);
-    const e = { aktiv: false, x: 0, y: 0, dreh: g.dreh, schraube: g.schraube };
-    if (finger !== null) {
-      const v = Bild.sicht(bild, W, H);
-      e.aktiv = true; e.x = v.wx(gesten.x); e.y = v.wy(gesten.y);
+    const k = knoepfe.lesen();
+    let l = kreis.wert();
+    if (kreis.finger === null && maus) {               // PC: zum Mauszeiger hin schwimmen
+      const v = Bild.sicht(bild, W, H), dx = v.wx(maus.x) - st.x, dy = v.wy(maus.y) - st.y, d = Math.hypot(dx, dy);
+      const s = Math.min(1, Math.max(0, (d - 1.5) / 4));
+      if (s > 0) l = { lx: dx / d * s, ly: dy / d * s };
     }
-    return e;
+    return { lx: l.lx, ly: l.ly, tipp: k.tipp, halten: k.halten };
+  }
+
+  // Steuerkreis und Knöpfe zeigen, was die Finger gerade tun.
+  function steuerZeigen() {
+    const ring = $('kreis'), griff = $('griff');
+    ring.classList.toggle('an', kreis.finger !== null);
+    if (kreis.finger !== null) {
+      ring.style.left = kreis.ax + 'px'; ring.style.top = kreis.ay + 'px';
+      griff.style.transform = 'translate(' + (kreis.x - kreis.ax) + 'px,' + (kreis.y - kreis.ay) + 'px)';
+    } else { ring.style.left = ''; ring.style.top = ''; griff.style.transform = ''; }
+    $('knoepfe').classList.toggle('blass', !st || st.ort !== 'luft');
+    tricks.forEach(function (t) { t.classList.toggle('gedrueckt', knoepfe.haelt(t.dataset.art)); });
   }
 
   function takt(jetzt) {
@@ -111,6 +127,7 @@
           Bild.weiter(bild, st, O.DT);
         }
         Bild.zeichnen(c, W, H, st, bild, phase === 'spiel' ? speicher / O.DT : 1);
+        steuerZeigen();
         if (phase === 'spiel') anzeigen();
         if (phase === 'aus') { endeIn -= dt; if (endeIn <= 0) fertig(); }
       } else {
@@ -124,27 +141,67 @@
     requestAnimationFrame(takt);
   }
 
-  // ---------- Finger oder Maus ----------
+  // ---------- Zwei Daumen, Maus und Tasten ----------
+  const tricks = Array.prototype.slice.call(document.querySelectorAll('.trick'));
   function ort(e) { const k = canvas.getBoundingClientRect(); return { x: e.clientX - k.left, y: e.clientY - k.top }; }
+  function finger(id) { knoepfe.loslassen(id); kreis.loslassen(id); }
+  function allesLos() { knoepfe.verwerfen(); kreis.alleLos(); }
+
+  // Rechte Hälfte: Steuerkreis. Ein dritter Finger wird nicht beachtet.
   canvas.addEventListener('pointerdown', function (e) {
     e.preventDefault();
     Ton.wecken();
-    if (finger !== null || phase !== 'spiel' || (e.pointerType === 'mouse' && e.button !== 0)) return;
-    finger = e.pointerId;
-    try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* ältere Browser */ }
+    if (phase !== 'spiel' || e.pointerType === 'mouse') return;
     const p = ort(e);
-    gesten.druecken(p.x, p.y, e.timeStamp / 1000);
+    if (p.x < W / 2) return;
+    kreis.druecken(e.pointerId, p.x, p.y);
+    if (kreis.finger === e.pointerId) { try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* ältere Browser */ } }
   });
   canvas.addEventListener('pointermove', function (e) {
-    if (e.pointerId !== finger) return;
     const p = ort(e);
-    gesten.bewegen(p.x, p.y, e.timeStamp / 1000);
+    if (e.pointerType === 'mouse') maus = p; else kreis.bewegen(e.pointerId, p.x, p.y);
   });
-  function ab(e) { if (e.pointerId === finger) { finger = null; gesten.loslassen(); } }
-  canvas.addEventListener('pointerup', ab);
-  canvas.addEventListener('pointercancel', ab);
-  canvas.addEventListener('lostpointercapture', ab);
-  canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  canvas.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse') maus = null; });
+
+  tricks.forEach(function (t) {
+    t.addEventListener('pointerdown', function (e) {
+      e.preventDefault();
+      Ton.wecken();
+      maus = null;
+      if (phase !== 'spiel' || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      knoepfe.druecken(t.dataset.art, e.pointerId);
+      try { t.setPointerCapture(e.pointerId); } catch (x) { /* ältere Browser */ }
+    });
+    // Weit vom Knopf gerutscht: loslassen.
+    t.addEventListener('pointermove', function (e) {
+      const k = t.getBoundingClientRect();
+      if (Math.hypot(e.clientX - k.left - k.width / 2, e.clientY - k.top - k.height / 2) > k.width) knoepfe.loslassen(e.pointerId);
+    });
+    t.addEventListener('lostpointercapture', function (e) { knoepfe.loslassen(e.pointerId); });
+  });
+
+  // Loslassen zählt überall, egal wo der Finger gerade ist.
+  window.addEventListener('pointerup', function (e) { finger(e.pointerId); }, true);
+  window.addEventListener('pointercancel', function (e) { finger(e.pointerId); }, true);
+  canvas.addEventListener('lostpointercapture', function (e) { kreis.loslassen(e.pointerId); });
+  // Sicherheitsnetz: liegt kein Finger mehr auf dem Glas, ist nichts gedrückt.
+  function keinFinger(e) { if (e.touches.length === 0) { knoepfe.alleLos(); kreis.alleLos(); } }
+  document.addEventListener('touchend', keinFinger);
+  document.addEventListener('touchcancel', keinFinger);
+
+  const TASTEN = { a: 'salto', s: 'schraube', d: 'beides' };
+  window.addEventListener('keydown', function (e) {
+    const art = TASTEN[e.key.toLowerCase()];
+    if (art && !e.repeat && phase === 'spiel') knoepfe.druecken(art, 'taste-' + art);
+  });
+  window.addEventListener('keyup', function (e) {
+    const art = TASTEN[e.key.toLowerCase()];
+    if (art) knoepfe.loslassen('taste-' + art);
+  });
+  window.addEventListener('blur', allesLos);
+  window.addEventListener('pagehide', allesLos);
+  window.addEventListener('orientationchange', allesLos);
+  document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   document.addEventListener('touchmove', function (e) { e.preventDefault(); }, { passive: false });
 
   // ---------- Startbild ----------
@@ -172,11 +229,11 @@
   function formPruefen() {
     hochkant = window.innerHeight > window.innerWidth && window.innerWidth < 600;
     $('quer-hinweis').hidden = !hochkant;
-    finger = null; gesten.loslassen();
+    allesLos();
     groesse();
   }
   window.addEventListener('resize', formPruefen);
-  document.addEventListener('visibilitychange', function () { finger = null; gesten.loslassen(); letzte = 0; });
+  document.addEventListener('visibilitychange', function () { allesLos(); letzte = 0; });
 
   stufenZeigen();
   formPruefen();

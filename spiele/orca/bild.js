@@ -60,7 +60,8 @@
     // Der Orca bleibt immer gut im Bild.
     const rand = b.hoehe * 0.36;
     b.ky = klemmen(b.ky, st.y - rand, st.y + rand);
-    b.kx = klemmen(b.kx, st.x - rand, st.x + rand);
+    // seitlich enger, damit er nie hinter Knöpfen oder Steuerkreis landet
+    b.kx = klemmen(b.kx, st.x - b.hoehe * 0.2, st.x + b.hoehe * 0.2);
 
     if (st.ort === 'lauf' && Math.random() < dt * 60) spritzen(b, st.x - Math.cos(st.winkel) * 1.5, 2, 5, true);
     if (st.ort === 'wasser' && st.tempo > 11 && Math.random() < dt * st.tempo * 1.6) {
@@ -257,20 +258,18 @@
     oberflaeche(c, v, b);
     teilchen(c, v, b);
 
-    // Namen der Kunststücke am Orca
+    // Namen der Kunststücke: oben; ist der Orca selbst oben, dann unten zwischen Knöpfen und Steuerkreis
     const gr = Math.round(klemmen(H * 0.047, 18, 40));
     c.font = '900 ' + gr + 'px ui-rounded, system-ui, sans-serif';
     c.textAlign = 'center'; c.lineJoin = 'round';
-    const reihen = b.worte.length ? b.worte[0].dy : 0;
-    b.worte.forEach(function (w) {
-      const a = klemmen((1.6 - w.t) / 0.4, 0, 1);
-      const tx = klemmen(v.px(x), c.measureText(w.text).width / 2 + 8, W - c.measureText(w.text).width / 2 - 8);
-      // neuestes Wort unten, ältere darüber; oben am Rand stapeln sie sich nach unten weiter
-      const oben = gr + Math.min(72, H * 0.12) + (reihen - w.dy) * gr * 1.15;
-      const ty = Math.min(H - 10, Math.max(oben, v.py(y) - v.m * 1.9 - w.dy * gr * 1.15 - Math.min(w.t, 0.3) * gr));
-      c.globalAlpha = a;
-      c.lineWidth = gr * 0.22; c.strokeStyle = 'rgba(20,40,90,0.85)'; c.strokeText(w.text, tx, ty);
-      c.fillStyle = w.text === 'Platsch!' ? '#9fe8ff' : '#ffe45c'; c.fillText(w.text, tx, ty);
+    const worte = b.worte.slice(-2);
+    const oben = gr + Math.min(72, H * 0.14);
+    const platz = v.py(y) - v.m * 2.4 > oben + gr * 1.5;
+    worte.forEach(function (w, i) {
+      const ty = platz ? oben + i * gr * 1.15 : H - 14 - (worte.length - 1 - i) * gr * 1.15;
+      c.globalAlpha = klemmen((1.6 - w.t) / 0.4, 0, 1);
+      c.lineWidth = gr * 0.22; c.strokeStyle = 'rgba(20,40,90,0.85)'; c.strokeText(w.text, W / 2, ty);
+      c.fillStyle = w.text === 'Platsch!' ? '#9fe8ff' : '#ffe45c'; c.fillText(w.text, W / 2, ty);
       c.globalAlpha = 1;
     });
     return v;

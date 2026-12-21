@@ -4,14 +4,14 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Orca-Sprung</title>
-<link rel="manifest" href="../../manifest.json?v=5.8">
+<link rel="manifest" href="../../manifest.json?v=5.9">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Orca-Sprung">
-<link rel="apple-touch-icon" href="../../icon-180.png?v=5.8">
+<link rel="apple-touch-icon" href="../../icon-180.png?v=5.9">
 <meta name="theme-color" content="#3D5A80">
-<link rel="stylesheet" href="orca.css?v=5.8">
+<link rel="stylesheet" href="orca.css?v=5.9">
 </head>
 <body>
 <div id="spiel">
@@ -22,19 +22,28 @@
     <div class="tafel"><b id="punkte">0</b> Punkte</div>
   </div>
 
+  <div id="steuer" hidden>
+    <div id="knoepfe" class="blass">
+      <button class="trick" data-art="salto"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M38 24 A14 14 0 1 1 24 10 M24 3 L33 10 L24 17"/></svg>Salto</button>
+      <button class="trick" data-art="schraube"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M12 10 C40 14 40 20 12 24 C40 28 40 34 12 38"/></svg>Schraube</button>
+      <button class="trick" data-art="beides"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 5 L29 18 L43 19 L32 28 L36 42 L24 34 L12 42 L16 28 L5 19 L19 18 Z"/></svg>Beides</button>
+    </div>
+    <div id="kreis"><div id="griff"></div></div>
+  </div>
+
   <div id="start-schirm" class="schirm">
     <h1>Orca-Sprung</h1>
     <ul id="hilfe">
-      <li><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M6 38 Q14 14 38 12" fill="none" stroke="#2f8fd6" stroke-width="5" stroke-linecap="round" stroke-dasharray="3 8"/><circle cx="38" cy="12" r="8" fill="#ee6c4d"/></svg>Unter Wasser: Der Orca folgt deinem Finger.</li>
-      <li><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M8 24 H40 M16 16 L8 24 L16 32 M32 16 L40 24 L32 32" fill="none" stroke="#2f8fd6" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>In der Luft: Zur Seite ziehen macht einen Salto.</li>
-      <li><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 42 V8 M13 19 L24 8 L35 19" fill="none" stroke="#2f8fd6" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>Kurz nach oben wischen macht eine Schraube.</li>
+      <li><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="19" fill="none" stroke="#2f8fd6" stroke-width="4"/><circle cx="31" cy="17" r="9" fill="#ee6c4d"/></svg>Rechter Daumen: ziehen und schwimmen.</li>
+      <li><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="13" cy="33" r="10" fill="#ee6c4d"/><circle cx="36" cy="29" r="10" fill="#2f8fd6"/><circle cx="20" cy="11" r="10" fill="#8a5fd6"/></svg>Linker Daumen: Kunststücke in der Luft.</li>
+      <li><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M38 24 A14 14 0 1 1 24 10 M24 3 L33 10 L24 17" fill="none" stroke="#2f8fd6" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>Tippen: eine Drehung. Halten: weiter.</li>
     </ul>
     <div id="stufe-wahl"></div>
     <div class="knoepfe">
       <button id="start-knopf" class="gross">Start</button>
       <button id="menue-knopf" class="gross leise">Zurück</button>
     </div>
-    <div class="version">Version 5.8</div>
+    <div class="version">Version 5.9</div>
   </div>
 
   <div id="ergebnis-schirm" class="schirm" hidden>
@@ -52,10 +61,10 @@
   <div id="quer-hinweis" hidden>Bitte das Gerät quer halten.</div>
 </div>
 
-<script src="logik.js?v=5.8"></script>
-<script src="figur.js?v=5.8"></script>
-<script src="bild.js?v=5.8"></script>
-<script src="ton.js?v=5.8"></script>
-<script src="spiel.js?v=5.8"></script>
+<script src="logik.js?v=5.9"></script>
+<script src="figur.js?v=5.9"></script>
+<script src="bild.js?v=5.9"></script>
+<script src="ton.js?v=5.9"></script>
+<script src="spiel.js?v=5.9"></script>
 </body>
 </html>
