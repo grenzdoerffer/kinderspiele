@@ -403,7 +403,7 @@
   $('loeschen-knopf').addEventListener('click', loeschen);
   $('hilfe-knopf').addEventListener('click', hilfe);
   $('menue-knopf').addEventListener('click', function () {
-    window.location.href = '../../index.html?v=5.18';
+    window.location.href = '../../index.html?v=5.19';
   });
 
   // --- Initialisierung ---
