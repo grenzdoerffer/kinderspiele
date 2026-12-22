@@ -4,6 +4,10 @@
 
 - Die Bilder der Liedkacheln und Liedhintergründe sind selbst erzeugt mit Googles Bildgenerator Gemini (KI-generiert), Dezember 2026.
 
+## App-Symbole (icon-180.png, icon-192.png, icon-512.png, icon-maskable-192.png, icon-maskable-512.png)
+
+- Die App-Symbole sind selbst erzeugt mit Googles Bildgenerator Gemini (KI-generiert), Dezember 2026.
+
 ## Liedtexte (spiele/rhythmus/lieder.js, Feld text)
 
 - Stille Nacht: Text von Joseph Mohr, 1816, gemeinfrei.

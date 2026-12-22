@@ -4,14 +4,14 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Rhythmus</title>
-<link rel="manifest" href="../../manifest.json?v=6.1">
+<link rel="manifest" href="../../manifest.json?v=6.2">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Rhythmus">
-<link rel="apple-touch-icon" href="../../icon-180.png?v=6.1">
+<link rel="apple-touch-icon" href="../../icon-180.png?v=6.2">
 <meta name="theme-color" content="#3D5A80">
-<link rel="stylesheet" href="rhythmus.css?v=6.1">
+<link rel="stylesheet" href="rhythmus.css?v=6.2">
 </head>
 <body>
 <div id="spiel">
@@ -59,10 +59,12 @@
     </div>
     <div class="knoepfe">
       <button id="start-knopf" class="gross">Start</button>
+      <button id="gemeinsam-knopf" class="gross leise">Gemeinsam starten</button>
+      <button id="mitsingen-knopf" class="gross leise">Mitsingen</button>
       <button id="menue-knopf" class="gross leise">Zurück</button>
     </div>
     </div>
-    <div class="version">Version 6.1 · Klavier: Salamander Grand Piano von Alexander Holm (CC BY 3.0)</div>
+    <div class="version">Version 6.2 · Klavier: Salamander Grand Piano von Alexander Holm (CC BY 3.0)</div>
   </div>
 
   <div id="ergebnis-schirm" class="schirm" hidden>
@@ -83,18 +85,28 @@
       <button id="zurueck-knopf" class="gross leise">Zurück</button>
     </div>
     </div>
-    <div class="version">Version 6.1</div>
+    <div class="version">Version 6.2</div>
+  </div>
+
+  <div id="warte-schirm" class="schirm" hidden>
+    <div class="inhalt">
+    <div class="begleiter-titel">Start um</div>
+    <div id="warte-zeit"></div>
+    <div id="warte-rest"></div>
+    <div class="knoepfe"><button id="warte-zurueck" class="gross leise">Zurück</button></div>
+    </div>
   </div>
 
   <div id="quer-hinweis" hidden>Bitte das Gerät quer halten.</div>
 </div>
 
-<script src="lieder.js?v=6.1"></script>
-<script src="hintergruende.js?v=6.1"></script>
-<script src="begleitung.js?v=6.1"></script>
-<script src="begleiter.js?v=6.1"></script>
-<script src="hund.js?v=6.1"></script>
-<script src="wertung.js?v=6.1"></script>
-<script src="spiel.js?v=6.1"></script>
+<script src="gemeinsam.js?v=6.2"></script>
+<script src="lieder.js?v=6.2"></script>
+<script src="hintergruende.js?v=6.2"></script>
+<script src="begleitung.js?v=6.2"></script>
+<script src="begleiter.js?v=6.2"></script>
+<script src="hund.js?v=6.2"></script>
+<script src="wertung.js?v=6.2"></script>
+<script src="spiel.js?v=6.2"></script>
 </body>
 </html>
