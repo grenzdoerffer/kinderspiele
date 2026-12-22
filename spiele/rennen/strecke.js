@@ -81,6 +81,7 @@ Rennen.Strecke = {
     teile[(strecke.ziellinie + 1) % teile.length].ziel = true;
 
     Rennen.Strecke.objekteSetzen(strecke, daten);
+    if (daten.stadt) Rennen.Strecke.stadtSetzen(strecke, daten);
     if (Rennen.Schilder) Rennen.Schilder.setzen(strecke, daten);   // Kurvenschilder (schilder.js)
     return strecke;
   },
@@ -218,6 +219,54 @@ Rennen.Strecke = {
       var liste = teile[(n + N) % N].objekte;
       if (hinten) liste.unshift(o); else liste.push(o);
     }
+  },
+
+  // Stadt neben der Hochstrasse (Landschaft mit "stadt"): nahe und ferne Haeuserreihe, Dinge auf Daechern, Flugobjekte.
+  // Eigenes Feld teil.stadt (nur Aussehen, eigene Zufallsfolge): Hindernisse, Sterne und das Fahren kennen es nicht.
+  // Haeuserschluchten und freie Stellen wechseln sich ab; nie zweimal hintereinander dasselbe Modell in einer Reihe.
+  stadtSetzen: function (strecke, daten) {
+    var teile = strecke.teile, N = teile.length, S = daten.stadt, i, n;
+    var zufall = Rennen.Werkzeug.zufallsfolge((daten.randSamen ^ 0xc17) >>> 0);
+    function zwischen(b) { return b[0] + zufall() * (b[1] - b[0]); }
+    var offen = [], istOffen = false, bis = 0;
+    for (n = 0; n < N; n++) {
+      if (n >= bis) { if (n > 0) istOffen = !istOffen; bis = n + Math.round(zwischen(istOffen ? S.offen : S.dicht)); }
+      offen.push(istOffen);
+    }
+    for (i = 0; i < N; i++) teile[i].stadt = [];
+    function reihe(E, arten, seite, wahl) {
+      var n = Math.floor(zufall() * E.schritt[0]), zuletzt = [], name, o;
+      while (n < N) {
+        do name = arten[Math.floor(zufall() * arten.length)]; while (zuletzt.indexOf(name) >= 0);
+        zuletzt.push(name);
+        if (zuletzt.length > Math.min(3, arten.length - 1)) zuletzt.shift();
+        o = wahl(name, n);
+        if (o) {
+          o.name = name;
+          o.versatz = seite * (o.abstand + daten.objekte[name].breite * o.groesse / 2);
+          o.spiegel = zufall() < 0.5;
+          teile[n].stadt.push(o);
+        }
+        n += Math.max(1, Math.round(zwischen(E.schritt)));
+      }
+    }
+    [-1, 1].forEach(function (seite) {
+      // zuerst die ferne Reihe, damit sie je Teilstueck hinter der nahen liegt
+      reihe(S.fern, S.tuerme, seite, function (name, n) {
+        if (offen[n] && zufall() < 0.6) return null;
+        return { abstand: zwischen(S.fern.abstand), groesse: zwischen(S.fern.groesse), tiefe: S.tiefe, dunst: 1 };
+      });
+      reihe(S.nah, S.tuerme, seite, function (name, n) {
+        if (offen[n]) return null;
+        return { abstand: zwischen(S.nah.abstand), groesse: zwischen(S.nah.groesse), tiefe: S.tiefe, dunst: 0 };
+      });
+      reihe(S.dach, S.dach.arten, seite, function () {
+        return { abstand: zwischen(S.dach.abstand), groesse: 0.8 + 0.4 * zufall(), tiefe: S.dach.tiefe, dunst: 0 };
+      });
+      reihe(S.luft, S.luft.arten, seite, function (name) {
+        return { abstand: zwischen(S.luft.abstand), groesse: 0.8 + 0.4 * zufall(), tiefe: -zwischen(S.luft.hoehe[name]), dunst: 0 };
+      });
+    });
   },
 
   finde: function (strecke, z) {

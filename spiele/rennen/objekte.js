@@ -822,6 +822,29 @@ Rennen.Objekte.arten.felsnadel = function (ctx, w, h, b) {
   ctx.beginPath(); ctx.moveTo(w * 0.52, 0); ctx.lineTo(w * 0.42, hh * 0.22); ctx.lineTo(w * 0.32, hh * 0.50); ctx.lineTo(w * 0.46, hh * 0.46); ctx.closePath(); ctx.fill();
 };
 
+// Regenpfuetze (rutschen) auf der Hochstrasse: dunkelblaues Wasser mit hellem Rand und Neonspiegelungen
+Rennen.Objekte.arten.regen = function (ctx, w, h, b) {
+  var K = Rennen.Objekte, i, g;
+  var p = [[0.50, 0.06], [0.80, 0.18], [0.99, 0.50], [0.84, 0.86], [0.55, 0.97], [0.24, 0.88], [0.02, 0.56], [0.18, 0.22]];
+  K.blob(ctx, p.map(function (q) { return [q[0] * w, q[1] * h]; }));
+  g = ctx.createLinearGradient(0, 0, 0, h);
+  g.addColorStop(0, b.hell); g.addColorStop(0.45, b.farbe); g.addColorStop(1, '#152a55');
+  ctx.fillStyle = g; ctx.fill();
+  ctx.lineWidth = 5; ctx.strokeStyle = b.rand; ctx.stroke();
+  ctx.save();
+  ctx.clip();
+  var streifen = [[0.24, '#4ff3ff'], [0.40, '#ff5fd2'], [0.63, '#ffb35a'], [0.76, '#4ff3ff']];
+  for (i = 0; i < streifen.length; i++) {
+    ctx.fillStyle = streifen[i][1];
+    ctx.globalAlpha = 0.75;
+    ctx.beginPath(); ctx.ellipse(w * streifen[i][0], h * 0.55, w * 0.025, h * 0.36, 0, 0, 6.2832); ctx.fill();
+  }
+  ctx.globalAlpha = 0.8;
+  ctx.strokeStyle = '#eaf6ff'; ctx.lineWidth = 3;
+  for (i = 0; i < 2; i++) { ctx.beginPath(); ctx.ellipse(w * (0.36 + 0.3 * i), h * (0.42 + 0.2 * i), w * 0.11, h * 0.10, 0, 0, 6.2832); ctx.stroke(); }
+  ctx.restore();
+};
+
 // Staubfeld (rutschen): flacher, weicher Staubwirbel mit feinen Ringen
 Rennen.Objekte.arten.staub = function (ctx, w, h, b) {
   var K = Rennen.Objekte, g, i;

@@ -8,11 +8,11 @@ window.Rennen = Rennen;
 
 Rennen.LandschaftWahl = {
 
-  reihenfolge: ['sommerwald', 'winterberge', 'wueste', 'unterwasser', 'planet', 'versunkenestadt', 'korallenriff'],
+  reihenfolge: ['sommerwald', 'winterberge', 'wueste', 'unterwasser', 'planet', 'versunkenestadt', 'korallenriff', 'hochstadt'],
 
   // Diese Liste und ihre Reihenfolge nie aendern: aus ihr folgt die Landschaft der Nummern 1000 bis 9999
   basis: ['sommerwald', 'winterberge', 'wueste', 'unterwasser', 'planet', 'versunkenestadt'],
-  bereiche: { korallenriff: [10000, 11499] },
+  bereiche: { korallenriff: [10000, 11499], hochstadt: [11500, 12999] },
 
   // Bild fuer den Knopf "Zufall" (Innenteil einer SVG, Flaeche 60 x 50); die anderen Bilder stehen in den Landschaften (symbol)
   zufallSymbol: '<rect x="1" y="1" width="58" height="48" rx="8" fill="#2b3f5c"/><rect x="14" y="7" width="32" height="32" rx="7" fill="#fff" transform="rotate(-8 30 23)"/><g fill="#3D5A80" transform="rotate(-8 30 23)"><circle cx="22" cy="15" r="3.2"/><circle cx="38" cy="15" r="3.2"/><circle cx="30" cy="23" r="3.2"/><circle cx="22" cy="31" r="3.2"/><circle cx="38" cy="31" r="3.2"/></g>',

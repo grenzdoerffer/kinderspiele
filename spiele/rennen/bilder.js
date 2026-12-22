@@ -53,11 +53,12 @@ Rennen.Bilder = (function () {
 
     // alle Bilder einer Welt
     pfade: function (L) {
-      var liste = [L.panorama, L.vorschaubild], n, a;
+      var liste = [L.panorama, L.vorschaubild, L.tiefe], n, a;
       for (n in L.objekte) liste.push(L.objekte[n].bild);
       for (n in L.hindernisse.arten) {
         a = L.hindernisse.arten[n];
         liste.push(a.bild);
+        (a.aufbau || []).forEach(function (teile) { teile.forEach(function (t) { liste.push(t[0]); }); });
         liste = liste.concat(a.bilder || []);
       }
       var F = L.fahrzeuge;
@@ -71,6 +72,7 @@ Rennen.Bilder = (function () {
       for (k in landschaften) {
         L = landschaften[k];
         liste.push(L.vorschaubild);
+        if (L.stadt) liste.push(L.tiefe, L.objekte.turmDreh.bild, L.objekte.turmGlas.bild, L.objekte.turmRing.bild, L.objekte.turmStufen.bild);
         if (L.fahrzeuge && L.fahrzeuge.kachel) liste.push(L.fahrzeuge.grau, L.fahrzeuge.maske);
         L.rand.slice(0, 6).forEach(function (r) { liste.push(L.objekte[r.objekt] && L.objekte[r.objekt].bild); });
       }

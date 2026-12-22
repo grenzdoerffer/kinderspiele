@@ -784,6 +784,141 @@ def wald():
     melde('Sommerwald zusammen: %.0f KB' % (summe / 1024))
 
 
+# ---------------------------------------------------------------------------------------------
+# Welt "Hochstadt": Boegen auf Gruen. Aufruf: python tools/bilder-verarbeiten.py hochstadt
+# Rohbilder: rohbilder/hochstadt/Gemini_Generated_Image_<Kennung>.jpeg
+# ---------------------------------------------------------------------------------------------
+HOCH_ROH = os.path.join(WURZEL, 'rohbilder', 'hochstadt')
+HOCH_ZIEL = os.path.join(WURZEL, 'spiele', 'rennen', 'bilder', 'hochstadt')
+# Kennung, Spalten, Zeilen, (Name, groesste Hoehe, groesste Breite, KB); Name None = nicht verwenden
+HOCH_BOEGEN = [
+    ('addccbc3bd64a0b8', 6, 1, [('turm-glas', 640, 240, 46), ('turm-stufen', 640, 260, 52), ('turm-dreh', 640, 260, 52),
+                                (None, 0, 0, 0), ('turm-rund', 640, 250, 50), ('turm-neon', 640, 240, 48)]),
+    ('46e136a020b0de49', 6, 1, [('turm-spitze', 640, 200, 40), ('turm-balkon', 640, 280, 54), ('turm-ring', 640, 260, 50),
+                                ('turm-wuerfel', 640, 240, 50), (None, 0, 0, 0), ('turm-segel', 640, 240, 46)]),
+    ('1fa482e0b1ccfb0e', 4, 2, [(None, 0, 0, 0), ('lichtsaeule', 320, 90, 18), ('neontafel', 320, 110, 24), ('technikkasten', 240, 180, 24),
+                                ('wassertank', 420, 240, 34), ('mast', 440, 160, 26), ('drohne', 220, 300, 26), ('luftschiff', 220, 340, 26)]),
+    ('1dff355116183715', 2, 3, [('betonsperre', 360, 480, 34), ('bausperre', 360, 480, 34), ('kisten', 360, 480, 36),
+                                ('rohre', 360, 480, 36), ('neontafel-kaputt', 360, 480, 34), ('absturzdrohne', 360, 480, 36)]),
+    ('35cacd5ab208a9d5', 2, 3, [('auto-grau', 360, 380, 36), ('auto-rot', 360, 380, 36), ('auto-blau', 360, 380, 36),
+                                ('auto-gelb', 360, 380, 36), ('bus', 420, 340, 40), ('lieferwagen', 420, 340, 40)]),
+]
+# unten abschneiden (Eingaenge) und darueber weich ausblenden: Anteile der Bildhoehe
+HOCH_UNTEN = {'turm': (0.11, 0.22), 'wassertank': (0.04, 0.18), 'mast': (0.04, 0.20)}
+
+
+def hoch_frei(a):
+    """Gruen samt gelbgruenem Lampenschein entfernen. Alle Objekte haben eine dunkle Umrandung: was gruen
+    oder gelbgruen ist und mit dem Hintergrund zusammenhaengt, ist Hintergrund."""
+    grund = np.median(np.concatenate([a[:30, :30], a[-30:, -30:], a[:30, -30:], a[-30:, :30]]).reshape(-1, 3), axis=0)
+    r, g, b = a[..., 0], a[..., 1], a[..., 2]
+    m = g - np.maximum(r, b)
+    voll = grund[1] - max(grund[0], grund[2])
+    stark = m > voll * 0.62
+    kandidat = stark | (m > 22) | ((g > r * 0.96) & (g - b > 55) & (g > 110))
+    anzahl, marken = cv2.connectedComponents(kandidat.astype(np.uint8), 8)
+    gut = np.zeros(anzahl, bool)
+    gut[np.unique(marken[stark])] = True
+    gut[0] = False
+    hinten = gut[marken]
+    # weicher Uebergang: je gruener, desto durchsichtiger
+    alpha = np.where(hinten, np.clip((80 - m) / 80, 0, 0.6) * (m > 22), 1.0)
+    alpha = np.where(hinten & (m <= 22), 0.0, alpha)
+    rand = cv2.dilate(hinten.astype(np.uint8), np.ones((15, 15), np.uint8)) > 0
+    anteil = np.clip(m / voll, 0, 0.8) * rand
+    farbe = np.clip((a - anteil[..., None] * grund) / (1 - anteil[..., None]), 0, 255)
+    # nirgends Gruenstich (auch in Glas und feinen Gittern); Cyan, Rosa und Orange bleiben unveraendert
+    farbe[..., 1] = np.minimum(farbe[..., 1], np.maximum(farbe[..., 0], farbe[..., 2]) + 4)
+    weich = cv2.GaussianBlur(alpha.astype(np.float32), (3, 3), 0)
+    alpha = np.minimum(alpha, weich)
+    return np.dstack([farbe, alpha * 255]).clip(0, 255).astype(np.uint8), ~hinten
+
+
+def hochstadt_tiefe(a):
+    """Blick in die Tiefe unter der Hochstrasse: unterer Teil des Panoramas, verschwommen, mit weichen Stadtlichtern."""
+    h = a.shape[0]
+    teil = a[int(h * 0.56):int(h * 0.93)].copy()
+    teil = cv2.resize(teil, (1024, 256), interpolation=cv2.INTER_AREA)
+    teil = cv2.GaussianBlur(teil, (0, 0), 2.6)
+    zufall = np.random.RandomState(7)
+    licht = np.zeros_like(teil)
+    farben = [(255, 178, 90), (90, 220, 255), (255, 110, 210), (255, 220, 160)]
+    for i in range(520):
+        y = int(zufall.rand() ** 0.8 * 200)
+        x = int(zufall.rand() * 1024)
+        cv2.circle(licht, (x, y), 1 + int(y > 90 and zufall.rand() > 0.6), [float(v) for v in farben[zufall.randint(4)]], -1)
+    teil = np.clip(teil + cv2.GaussianBlur(licht, (0, 0), 2.2) * 1.3, 0, 255)
+    t = np.clip((np.linspace(0, 1, 256) - 0.35) / 0.65, 0, 1)[:, None, None]
+    teil = teil * (1 - t) + np.array([17.0, 23.0, 50.0]) * t
+    # umlaufend wie das Panorama
+    ueber = 120
+    t = np.linspace(0, 1, ueber)[None, :, None]
+    neu = teil[:, :-ueber].copy()
+    neu[:, :ueber] = teil[:, -ueber:] * (1 - t) + teil[:, :ueber] * t
+    return Image.fromarray(neu.astype(np.uint8))
+
+
+def hochstadt():
+    os.makedirs(HOCH_ZIEL, exist_ok=True)
+
+    def quelle(kennung):
+        return os.path.join(HOCH_ROH, 'Gemini_Generated_Image_%s.jpeg' % kennung)
+    melde('[Hochstadt 1/3] Panorama')
+    summe, farben = panorama(quelle('efdf92dce77a1e89'), HOCH_ZIEL, 0.0, 0.62, 0.9, 150, 16)
+    a = np.asarray(Image.open(quelle('efdf92dce77a1e89')).convert('RGB')).astype(np.float32)
+    summe += speichern(hochstadt_tiefe(a), os.path.join(HOCH_ZIEL, 'tiefe.webp'), 50)
+    melde('[Hochstadt 2/3] Objekte und Fahrzeuge freistellen')
+    masken = {}
+    for kennung, spalten, zeilen, liste in HOCH_BOEGEN:
+        a = np.asarray(Image.open(quelle(kennung)).convert('RGB')).astype(np.float32)
+        h, w = a.shape[:2]
+        rgba, vorne = hoch_frei(a)
+        anzahl, marken, werte, mitten = cv2.connectedComponentsWithStats(vorne.astype(np.uint8), 8)
+        felder = [[] for _ in liste]
+        for i in range(1, anzahl):
+            if werte[i, cv2.CC_STAT_AREA] >= 150:
+                x, y = mitten[i]
+                felder[min(zeilen - 1, int(y * zeilen // h)) * spalten + min(spalten - 1, int(x * spalten // w))].append(i)
+        for (name, hoch, breit, kb), teile in zip(liste, felder):
+            if not name:
+                continue
+            if not teile:
+                sys.exit('FEHLER: kein Objekt fuer %s' % name)
+            eigen = cv2.dilate(np.isin(marken, teile).astype(np.uint8), np.ones((9, 9), np.uint8)) > 0
+            stueck = rgba.copy()
+            stueck[..., 3] = np.where(eigen, stueck[..., 3], 0)
+            ys, xs = np.nonzero(stueck[..., 3] > 20)
+            stueck = stueck[ys.min():ys.max() + 1, xs.min():xs.max() + 1].copy()
+            art = HOCH_UNTEN.get(name) or (HOCH_UNTEN['turm'] if name.startswith('turm') else None)
+            if art:
+                weg, weich = art
+                stueck = stueck[:int(stueck.shape[0] * (1 - weg))].copy()
+                n = int(stueck.shape[0] * weich)
+                t = np.linspace(1, 0, n)
+                stueck[-n:, :, 3] = (stueck[-n:, :, 3] * (t * t * (3 - 2 * t))[:, None]).astype(np.uint8)
+            bild = Image.fromarray(stueck, 'RGBA')
+            f = min(1.0, hoch / bild.height, breit / bild.width)
+            bild = bild.convert('RGBa').resize((round(bild.width * f), round(bild.height * f)), Image.LANCZOS).convert('RGBA')
+            if name in ('auto-grau', 'auto-rot'):
+                masken[name] = np.asarray(bild).astype(np.float32)
+            summe += klein_speichern(bild, os.path.join(HOCH_ZIEL, name + '.webp'), kb)
+    melde('[Hochstadt 3/3] Lackmaske')
+    # Wo das rote Auto rot ist und das graue nicht, ist Lack; Ruecklichter, Scheiben, Reifen und Schwarzes bleiben
+    g = masken['auto-grau']
+    r = np.asarray(Image.fromarray(masken['auto-rot'].astype(np.uint8), 'RGBA').resize((g.shape[1], g.shape[0]), Image.LANCZOS)).astype(np.float32)
+    rot = np.clip((r[..., 0] - np.maximum(r[..., 1], r[..., 2]) - 30) / 30, 0, 1)
+    grau_rot = np.clip((g[..., 0] - np.maximum(g[..., 1], g[..., 2]) - 25) / 30, 0, 1)
+    lack = cv2.dilate(rot.astype(np.float32), np.ones((3, 3), np.uint8)) * (1 - grau_rot) * np.clip((g[..., :3].mean(axis=2) - 60) / 40, 0, 1)
+    m = np.zeros(g.shape[:2] + (4,), np.uint8)
+    m[..., :3] = 255
+    m[..., 3] = (cv2.GaussianBlur(lack.astype(np.float32), (3, 3), 0) * g[..., 3]).clip(0, 255).astype(np.uint8)
+    summe += speichern(Image.fromarray(m, 'RGBA'), os.path.join(HOCH_ZIEL, 'auto-maske.webp'), 30)
+    melde('Hochstadt zusammen: %.0f KB (Grenze 1536 KB)' % (summe / 1024))
+    if summe > 1536 * 1024:
+        sys.exit('FEHLER: Bilder zusammen zu gross')
+
+
+
 def eintragen(farben, landschaft=LANDSCHAFT):
     melde('[3/3] Gemessene Farben in die Landschaftsdatei schreiben')
     block = ('  // GEMESSEN (tools/bilder-verarbeiten.py schreibt diesen Block, nicht von Hand aendern)\n'
@@ -812,7 +947,7 @@ def eintragen(farben, landschaft=LANDSCHAFT):
 
 
 def main():
-    uhr = threading.Timer(300 if sys.argv[1:] in (['winter'], ['wueste'], ['planet'], ['wald']) else ZEITLIMIT, abbruch)
+    uhr = threading.Timer(300 if sys.argv[1:] in (['winter'], ['wueste'], ['planet'], ['wald'], ['hochstadt']) else ZEITLIMIT, abbruch)
     uhr.daemon = True
     uhr.start()
     if sys.argv[1:] == ['wald']:
@@ -829,6 +964,10 @@ def main():
         return
     if sys.argv[1:] == ['planet']:
         planet()
+        melde('GESAMT: OK')
+        return
+    if sys.argv[1:] == ['hochstadt']:
+        hochstadt()
         melde('GESAMT: OK')
         return
     if sys.argv[1:] == ['riff']:

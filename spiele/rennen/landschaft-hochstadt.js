@@ -1,0 +1,147 @@
+// Landschaft "Hochstadt": Nachtfahrt auf einer Hochstrasse durch eine erfundene Zukunftsstadt (Bilder in bilder/hochstadt/, KI-generiert).
+// Es gibt keinen Boden ("hochstrasse"): neben der Fahrbahn liegt ein Standstreifen, dahinter eine Leitplanke, darunter geht es in die Tiefe.
+// Die Hochhaeuser ("stadt", strecke.js) werden VOR der Strasse gezeichnet, also nie ueber Fahrbahn, Leitplanke oder Kurvenschildern.
+// Spaeter moeglich: Tunnel (Waende und Decke) - dafuer die Stadt-Ebene und das Panorama je Teilstueck auslassen (zeichnen.js, zeichneStadt).
+// Hindernisse haben dieselben Lagen, Breiten und Trefferflaechen wie in "Roter Planet". Fehlt ein Bild, zeichnet das Spiel die Form "art".
+
+var Rennen = window.Rennen || {};
+window.Rennen = Rennen;
+Rennen.Landschaften = Rennen.Landschaften || {};
+
+Rennen.Landschaften.hochstadt = (function () {
+  var O = 'bilder/hochstadt/';
+  function bild(n) { return O + n + '.webp'; }
+  function hindernis(namen) { return namen.map(function (n) { return [[bild(n), 0.5, 1]]; }); }
+  function turm(n, breite, verhaeltnis) { return { bild: bild(n), breite: breite, hoehe: breite * verhaeltnis, art: 'felsnadel', farbe: '#3a4470', hell: '#8a9ad0', dunkel: '#1d2240' }; }
+  function ding(n, breite, hoehe, art) { return { bild: bild(n), breite: breite, hoehe: hoehe, art: art || 'fels', farbe: '#3a4470', hell: '#8a9ad0', dunkel: '#1d2240' }; }
+
+  return {
+
+    name: 'Hochstadt',
+    schild: 'neon',   // Material der Kurvenschilder und Rampen
+
+    // Kleines Bild fuer den Knopf auf dem Startbild (Innenteil einer SVG, Flaeche 60 x 50)
+    symbol: '<rect x="1" y="1" width="58" height="48" rx="8" fill="#1d2547"/><circle cx="42" cy="12" r="6" fill="#e9eefc"/><g fill="#2f3a6a" stroke="#8ff6ff" stroke-width="1"><rect x="6" y="14" width="9" height="32"/><rect x="17" y="6" width="8" height="40"/><rect x="46" y="20" width="9" height="26"/></g><path d="M22 49l7-20h4l9 20z" fill="#10142a"/><path d="M22 49l7-20M42 49l-9-20" stroke="#ff4fd8" stroke-width="2" fill="none"/>',
+
+    panorama: bild('panorama'),
+    vorschaubild: bild('vorschau'),
+    tiefe: bild('tiefe'),
+
+    hochstrasse: {
+      planke: 1.62,       // Leitplanke (halbe Strassenbreiten von der Mitte); das Auto kommt hoechstens bis 1,56
+      streifen: { hell: '#1a2035', dunkel: '#171c30' },      // Standstreifen
+      kante: '#2e3860',                                      // Rand der Fahrbahnplatte
+      wand: '#252d4d', holm: '#a9b8ee',                       // Leitplanke
+      lichter: ['#5ff0ff', '#ff6ad5'],                       // links, rechts
+      // nasser Asphalt: schmale, sehr durchsichtige Spiegelungen [Lage quer (-1 bis 1), halbe Breite, Farbe]
+      spiegel: [[-0.84, 0.07, 'rgba(80,230,255,0.20)'], [-0.45, 0.028, 'rgba(255,110,215,0.14)'],
+                [0.18, 0.045, 'rgba(150,180,255,0.11)'], [0.54, 0.022, 'rgba(255,170,90,0.15)'], [0.85, 0.07, 'rgba(255,90,210,0.19)']],
+      randlinie: ['#8ff6ff', '#ff9be4']
+    },
+
+    hindernisse: {
+      arten: {
+        fels:    { art: 'fels', breite: 0.34, hoehe: 0.27, treffer: 0.14, wirkung: 'hart', hoechstens: 0.30, schein: '#ffe14a',
+                   aufbau: hindernis(['kisten', 'rohre', 'neontafel-kaputt', 'absturzdrohne', 'betonsperre', 'bausperre']),
+                   farbe: '#5a6088', hell: '#a8b0dc', dunkel: '#2c3050' },
+        stamm:   { art: 'fels', breite: 0.85, hoehe: 0.50, treffer: 0.40, wirkung: 'hart', hoechstens: 0.45, schein: '#ffe14a',
+                   aufbau: hindernis(['bausperre', 'betonsperre', 'rohre', 'kisten', 'neontafel-kaputt', 'absturzdrohne']),
+                   farbe: '#c9772f', hell: '#ffd08a', dunkel: '#6a3a14' },
+        pfuetze: { art: 'regen', breite: 0.62, hoehe: 0.10, treffer: 0.28, wirkung: 'rutschen', farbe: '#2a4a86', hell: '#7fb4ff', rand: '#cfe6ff' }
+      },
+      ereignisse: [
+        { muster: 'einzeln', objekte: ['fels', 'stamm'], gewicht: 5 },
+        { muster: 'einzeln', objekte: ['pfuetze'],        gewicht: 3 },
+        { muster: 'doppelt', objekte: ['fels'],           gewicht: 2 },
+        { muster: 'slalom',  objekte: ['fels', 'stamm'],  gewicht: 1 }
+      ],
+      regeln: {
+        maxKurve: 2.2, kurveUmkreis: 10, sichtVorher: 60, freiNachStart: 40, freiVorStart: 24
+      }
+    },
+
+    sterne: {
+      art: { art: 'stern', breite: 0.16, hoehe: 0.16, treffer: 0.22, farbe: '#ffc928', hell: '#fff0a0', dunkel: '#c4600a' },
+      muster: [
+        { name: 'reihe',    anzahl: 7, abstand: 3, gewicht: 3 },
+        { name: 'bogen',    anzahl: 9, abstand: 3, gewicht: 3 },
+        { name: 'zickzack', anzahl: 8, abstand: 3, gewicht: 2 }
+      ],
+      musterAbstand: 28,
+      beiHindernis: 0.2
+    },
+
+    farben: {
+      himmelOben: '#1d2b47', himmelMitte: '#3c415b', himmelUnten: '#3c415b',
+      nebel: '#3c415b',
+      wolke: '#d6fbff', wolkenAlpha: 0.04,
+      gras: { hell: '#1a2035', dunkel: '#171c30' },
+      strasse: { hell: '#1d2031', dunkel: '#1a1d2c' },
+      randstein: { hell: '#c9d4f6', dunkel: '#56608c' },
+      linie: '#eef2ff',
+      ziel: { hell: '#ffffff', dunkel: '#1d1d1d' }
+    },
+
+    horizont: [{ farbe: '#2a3054', hoehe: 0.02, tempo: 0.0006, wellen: [[2, 0.5, 0.1]] }],
+    wolkenTempo: 0.0003,
+
+    // Die Stadt neben der Hochstrasse (strecke.js, stadtSetzen). Abstaende in halben Strassenbreiten ab der Mitte (Innenkante).
+    stadt: {
+      tiefe: 1.8,      // so weit unter der Fahrbahn beginnen die Haeuser (die Eingaenge sind abgeschnitten)
+      tuerme: ['turmGlas', 'turmStufen', 'turmDreh', 'turmRund', 'turmNeon', 'turmSpitze', 'turmBalkon', 'turmRing', 'turmWuerfel', 'turmSegel'],
+      nah:  { abstand: [2.0, 3.4], groesse: [1.25, 1.75], schritt: [9, 14] },
+      fern: { abstand: [5.5, 11], groesse: [0.9, 1.5], schritt: [11, 18] },
+      dach: { arten: ['wassertank', 'mast'], abstand: [1.9, 3.2], tiefe: 0.5, schritt: [30, 60] },
+      luft: { arten: ['drohne', 'luftschiff'], abstand: [2.2, 6], hoehe: { drohne: [0.6, 1.5], luftschiff: [2.0, 3.6] }, schritt: [110, 220] },
+      dicht: [90, 170], offen: [60, 110]       // Laenge der Haeuserschluchten und der freien Stellen (Teilstuecke)
+    },
+
+    objekte: {
+      turmGlas:    turm('turm-glas', 1.15, 3.37),
+      turmStufen:  turm('turm-stufen', 1.7, 1.87),
+      turmDreh:    turm('turm-dreh', 1.3, 2.96),
+      turmRund:    turm('turm-rund', 1.3, 2.74),
+      turmNeon:    turm('turm-neon', 1.35, 2.36),
+      turmSpitze:  turm('turm-spitze', 0.9, 4.44),
+      turmBalkon:  turm('turm-balkon', 1.7, 2.15),
+      turmRing:    turm('turm-ring', 1.5, 2.43),
+      turmWuerfel: turm('turm-wuerfel', 1.3, 2.76),
+      turmSegel:   turm('turm-segel', 1.35, 2.44),
+      wassertank:  ding('wassertank', 0.55, 0.98),
+      mast:        ding('mast', 0.42, 1.83, 'felsnadel'),
+      drohne:      ding('drohne', 0.45, 0.33),
+      luftschiff:  ding('luftschiff', 1.6, 0.91),
+      lichtsaeule:   ding('lichtsaeule', 0.15, 0.59),
+      neontafel:     ding('neontafel', 0.22, 0.73),
+      technikkasten: ding('technikkasten', 0.24, 0.37)
+    },
+
+    // Klein direkt an der Leitplanke (Innenkante knapp dahinter)
+    vielfalt: {
+      groesse: [0.9, 1.1], gruppe: [1, 0, 0], merke: 2, blickfangAbstand: 20, abschnitt: [40, 80],
+      dichten: [{ schritt: [10, 14], gewicht: 1 }, { schritt: [16, 24], gewicht: 2 }],
+      einblenden: 0.15, mindestBreite: 0.004
+    },
+    rand: [
+      { objekt: 'lichtsaeule', abstand: [1.65, 1.7] },
+      { objekt: 'neontafel', abstand: [1.65, 1.7] },
+      { objekt: 'technikkasten', abstand: [1.65, 1.7] }
+    ],
+
+    // Sportwagen: der graue bekommt die gewaehlte Farbe (Maske = lackierte Stellen). Gegner rot, blau, gelb; Verkehr Bus und Lieferwagen.
+    fahrzeuge: {
+      grau: bild('auto-grau'),
+      maske: bild('auto-maske'),
+      farbig: [bild('auto-rot'), bild('auto-blau'), bild('auto-gelb')],
+      verkehr: [bild('bus'), bild('lieferwagen')],
+      mischen: true,
+      stauchen: 0.9,
+      // Lage der Lampen als Anteil von Fahrzeugbreite (von der Mitte) und -hoehe (von oben)
+      bremse: [[-0.30, 0.45, 7], [0.30, 0.45, 7]],
+      blinker: { x: 0.41, y: 0.52 },
+      neigen: 0.045,
+      flammen: { x: 9, y: -10 },
+      kachel: true
+    }
+  };
+})();

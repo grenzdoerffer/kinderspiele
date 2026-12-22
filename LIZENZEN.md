@@ -92,3 +92,8 @@ SOFTWARE.
 
 - KI-generiert mit Googles Bildgenerator Gemini nach eigenem Konzept, Dezember 2026. Keine Rechte Dritter bekannt.
 - Panorama, Rand-Objekte, Tiere, Hindernisse, Gokarts und Traktoren (keine Markenfahrzeuge); zugeschnitten, freigestellt und verkleinert (tools/bilder-verarbeiten.py).
+
+## Bilder der Rennwelt "Hochstadt" (spiele/rennen/bilder/hochstadt/)
+
+- KI-generiert mit Googles Bildgenerator Gemini nach eigenem Konzept, Dezember 2026. Keine Rechte Dritter bekannt.
+- Panorama, Hochhäuser, Randobjekte, Hindernisse und Fahrzeuge (keine Markenfahrzeuge, keine nachgebauten Bauwerke; zwei Hochhäuser, die bekannten Vorbildern ähneln, werden nicht verwendet). Zugeschnitten, umlaufend gemacht, freigestellt und verkleinert (tools/bilder-verarbeiten.py).

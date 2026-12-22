@@ -16,7 +16,7 @@ Rennen.Zufallsstrecke = {
   ZAHLEN: {
     nummerVon: 1000,             // Streckennummern: vierstellig
     nummerBis: 9999,
-    zusatzBis: 11499,            // 10000 bis hier: Nummern neuer Landschaften (landschaften.js, "bereiche")
+    zusatzBis: 12999,            // 10000 bis hier: Nummern neuer Landschaften (landschaften.js, "bereiche")
     versucheMax: 80,             // so oft wird je Nummer neu gewuerfelt, bis alle Regeln stimmen
 
     // Laenge: Gesamtzahl der Teilstuecke gegenueber der festen Sommerstrecke

@@ -143,9 +143,37 @@ Rennen.Vorschau = {
       this.himmel(c, L, B, hz);
       this.horizont(c, L, B, hz);
     }
-    this.boden(c, L, B, H, hz);
-    this.rand(c, L, B, H, hz);
+    if (L.hochstrasse) this.hochstrasse(c, L, B, H, hz);
+    else { this.boden(c, L, B, H, hz); this.rand(c, L, B, H, hz); }
     this.auto(c, B, H, form, farbe, L);
+  },
+
+  // Hochstrasse: Blick in die Tiefe, Tuerme an beiden Seiten, Fahrbahn mit Leitplanken
+  hochstrasse: function (c, L, B, H, hz) {
+    var f = L.farben, mitte = B / 2, i, o, b, w, h, foto = Rennen.Bilder && Rennen.Bilder.holen(L.tiefe);
+    c.fillStyle = '#111732'; c.fillRect(0, hz + 4, B, H - hz);
+    if (foto) c.drawImage(foto, 0, hz + 4, B, H - hz - 4);
+    var tuerme = [['turmGlas', 0.20, 0.13, 0.80], ['turmRing', 0.74, 0.14, 0.82], ['turmDreh', 0.02, 0.19, 0.98], ['turmStufen', 0.80, 0.22, 0.96]];
+    for (i = 0; i < tuerme.length; i++) {
+      o = tuerme[i]; b = Rennen.Bilder && Rennen.Bilder.holen(L.objekte[o[0]].bild);
+      if (!b) continue;
+      w = B * o[2]; h = w * b.naturalHeight / b.naturalWidth;
+      c.drawImage(b, B * o[1], H * o[3] - h, w, h);
+    }
+    function halb(t, k) { return (B * 0.02 + B * 0.34 * t) * k; }
+    function flaeche(k, farbe) {
+      c.fillStyle = farbe; c.beginPath();
+      c.moveTo(mitte - halb(0, k), hz + 2); c.lineTo(mitte + halb(0, k), hz + 2); c.lineTo(mitte + halb(1, k), H); c.lineTo(mitte - halb(1, k), H);
+      c.closePath(); c.fill();
+    }
+    flaeche(L.hochstrasse.planke, L.hochstrasse.streifen.hell);
+    flaeche(1.04, f.randstein.hell);
+    flaeche(1, f.strasse.hell);
+    for (i = -1; i <= 1; i += 2) {
+      c.strokeStyle = L.hochstrasse.lichter[i < 0 ? 0 : 1]; c.lineWidth = 4; c.beginPath();
+      c.moveTo(mitte + i * halb(0, L.hochstrasse.planke), hz); c.lineTo(mitte + i * halb(1, L.hochstrasse.planke), H - 22); c.stroke();
+    }
+    c.strokeStyle = f.linie; c.lineWidth = 3; c.setLineDash([14, 14]); c.beginPath(); c.moveTo(mitte, hz + 8); c.lineTo(mitte, H); c.stroke(); c.setLineDash([]);
   },
 
   // Die Kachel "Zufall": weicher Verlauf mit einem Wuerfel

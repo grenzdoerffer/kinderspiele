@@ -33,7 +33,32 @@ Rennen.Zeichner.prototype.objekteBauen = function () {
   alle.stern = d.sterne.art;
   this.objekte = Rennen.Objekte.erzeuge(alle);
   this.autoBilder = {};   // Fahrzeuge haengen von der Landschaft ab
+  this.stadtBauen();
   this.schildBilder = Rennen.Schilder.bilder(d.schild);
+};
+
+// Haeuser der Stadt: je Bild drei Stufen Dunst (0 = klar), damit ferne Haeuser verblassen, ohne durchsichtig zu werden
+Rennen.Zeichner.prototype.stadtBauen = function () {
+  var d = this.daten, name, b, i, c, x;
+  this.stadtBilder = null;
+  if (!d.stadt) return;
+  this.stadtBilder = {};
+  var namen = d.stadt.tuerme.concat(d.stadt.dach.arten, d.stadt.luft.arten);
+  for (i = 0; i < namen.length; i++) {
+    name = namen[i];
+    b = this.objekte[name].bild;
+    this.stadtBilder[name] = [b].concat([0.32, 0.6].map(function (a) {
+      c = document.createElement('canvas');
+      c.width = b.width; c.height = b.height;
+      x = c.getContext('2d');
+      x.drawImage(b, 0, 0);
+      x.globalCompositeOperation = 'source-atop';
+      x.globalAlpha = a;
+      x.fillStyle = d.farben.nebel;
+      x.fillRect(0, 0, c.width, c.height);
+      return c;
+    }));
+  }
 };
 
 // Neue Strecke, eventuell mit anderer Landschaft: Bilder und Hintergrund neu machen (Autos bleiben)
@@ -58,6 +83,8 @@ Rennen.Zeichner.prototype.vorwaermen = function () {
     (o.varianten || []).forEach(function (v) { einmal(v.bild); });
   }
   einmal(this.panorama);
+  einmal(this.tiefenBild);
+  for (name in this.stadtBilder) this.stadtBilder[name].forEach(einmal);
   for (name in this.schildBilder) einmal(this.schildBilder[name]);
   // eigene Fahrzeuge (mit Einfaerben) jetzt fertig machen, nicht erst im Rennen
   if (this.daten.fahrzeuge) {
@@ -115,6 +142,23 @@ Rennen.Zeichner.prototype.baueHintergrund = function () {
     var ph = horizont + 3, pb = Math.max(B, Math.round(foto.naturalWidth * ph / foto.naturalHeight));
     this.panorama = this.neueFlaeche(pb, ph);
     this.panorama.getContext('2d').drawImage(foto, 0, 0, pb, ph);
+  }
+
+  // Hochstrasse: Blick in die Tiefe unter dem Horizont (statt Boden), oben weich aus dem Dunst
+  this.tiefenBild = null;
+  var tief = this.daten.tiefe && Rennen.Bilder && Rennen.Bilder.holen(this.daten.tiefe);
+  if (this.daten.hochstrasse) {
+    var tb = this.panorama ? this.panorama.width : B, th = H - horizont, t2, g2;
+    this.tiefenBild = this.neueFlaeche(tb, th);
+    t2 = this.tiefenBild.getContext('2d');
+    t2.fillStyle = '#111732';
+    t2.fillRect(0, 0, tb, th);
+    if (tief) t2.drawImage(tief, 0, 0, tb, th);
+    g2 = t2.createLinearGradient(0, 0, 0, th * 0.3);
+    g2.addColorStop(0, f.nebel);
+    g2.addColorStop(1, 'rgba(60,65,91,0)');
+    t2.fillStyle = g2;
+    t2.fillRect(0, 0, tb, th * 0.3);
   }
 
   // Himmel: Verlauf bis zum Horizont, darunter Dunst
@@ -303,8 +347,13 @@ Rennen.Zeichner.prototype.zeichneHintergrund = function (z) {
     if (off < 0) off += P;
     ctx.drawImage(this.panorama, -off, 0);
     if (P - off < B) ctx.drawImage(this.panorama, P - off, 0);
+    if (this.tiefenBild) {
+      ctx.drawImage(this.tiefenBild, -off, horizont + 2);
+      if (P - off < B) ctx.drawImage(this.tiefenBild, P - off, horizont + 2);
+    }
     return;
   }
+  if (this.tiefenBild) ctx.drawImage(this.tiefenBild, 0, horizont + 2);
   // Wolken
   off = Math.floor(z.himmel * B);
   ctx.drawImage(this.wolkenBild, -off, Math.round(H * 0.04));
@@ -340,8 +389,17 @@ Rennen.Zeichner.prototype.teilstueck = function (x1, y1, w1, x2, y2, w2, teil) {
   var hell = teil.hell;
   var r1 = w1 / Math.max(6, 2 * spuren), r2 = w2 / Math.max(6, 2 * spuren);
 
-  ctx.fillStyle = hell ? f.gras.hell : f.gras.dunkel;
-  ctx.fillRect(0, y2, B, y1 - y2);
+  var HS = this.daten.hochstrasse;
+  if (HS) {
+    // kein Boden: nur die Fahrbahnplatte mit Standstreifen bis zur Leitplanke, daneben bleibt der Blick in die Tiefe
+    var a1 = w1 * HS.planke, a2 = w2 * HS.planke;
+    this.polygon(x1 - a1 * 1.06, y1, x1 + a1 * 1.06, y1, x2 + a2 * 1.06, y2, x2 - a2 * 1.06, y2, HS.kante);     // Rand der Platte
+    this.polygon(x1 - a1, y1, x1 + a1, y1, x2 + a2, y2, x2 - a2, y2, hell ? HS.streifen.hell : HS.streifen.dunkel);
+  } else {
+    ctx.fillStyle = hell ? f.gras.hell : f.gras.dunkel;
+    ctx.fillRect(0, y2, B, y1 - y2);
+  }
+  if (HS) r1 *= 0.45, r2 *= 0.45;
 
   var P = this.daten.piste;
   // Randstein (breiter, die Strasse wird darueber gelegt); auf der Schneepiste eine durchgehende dunkle Kante,
@@ -357,6 +415,7 @@ Rennen.Zeichner.prototype.teilstueck = function (x1, y1, w1, x2, y2, w2, teil) {
   }
 
   if (P && P.neon) this.neonLinien(x1, y1, w1, x2, y2, w2, teil, P.neon);
+  if (HS) this.nassSpiegel(x1, y1, w1, x2, y2, w2, teil.index, HS);
 
   // gestrichelte Spurlinien
   var l1, l2, lx1, lx2, sp, sb1, sb2;
@@ -405,8 +464,83 @@ Rennen.Zeichner.prototype.teilstueck = function (x1, y1, w1, x2, y2, w2, teil) {
   if (teil.nebel < 0.995) {
     ctx.globalAlpha = 1 - teil.nebel;
     ctx.fillStyle = f.nebel;
-    ctx.fillRect(0, y2, B, y1 - y2);
+    if (HS) this.polygon(x1 - w1 * HS.planke, y1, x1 + w1 * HS.planke, y1, x2 + w2 * HS.planke, y2, x2 - w2 * HS.planke, y2, f.nebel);
+    else ctx.fillRect(0, y2, B, y1 - y2);
     ctx.globalAlpha = 1;
+  }
+};
+
+// Hochstrasse: nasser Asphalt mit dezenten Neonspiegelungen (in Stuecken unterschiedlich stark) und zwei leuchtenden Randlinien
+Rennen.Zeichner.prototype.nassSpiegel = function (x1, y1, w1, x2, y2, w2, index, HS) {
+  var i, s, u, b;
+  if (w1 > 10) for (i = 0; i < HS.spiegel.length; i++) {
+    s = HS.spiegel[i];
+    if (((index >> 2) + i * 3) % 5 === 0) continue;
+    u = s[0]; b = s[1] * (0.7 + 0.3 * (((index >> 1) + i) % 3) / 2);
+    this.polygon(x1 + w1 * (u - b), y1, x1 + w1 * (u + b), y1, x2 + w2 * (u + b), y2, x2 + w2 * (u - b), y2, s[2]);
+  }
+  if (w1 <= 4) return;
+  for (i = 0; i < 2; i++) {
+    u = i ? 0.965 : -0.965;
+    this.polygon(x1 + w1 * (u - 0.012), y1, x1 + w1 * (u + 0.012), y1, x2 + w2 * (u + 0.012), y2, x2 + w2 * (u - 0.012), y2, HS.randlinie[i]);
+  }
+};
+
+// Leitplanke mit Lichtpunkten auf beiden Seiten eines Teilstuecks; was unter der Kuppe liegt (t.hinten), wird abgeschnitten
+Rennen.Zeichner.prototype.leitplanke = function (t) {
+  var HS = this.daten.hochstrasse, ctx = this.ctx, p = t.p1.schirm, q = t.p2.schirm, H = t.hinten, B = this.breite;
+  if (p.w < 3 || q.y >= H) return;
+  var k, x1, x2, h1 = p.w * 0.13, h2 = q.w * 0.13;
+  var y1 = Math.min(p.y, H), y2 = Math.min(q.y, H), o1 = Math.min(p.y - h1, H), o2 = Math.min(q.y - h2, H);
+  var alpha = Math.min(1, t.nebel * 2.2);
+  if (alpha < 1) ctx.globalAlpha = alpha;
+  for (k = -1; k <= 1; k += 2) {
+    x1 = p.x + k * p.w * HS.planke; x2 = q.x + k * q.w * HS.planke;
+    if ((x1 < 0 && x2 < 0) || (x1 > B && x2 > B)) continue;
+    this.polygon(x1, y1, x1, o1, x2, o2, x2, y2, HS.wand);
+    this.polygon(x1, o1, x1, Math.min(o1 + h1 * 0.2, H), x2, Math.min(o2 + h2 * 0.2, H), x2, o2, HS.holm);
+    if (t.index % 4 === 0 && p.y - h1 * 0.55 < H && h1 > 1.5) {
+      var r = Math.max(1, Math.min(h1 * 0.19, B * 0.0045)), ly = p.y - h1 * 0.45;
+      ctx.fillStyle = HS.lichter[k < 0 ? 0 : 1];
+      ctx.globalAlpha = alpha * 0.28;
+      ctx.fillRect(x1 - r * 2.2, ly - r * 2.2, r * 4.4, r * 4.4);
+      ctx.globalAlpha = alpha;
+      ctx.fillRect(x1 - r, ly - r, r * 2, r * 2);
+    }
+  }
+  if (alpha < 1) ctx.globalAlpha = 1;
+};
+
+// Stadt neben der Hochstrasse, von hinten nach vorn, VOR der Strasse gezeichnet. Die Haeuser beginnen tief unter der Fahrbahn
+// (Bild dort ausgeblendet), sie brauchen deshalb keinen Schnitt an Kuppen. Spaeter: in einem Tunnel Teilstuecke hier auslassen.
+Rennen.Zeichner.prototype.zeichneStadt = function (basis, tiefe) {
+  var ctx = this.ctx, B = this.breite, H = this.hoehe, T = Rennen.Technik, teile = this.strecke.teile;
+  var n, i, t, o, typ, s, halb, dw, dh, bx, unten, alpha, bilder, bild, stufe;
+  var sicht = T.sichtweite, weich = sicht * 0.14, mindest = B * 0.006;
+  for (n = sicht - 1; n > 0; n--) {
+    t = teile[(basis.index + n) % teile.length];
+    if (!t.stadt.length || t.p1.kamera.z <= tiefe) continue;
+    s = t.p1.schirm.scale;
+    halb = s * T.strassenBreite * B / 2;
+    for (i = 0; i < t.stadt.length; i++) {
+      o = t.stadt[i];
+      typ = this.objekte[o.name];
+      dw = typ.breite * o.groesse * halb;
+      if (dw < mindest) continue;
+      bx = t.p1.schirm.x + o.versatz * halb - dw / 2;
+      if (bx > B || bx + dw < 0) continue;
+      dh = dw * typ.verhaeltnis;
+      unten = t.p1.schirm.y + o.tiefe * halb;
+      if (unten < 0 || unten - dh > H) continue;
+      stufe = Math.min(2, o.dunst + (n > sicht * 0.55 ? 1 : 0));
+      bilder = this.stadtBilder[o.name];
+      bild = bilder[stufe];
+      alpha = n > sicht - weich ? (sicht - n) / weich : 1;
+      if (alpha < 1) ctx.globalAlpha = alpha;
+      if (this.beobachter) this.beobachter(o, alpha, n);
+      this.bildAn(bild, o.spiegel, 1, bx, unten - dh, dw, dh);
+      if (alpha < 1) ctx.globalAlpha = 1;
+    }
   }
 };
 
@@ -530,6 +664,7 @@ Rennen.Zeichner.prototype.zeichne = function (z, r) {
   var n, i, t, o, s, sx, sy, dw, dh, bx, by, clipH, typ, alpha, bild, spiegel, h;
 
   this.zeichneHintergrund(z);
+  var spaeter = [];
 
   for (n = 0; n < T.sichtweite; n++) {
     t = teile[(basis.index + n) % teile.length];
@@ -549,9 +684,17 @@ Rennen.Zeichner.prototype.zeichne = function (z, r) {
         t.p2.schirm.y >= maxY)                  // hinter einer Kuppe
       continue;
 
-    this.teilstueck(t.p1.schirm.x, t.p1.schirm.y, t.p1.schirm.w,
+    if (this.daten.stadt) spaeter.push(t);      // erst die Stadt, dann die Strasse darueber
+    else this.teilstueck(t.p1.schirm.x, t.p1.schirm.y, t.p1.schirm.w,
                     t.p2.schirm.x, t.p2.schirm.y, t.p2.schirm.w, t);
     maxY = t.p1.schirm.y;
+  }
+  if (this.daten.stadt) {
+    this.zeichneStadt(basis, tiefe);
+    for (i = 0; i < spaeter.length; i++) {
+      t = spaeter[i];
+      this.teilstueck(t.p1.schirm.x, t.p1.schirm.y, t.p1.schirm.w, t.p2.schirm.x, t.p2.schirm.y, t.p2.schirm.w, t);
+    }
   }
 
   // Gegner nach Teilstueck sortieren
@@ -631,6 +774,7 @@ Rennen.Zeichner.prototype.zeichne = function (z, r) {
         this.bildAn(typ.bild, o.spiegel, 1 - clipH / dh, bx, by, dw, dh - clipH);
         if (alpha < 1) ctx.globalAlpha = 1;
       }
+      if (this.daten.hochstrasse) this.leitplanke(t);
       // Kurvenschild (nach den Randobjekten dieses Teilstuecks, damit keines davor liegt)
       if (t.schild) this.zeichneSchild(t);
       // Markierungsstangen am Pistenrand
