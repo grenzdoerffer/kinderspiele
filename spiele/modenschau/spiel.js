@@ -1,6 +1,6 @@
 (function () {
   'use strict';
-  var ANHANG = '?v=1.0';
+  var ANHANG = '?v=1.1';
   var SPEICHER = 'kinderspiele.modenschau.looks';
   var HOECHSTENS = 30;
   var GRUPPEN = [['frisur', 'Frisur'], ['oberteil', 'Oberteil'], ['unterteil', 'Unterteil'], ['kleid', 'Kleid'], ['schuhe', 'Schuhe']];
@@ -81,7 +81,7 @@
     function lage(n) { g.drawImage(bilder[n], 0, 0); }
     lage('koerper.webp');
     SCHMINKE.malen(g, z, SCHMINKE.KLEIN);
-    lage(z.schuhe || GRUND.schuhe);
+    lage(z.schuhe || (z.kleid ? GRUND.schuheZumKleid : GRUND.schuhe));
     if (z.kleid) {
       lage(z.kleid);
     } else {
