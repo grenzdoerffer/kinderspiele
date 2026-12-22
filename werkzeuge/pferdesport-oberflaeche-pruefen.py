@@ -19,10 +19,14 @@ window.__err=[];onerror=(m,a,l)=>{__err.push(m+' '+l)};try{localStorage.clear()}
 GEMEINSAM = r"""
 const $=i=>document.getElementById(i), T=()=>PferdTest, L=[]; const sag=(n,ok,mehr)=>L.push((ok?'ok    ':'FEHLER')+' '+n+(mehr?'  ('+mehr+')':''));
 function bild(n,fps){for(let i=0;i<n;i++){__t+=1000/(fps||60);__f(__t);}}
-const taste=(code,key)=>{const e=new KeyboardEvent('keydown',{code:code,key:key,bubbles:true,cancelable:true});window.dispatchEvent(e);return e;};
-const tippen=()=>$('sprung-knopf').dispatchEvent(new PointerEvent('pointerdown',{pointerId:1,bubbles:true,cancelable:true,button:0,pointerType:'touch'}));
-const nah=()=>{const s=T().zustand(),h=s&&s.stufe.hindernisse[s.nr];return s&&h&&s.modus==='galopp'&&s.x>=h.x-Regeln.WERTE.abstand-0.05;};
-const bisNah=()=>{for(let i=0;i<4000&&!nah();i++)bild(1);};
+const zeiger=(typ,id,ziel)=>(ziel||window).dispatchEvent(new PointerEvent(typ,{pointerId:id,bubbles:true,cancelable:true,button:0,pointerType:'touch'}));
+const taste=(typ,code)=>{const e=new KeyboardEvent(typ,{code:code,key:code==='Space'?' ':code,bubbles:true,cancelable:true});window.dispatchEvent(e);return e;};
+const Z=()=>T().zustand();
+const naechstes=()=>{const s=Z();return s&&s.stufe.hindernisse[s.nr];};
+const ab=()=>{const s=Z(),h=naechstes();if(!h||s.modus!=='galopp'||s.wunsch)return false;const f=Regeln.fenster(h,Regeln.bahn(s.v,Infinity));return s.x>=(f[0]+f[1])/2-s.v/120;};
+const bisNah=(vor)=>{for(let i=0;i<4000;i++){const s=Z(),h=naechstes();if(s.modus==='galopp'&&h&&s.x>=h.x-(vor||5))break;bild(1);}};
+// Ein ganzer Ritt: in der Mitte des Feldes springen und voll halten; mit gas=true dabei "Schneller" halten
+function ritt(gas){let halt=0,maxV=0;if(gas)zeiger('pointerdown',9,$('gas-knopf'));for(let i=0;i<12000&&T().phase()!=='ende';i++){if(halt&&--halt===0)zeiger('pointerup',1);if(ab()){zeiger('pointerdown',1,$('sprung-knopf'));halt=30;}bild(1);if(Z())maxV=Math.max(maxV,Z().v);}zeiger('pointerup',9);return maxV;}
 const figur=(art,id)=>document.querySelector('.figur[data-art="'+art+'"][data-id="'+id+'"]');
 """
 PROBE = GEMEINSAM + r"""
@@ -38,29 +42,47 @@ sag('Auswahl und Knöpfe überlappen nicht', frei($('wahl-reiterin'),document.qu
 figur('pferd','rappe').click(); figur('reiterin','blau').click();
 sag('Wahl wird gemerkt', localStorage.getItem('kinderspiele.pferdesport.pferd')==='rappe'&&localStorage.getItem('kinderspiele.pferdesport.reiterin')==='blau'&&T().paar().pferd==='rappe');
 $('start-knopf').click(); bild(30);
-sag('Start', T().phase()==='spiel'&&!$('sprung-knopf').hidden);
-const k=$('sprung-knopf').getBoundingClientRect();
-sag('Sprungknopf groß, rechts unten, im Fenster', k.width>=100&&drin($('sprung-knopf'))&&k.right>innerWidth-60&&k.bottom>innerHeight-60, Math.round(k.width)+' px');
+sag('Start', T().phase()==='spiel'&&!$('sprung-knopf').hidden&&!$('gas-knopf').hidden);
+const k=$('sprung-knopf').getBoundingClientRect(), g=$('gas-knopf').getBoundingClientRect();
+sag('Sprung rechts unten, Schneller links unten, beide groß', k.width>=96&&g.width>=96&&drin($('sprung-knopf'))&&drin($('gas-knopf'))&&k.right>innerWidth-60&&g.left<60&&k.bottom>innerHeight-60&&g.bottom>innerHeight-60, Math.round(k.width)+' px');
 sag('Leiste passt', [...$('leiste').children].every(drin)&&frei($('leiste'),$('sprung-knopf')));
-tippen(); sag('Tippen weit vor dem Hindernis: kein Sprung', T().zustand().modus==='galopp');
-bisNah(); tippen();
-sag('Sprung zählt ab der Berührung', T().zustand().modus==='sprung', T().zustand().sprung&&T().zustand().sprung.art);
-bild(90); bisNah(); const e=taste('Space',' '); sag('Leertaste springt', T().zustand().modus==='sprung'&&e.defaultPrevented);
-bild(90); bisNah(); taste('ArrowUp','ArrowUp'); sag('Pfeil hoch springt', T().zustand().modus==='sprung');
-$('ende-knopf').click(); sag('Zurück im Ritt führt zum Startbild', T().phase()==='start'&&!$('start-schirm').hidden&&localStorage.getItem('kinderspiele.pferdesport.rekord.springen.leicht')===null);
-// Ganzer Ritt, immer genau
-$('start-knopf').click();
-for(let i=0;i<8000&&T().phase()!=='ende';i++){bild(1); if(nah()) tippen();}
-sag('Ritt endet mit Ergebnis', T().phase()==='ende'&&!$('ergebnis-schirm').hidden);
-sag('0 Fehler, 3 Sterne, Krone', $('e-fehler').textContent==='0'&&$('e-perfekt').textContent==='8'&&!$('e-krone').hidden&&document.querySelectorAll('#e-sterne .leer').length===0, $('e-zeit').textContent);
+const sicht=T().sicht();
+sag('Absprungfeld liegt über den Knöpfen', sicht.boden+0.3*sicht.s<=Math.min(k.top,g.top), Math.round(sicht.boden+0.3*sicht.s)+' <= '+Math.round(k.top));
+sag('Pferd samt Reiterin passt beim höchsten Sprung ins Bild', sicht.boden-(2.9+1.95)*sicht.s>=-4, Math.round(sicht.boden-4.85*sicht.s)+' px');
+// Kurz tippen und lang halten
+bisNah(5); zeiger('pointerdown',1,$('sprung-knopf')); const sofort=Z().modus==='sprung'||!!Z().wunsch; bild(3); zeiger('pointerup',1);
+sag('Sprung beginnt sofort bei der Berührung', sofort&&Z().modus==='sprung');
+const kurz=Regeln.bahn(Z().sprung.v,Z().sprung.dauer).gipfel; bild(100);
+bisNah(5); zeiger('pointerdown',1,$('sprung-knopf')); bild(30); zeiger('pointerup',1); const lang=Z().sprung?Regeln.bahn(Z().sprung.v,Z().sprung.dauer).gipfel:0;
+sag('länger halten springt höher', kurz<1.2&&lang>1.9, kurz.toFixed(2)+' / '+lang.toFixed(2)+' m');
+bild(100);
+// Zwei Daumen gleichzeitig
+const v0=Z().v; zeiger('pointerdown',7,$('gas-knopf')); bild(60); const v1=Z().v; bisNah(5); zeiger('pointerdown',8,$('sprung-knopf')); bild(2);
+sag('beide Knöpfe gleichzeitig: schneller und springen', v1>v0+1&&Z().modus==='sprung'&&$('gas-knopf').classList.contains('gedrueckt')&&$('sprung-knopf').classList.contains('gedrueckt'));
+zeiger('pointerup',8); sag('Sprung loslassen lässt "Schneller" gedrückt', $('gas-knopf').classList.contains('gedrueckt')&&!$('sprung-knopf').classList.contains('gedrueckt'));
+zeiger('pointerup',7); bild(240); sag('Loslassen: das Pferd wird wieder ruhiger', Z().v<v1&&!$('gas-knopf').classList.contains('gedrueckt'), Z().v.toFixed(2)+' m/s');
+// Tasten
+$('ende-knopf').click(); $('start-knopf').click(); bild(10);
+const w0=Z().v; taste('keydown','ArrowRight'); bild(40); const w1=Z().v; taste('keyup','ArrowRight');
+sag('Pfeil rechts = Schneller', w1>w0+0.5);
+for(const t of ['Space','ArrowUp']){ bild(120); bisNah(5); const e=taste('keydown',t); bild(2); sag((t==='Space'?'Leertaste':'Pfeil hoch')+' springt', Z().modus==='sprung'&&e.defaultPrevented); bild(25); taste('keyup',t); }
+zeiger('pointerdown',7,$('gas-knopf')); window.dispatchEvent(new Event('blur')); bild(2);
+sag('Fensterwechsel: nichts bleibt gedrückt', !$('gas-knopf').classList.contains('gedrueckt')&&!Z().gas);
+$('ende-knopf').click(); sag('Zurück im Ritt führt zum Startbild', T().phase()==='start'&&!$('start-schirm').hidden&&localStorage.getItem('kinderspiele.pferdesport.rekord2.springen.leicht')===null);
+localStorage.setItem('kinderspiele.pferdesport.rekord.springen.leicht','{"fehler":0,"zeit":1}'); $('start-knopf').click(); $('ende-knopf').click();
+sag('alter Rekord zählt nicht mehr', $('rekord').textContent==='');
+// Ganze Ritte
+$('start-knopf').click(); ritt(false);
+sag('Ruhiger Ritt endet mit Ergebnis, 0 Fehler', T().phase()==='ende'&&!$('ergebnis-schirm').hidden&&$('e-fehler').textContent==='0', $('e-zeit').textContent+', '+$('e-fehler').textContent+' Fehler');
 sag('Ergebnis passt ins Fenster', drin(document.querySelector('.karte'))&&drin($('nochmal-knopf'))&&drin($('zurueck-knopf')));
-const r=JSON.parse(localStorage.getItem('kinderspiele.pferdesport.rekord.springen.leicht'));
-sag('Rekord gespeichert', r&&r.fehler===0);
-$('nochmal-knopf').click(); sag('Nochmal startet neu', T().phase()==='spiel'&&T().zustand().x<2);
-for(let i=0;i<12000&&T().phase()!=='ende';i++) bild(1);
-sag('Ohne Tippen endet der Ritt auch', T().phase()==='ende'&&$('e-fehler').textContent==='64'&&$('e-rekord').textContent.startsWith('Rekord: 0'));
+const rek=JSON.parse(localStorage.getItem('kinderspiele.pferdesport.rekord2.springen.leicht'));
+sag('Rekord unter neuem Schlüssel', rek&&rek.fehler===0);
+$('nochmal-knopf').click(); sag('Nochmal startet neu', T().phase()==='spiel'&&Z().x<2);
+const vmax=ritt(true); sag('Schneller Ritt ist deutlich kürzer', T().phase()==='ende'&&vmax>8.4&&parseInt($('e-zeit').textContent.split(':')[1],10)<34, $('e-zeit').textContent+', '+$('e-fehler').textContent+' Fehler');
+$('nochmal-knopf').click(); for(let i=0;i<14000&&T().phase()!=='ende';i++) bild(1);
+sag('Ohne Eingabe endet der Ritt auch', T().phase()==='ende'&&$('e-fehler').textContent==='96');
 $('zurueck-knopf').click(); sag('Zurück aus dem Ergebnis zum Startbild', T().phase()==='start'&&$('rekord').textContent.startsWith('Rekord: 0'));
-sag('Das Wort iPad kommt nicht vor', !/ipad/i.test(document.body.textContent.replace(/const [\s\S]*/,'')));
+sag('Das Wort iPad kommt nicht vor', !/ipad/i.test([...document.querySelectorAll('.schirm,#quer-hinweis')].map(e=>e.textContent).join(' ')));
 }catch(x){L.push('FEHLER '+x.stack)}
 L.push(__err.length?'FEHLER Seite: '+__err.join('; '):'ok    keine Fehlermeldungen');
 document.title='x'; const p=document.createElement('pre'); p.id='aus'; p.textContent=L.join('\n'); document.body.appendChild(p);

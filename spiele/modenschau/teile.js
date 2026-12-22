@@ -1,17 +1,32 @@
-// Alle Kleidungsstücke und Frisuren. Neues Teil: Bild nach bilder/ legen (864 x 1152, durchsichtig,
-// deckungsgleich mit koerper.webp) und hier EINE Zeile anfügen: [Gruppe, Name, Datei].
+// Alle Kleidungsstücke und Frisuren. Neues Teil: Bild groß nach bilder/ (1296 x 1728, durchsichtig,
+// deckungsgleich mit koerper.webp) und unter demselben Namen klein nach bilder/klein/ (432 x 576),
+// dann hier EINE Zeile anfügen: [Gruppe, Name, Datei].
 // Gruppen: frisur, oberteil, unterteil, kleid, schuhe. Dateinamen nie ändern (gespeicherte Looks).
 var TEILE = [
-  ['frisur',    'Bob',          'frisur-bob-braun.webp'],
-  ['frisur',    'Wellen',       'frisur-wellen-braun.webp'],
-  ['oberteil',  'Seidenbluse',  'oberteil-bluse-smaragd.webp'],
-  ['oberteil',  'Lederjacke',   'oberteil-lederjacke.webp'],
-  ['oberteil',  'Samtjacke',    'oberteil-samtjacke-weinrot.webp'],
-  ['unterteil', 'Jeans',        'unterteil-jeans-blau.webp'],
-  ['unterteil', 'Faltenrock',   'unterteil-rock-altrosa.webp'],
-  ['kleid',     'Winterball',   'kleid-winterball.webp'],
-  ['schuhe',    'Sandalen',     'schuhe-sandalen-gold.webp'],
-  ['schuhe',    'Sneaker',      'schuhe-sneaker-weiss.webp']
+  ['frisur',    'Bob',            'frisur-bob-braun.webp'],
+  ['frisur',    'Wellen',         'frisur-wellen-braun.webp'],
+  ['frisur',    'Locken',         'frisur-locken-rot.webp'],
+  ['frisur',    'Lang und glatt', 'frisur-glatt-blond.webp'],
+  ['frisur',    'Hochgesteckt',   'frisur-hochgesteckt-schwarz.webp'],
+  ['oberteil',  'Seidenbluse',    'oberteil-bluse-smaragd.webp'],
+  ['oberteil',  'Lederjacke',     'oberteil-lederjacke.webp'],
+  ['oberteil',  'Samtjacke',      'oberteil-samtjacke-weinrot.webp'],
+  ['oberteil',  'Strickpullover', 'oberteil-strickpullover-creme.webp'],
+  ['oberteil',  'Glitzertop',     'oberteil-paillettentop-gold.webp'],
+  ['oberteil',  'Blumenbluse',    'oberteil-blumenbluse-gelb.webp'],
+  ['unterteil', 'Jeans',          'unterteil-jeans-blau.webp'],
+  ['unterteil', 'Faltenrock',     'unterteil-rock-altrosa.webp'],
+  ['unterteil', 'Tüllrock',       'unterteil-tuellrock-violett.webp'],
+  ['unterteil', 'Weite Hose',     'unterteil-hose-weiss.webp'],
+  ['unterteil', 'Karorock',       'unterteil-karorock-rot.webp'],
+  ['kleid',     'Winterball',     'kleid-winterball.webp'],
+  ['kleid',     'Sommerkleid',    'kleid-sommer-koralle.webp'],
+  ['kleid',     'Galakleid',      'kleid-gala-rot.webp'],
+  ['schuhe',    'Sandalen',       'schuhe-sandalen-gold.webp'],
+  ['schuhe',    'Sneaker',        'schuhe-sneaker-weiss.webp'],
+  ['schuhe',    'Stiefeletten',   'schuhe-stiefeletten-schwarz.webp'],
+  ['schuhe',    'Pumps',          'schuhe-pumps-rot.webp'],
+  ['schuhe',    'Ballerinas',     'schuhe-ballerinas-rosa.webp']
 ];
 // Das trägt die Figur, wenn in einer Gruppe nichts gewählt ist.
 var GRUND = {

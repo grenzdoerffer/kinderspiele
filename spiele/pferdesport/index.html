@@ -4,14 +4,14 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Pferdesport</title>
-<link rel="manifest" href="../../manifest.json?v=1.0">
+<link rel="manifest" href="../../manifest.json?v=1.1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Pferdesport">
-<link rel="apple-touch-icon" href="../../icon-180.png?v=1.0">
+<link rel="apple-touch-icon" href="../../icon-180.png?v=1.1">
 <meta name="theme-color" content="#2e5d50">
-<link rel="stylesheet" href="pferdesport.css?v=1.0">
+<link rel="stylesheet" href="pferdesport.css?v=1.1">
 </head>
 <body>
 <div id="spiel">
@@ -19,12 +19,13 @@
 
   <div id="leiste" hidden>
     <button id="ende-knopf" class="klein">Zurück</button>
-    <div class="tafel" id="t-nr">Hindernis <b id="nr">1</b>/<span id="anzahl">8</span></div>
+    <div class="tafel" id="t-nr">Hindernis <b id="nr">1</b>/<span id="anzahl">12</span></div>
     <div class="tafel">Fehler <b id="fehler">0</b></div>
     <div class="tafel zeit" id="zeit">0:00,0</div>
   </div>
   <div id="meldung" aria-live="polite"></div>
-  <button id="sprung-knopf" hidden>Sprung</button>
+  <button id="gas-knopf" class="reitknopf" hidden>Schneller</button>
+  <button id="sprung-knopf" class="reitknopf" hidden>Sprung</button>
 
   <div id="start-schirm" class="schirm">
     <div id="vorschau-kasten">
@@ -36,13 +37,13 @@
     <div id="wahl">
       <div class="reihe" id="wahl-pferd" role="group" aria-label="Pferd"></div>
       <div class="reihe" id="wahl-reiterin" role="group" aria-label="Reiterin"></div>
-      <div class="tipp">Spring, wenn die Vorderhufe auf dem goldenen Feld sind. <span class="pc">Leertaste oder Pfeil hoch.</span></div>
+      <div class="tipp">„Sprung“ kurz tippen für niedrig, länger halten für hoch und weit. Mit „Schneller“ bist du flotter, aber das Springen wird schwerer.<span class="pc"> (Leertaste, Pfeil rechts)</span></div>
       <div class="knoepfe">
         <button id="menue-knopf" class="gross leise">Zurück</button>
         <button id="start-knopf" class="gross">Losreiten</button>
       </div>
     </div>
-    <div class="version">Version 1.0</div>
+    <div class="version">Version 1.1</div>
   </div>
 
   <div id="ergebnis-schirm" class="schirm" hidden>
@@ -66,12 +67,12 @@
   <div id="quer-hinweis" hidden>Bitte das Gerät quer halten.</div>
 </div>
 
-<script src="daten.js?v=1.0"></script>
-<script src="logik.js?v=1.0"></script>
-<script src="pferd.js?v=1.0"></script>
-<script src="hindernisse.js?v=1.0"></script>
-<script src="bild.js?v=1.0"></script>
-<script src="ton.js?v=1.0"></script>
-<script src="spiel.js?v=1.0"></script>
+<script src="daten.js?v=1.1"></script>
+<script src="logik.js?v=1.1"></script>
+<script src="pferd.js?v=1.1"></script>
+<script src="hindernisse.js?v=1.1"></script>
+<script src="bild.js?v=1.1"></script>
+<script src="ton.js?v=1.1"></script>
+<script src="spiel.js?v=1.1"></script>
 </body>
 </html>

@@ -3,10 +3,10 @@
   'use strict';
   const R = window.Regeln, D = window.Daten, Bild = window.Bild, Ton = window.Ton;
   const $ = function (id) { return document.getElementById(id); };
-  const MENUE = '../../index.html?v=1.0';
+  const MENUE = '../../index.html?v=1.1';
   const VOR = 'kinderspiele.pferdesport.';
   const DISZIPLIN = 'springen', STUFE = 'leicht';
-  const REKORD_KEY = VOR + 'rekord.' + DISZIPLIN + '.' + STUFE;
+  const REKORD_KEY = VOR + 'rekord2.' + DISZIPLIN + '.' + STUFE;
 
   function lesen(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function merken(k, w) { try { localStorage.setItem(k, w); } catch (e) { /* ignorieren */ } }
@@ -38,6 +38,9 @@
     const k = passen(canvas); W = k.width; H = k.height;
   }
 
+  // Platz, den die beiden Knöpfe unten brauchen
+  function unten() { const k = $('sprung-knopf').getBoundingClientRect(); return k.height ? H - k.top : 0; }
+
   function meldung(text, art) {
     const m = $('meldung');
     m.className = ''; m.textContent = text;
@@ -58,16 +61,17 @@
     st = R.neu(STUFE); bild = Bild.neu();
     restZeit = 0; endeIn = 0; hufPhase = 0;
     bildUhr = performance.now();
+    allesLos(); platz = 0;
     phase = 'spiel';
     $('start-schirm').hidden = true; $('ergebnis-schirm').hidden = true;
-    $('leiste').hidden = false; $('sprung-knopf').hidden = false;
+    $('leiste').hidden = false; knoepfeZeigen(true);
     $('meldung').className = ''; $('meldung').textContent = '';
     groesse(); anzeigen();
   }
 
   function zumStart() {
     st = null; phase = 'start';
-    $('ergebnis-schirm').hidden = true; $('leiste').hidden = true; $('sprung-knopf').hidden = true;
+    $('ergebnis-schirm').hidden = true; $('leiste').hidden = true; knoepfeZeigen(false);
     $('meldung').className = ''; $('meldung').textContent = '';
     $('start-schirm').hidden = false;
     rekordZeigen(); auswahlZeichnen();
@@ -86,7 +90,7 @@
     $('e-zeit').textContent = zeitText(st.zeit);
     $('e-perfekt').textContent = st.perfekt;
     $('e-rekord').textContent = neuer ? 'Neuer Rekord!' : 'Rekord: ' + alt.fehler + ' Fehler in ' + zeitText(alt.zeit);
-    $('leiste').hidden = true; $('sprung-knopf').hidden = true;
+    $('leiste').hidden = true; knoepfeZeigen(false);
     $('meldung').className = ''; $('meldung').textContent = '';
     $('ergebnis-schirm').hidden = false;
   }
@@ -94,10 +98,9 @@
   function ereignisse() {
     while (st.ereignisse.length) {
       const e = st.ereignisse.shift();
-      if (e.art === 'absprung') {
-        Ton.absprung();
-        if (e.note === 'perfekt') { Ton.perfekt(); meldung('Perfekt!', 'perfekt'); } else if (e.note === 'gut') meldung('Gut!');
-      } else if (e.art === 'stange') { Ton.stange(); meldung('Stange! +4', 'schlecht'); }
+      if (e.art === 'absprung') Ton.absprung();
+      else if (e.art === 'drueber') { if (e.perfekt) { Ton.perfekt(); meldung('Perfekt!', 'perfekt'); } else meldung('Gut!'); }
+      else if (e.art === 'stange') { Ton.stange(); meldung(e.grund + '! +4', 'schlecht'); }
       else if (e.art === 'verweigert') { Ton.verweigert(); meldung(e.male < R.WERTE.maxVerweigern ? 'Verweigert! +4' : 'Weiter geht’s! +4', 'schlecht'); }
       else if (e.art === 'landung') Ton.landung();
       else if (e.art === 'ziel') { Ton.ziel(); meldung('Ziel!'); }
@@ -115,6 +118,7 @@
     hufPhase = P.phase;
   }
 
+  let platz = 0;
   function takt(jetzt) {
     const dt = Math.min(0.1, Math.max(0, (jetzt - letzte) / 1000 || 0));
     letzte = jetzt;
@@ -123,9 +127,10 @@
         bildUhr = jetzt;
         if (phase !== 'ende') restZeit = R.weiter(st, restZeit, dt);
         ereignisse();
-        if (st.ende && phase === 'spiel') { phase = 'aus'; endeIn = 1.2; $('sprung-knopf').hidden = true; }
+        if (st.ende && phase === 'spiel') { phase = 'aus'; endeIn = 1.2; knoepfeZeigen(false); }
         c.setTransform(dpr, 0, 0, dpr, 0, 0);
-        const P = Bild.zeichnen(c, W, H, st, bild, paar, R, dt, st.ende ? 0 : restZeit);
+        if (!platz) platz = unten();
+        const P = Bild.zeichnen(c, W, H, st, bild, paar, R, dt, st.ende ? 0 : restZeit, platz);
         if (phase === 'spiel') { hufschlaege(P); anzeigen(); }
         if (phase === 'aus') { endeIn -= dt; anzeigen(); if (endeIn <= 0) fertig(); }
       } else {
@@ -137,12 +142,42 @@
     requestAnimationFrame(takt);
   }
 
-  // Der Sprung zählt ab der Berührung. Die Zeit seit dem letzten Bild wird mitgerechnet.
-  function springen() {
-    if (phase !== 'spiel' || hochkant) return;
+  // ---------- Sprung und "Schneller" ----------
+  // Zeit seit dem gerechneten Stand, damit die Eingabe ab dem Augenblick der Berührung zählt.
+  function versatz() {
     const seit = Math.min(0.1, Math.max(0, (performance.now() - bildUhr) / 1000));
-    R.tippen(st, restZeit + seit - (document.body.classList.contains('touch') ? R.WERTE.touchKorrektur : 0));
+    return restZeit + seit - (document.body.classList.contains('touch') ? R.WERTE.touchKorrektur : 0);
+  }
+  const sprungKnopf = $('sprung-knopf'), gasKnopf = $('gas-knopf');
+  let sprung = null;                       // { wer, seit }: womit und seit wann gesprungen wird
+  const gasHalter = new Set();             // alles, was gerade "Schneller" hält
+
+  function sprungAn(wer) {
+    if (phase !== 'spiel' || hochkant || sprung) return;
+    sprungKnopf.classList.add('gedrueckt');
+    sprung = { wer: wer, seit: performance.now() };
+    R.springen(st, versatz());
     ereignisse();
+  }
+  function sprungAus(wer) {
+    if (!sprung || sprung.wer !== wer) return;
+    if (st) R.loslassen(st, (performance.now() - sprung.seit) / 1000);
+    sprung = null; sprungKnopf.classList.remove('gedrueckt');
+  }
+  function gasSetzen(wer, an) {
+    const vorher = gasHalter.size > 0;
+    if (an) { if (phase !== 'spiel' || hochkant) return; gasHalter.add(wer); } else gasHalter.delete(wer);
+    const jetzt = gasHalter.size > 0;
+    gasKnopf.classList.toggle('gedrueckt', jetzt);
+    if (st && jetzt !== vorher) R.gas(st, jetzt, versatz());
+  }
+  function allesLos() {
+    if (sprung) sprungAus(sprung.wer);
+    Array.from(gasHalter).forEach(function (w) { gasSetzen(w, false); });
+  }
+  function knoepfeZeigen(an) {
+    if (!an) allesLos();
+    sprungKnopf.hidden = !an; gasKnopf.hidden = !an;
   }
 
   // ---------- Startbild ----------
@@ -181,38 +216,53 @@
   }
 
   // ---------- Bedienung ----------
-  const knopf = $('sprung-knopf');
   function touchZeigen() { document.body.classList.add('touch'); }
   if ((window.matchMedia && window.matchMedia('(any-pointer: coarse)').matches) || navigator.maxTouchPoints > 0) touchZeigen();
-  knopf.addEventListener('pointerdown', function (e) {
-    e.preventDefault();
-    if (e.pointerType === 'mouse' && e.button !== 0) return;
-    if (e.pointerType !== 'mouse') touchZeigen();
-    Ton.wecken();
-    knopf.classList.add('gedrueckt');
-    springen();
-  });
-  const los_lassen = function () { knopf.classList.remove('gedrueckt'); };
-  window.addEventListener('pointerup', los_lassen, true);
-  window.addEventListener('pointercancel', los_lassen, true);
+  function knopfAn(knopf, start) {
+    knopf.addEventListener('pointerdown', function (e) {
+      e.preventDefault();
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      if (e.pointerType !== 'mouse') touchZeigen();
+      Ton.wecken();
+      try { knopf.setPointerCapture(e.pointerId); } catch (x) { /* ältere Browser */ }
+      start('p' + e.pointerId);
+    });
+  }
+  knopfAn(sprungKnopf, sprungAn);
+  knopfAn(gasKnopf, function (wer) { gasSetzen(wer, true); });
+  const zeigerAus = function (e) { sprungAus('p' + e.pointerId); gasSetzen('p' + e.pointerId, false); };
+  window.addEventListener('pointerup', zeigerAus, true);
+  window.addEventListener('pointercancel', zeigerAus, true);
+  // Sicherheitsnetz: liegt kein Finger mehr auf dem Glas, ist nichts gedrückt.
+  function keinFinger(e) { if (!e.touches || e.touches.length === 0) allesLos(); }
+  document.addEventListener('touchend', keinFinger);
+  document.addEventListener('touchcancel', keinFinger);
   canvas.addEventListener('pointerdown', function (e) { e.preventDefault(); Ton.wecken(); });
 
   window.addEventListener('keydown', function (e) {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    const sprung = e.code === 'Space' || e.key === ' ' || e.code === 'ArrowUp' || e.key === 'ArrowUp';
-    if (sprung || e.key === 'Enter') {
+    const taste = e.code || e.key;
+    const springt = taste === 'Space' || taste === 'ArrowUp';
+    if (springt || taste === 'ArrowRight' || taste === 'Enter') {
       e.preventDefault();
       if (e.repeat) return;
       if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
       Ton.wecken();
-      if (phase === 'spiel') { if (sprung) springen(); } else if (phase === 'start' || phase === 'ende') los();
+      if (phase === 'spiel') { if (springt) sprungAn('k' + taste); else if (taste === 'ArrowRight') gasSetzen('k', true); }
+      else if ((phase === 'start' || phase === 'ende') && taste !== 'ArrowRight') los();
     } else if (e.key === 'Escape') {
       e.preventDefault();
       if (e.repeat) return;
       if (phase === 'start') window.location.href = MENUE; else zumStart();
     }
   });
-  window.addEventListener('keyup', function (e) { if (e.code === 'Space' || e.key === ' ') e.preventDefault(); });
+  window.addEventListener('keyup', function (e) {
+    const taste = e.code || e.key;
+    if (taste === 'Space' || taste === 'ArrowUp') { e.preventDefault(); sprungAus('k' + taste); }
+    else if (taste === 'ArrowRight') { e.preventDefault(); gasSetzen('k', false); }
+  });
+  window.addEventListener('blur', allesLos);
+  window.addEventListener('pagehide', allesLos);
   document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   document.addEventListener('touchmove', function (e) { e.preventDefault(); }, { passive: false });
   document.addEventListener('dblclick', function (e) { e.preventDefault(); });
@@ -225,13 +275,14 @@
 
   function formPruefen() {
     hochkant = window.innerHeight > window.innerWidth && window.innerWidth < 600;
+    allesLos(); platz = 0;
     $('quer-hinweis').hidden = !hochkant;
     groesse();
     if (phase === 'start') auswahlZeichnen();
-    else if (st && hochkant === false) { c.setTransform(dpr, 0, 0, dpr, 0, 0); Bild.zeichnen(c, W, H, st, bild, paar, R, 0, 0); }
+    else if (st && hochkant === false) { c.setTransform(dpr, 0, 0, dpr, 0, 0); platz = unten(); Bild.zeichnen(c, W, H, st, bild, paar, R, 0, 0, platz); }
   }
   window.addEventListener('resize', formPruefen);
-  document.addEventListener('visibilitychange', function () { letzte = 0; });
+  document.addEventListener('visibilitychange', function () { allesLos(); letzte = 0; });
 
   auswahlBauen($('wahl-pferd'), D.PFERDE, 'pferd');
   auswahlBauen($('wahl-reiterin'), D.REITERINNEN, 'reiterin');
@@ -239,5 +290,5 @@
   formPruefen();
   requestAnimationFrame(takt);
   // Nur für das Prüfwerkzeug: Zustand ansehen.
-  window.PferdTest = { zustand: function () { return st; }, phase: function () { return phase; }, paar: function () { return { pferd: paar.pferd.id, reiterin: paar.reiterin.id }; } };
+  window.PferdTest = { sicht: function () { return bild && bild.sicht; }, zustand: function () { return st; }, phase: function () { return phase; }, paar: function () { return { pferd: paar.pferd.id, reiterin: paar.reiterin.id }; } };
 })();

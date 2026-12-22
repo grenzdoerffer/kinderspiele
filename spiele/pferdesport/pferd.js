@@ -1,6 +1,8 @@
 // Zeichnet Pferd und Reiterin von der Seite (Blick nach rechts). Maße in Metern, Boden bei y = 0, oben ist minus.
 // Wird von späteren Disziplinen mitbenutzt: nur die "Haltung" (pose) sagt, was das Pferd gerade tut.
-//   pose = { art: 'galopp'|'sprung'|'steht', phase: 0..1 (Galopp), u: 0..1 (Sprung), t: Sekunden }
+//   pose = { art: 'galopp'|'sprung'|'steht', phase: 0..1 (Galopp), t: Sekunden }
+//   beim Sprung zusätzlich: y = Höhe der Hufe in m, vy, tau = Zeit seit Absprung, T = Flugdauer.
+//   Die Hufe liegen dann bei x = -0,55 und +0,55 auf Höhe y, so wie die Regeln rechnen.
 (function (wurzel) {
   'use strict';
   const PI = Math.PI;
@@ -59,19 +61,18 @@
     h.hals = 0.07 * Math.sin(2 * PI * (ph - 0.35));
     h.reiter = 0.3 + 0.08 * Math.sin(2 * PI * (ph - 0.1));
     if (pose.art === 'sprung') {
-      const u = pose.u;
-      const w = rund(Math.min(1, Math.min(u / 0.12, (1 - u) / 0.12)));
-      const neig = stuetzen(u, [[0, -0.30], [0.2, -0.33], [0.5, -0.02], [0.8, 0.27], [1, 0.12]])[0];
-      // Fußziele im Körper (vor dem Neigen): hinten x/y, vorn x/y
-      const f = stuetzen(u, [
-        [0, -0.95, -0.12, 0.98, -0.45], [0.25, -1.28, -0.38, 0.92, -0.80], [0.5, -1.15, -0.62, 0.95, -0.78],
-        [0.75, -0.85, -0.55, 1.20, -0.35], [1, -0.25, -0.12, 0.98, -0.09]]);
-      const kippen = function (x, y) { const c = Math.cos(neig), s = Math.sin(neig), ry = y + 1.2; return [x * c - ry * s, x * s + ry * c - 1.2]; };
-      const sprungFuesse = [kippen(f[0] - 0.08, f[1]), kippen(f[0] + 0.1, f[1] + 0.03), kippen(f[2] - 0.06, f[3] - 0.04), kippen(f[2] + 0.1, f[3] + 0.02)];
-      h.neig = misch(h.neig, neig, w); h.dy *= 1 - w;
-      h.fuesse = h.fuesse.map(function (g, i) { return [misch(g[0], sprungFuesse[i][0], w), misch(g[1], sprungFuesse[i][1], w)]; });
-      h.hals = misch(h.hals, stuetzen(u, [[0, 0], [0.45, 0.28], [1, -0.08]])[0], w);
-      h.reiter = misch(h.reiter, stuetzen(u, [[0, 0.55], [0.45, 0.9], [0.8, 0.25], [1, 0.2]])[0], w);
+      const y = pose.y, w = rund(Math.max(0, Math.min(1, pose.tau / 0.08, (pose.T - pose.tau) / 0.08)));
+      const knick = Math.min(0.45, y * 0.6);              // so weit sind die Beine angewinkelt
+      h.neig = misch(h.neig, Math.max(-0.3, Math.min(0.3, -pose.vy * 0.07)), w);
+      h.dy = misch(h.dy, -(y - knick), w);
+      h.fuesse = h.fuesse.map(function (g, i) {
+        const x = [-0.57, -0.53, 0.53, 0.57][i];
+        return [misch(g[0], x, w), misch(g[1] - y, -y - 0.1, w)];
+      });
+      const q = Math.min(1, y / 1.1);
+      h.hals = misch(h.hals, 0.28 * q, w);
+      h.reiter = misch(h.reiter, 0.45 + 0.5 * q, w);
+      h.flach = w;
       h.wehen = 1;
     }
     return h;
@@ -101,7 +102,7 @@
     // Fessel (helles Abzeichen) und Huf, in Richtung des unteren Beinteils
     const dx = g[2] - g[0], dy = g[3] - g[1], l = Math.hypot(dx, dy) || 1, ex = dx / l, ey = dy / l;
     if (pferd.zeichen.fesseln && (i === 1 || i === 3)) strich(c, [[g[2] - ex * 0.17, g[3] - ey * 0.17], [g[2], g[3]]], [0.112], ton(f.abzeichen, dunkel));
-    c.save(); c.translate(g[2], g[3]); c.rotate(Math.atan2(ey, ex) - PI / 2);
+    c.save(); c.translate(g[2], g[3]); c.rotate((Math.atan2(ey, ex) - PI / 2) * (1 - (h.flach || 0)));
     form(c, ton('#3a2f29', dunkel), function () { c.moveTo(-0.065, -0.01); c.lineTo(0.065, -0.01); c.lineTo(0.095, 0.1); c.lineTo(-0.075, 0.1); });
     c.restore();
   }
