@@ -162,6 +162,39 @@ def browser_finden():
         if os.path.exists(p): return p
     return shutil.which('msedge') or shutil.which('chrome')
 
+def job_anlegen(p):
+    """Windows: bindet den Browser an einen Job. Alle seine Folgeprozesse gehören dazu (auch wenn Edge
+    sich selbst neu startet), und Windows beendet sie, sobald der Job geschlossen wird, auch dann,
+    wenn dieses Werkzeug hart abgebrochen wird. -> Griff zum Job oder None."""
+    if os.name != 'nt': return None
+    import ctypes
+    from ctypes import wintypes
+    class BASIS(ctypes.Structure):
+        _fields_ = [('a', ctypes.c_int64), ('b', ctypes.c_int64), ('flags', wintypes.DWORD),
+                    ('c', ctypes.c_size_t), ('d', ctypes.c_size_t), ('e', wintypes.DWORD),
+                    ('f', ctypes.c_size_t), ('g', wintypes.DWORD), ('h', wintypes.DWORD)]
+    class GRENZEN(ctypes.Structure):
+        _fields_ = [('basis', BASIS), ('io', ctypes.c_uint64 * 6), ('speicher', ctypes.c_size_t * 4)]
+    k = ctypes.WinDLL('kernel32', use_last_error=True)
+    k.CreateJobObjectW.restype = wintypes.HANDLE
+    k.SetInformationJobObject.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
+    k.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
+    k.CloseHandle.argtypes = [wintypes.HANDLE]
+    job = k.CreateJobObjectW(None, None)
+    g = GRENZEN(); g.basis.flags = 0x2000   # KILL_ON_JOB_CLOSE
+    if (job and k.SetInformationJobObject(job, 9, ctypes.byref(g), ctypes.sizeof(g))
+            and k.AssignProcessToJobObject(job, int(p._handle))):
+        return job
+    print('HINWEIS: Test-Browser konnte nicht an einen Job gebunden werden (Fehler %d)' % ctypes.get_last_error())
+    if job: k.CloseHandle(job)
+    return None
+
+def job_schliessen(job):
+    if job:
+        import ctypes
+        from ctypes import wintypes
+        k = ctypes.WinDLL('kernel32'); k.CloseHandle.argtypes = [wintypes.HANDLE]; k.CloseHandle(job)
+
 def im_browser(srv, seite, warten):
     exe = browser_finden()
     if not exe: return {'fehler': 'Weder Edge noch Chrome gefunden'}
@@ -171,13 +204,14 @@ def im_browser(srv, seite, warten):
            '--autoplay-policy=no-user-gesture-required', '--user-data-dir=' + profil,
            'http://127.0.0.1:%d%s' % (srv.port, seite)]
     p = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    job = job_anlegen(p)
     try:
         if not srv.ereignis.wait(warten): return {'fehler': 'Keine Antwort vom Browser nach %d s' % warten}
         return srv.ergebnis
     finally:
-        # Den ganzen Prozessbaum beenden: sonst bleiben die Hilfsprozesse von Edge (GPU, Renderer) liegen
-        # und verbrauchen Rechenzeit, was spätere Läufe verfälscht.
-        if os.name == 'nt': subprocess.run(['taskkill', '/F', '/T', '/PID', str(p.pid)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        # Alle Browser-Prozesse beenden: sonst bleiben sie liegen und verfälschen spätere Läufe.
+        if job: job_schliessen(job)
+        elif os.name == 'nt': subprocess.run(['taskkill', '/F', '/T', '/PID', str(p.pid)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         else: p.terminate()
         try: p.wait(10)
         except Exception: p.kill()
