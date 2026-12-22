@@ -195,6 +195,7 @@
       groesseAlt = schluessel;
       zeichner.groesse(BILDBREITE, h);
     }
+    zeichner.flach = hoehe < 500;     // Handy quer: Fahrzeuge kleiner (siehe fahrzeugMassPruefen)
   }
 
   function zeigeMeldung(text, sekunden, lang) {

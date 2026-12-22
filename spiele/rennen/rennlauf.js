@@ -156,7 +156,7 @@ Rennen.Rennlauf = {
       dz = c.weg - auto.weg;
       dz -= laenge * Math.round(dz / laenge);
       if (dz >= T.autoLaenge || dz <= -T.autoLaenge * 0.25) continue;     // das Verkehrsauto muss vor der Mitte unseres Autos sein (ein Auto, das uns von hinten einholt, trifft nicht)
-      if (Math.abs(c.x - auto.x) >= c.treffer + T.autoHalb) continue;
+      if (Math.abs(c.x - auto.x) >= c.treffer * T.autoMass + T.autoHalb) continue;
       if (auto.tempo <= c.tempo) continue;
       Rennen.Rennlauf.hartTreffer(r, auto, c.x);
       return;
