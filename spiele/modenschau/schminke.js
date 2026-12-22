@@ -3,31 +3,33 @@
 var SCHMINKE = (function () {
   var ARTEN = {
     lid: {
-      name: 'Lidschatten', weich: 5, staerken: [0.38, 0.6, 0.85],
+      name: 'Lidschatten', weich: 7.5, staerken: [0.38, 0.6, 0.85],
       farben: [['champagner', 'Champagner', '#d9b07a'], ['rose', 'Rosé', '#cf7f8d'], ['kupfer', 'Kupfer', '#b45c35'],
         ['bronze', 'Bronze', '#8b6736'], ['taupe', 'Taupe', '#8b716c'], ['pflaume', 'Pflaume', '#7a4672'],
         ['nachtblau', 'Nachtblau', '#47528c'], ['smaragd', 'Smaragd', '#2f7a68'], ['rauch', 'Rauchgrau', '#666573']],
       formen: [
-        [[292,445],[300,425],[325,410],[355,410],[385,432],[384,450],[360,436],[335,430],[312,436]],
-        [[480,450],[482,430],[508,410],[540,410],[562,425],[574,444],[552,436],[528,430],[502,436]]]
+        [[438,667.5],[450,637.5],[487.5,615],[532.5,615],[577.5,648],[576,675],[540,654],[502.5,645],[468,654]],
+        [[720,675],[723,645],[762,615],[810,615],[843,637.5],[861,666],[828,654],[792,645],[753,654]]]
     },
     rouge: {
-      name: 'Rouge', weich: 20, staerken: [0.3, 0.5, 0.72],
+      name: 'Rouge', weich: 30, staerken: [0.3, 0.5, 0.72],
       farben: [['pfirsich', 'Pfirsich', '#ff9e78'], ['apricot', 'Apricot', '#f5ad6c'], ['rose', 'Rosé', '#fb8398'],
         ['pink', 'Pink', '#f75c91'], ['koralle', 'Koralle', '#fa6a58'], ['himbeere', 'Himbeere', '#dc446c'],
         ['terrakotta', 'Terrakotta', '#c96646'], ['beere', 'Beere', '#b14b78']],
-      ellipsen: [[300,545,48,26,25], [562,545,48,26,-25]]
+      ellipsen: [[450,817.5,72,39,25], [843,817.5,72,39,-25]]
     },
     lippen: {
-      name: 'Lippenstift', weich: 2.5, staerken: [0.4, 0.65, 0.92],
+      name: 'Lippenstift', weich: 3.75, staerken: [0.4, 0.65, 0.92],
       farben: [['nude', 'Nude', '#cd8272'], ['rose', 'Rosé', '#d9627c'], ['pink', 'Pink', '#da3575'],
         ['koralle', 'Koralle', '#ea5844'], ['kirschrot', 'Kirschrot', '#d0141f'], ['klassikrot', 'Klassikrot', '#aa0d28'],
         ['beere', 'Beere', '#94205a'], ['pflaume', 'Pflaume', '#6d1b48'], ['zimt', 'Zimt', '#9a4128']],
-      formen: [[[358,620],[395,611],[420,608],[432,612],[445,608],[470,611],[508,619],[485,644],[460,660],[430,664],[400,659],[378,642]]]
+      formen: [[[537,930],[592.5,916.5],[630,912],[648,918],[667.5,912],[705,916.5],[762,928.5],[727.5,966],[690,990],[645,996],[600,988.5],[567,963]]]
     }
   };
   // Lage des kleinen Gesichts auf der Figur: Punkt_klein = Punkt_groß * s + (dx, dy)
-  var KLEIN = { s: 0.23, dx: 332.9, dy: 61.9 };
+  var KLEIN = { s: 0.23, dx: 499.35, dy: 92.85 };
+  // Dasselbe auf den Bildern in klein/ (ein Drittel) für die Lookbook-Kacheln
+  var KACHEL = { s: KLEIN.s / 3, dx: KLEIN.dx / 3, dy: KLEIN.dy / 3 };
   var GROSS = { s: 1, dx: 0, dy: 0 };
 
   function leinwand(w, h) { var c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
@@ -105,5 +107,5 @@ var SCHMINKE = (function () {
     });
   }
 
-  return { ARTEN: ARTEN, KLEIN: KLEIN, GROSS: GROSS, malen: malen, farbe: farbe };
+  return { ARTEN: ARTEN, KLEIN: KLEIN, KACHEL: KACHEL, GROSS: GROSS, malen: malen, farbe: farbe };
 })();
