@@ -1,52 +1,155 @@
 // Regeln für das Springreiten, ohne Zeichnung und ohne Oberfläche. Gerechnet wird in festen kleinen
 // Zeitschritten, deshalb ist das Ergebnis bei 30, 60 oder 120 Bildern pro Sekunde gleich.
 // Längen in Metern, Zeiten in Sekunden.
+//
+// Ein Sprung ist eine Flugbahn: Absprungort, Tempo und Haltedauer legen fest, wie hoch die Hufe wann sind.
+// Ein Hindernis ist ein Kasten (Höhe h, Tiefe w). Vorderhufe (+0,55 m) und Hinterhufe (-0,55 m) werden
+// einzeln geprüft. Kein Zufall: gleiche Eingabe, gleiches Ergebnis.
 (function (wurzel) {
   'use strict';
 
   // ---------- Alle Stellschrauben an einer Stelle ----------
   const WERTE = {
-    genau: 0.08,          // Abweichung bis hier: "Perfekt!"
-    passend: 0.22,        // bis hier: fehlerfrei
-    frueh: 0.50,          // bis hier zu früh: Stange fällt. Noch früher getippt: es passiert nichts
-    spaet: 0.30,          // bis hier zu spät: Stange fällt. Danach verweigert das Pferd
-    gnade: 0.04,          // Puffer, bevor verweigert wird (gleicht die Berührungs-Verzögerung aus)
-    touchKorrektur: 0.03, // so viel später als sichtbar meldet ein Touchschirm die Berührung
+    schwerkraft: 9.5,
+    tempoMin: 5.5, tempoMax: 8.5,
+    beschleunigen: 2.0,     // m/s je Sekunde, solange "Schneller" gehalten wird
+    beruhigen: 1.0,         // m/s je Sekunde nach dem Loslassen
+    hoeheKurz: 1.10,        // Höhe der Hufe bei kurzem Tippen
+    hoeheVollLangsam: 1.95, // voll gehalten bei tempoMin
+    hoeheVollSchnell: 1.47, // voll gehalten bei tempoMax
+    tippZeit: 0.10,         // bis hier zählt es als "kurz getippt"
+    vollZeit: 0.35,         // ab hier volle Höhe
+    hufe: 0.55,             // Vorder- und Hinterhufe so weit von der Pferdemitte
+    hochKostet: 2.0,        // Tempoverlust nach einem ganz hohen Sprung (niedriger: anteilig)
+    stangeKostet: 1.2,      // Tempoverlust nach einem Abwurf
+    perfektMitte: 0.6,      // höchster Punkt höchstens so weit neben der Hindernismitte
+    perfektHoch: 0.30,      // und höchstens so viel höher als nötig
+    verweigernVor: 0.35,    // Vorderhufe so nah am Hindernis ohne Sprung: das Pferd verweigert
+    gnade: 0.04,            // Puffer dafür in Sekunden (gleicht die Berührungs-Verzögerung aus)
+    touchKorrektur: 0.03,   // so viel später als sichtbar meldet ein Touchschirm die Berührung
     fehlerStange: 4,
     fehlerVerweigern: 4,
-    maxVerweigern: 2,     // danach reitet das Pferd am Hindernis vorbei
-    abstand: 3.0,         // Meter vor dem Hindernis: idealer Absprung (Pferdemitte)
-    sprungLaenge: 6.0,    // Meter vom Absprung bis zur Landung
-    sprungHoehe: 1.35,
-    hufVorn: 0.85,        // Vorderhufe liegen so weit vor der Pferdemitte (dort steht die Markierung)
-    haltZeit: 0.9,        // Stehen nach dem Verweigern
-    bremsWeg: 0.7,        // so weit weicht das Pferd dabei vom Hindernis zurück
+    maxVerweigern: 2,       // danach reitet das Pferd am Hindernis vorbei
+    haltZeit: 0.9,          // Stehen nach dem Verweigern
+    bremsWeg: 0.7,
     bremsZeit: 0.25,
-    anlauf: 14,           // so weit vor dem Hindernis beginnt der neue Anlauf
-    tempoZurueck: 7,
-    sterne: [0, 4, 8]     // höchstens so viele Fehlerpunkte für 3, 2, 1 Sterne
+    anlauf: 14,             // so weit vor dem Hindernis beginnt der neue Anlauf (nie ins vorige hinein)
+    tempoZurueck: 8,
+    schritt: 2.8,           // Länge eines Galoppsprungs bei tempoMin ...
+    schrittMehr: 0.3,       // ... und so viel länger je m/s schneller
+    sterne: [0, 4, 8]       // höchstens so viele Fehlerpunkte für 3, 2, 1 Sterne
   };
 
-  // Stufen: Mittel und Schwer kommen später als weitere Einträge dazu (Tempo, Hindernisse, eigene Werte).
+  // Stufen: Mittel und Schwer kommen später als weitere Einträge dazu. x = Mitte, h = Höhe, w = Tiefe.
   const STUFEN = {
     leicht: {
-      name: 'Leicht', tempo: 5.6,
+      name: 'Leicht',
       hindernisse: [
-        { x: 26, art: 'rotweiss' }, { x: 62, art: 'blauweiss' }, { x: 104, art: 'hecke' }, { x: 135, art: 'mauer' },
-        { x: 181, art: 'holz' }, { x: 219, art: 'wasser' }, { x: 252, art: 'blumen' }, { x: 296, art: 'gold' }
+        { x: 18, h: 0.70, w: 0.4, art: 'rotweiss' },
+        { x: 35, h: 0.95, w: 0.4, art: 'blauweiss' },
+        { x: 56, h: 0.70, w: 1.6, art: 'wasser' },
+        { x: 72, h: 1.15, w: 0.4, art: 'mauer' },
+        { x: 91, h: 0.85, w: 0.9, art: 'hecke' },
+        { x: 113, h: 0.70, w: 0.3, art: 'holz' },
+        { x: 131, h: 0.85, w: 1.7, art: 'blumen' },
+        { x: 147, h: 1.20, w: 0.3, art: 'planken' },
+        { x: 167, h: 0.75, w: 0.7, art: 'stroh' },
+        { x: 184, h: 0.75, w: 1.8, art: 'graben' },
+        { x: 205, h: 1.05, w: 0.6, art: 'kisten' },
+        { x: 224, h: 1.05, w: 1.3, art: 'gold' }
       ],
-      ziel: 323
+      ziel: 232
     }
   };
 
   const DT = 1 / 120;
   const EPS = 1e-9;
+  const klemm = function (w, a, b) { return w < a ? a : w > b ? b : w; };
+
+  function hoeheVoll(v) {
+    const q = klemm((v - WERTE.tempoMin) / (WERTE.tempoMax - WERTE.tempoMin), 0, 1);
+    return WERTE.hoeheVollLangsam + (WERTE.hoeheVollSchnell - WERTE.hoeheVollLangsam) * q;
+  }
+
+  // Flugbahn: Höhe der Hufe in Schritten von DT, für Tempo v und Haltedauer (Infinity = noch gehalten).
+  // Solange gehalten wird, steigt die angepeilte Höhe von "kurz" bis "voll".
+  const speicher = new Map();
+  function bahn(v, dauer) {
+    const d = dauer >= WERTE.vollZeit ? Infinity : Math.max(0, dauer);
+    const k = v + '/' + d;
+    let b = speicher.get(k);
+    if (b) return b;
+    const g = WERTE.schwerkraft, voll = hoeheVoll(v), y = [0];
+    let h = 0, vy = Math.sqrt(2 * g * WERTE.hoeheKurz), gipfel = 0, gipfelT = 0;
+    for (let i = 1; i < 600; i++) {
+      // gerechnet wird um die Berührungs-Verzögerung versetzt: so ist das Loslassen immer rechtzeitig bekannt
+      const gehalten = Math.min((i - 1) * DT - WERTE.touchKorrektur, d);
+      const q = klemm((gehalten - WERTE.tippZeit) / (WERTE.vollZeit - WERTE.tippZeit), 0, 1);
+      const ziel = WERTE.hoeheKurz + (voll - WERTE.hoeheKurz) * q;
+      if (vy > 0 && ziel > h) vy = Math.max(vy, Math.sqrt(2 * g * (ziel - h)));
+      h += vy * DT - g * DT * DT / 2; vy -= g * DT;
+      if (h > gipfel) { gipfel = h; gipfelT = i * DT; }
+      if (h <= 0 && vy < 0) {
+        const vorher = y[i - 1];
+        b = { y: y, v: v, T: (i - 1 + vorher / (vorher - h)) * DT, gipfel: gipfel, gipfelT: gipfelT };
+        y.push(0);
+        if (speicher.size > 4000) speicher.clear();
+        speicher.set(k, b);
+        return b;
+      }
+      y.push(h);
+    }
+    throw new Error('Flugbahn endet nicht');
+  }
+  function hoehe(b, t) {
+    if (t <= 0 || t >= b.T) return 0;
+    const i = t / DT, n = Math.floor(i);
+    return b.y[n] + (b.y[Math.min(n + 1, b.y.length - 1)] - b.y[n]) * (i - n);
+  }
+
+  // Von wann bis wann sind die Hufe mindestens so hoch wie h? null = nie.
+  function ueber(b, h) {
+    const y = b.y;
+    let a = -1, e = -1;
+    for (let i = 1; i < y.length; i++) {
+      if (a < 0 && y[i] >= h) a = (i - 1 + (h - y[i - 1]) / (y[i] - y[i - 1])) * DT;
+      if (a >= 0 && y[i] < h) { e = (i - 1 + (y[i - 1] - h) / (y[i - 1] - y[i])) * DT; break; }
+    }
+    return a < 0 ? null : [a, e];
+  }
+
+  // In welchem Bereich darf die Pferdemitte abspringen, damit nichts berührt wird? [von, bis] oder null.
+  function fenster(hind, b) {
+    const u = ueber(b, hind.h);
+    if (!u) return null;
+    const bis = hind.x - hind.w / 2 - WERTE.hufe - b.v * u[0];
+    const von = hind.x + hind.w / 2 + WERTE.hufe - b.v * u[1];
+    return von <= bis ? [von, bis] : null;
+  }
+
+  // Niedrigste Haltedauer, mit der das Hindernis bei Tempo v noch mit etwas Spielraum zu schaffen ist.
+  const noetigSpeicher = new Map();
+  function noetig(hind, v) {
+    const k = hind.h + '/' + hind.w + '/' + v;
+    let r = noetigSpeicher.get(k);
+    if (r) return r;
+    for (let i = 0; i <= 25; i++) {
+      const d = i === 0 ? WERTE.tippZeit : WERTE.tippZeit + (WERTE.vollZeit - WERTE.tippZeit) * i / 25;
+      const b = bahn(v, d), f = fenster(hind, b);
+      r = { dauer: d, gipfel: b.gipfel };
+      if (f && f[1] - f[0] >= v * 0.12) break;
+    }
+    if (noetigSpeicher.size > 4000) noetigSpeicher.clear();
+    noetigSpeicher.set(k, r);
+    return r;
+  }
 
   function neu(stufeId) {
     const stufe = STUFEN[stufeId] || STUFEN.leicht;
     return {
       id: STUFEN[stufeId] ? stufeId : 'leicht', stufe: stufe,
-      x: 0, zeit: 0, modus: 'galopp', t: 0, nr: 0, verweigert: 0, sprung: null,
+      x: 0, v: WERTE.tempoMin, zeit: 0, phase: 0, modus: 'galopp', t: 0, nr: 0, verweigert: 0, sprung: null,
+      gas: false, gasWechsel: [], wunsch: null,
       fehler: 0, perfekt: 0, gefallen: stufe.hindernisse.map(function () { return false; }),
       ausgang: stufe.hindernisse.map(function () { return []; }),
       ereignisse: [], ende: false
@@ -55,48 +158,93 @@
 
   function melden(st, art, mehr) { st.ereignisse.push(Object.assign({ art: art, nr: st.nr }, mehr || {})); }
 
-  // Berührung. versatz = Sekunden zwischen dem gerechneten Stand und dem Augenblick des Tippens.
-  // Gibt 'perfekt', 'gut', 'frueh', 'spaet' zurück oder null, wenn das Tippen nichts bewirkt.
-  function tippen(st, versatz) {
-    const h = st.stufe.hindernisse[st.nr];
-    if (st.ende || st.modus !== 'galopp' || !h) return null;
-    const v = st.stufe.tempo;
-    const x = st.x + v * (versatz || 0);
-    const d = (x - (h.x - WERTE.abstand)) / v;          // < 0 zu früh, > 0 zu spät
-    if (d < -WERTE.frueh - EPS || d > WERTE.spaet + EPS) return null;
-    const art = Math.abs(d) <= WERTE.genau + EPS ? 'perfekt' : Math.abs(d) <= WERTE.passend + EPS ? 'gut' : d < 0 ? 'frueh' : 'spaet';
+  // Alle Eingaben gelten genau zu ihrem Augenblick, auch wenn er zwischen zwei Bildern liegt.
+  // versatz = Sekunden zwischen dem gerechneten Stand und dem Augenblick der Eingabe.
+  // "Schneller" drücken (an) oder loslassen.
+  function gas(st, an, versatz) { st.gasWechsel.push({ ab: st.zeit + Math.max(0, versatz || 0), an: !!an }); }
+
+  function abheben(st, versatz, dauer) {
+    const v = st.v;
+    st.wunsch = null;
     st.modus = 'sprung';
-    st.sprung = { x0: x, art: art, vorbei: false };
-    if (art === 'perfekt') st.perfekt++;
-    melden(st, 'absprung', { note: art });
-    return art;
+    st.sprung = { x0: st.x + v * versatz, v: v, t: -versatz, dauer: dauer, stange: false };
+    melden(st, 'absprung');
+  }
+  // Sprungknopf berührt: das Pferd springt sofort ab. Gibt true zurück, wenn ein Sprung beginnt.
+  function springen(st, versatz) {
+    if (st.ende || st.modus !== 'galopp' || st.wunsch) return false;
+    if ((versatz || 0) > DT) st.wunsch = { ab: st.zeit + versatz, dauer: Infinity };
+    else abheben(st, versatz || 0, Infinity);
+    return true;
+  }
+  // Sprungknopf losgelassen nach "dauer" Sekunden.
+  function loslassen(st, dauer) {
+    const s = st.wunsch || st.sprung;
+    if (s && s.dauer === Infinity && dauer < WERTE.vollZeit) s.dauer = Math.max(0, dauer);
+  }
+
+  function abwurf(st, hind, b) {
+    const s = st.sprung, f = fenster(hind, b);
+    const grund = b.gipfel < hind.h || !f ? 'Zu niedrig' : s.x0 > f[1] ? 'Zu spät' : 'Zu früh';
+    s.stange = true;
+    st.fehler += WERTE.fehlerStange; st.gefallen[st.nr] = true; st.ausgang[st.nr].push(grund);
+    melden(st, 'stange', { grund: grund });
+    st.nr++; st.verweigert = 0;
+  }
+
+  // Prüft im laufenden Sprung das nächste Hindernis: Hufe im Kasten und tiefer als h -> Stange.
+  function pruefeSprung(st, von, bis) {
+    const s = st.sprung, hind = st.stufe.hindernisse[st.nr];
+    if (!hind || s.stange) return;
+    const b = bahn(s.v, s.dauer), a = hind.x - hind.w / 2, e = hind.x + hind.w / 2;
+    const punkte = [(a - s.x0 - WERTE.hufe) / s.v, (e - s.x0 - WERTE.hufe) / s.v, (a - s.x0 + WERTE.hufe) / s.v, (e - s.x0 + WERTE.hufe) / s.v];
+    for (let i = 0; i < 4; i++) {
+      const t = punkte[i];
+      if (t > von - EPS && t <= bis && hoehe(b, t) < hind.h - 1e-6) { abwurf(st, hind, b); return; }
+    }
+    if (punkte[3] <= bis) {                                 // Hinterhufe sind drüber: geschafft
+      const mitte = s.x0 + s.v * b.gipfelT;
+      const perfekt = Math.abs(mitte - hind.x) <= WERTE.perfektMitte && b.gipfel <= noetig(hind, s.v).gipfel + WERTE.perfektHoch;
+      st.ausgang[st.nr].push(perfekt ? 'perfekt' : 'gut');
+      if (perfekt) st.perfekt++;
+      melden(st, 'drueber', { perfekt: perfekt });
+      st.nr++; st.verweigert = 0;
+    }
   }
 
   function schritt(st) {
     if (st.ende) return;
     st.zeit += DT;
     st.t += DT;
-    const v = st.stufe.tempo, h = st.stufe.hindernisse[st.nr];
+    while (st.gasWechsel.length && st.gasWechsel[0].ab <= st.zeit) st.gas = st.gasWechsel.shift().an;
+    if (st.wunsch && st.wunsch.ab <= st.zeit && st.modus === 'galopp') { const w = st.wunsch; st.zeit -= DT; const vs = w.ab - st.zeit; st.zeit += DT; abheben(st, vs, w.dauer); }
+    const h = st.stufe.hindernisse[st.nr];
     if (st.modus === 'galopp') {
-      st.x += v * DT;
-      if (h && st.x >= h.x - WERTE.abstand + (WERTE.spaet + WERTE.gnade) * v) {
+      st.v = klemm(st.v + (st.gas ? WERTE.beschleunigen : -WERTE.beruhigen) * DT, WERTE.tempoMin, WERTE.tempoMax);
+      st.x += st.v * DT;
+      st.phase = (st.phase + st.v * DT / (WERTE.schritt + WERTE.schrittMehr * (st.v - WERTE.tempoMin))) % 1;
+      if (h && st.x + WERTE.hufe >= h.x - h.w / 2 - WERTE.verweigernVor + WERTE.gnade * st.v) {
         st.verweigert++;
         st.fehler += WERTE.fehlerVerweigern;
         st.ausgang[st.nr].push('verweigert');
-        st.modus = 'stopp'; st.t = 0;
+        st.modus = 'stopp'; st.t = 0; st.v = WERTE.tempoMin; st.wunsch = null;
         melden(st, 'verweigert', { male: st.verweigert });
       }
     } else if (st.modus === 'sprung') {
-      st.x += v * DT;
-      const s = st.sprung;
-      if (!s.vorbei && st.x >= h.x) {
-        s.vorbei = true;
-        const stange = s.art === 'frueh' || s.art === 'spaet';
-        st.ausgang[st.nr].push(s.art);
-        if (stange) { st.fehler += WERTE.fehlerStange; st.gefallen[st.nr] = true; melden(st, 'stange'); }
-        st.nr++; st.verweigert = 0;
+      const s = st.sprung, von = s.t;
+      s.t += DT;
+      const b = bahn(s.v, s.dauer);
+      st.x = s.x0 + s.v * s.t;
+      pruefeSprung(st, von, Math.min(s.t, b.T));
+      if (s.t >= b.T) {
+        // Gelandet, aber die Vorderhufe stehen schon im Hindernis: auch das wirft die Stange ab.
+        const nah = st.stufe.hindernisse[st.nr];
+        if (nah && !s.stange && s.x0 + s.v * b.T + WERTE.hufe > nah.x - nah.w / 2) abwurf(st, nah, b);
+        const hoch = klemm((b.gipfel - WERTE.hoeheKurz) / (hoeheVoll(s.v) - WERTE.hoeheKurz), 0, 1);
+        st.v = Math.max(WERTE.tempoMin, s.v - WERTE.hochKostet * hoch - (s.stange ? WERTE.stangeKostet : 0));
+        st.modus = 'galopp'; st.sprung = null;
+        melden(st, 'landung');
       }
-      if (st.x >= s.x0 + WERTE.sprungLaenge) { st.modus = 'galopp'; st.sprung = null; melden(st, 'landung'); }
     } else if (st.modus === 'stopp') {
       if (st.t <= WERTE.bremsZeit) st.x -= WERTE.bremsWeg / WERTE.bremsZeit * DT;
       if (st.t >= WERTE.haltZeit) {
@@ -104,16 +252,19 @@
         st.t = 0;
       }
     } else if (st.modus === 'zurueck') {
+      const vor = st.stufe.hindernisse[st.nr - 1];
+      const ab = Math.max(h.x - WERTE.anlauf, vor ? vor.x + vor.w / 2 + 1.5 : 0);
       st.x -= WERTE.tempoZurueck * DT;
-      if (st.x <= h.x - WERTE.anlauf) { st.x = h.x - WERTE.anlauf; st.modus = 'galopp'; st.t = 0; melden(st, 'anlauf'); }
+      st.phase = (st.phase + 1 - WERTE.tempoZurueck * DT / WERTE.schritt) % 1;
+      if (st.x <= ab) { st.x = ab; st.modus = 'galopp'; st.t = 0; melden(st, 'anlauf'); }
     } else if (st.modus === 'vorbei') {
-      st.x += v * DT;
-      const alt = st.stufe.hindernisse[st.nr] || st.stufe.hindernisse[st.nr - 1];
-      if (st.verweigert && st.x >= alt.x) { st.ausgang[st.nr].push('vorbei'); st.nr++; st.verweigert = 0; }
+      st.x += WERTE.tempoMin * DT;
+      st.phase = (st.phase + WERTE.tempoMin * DT / WERTE.schritt) % 1;
+      if (st.verweigert && st.x >= h.x) { st.ausgang[st.nr].push('vorbei'); st.nr++; st.verweigert = 0; }
       const hinter = st.stufe.hindernisse[st.nr - 1];
-      if (!st.verweigert && hinter && st.x >= hinter.x + 4) { st.modus = 'galopp'; st.t = 0; }
+      if (!st.verweigert && hinter && st.x >= hinter.x + hinter.w / 2 + 1.5) { st.modus = 'galopp'; st.t = 0; }
     }
-    if (st.x >= st.stufe.ziel) { st.ende = true; melden(st, 'ziel'); }
+    if (st.x >= st.stufe.ziel && st.modus !== 'sprung') { st.ende = true; melden(st, 'ziel'); }
   }
 
   // Bildschleife: verbraucht die vergangene Zeit in festen Schritten und gibt den Rest zurück.
@@ -132,7 +283,8 @@
     return Math.round(neu.zeit * 100) < Math.round(alt.zeit * 100);
   }
 
-  const Regeln = { WERTE: WERTE, STUFEN: STUFEN, DT: DT, neu: neu, tippen: tippen, schritt: schritt, weiter: weiter, sterne: sterne, krone: krone, besser: besser };
+  const Regeln = { WERTE: WERTE, STUFEN: STUFEN, DT: DT, neu: neu, springen: springen, loslassen: loslassen, gas: gas, schritt: schritt, weiter: weiter,
+    bahn: bahn, hoehe: hoehe, ueber: ueber, fenster: fenster, noetig: noetig, hoeheVoll: hoeheVoll, sterne: sterne, krone: krone, besser: besser };
   if (typeof module !== 'undefined' && module.exports) module.exports = Regeln;
   else wurzel.Regeln = Regeln;
 })(this);

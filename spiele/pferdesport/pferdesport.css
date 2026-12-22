@@ -22,8 +22,10 @@ button { border: none; font-family: inherit; font-weight: 700; cursor: pointer; 
 #meldung.perfekt { -webkit-text-stroke-color: #a8730c; color: #fff6c9; }
 @keyframes auftauchen { 0% { opacity: 0; transform: scale(0.6); } 14% { opacity: 1; transform: scale(1.08); } 22% { transform: scale(1); } 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(-18px); } }
 
-#sprung-knopf { position: absolute; right: calc(var(--sr) + 18px); bottom: calc(var(--sb) + 16px); width: clamp(112px, 26vmin, 190px); height: clamp(112px, 26vmin, 190px); border-radius: 50%; font-size: clamp(1.6rem, 5vmin, 2.4rem); background: radial-gradient(circle at 35% 28%, #b4475e, var(--wein)); color: #fff; border: 6px solid var(--creme); box-shadow: 0 8px 0 rgba(40,20,20,0.3); opacity: 0.94; }
-#sprung-knopf.gedrueckt { transform: translateY(5px) scale(0.96); box-shadow: 0 3px 0 rgba(40,20,20,0.3); background: var(--gruen); }
+.reitknopf { position: absolute; bottom: calc(var(--sb) + 14px); width: clamp(96px, 23vmin, 176px); height: clamp(96px, 23vmin, 176px); border-radius: 50%; font-size: clamp(1.1rem, 4vmin, 2rem); padding: 0; color: #fff; border: 6px solid var(--creme); box-shadow: 0 8px 0 rgba(40,20,20,0.3); opacity: 0.94; }
+#sprung-knopf { right: calc(var(--sr) + 18px); background: radial-gradient(circle at 35% 28%, #b4475e, var(--wein)); }
+#gas-knopf { left: calc(var(--sl) + 18px); background: radial-gradient(circle at 35% 28%, #47806d, var(--gruen)); }
+.reitknopf.gedrueckt { transform: translateY(5px) scale(0.96); box-shadow: 0 3px 0 rgba(40,20,20,0.3), 0 0 0 8px rgba(255,255,255,0.6); opacity: 1; }
 
 #start-schirm { z-index: 5; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 1.2rem; align-items: stretch; background: linear-gradient(#cfe6f4 0%, #f3eee0 62%, #e8cfa0 62.2%, #d9bd8e 100%); padding: calc(var(--st) + 0.6rem) calc(var(--sr) + 0.9rem) calc(var(--sb) + 1.2rem) calc(var(--sl) + 0.9rem); }
 #vorschau-kasten { display: flex; flex-direction: column; align-items: center; min-height: 0; }
@@ -69,4 +71,11 @@ dd { margin: 0; font-size: min(2.4rem, 8.5vh); font-weight: 800; font-variant-nu
   .zeit { font-size: 1.1rem; }
   .figur { border-width: 4px; }
   #e-krone svg { width: min(80px, 14vh); }
+}
+
+/* sehr niedrig (kleines Handy im Browser) */
+@media (max-height: 340px) {
+  .figur { height: 22vh; min-height: 64px; }
+  .tipp { font-size: 0.72rem; line-height: 1.2; }
+  #wahl { gap: 0.3rem; }
 }
