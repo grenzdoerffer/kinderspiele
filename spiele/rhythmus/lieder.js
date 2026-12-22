@@ -92,22 +92,36 @@ const LIEDER = [
     hintergrund: 'winter',
     tempo: 120,
     einzaehlen: 4,
-    // Jeder Ton hat hier seine eigene Spur.
+    // Strophe erweitert den Tonumfang um G3, A3, H3 (tiefer) und A4 (höher).
     zuordnung: {
-      5: { C4: 0, D4: 1, E4: 2, F4: 3, G4: 4 }
+      5: { G3: 0, A3: 0, H3: 0, C4: 0, D4: 1, E4: 2, F4: 3, G4: 4, A4: 4 }
     },
     begleitung: {
       stil: 'flott',
       akkorde: [
+        // Strophe (64 Schläge)
+        'C:12 F:8 G:4 G7:4 C:4',
+        'C:12 F:8 G:4 G7:4 C:4',
+        // Refrain (64 Schläge, wie bisher)
         'C:4 C:4 C:3 G7:1 C:4',
         'F:4 C:4 C:1 G7:3 G7:4',
         'C:4 C:4 C:3 G7:1 C:4',
         'F:4 C:4 G7:4 C:4'
       ].join(' ')
     },
-    // Schnelle Wiederholungen (Achtel direkt hintereinander) wechseln die Spur per "@" (je Tastenzahl),
-    // sonst müsste ein Finger 4-mal pro Sekunde dieselbe Taste tippen.
+    // Strophe (64 Schläge) + Refrain (64 Schläge) = 128 Schläge
+    // Schnelle Wiederholungen derselben Taste bekommen "@5=..." Angaben.
     melodie: [
+      // Strophe
+      'G3:1 E4:1 D4:1 C4:1 G3:3 G3:0.5 G3:0.5',
+      'G3:1 E4:1 D4:1 C4:1 A3:4',
+      'A3:1 F4:1 E4:1 D4:1 H3:4',
+      'G4:1 G4:1 F4:1 D4:1 E4:4',
+      'G3:1 E4:1 D4:1 C4:1 G3:4',
+      'G3:1 E4:1 D4:1 C4:1 A3:3.5 A3:0.5',
+      'A3:1 F4:1 E4:1 D4:1 G4:1 G4:1 G4:1.5 G4:0.5',
+      'A4:1 G4:1 F4:1 D4:1 C4:2 G4:2',
+      // Refrain (mit "@"-Angaben wie im bestehenden Eintrag)
       'E4:1 E4:1 E4:2 E4:1 E4:1 E4:2 E4:1 G4:1 C4:1.5 D4:0.5 E4:4',
       'F4:1 F4:1 F4:1.5 F4:0.5 F4:1@5=4 E4:1 E4:1 E4:0.5 E4:0.5@5=1 E4:1 D4:1 D4:1 E4:1 D4:2 G4:2',
       'E4:1 E4:1 E4:2 E4:1 E4:1 E4:2 E4:1 G4:1 C4:1.5 D4:0.5 E4:4',

@@ -52,6 +52,7 @@ SOFTWARE.
 - "Kling, Glöckchen, klingelingeling": Lied gemeinfrei, Noten abgeglichen mit de.wikibooks (Liederbuch) und de.wikipedia.
 - "Morgen, Kinder, wird's was geben": Lied gemeinfrei, Noten abgeglichen mit de.wikibooks (Liederbuch) und de.wikipedia.
 - "O du fröhliche": Lied gemeinfrei; Melodie nur aus de.wikipedia, Akkorde aus de.wikibooks.
+- "Jingle Bells": Lied von James Lord Pierpont, gemeinfrei; Melodie der Strophe nach dem Wikibooks-Liederbuch (https://de.wikibooks.org/wiki/Liederbuch/_Jingle_Bells, CC BY-SA).
 
 ## Bilder der Rennwelt "Versunkene Stadt" (spiele/rennen/bilder/versunkene-stadt/)
 
