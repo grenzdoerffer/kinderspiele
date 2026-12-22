@@ -97,3 +97,7 @@ SOFTWARE.
 
 - KI-generiert mit Googles Bildgenerator Gemini nach eigenem Konzept, Dezember 2026. Keine Rechte Dritter bekannt.
 - Panorama, Hochhäuser, Randobjekte, Hindernisse und Fahrzeuge (keine Markenfahrzeuge, keine nachgebauten Bauwerke; zwei Hochhäuser, die bekannten Vorbildern ähneln, werden nicht verwendet). Zugeschnitten, umlaufend gemacht, freigestellt und verkleinert (tools/bilder-verarbeiten.py).
+
+## Bilder der Modenschau (spiele/modenschau/bilder/)
+
+- Figur, Gesicht, Kleidung, Frisuren und Schuhe sind selbst erzeugt mit Googles Bildgenerator Gemini (KI-generiert), Dezember 2026, und danach freigestellt und deckungsgleich ausgerichtet. Keine Rechte Dritter bekannt.
