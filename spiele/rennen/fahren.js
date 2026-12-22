@@ -42,6 +42,18 @@ Rennen.Technik = (function () {
   t.autoLaenge = 260;      // Laenge des Autos in Welteinheiten (fuer Zusammenstoesse)
   t.strassenRand = 1.05;   // ab hier zaehlt das Auto als neben der Strasse
   t.seitenGrenze = 1.45;   // weiter hinaus kommt das Auto nicht
+  // Flache Bildschirme (Handy quer): Autos kleiner zeichnen und die Trefferflaeche gleich mitnehmen. Der Zeichner setzt den
+  // Faktor (1 = Normalfall: iPad, PC, alle Pruefprogramme). Fuer das Bauen der Strecken gelten immer die Grundwerte.
+  t.autoBreiteBasis = 0.21;
+  t.autoHalbBasis = 0.105;
+  t.autoLaengeBasis = 260;
+  t.autoMass = 1;
+  t.autoMassSetzen = function (k) {
+    t.autoMass = k;
+    t.autoBreite = t.autoBreiteBasis * k;
+    t.autoHalb = t.autoHalbBasis * k;
+    t.autoLaenge = t.autoLaengeBasis * k;
+  };
   return t;
 })();
 

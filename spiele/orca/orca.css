@@ -22,24 +22,25 @@ button { border: none; font-family: inherit; font-weight: 700; cursor: pointer; 
 .tafel { background: rgba(255,255,255,0.8); border-radius: 1rem; padding: 0.3rem 1rem; font-weight: 700; min-width: 130px; text-align: center; }
 .tafel b { font-size: 1.7rem; }
 
-/* Zwei Daumen: links drei Knöpfe, rechts der Steuerkreis */
-#knoepfe { --k: clamp(58px, 13vh, 108px); position: absolute; left: calc(var(--sl) + 14px); bottom: calc(var(--sb) + 14px); width: calc(var(--k) * 2.15); height: calc(var(--k) * 2.2); pointer-events: none; }
-.trick { position: absolute; width: var(--k); height: var(--k); padding: 0; border-radius: 50%; pointer-events: auto; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #fff; font-size: max(11.5px, calc(var(--k) * 0.18)); line-height: 1.1; border: 3px solid #fff; box-shadow: 0 4px 0 rgba(10,30,70,0.3); }
-.trick svg { width: 48%; height: 48%; fill: none; stroke: #fff; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
-.trick[data-art="salto"] { left: 0; bottom: 0; background: #ee6c4d; }
-.trick[data-art="schraube"] { left: calc(var(--k) * 1.15); bottom: calc(var(--k) * 0.35); background: #2f8fd6; }
-.trick[data-art="beides"] { left: calc(var(--k) * 0.2); bottom: calc(var(--k) * 1.2); background: #8a5fd6; }
-#knoepfe.blass .trick { opacity: 0.45; }
-#knoepfe .trick.gedrueckt { opacity: 1; transform: scale(0.92); box-shadow: 0 0 0 7px rgba(255,255,255,0.55); }
-#kreis { position: absolute; left: calc(100% - var(--sr) - 100px); top: calc(100% - var(--sb) - 100px); width: 132px; height: 132px; margin: -66px 0 0 -66px; border-radius: 50%; border: 4px solid #fff; background: rgba(255,255,255,0.15); opacity: 0.35; pointer-events: none; }
-#kreis.an { opacity: 0.7; }
-#griff { position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px 0 0 -27px; border-radius: 50%; background: #fff; }
+/* Vier Pfeilknöpfe nur auf Touch-Geräten: Links und Rechts unten links, Hoch über Runter unten rechts */
+#pfeile { --p: clamp(72px, 14vh, 104px); position: absolute; inset: 0; pointer-events: none; }
+.pfeil { display: none; position: absolute; width: var(--p); height: var(--p); padding: 0; border-radius: 28%; pointer-events: auto; background: #2f8fd6; border: 3px solid #fff; opacity: 0.8; box-shadow: 0 4px 0 rgba(10,30,70,0.3); align-items: center; justify-content: center; }
+body.touch .pfeil { display: flex; }
+.pfeil svg { width: 52%; height: 52%; fill: #fff; }
+.pfeil[data-pfeil="links"] { left: calc(var(--sl) + 14px); bottom: calc(var(--sb) + 14px); }
+.pfeil[data-pfeil="rechts"] { left: calc(var(--sl) + 14px + var(--p) + 12px); bottom: calc(var(--sb) + 14px); }
+.pfeil[data-pfeil="hoch"] { right: calc(var(--sr) + 14px); bottom: calc(var(--sb) + 14px + var(--p) + 12px); }
+.pfeil[data-pfeil="runter"] { right: calc(var(--sr) + 14px); bottom: calc(var(--sb) + 14px); }
+.pfeil.gedrueckt { opacity: 1; transform: scale(0.92); background: #ee6c4d; box-shadow: 0 0 0 7px rgba(255,255,255,0.55); }
 
 .schirm { z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: min(1.1rem, 2.4vh); text-align: center; padding: calc(var(--st) + 0.5rem) calc(var(--sr) + 0.5rem) calc(var(--sb) + 1.4rem) calc(var(--sl) + 0.5rem); background: rgba(225,242,255,0.86); }
 .schirm h1 { margin: 0; font-size: min(3.4rem, 11vh); color: #2b5c9e; text-shadow: 0 3px 0 #fff; }
 #hilfe { list-style: none; margin: 0; padding: 0; display: grid; gap: min(0.6rem, 1.4vh); text-align: left; font-size: 1.25rem; font-weight: 600; }
-#hilfe li { display: flex; align-items: center; gap: 0.8rem; }
-#hilfe svg { width: min(44px, 8vh); height: min(44px, 8vh); flex: none; }
+#hilfe li { display: block; }
+.pfz { display: inline-block; white-space: nowrap; background: #2f8fd6; border-radius: 0.6rem; padding: 0.1rem 0.35rem; margin: 0 0.1rem; vertical-align: middle; }
+.pf { width: 1.2em; height: 1.2em; fill: #fff; vertical-align: middle; }
+.pc-hinweis { font-size: 0.95rem; opacity: 0.7; }
+body.touch .pc-hinweis { display: none; }
 #stufe-wahl, .knoepfe { display: flex; gap: 1rem; flex-wrap: wrap; justify-content: center; }
 .stufe-knopf { min-width: 170px; min-height: 76px; padding: 0.4rem 1rem; border-radius: 1.2rem; background: #fff; border: 5px solid transparent; font-size: 1.6rem; box-shadow: 0 4px 0 rgba(40,60,110,0.18); }
 .stufe-knopf small { display: block; font-size: 0.95rem; font-weight: 600; }
@@ -58,6 +59,7 @@ button { border: none; font-family: inherit; font-weight: 700; cursor: pointer; 
 /* Handy quer (sehr niedrig) */
 @media (max-height: 560px) {
   #hilfe { font-size: 1rem; }
+  #pfeile { --p: clamp(56px, 17vh, 72px); }
   .stufe-knopf { min-width: 140px; min-height: 54px; font-size: 1.3rem; }
   .stufe-knopf small { font-size: 0.8rem; }
   .gross { min-width: 160px; min-height: 52px; font-size: 1.4rem; }

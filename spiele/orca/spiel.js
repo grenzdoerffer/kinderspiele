@@ -1,19 +1,18 @@
-// Oberfläche von "Orca-Sprung": zwei Daumen oder Maus und Tasten, Bildschleife, Start- und Ergebnisbild.
+// Oberfläche von "Orca-Sprung": Pfeiltasten oder vier Pfeilknöpfe (Touch), Bildschleife, Start- und Ergebnisbild.
 (function () {
   'use strict';
   const O = window.Orca, Bild = window.Bild, Ton = window.Ton;
   const $ = function (id) { return document.getElementById(id); };
-  const MENUE = '../../index.html?v=6.0';
+  const MENUE = '../../index.html?v=6.2';
   const STUFE_KEY = 'kinderspiele.orca.stufe';
-  const REKORD_KEY = 'kinderspiele.orca.rekord3.';   // neue Schlüssel, seit die Landung zählt
+  const REKORD_KEY = 'kinderspiele.orca.rekord5.';   // neue Schlüssel, seit Schwung, Abwechslung und Punkte neu abgestimmt sind
 
   const canvas = $('buehne'), c = canvas.getContext('2d');
   let W = 0, H = 0, dpr = 1;
   let st = null, bild = null, phase = 'start';         // start | spiel | ende
   let stufeId = lesen(STUFE_KEY) || 'leicht';
   if (!O.STUFEN[stufeId]) stufeId = 'leicht';
-  const knoepfe = O.knoepfe(), kreis = O.steuerkreis();
-  let maus = null;                                     // Mauszeiger über dem Spielfeld (PC)
+  const tasten = O.tasten();
   let letzte = 0, speicher = 0, endeIn = 0, hochkant = false;
   const schau = O.neu('leicht'), schauBild = Bild.neu(schau);   // Meer hinter dem Startbild
 
@@ -39,7 +38,7 @@
     Ton.wecken();
     st = O.neu(stufeId, Math.floor(Math.random() * 1000));
     bild = Bild.neu(st);
-    allesLos(); maus = null; speicher = 0; endeIn = 0;
+    allesLos(); speicher = 0; endeIn = 0;
     phase = 'spiel';
     $('start-schirm').hidden = true;
     $('ergebnis-schirm').hidden = true;
@@ -79,35 +78,15 @@
       if (e.art === 'absprung') Ton.absprung();
       else if (e.art === 'eintauchen') { if (e.note === 'perfekt') Ton.perfekt(); else if (e.sauber) Ton.eintauchen(); }
       else if (e.art === 'klatscher') Ton.klatscher();
-      else if (e.art === 'ring') Ton.ring();
+      else if (e.art === 'ring' || e.art === 'nordlicht') Ton.ring();
       else if (e.art === 'lauf') Ton.lauf();
-      else if (e.art === 'punkte' && e.name !== 'Sauber!' && e.name !== 'Perfekt!' && e.name !== 'Ring' && e.name !== 'Schwanzlauf') Ton.kunststueck();
+      else if (e.art === 'punkte' && e.name !== 'Sauber!' && e.name !== 'Perfekt!' && e.name !== 'Ring' && e.name !== 'Hoher Ring' && e.name !== 'Nordlicht!' && e.name !== 'Schwanzlauf') Ton.kunststueck();
     }
   }
 
-  function eingabe() {
-    const k = knoepfe.lesen();
-    let l = kreis.wert();
-    if (kreis.finger === null && maus) {               // PC: zum Mauszeiger hin schwimmen
-      const v = Bild.sicht(bild, W, H), dx = v.wx(maus.x) - st.x, dy = v.wy(maus.y) - st.y, d = Math.hypot(dx, dy);
-      const s = Math.min(1, Math.max(0, (d - 1.5) / 4));
-      if (s > 0) l = { lx: dx / d * s, ly: dy / d * s };
-    }
-    // Bei der Maus zählt, ob sie selbst bewegt wurde (nicht, ob sich der Orca bewegt).
-    const zeiger = kreis.finger === null && maus ? [maus.x / 100, maus.y / 100] : null;
-    return { lx: l.lx, ly: l.ly, zeiger: zeiger, tipp: k.tipp, halten: k.halten };
-  }
-
-  // Steuerkreis und Knöpfe zeigen, was die Finger gerade tun.
+  // Pfeilknöpfe zeigen, was gerade gedrückt ist.
   function steuerZeigen() {
-    const ring = $('kreis'), griff = $('griff');
-    ring.classList.toggle('an', kreis.finger !== null);
-    if (kreis.finger !== null) {
-      ring.style.left = kreis.ax + 'px'; ring.style.top = kreis.ay + 'px';
-      griff.style.transform = 'translate(' + (kreis.x - kreis.ax) + 'px,' + (kreis.y - kreis.ay) + 'px)';
-    } else { ring.style.left = ''; ring.style.top = ''; griff.style.transform = ''; }
-    $('knoepfe').classList.toggle('blass', !st || st.ort !== 'luft');
-    tricks.forEach(function (t) { t.classList.toggle('gedrueckt', knoepfe.haelt(t.dataset.art)); });
+    pfeile.forEach(function (b) { b.classList.toggle('gedrueckt', tasten.haelt(b.dataset.pfeil)); });
   }
 
   function takt(jetzt) {
@@ -121,7 +100,7 @@
           speicher -= O.DT;
           if (phase === 'spiel') {
             Bild.merken(bild, st);
-            O.schritt(st, eingabe());
+            O.schritt(st, tasten.lesen());
             ereignisse();
             if (st.ende) endeIn = 1.0;
             if (st.ende) phase = 'aus';
@@ -143,62 +122,76 @@
     requestAnimationFrame(takt);
   }
 
-  // ---------- Zwei Daumen, Maus und Tasten ----------
-  const tricks = Array.prototype.slice.call(document.querySelectorAll('.trick'));
-  function ort(e) { const k = canvas.getBoundingClientRect(); return { x: e.clientX - k.left, y: e.clientY - k.top }; }
-  function finger(id) { knoepfe.loslassen(id); kreis.loslassen(id); }
-  function allesLos() { knoepfe.verwerfen(); kreis.alleLos(); }
+  // ---------- Pfeilknöpfe (Touch) und Tasten (PC) ----------
+  const pfeile = Array.prototype.slice.call(document.querySelectorAll('.pfeil'));
+  const finger = new Set();                            // Berührungen, die gerade einen Pfeilknopf führen
+  function allesLos() { tasten.alleLos(); finger.clear(); }
+  function touchZeigen() { document.body.classList.add('touch'); }
+  if ((window.matchMedia && window.matchMedia('(any-pointer: coarse)').matches) || navigator.maxTouchPoints > 0) touchZeigen();
 
-  // Rechte Hälfte: Steuerkreis. Ein dritter Finger wird nicht beachtet.
-  canvas.addEventListener('pointerdown', function (e) {
-    e.preventDefault();
-    Ton.wecken();
-    if (phase !== 'spiel' || e.pointerType === 'mouse') return;
-    const p = ort(e);
-    if (p.x < W / 2) return;
-    kreis.druecken(e.pointerId, p.x, p.y);
-    if (kreis.finger === e.pointerId) { try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* ältere Browser */ } }
-  });
-  canvas.addEventListener('pointermove', function (e) {
-    const p = ort(e);
-    if (e.pointerType === 'mouse') maus = p; else kreis.bewegen(e.pointerId, p.x, p.y);
-  });
-  canvas.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse') maus = null; });
+  // Welcher Pfeilknopf liegt unter dem Finger? (auch beim Wischen von einem Knopf zum anderen)
+  function treffer(x, y) {
+    let best = null, abstand = 1e9;
+    pfeile.forEach(function (b) {
+      const k = b.getBoundingClientRect(), m = 6;
+      if (x < k.left - m || x > k.right + m || y < k.top - m || y > k.bottom + m) return;
+      const d = Math.hypot(x - (k.left + k.right) / 2, y - (k.top + k.bottom) / 2);
+      if (d < abstand) { abstand = d; best = b.dataset.pfeil; }
+    });
+    return best;
+  }
+  function loslassen(id) { finger.delete(id); tasten.loslassen('p' + id); }
 
-  tricks.forEach(function (t) {
-    t.addEventListener('pointerdown', function (e) {
+  pfeile.forEach(function (b) {
+    b.addEventListener('pointerdown', function (e) {
       e.preventDefault();
       Ton.wecken();
-      maus = null;
+      if (e.pointerType !== 'mouse') touchZeigen();
       if (phase !== 'spiel' || (e.pointerType === 'mouse' && e.button !== 0)) return;
-      knoepfe.druecken(t.dataset.art, e.pointerId);
-      try { t.setPointerCapture(e.pointerId); } catch (x) { /* ältere Browser */ }
+      finger.add(e.pointerId);
+      tasten.druecken('p' + e.pointerId, treffer(e.clientX, e.clientY) || b.dataset.pfeil);
+      try { b.setPointerCapture(e.pointerId); } catch (x) { /* ältere Browser */ }
     });
-    // Weit vom Knopf gerutscht: loslassen.
-    t.addEventListener('pointermove', function (e) {
-      const k = t.getBoundingClientRect();
-      if (Math.hypot(e.clientX - k.left - k.width / 2, e.clientY - k.top - k.height / 2) > k.width) knoepfe.loslassen(e.pointerId);
-    });
-    t.addEventListener('lostpointercapture', function (e) { knoepfe.loslassen(e.pointerId); });
+    b.addEventListener('lostpointercapture', function (e) { loslassen(e.pointerId); });
   });
-
+  canvas.addEventListener('pointerdown', function (e) { e.preventDefault(); Ton.wecken(); });
+  window.addEventListener('pointermove', function (e) {
+    if (finger.has(e.pointerId)) tasten.druecken('p' + e.pointerId, treffer(e.clientX, e.clientY));
+  }, true);
   // Loslassen zählt überall, egal wo der Finger gerade ist.
-  window.addEventListener('pointerup', function (e) { finger(e.pointerId); }, true);
-  window.addEventListener('pointercancel', function (e) { finger(e.pointerId); }, true);
-  canvas.addEventListener('lostpointercapture', function (e) { kreis.loslassen(e.pointerId); });
+  window.addEventListener('pointerup', function (e) { loslassen(e.pointerId); }, true);
+  window.addEventListener('pointercancel', function (e) { loslassen(e.pointerId); }, true);
   // Sicherheitsnetz: liegt kein Finger mehr auf dem Glas, ist nichts gedrückt.
-  function keinFinger(e) { if (e.touches.length === 0) { knoepfe.alleLos(); kreis.alleLos(); } }
+  function keinFinger(e) { if (!e.touches || e.touches.length === 0) allesLos(); }
   document.addEventListener('touchend', keinFinger);
   document.addEventListener('touchcancel', keinFinger);
 
-  const TASTEN = { a: 'salto', s: 'schraube', d: 'beides' };
+  // PC: Pfeiltasten steuern, Leertaste oder Eingabe startet, Esc geht eine Stufe zurück.
+  const TASTEN = { ArrowLeft: 'links', ArrowRight: 'rechts', ArrowUp: 'hoch', ArrowDown: 'runter', Left: 'links', Right: 'rechts', Up: 'hoch', Down: 'runter' };
+  function aufgeben() { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); }
   window.addEventListener('keydown', function (e) {
-    const art = TASTEN[e.key.toLowerCase()];
-    if (art && !e.repeat && phase === 'spiel') knoepfe.druecken(art, 'taste-' + art);
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const pfeil = TASTEN[e.code] || TASTEN[e.key];
+    if (pfeil) {                                        // nie die Seite scrollen
+      e.preventDefault();
+      if (phase === 'spiel') tasten.druecken('k:' + (e.code || e.key), pfeil);
+      return;
+    }
+    if (e.code === 'Space' || e.key === ' ' || e.code === 'Enter' || e.code === 'NumpadEnter' || e.key === 'Enter') {
+      e.preventDefault();
+      if (e.repeat) return;
+      aufgeben();
+      if (phase === 'start' || phase === 'ende') los();
+    } else if (e.key === 'Escape' || e.key === 'Esc') {
+      e.preventDefault();
+      if (e.repeat) return;
+      if (phase === 'start') window.location.href = MENUE; else zumStart();
+    }
   });
   window.addEventListener('keyup', function (e) {
-    const art = TASTEN[e.key.toLowerCase()];
-    if (art) knoepfe.loslassen('taste-' + art);
+    const pfeil = TASTEN[e.code] || TASTEN[e.key];
+    if (pfeil) { e.preventDefault(); tasten.loslassen('k:' + (e.code || e.key)); }
+    else if (e.code === 'Space' || e.key === ' ') e.preventDefault();
   });
   window.addEventListener('blur', allesLos);
   window.addEventListener('pagehide', allesLos);
@@ -240,4 +233,6 @@
   stufenZeigen();
   formPruefen();
   requestAnimationFrame(takt);
+  // Nur für das Prüfwerkzeug: Zustand ansehen, nichts ändern.
+  window.OrcaTest = { zustand: function () { return st; }, phase: function () { return phase; }, tasten: function () { return tasten.lesen(); }, sicht: function () { return Bild.sicht(bild, W, H); } };
 })();
