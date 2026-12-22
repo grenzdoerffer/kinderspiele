@@ -1,0 +1,33 @@
+:root { --st: env(safe-area-inset-top, 0px); --sr: env(safe-area-inset-right, 0px); --sb: env(safe-area-inset-bottom, 0px); --sl: env(safe-area-inset-left, 0px); --k: clamp(68px, 15vh, 108px); --j: clamp(92px, 21vh, 148px); }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+[hidden] { display: none !important; }
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; position: fixed; top: 0; left: 0; background: #0b1230; color: #eef1fb; font-family: -apple-system, system-ui, "Segoe UI", sans-serif; touch-action: none; overscroll-behavior: none; }
+#spiel, #buehne, .schirm, #quer-hinweis { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+#buehne { display: block; }
+button, .gross, .knopf { font-family: inherit; font-weight: 700; cursor: pointer; touch-action: none; }
+
+#ende-knopf { position: absolute; top: calc(var(--st) + 10px); left: calc(var(--sl) + 12px); min-width: 104px; min-height: 48px; border-radius: 14px; border: 2px solid rgba(255,255,255,0.55); background: rgba(20,28,62,0.7); color: #fff; font-size: 1.1rem; }
+
+.knopf { position: absolute; display: flex; align-items: center; justify-content: center; background: rgba(150,165,220,0.3); border: 2px solid rgba(255,255,255,0.65); border-radius: 50%; }
+.knopf svg { width: 52%; height: 52%; fill: #fff; pointer-events: none; }
+.knopf.gedrueckt { background: rgba(232,196,110,0.75); border-color: #fff; transform: scale(0.94); }
+/* Ein Feld für beide Lauftasten, etwas größer als die Knöpfe: Der Daumen kann hinüberrutschen */
+#lauf-feld { position: absolute; left: 0; bottom: 0; width: calc(var(--sl) + var(--k) + var(--k) + 46px); height: calc(var(--sb) + var(--k) + 34px); touch-action: none; }
+#k-links, #k-rechts { width: var(--k); height: var(--k); bottom: calc(var(--sb) + 14px); }
+#k-links { left: calc(var(--sl) + 14px); }
+#k-rechts { left: calc(var(--sl) + var(--k) + 30px); }
+#k-sprung { width: var(--j); height: var(--j); right: calc(var(--sr) + 18px); bottom: calc(var(--sb) + 14px); }
+
+.schirm { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: calc(var(--st) + 8px) calc(var(--sr) + 12px) calc(var(--sb) + 22px) calc(var(--sl) + 12px); background: rgba(10,16,42,0.72); }
+.schirm h1 { margin: 0 0 2vh; font-size: 3.2rem; font-size: clamp(2rem, 11vh, 3.6rem); letter-spacing: 0.02em; color: #f3e3ae; }
+.schirm p { margin: 0 0 1.6vh; font-size: clamp(1rem, 3.4vh, 1.35rem); line-height: 1.45; }
+.schirm .pc-hinweis { font-size: 0.95rem; opacity: 0.65; }
+.schirm .zeit { font-size: clamp(1.4rem, 6vh, 2rem); }
+.knoepfe { display: flex; flex-wrap: wrap; justify-content: center; margin-top: 1.5vh; }
+.gross { display: flex; align-items: center; justify-content: center; margin: 6px 12px; min-width: 180px; min-height: 68px; padding: 0 24px; border-radius: 18px; border: 2px solid transparent; font-size: 1.7rem; background: #d4343c; color: #fff; text-decoration: none; }
+.gross.leise { background: transparent; border-color: rgba(255,255,255,0.6); }
+.gross:active, #ende-knopf:active { transform: translateY(2px); }
+.version { position: absolute; bottom: calc(var(--sb) + 4px); left: 0; right: 0; font-size: 0.75rem; opacity: 0.55; }
+#quer-hinweis { z-index: 9; display: flex; align-items: center; justify-content: center; text-align: center; padding: 2rem; background: #1b2a57; font-size: 1.7rem; font-weight: 700; }
+@media (pointer: coarse) { .schirm .pc-hinweis { display: none; } }
+@media (max-height: 480px) { .gross { min-height: 54px; min-width: 150px; font-size: 1.35rem; } }

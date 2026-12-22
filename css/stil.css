@@ -134,3 +134,19 @@ html, body {
   #titel { font-size: 2.6rem; }
   #kacheln { --k: min(21vw, (100vh - 110px) / 2); gap: 0.7rem; }
 }
+
+/* Niedrig und quer: unten rechts läge "Neu laden" auf der achten Kachel, deshalb oben rechts */
+@media (max-height: 560px) and (orientation: landscape) {
+  #neu-laden { top: max(8px, env(safe-area-inset-top)); bottom: auto; min-height: 44px; }
+}
+
+/* Neun Kacheln: quer fünf nebeneinander (zwei Reihen), hochkant drei (drei Reihen) */
+@media (orientation: landscape) {
+  #kacheln { --k: clamp(100px, min(17vw, (100vh - 250px) / 2), 250px); --k: clamp(100px, min(17vw, (100dvh - 250px) / 2), 250px); grid-template-columns: repeat(5, var(--k)); }
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  #kacheln { --k: min(17vw, (100vh - 110px) / 2); }
+}
+@media (orientation: portrait) {
+  #kacheln { --k: clamp(100px, min(27vw, (100vh - 330px) / 3), 250px); grid-template-columns: repeat(3, var(--k)); }
+}

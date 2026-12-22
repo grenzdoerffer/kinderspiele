@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Modenschau</title>
+<link rel="manifest" href="../../manifest.json?v=1.2">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Modenschau">
+<link rel="apple-touch-icon" href="../../icon-180.png?v=1.2">
+<meta name="theme-color" content="#2b1f2c">
+<link rel="stylesheet" href="modenschau.css?v=1.2">
+</head>
+<body>
+  <section id="start" class="bild">
+    <header class="leiste"><a class="knopf" href="../../index.html?v=1.2">Zurück</a></header>
+    <div class="start-mitte">
+      <div class="start-figur"><canvas id="start-figur" width="1116" height="1608"></canvas></div>
+      <div class="start-text">
+        <p class="klein">Atelier</p>
+        <h1>Modenschau</h1>
+        <div class="zierlinie"></div>
+        <button type="button" id="zu-gestalten" class="knopf haupt gross" disabled>Lädt …</button>
+        <button type="button" id="zu-lookbook" class="knopf gross" disabled>Lookbook</button>
+      </div>
+    </div>
+    <div class="version">Version 1.2</div>
+  </section>
+
+  <section id="gestalten" class="bild" hidden>
+    <header class="leiste">
+      <button type="button" class="knopf zurueck">Zurück</button>
+      <div class="umschalter" role="group" aria-label="Bereich">
+        <button type="button" data-bereich="schminken">Schminken</button>
+        <button type="button" data-bereich="anziehen">Anziehen</button>
+      </div>
+      <div class="rechts">
+        <button type="button" id="rueckgaengig" class="knopf">Rückgängig</button>
+        <button type="button" id="zufall" class="knopf">Zufall</button>
+        <button type="button" id="fertig" class="knopf haupt">Fertig</button>
+      </div>
+    </header>
+    <main class="arbeit">
+      <div class="buehne">
+        <div id="spiegel" class="spiegel"><canvas id="gesicht" width="840" height="1170"></canvas></div>
+        <canvas id="figur" class="figur" width="1116" height="1608"></canvas>
+      </div>
+      <div class="tafel">
+        <div id="reiter" class="reiter"></div>
+        <div id="auswahl" class="auswahl"></div>
+        <div id="staerken" class="staerken"></div>
+      </div>
+    </main>
+  </section>
+
+  <section id="schau" class="bild dunkel" hidden>
+    <header class="leiste"><button type="button" class="knopf zurueck">Zurück</button></header>
+    <div class="kulisse" aria-hidden="true"><i class="bogen"></i><i class="licht"></i><i class="steg"></i></div>
+    <main class="schau-mitte">
+      <div class="portraet"><canvas id="schau-gesicht" width="840" height="1170"></canvas></div>
+      <canvas id="schau-figur" class="figur" width="1116" height="1608"></canvas>
+      <div class="schau-knoepfe">
+        <p id="meldung" role="status"></p>
+        <button type="button" id="speichern" class="knopf haupt gross">Ins Lookbook</button>
+        <button type="button" id="weiter" class="knopf gross">Weiter gestalten</button>
+        <button type="button" id="loeschen" class="knopf gross">Löschen</button>
+      </div>
+    </main>
+  </section>
+
+  <section id="lookbook" class="bild" hidden>
+    <header class="leiste"><button type="button" class="knopf zurueck">Zurück</button><h2>Lookbook</h2><span id="anzahl"></span></header>
+    <div id="kacheln" class="kacheln"></div>
+  </section>
+
+  <div id="frage" class="frage" hidden>
+    <div role="dialog" aria-modal="true" aria-labelledby="frage-text">
+      <p id="frage-text">Diesen Look wirklich löschen?</p>
+      <button type="button" id="nein" class="knopf haupt gross">Behalten</button>
+      <button type="button" id="ja" class="knopf gross">Löschen</button>
+    </div>
+  </div>
+
+<script src="teile.js?v=1.2"></script>
+<script src="schminke.js?v=1.2"></script>
+<script src="spiel.js?v=1.2"></script>
+</body>
+</html>
