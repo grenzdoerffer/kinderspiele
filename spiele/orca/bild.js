@@ -73,7 +73,7 @@
     // Der Orca bleibt immer gut im Bild.
     const rand = b.hoehe * 0.36;
     b.ky = klemmen(b.ky, st.y - rand, st.y + rand);
-    // seitlich enger, damit er nie hinter Knöpfen oder Steuerkreis landet
+    // seitlich enger, damit er nie hinter den Pfeilknöpfen (unten links und rechts) landet
     b.kx = klemmen(b.kx, st.x - b.hoehe * 0.2, st.x + b.hoehe * 0.2);
 
     if (st.ort === 'lauf' && Math.random() < dt * 60) spritzen(b, st.x - Math.cos(st.winkel) * 1.5, 2, 5, true);
@@ -284,7 +284,7 @@
     teilchen(c, v, b);
     c.restore();
 
-    // Namen der Kunststücke: oben; ist der Orca selbst oben, dann unten zwischen Knöpfen und Steuerkreis
+    // Namen der Kunststücke: oben; ist der Orca selbst oben, dann unten in der Mitte zwischen den Pfeilknöpfen
     const gr = Math.round(klemmen(H * 0.047, 18, 40));
     c.font = '900 ' + gr + 'px ui-rounded, system-ui, sans-serif';
     c.textAlign = 'center'; c.lineJoin = 'round';
