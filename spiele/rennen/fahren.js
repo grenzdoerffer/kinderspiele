@@ -87,6 +87,7 @@ Rennen.Fahren = {
       runde: 1
     };
     var n;
+    if (Rennen.Rampen) Rennen.Rampen.zustandNeu(z);
     for (n = 0; n < strecke.daten.horizont.length; n++) z.huegel.push(0);
     z.position = Rennen.Werkzeug.schleife(z.zielZ - Rennen.Technik.autoZ, z.weg, strecke.laenge);
     return z;
@@ -108,6 +109,8 @@ Rennen.Fahren = {
     var grenze = hoechst * (z.turbo > 0 ? R.turbo.faktor : 1);
     var tempoAnteil = z.tempo / hoechst;
     var n;
+    var inLuft = !!z.flug, wegVorher = z.weg;     // Sprung (rampen.js): in der Luft wenig lenken, Tempo bleibt
+    if (Rennen.Rampen) Rennen.Rampen.zeit(z, dt);
 
     // Zeitgeber
     if (z.turbo > 0) z.turbo = Math.max(0, z.turbo - dt);
@@ -128,16 +131,17 @@ Rennen.Fahren = {
     z.lenkung += W.begrenze(weg, -maxAenderung, maxAenderung);
 
     var lenkFaktor = Math.max(Math.min(tempoAnteil, 1.1), T.lenkMindest);
-    z.x += z.lenkung * dt * T.lenkTempo * lenkFaktor;
+    z.x += z.lenkung * dt * T.lenkTempo * lenkFaktor * (inLuft ? Rennen.Rampen.LUFT_LENKEN : 1);
     // Fliehkraft: schiebt in Kurven nach aussen, staerker bei hohem Tempo
     var fl = Math.min(tempoAnteil, 1.1);
-    z.x -= dt * T.lenkTempo * fl * fl * teil.kurve * R.fliehkraft;
+    if (!inLuft) z.x -= dt * T.lenkTempo * fl * fl * teil.kurve * R.fliehkraft;
     // Schub durch Beruehrung
     z.x += z.stoss * dt;
     z.stoss *= Math.exp(-5 * dt);
 
     // Gas und Bremse (Bremse gewinnt). Beim Schleudern rollt das Auto aus.
-    z.bremst = !!eingabe.bremse && z.schleudern <= 0;
+    z.bremst = !!eingabe.bremse && z.schleudern <= 0 && !inLuft;
+    var tempoVorher = z.tempo;
     if (z.schleudern > 0)
       z.tempo += T.ausrollen * 0.4 * dt;
     else if (eingabe.bremse)
@@ -158,6 +162,9 @@ Rennen.Fahren = {
     z.tempo = W.begrenze(z.tempo, 0, Math.max(grenze, z.tempo));
     if (z.tempo < 0) z.tempo = 0;
 
+    // In der Luft wirken weder Gas noch Bremse noch Gras
+    if (inLuft) { z.tempo = tempoVorher; z.nebenStrasse = false; z.grasNach = 0; }
+
     // Drehung beim Schleudern (fuer das Bild)
     if (z.schleudern > 0) {
       var p = 1 - z.schleudern / z.schleudernDauer;
@@ -167,6 +174,7 @@ Rennen.Fahren = {
     // Vorwaerts fahren
     var wegschritt = z.tempo * dt;
     z.weg += wegschritt;
+    if (Rennen.Rampen) Rennen.Rampen.nachFahrt(z, wegVorher);
     z.position = W.schleife(z.zielZ - T.autoZ, z.weg, strecke.laenge);
     var teile = wegschritt / T.segmentLaenge;
     z.gefahren += teile;

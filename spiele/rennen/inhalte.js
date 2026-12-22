@@ -158,6 +158,10 @@ Rennen.Inhalte = {
       }
     }
     strecke.sterneProRunde = strecke.sterne.length;
+    // --- Sprungrampen (rampen.js): raeumen Landebereiche frei; der Streckengenerator prueft ohne sie, damit der Verlauf je Nummer bleibt ---
+    strecke.rampen = [];
+    for (n = 0; n < N; n++) teile[n].rampe = null;
+    if (Rennen.Rampen && !regeln.ohneRampen) Rennen.Rampen.setzen(strecke, daten);
     // --- Verkehr (nach den Hindernissen: es richtet sich nach ihnen, die Hindernisse bleiben dadurch unveraendert) ---
     strecke.verkehr = [];
     if (Rennen.Verkehr) Rennen.Verkehr.erzeuge(strecke, daten, regeln);

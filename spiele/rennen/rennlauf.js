@@ -5,6 +5,9 @@
 var Rennen = window.Rennen || {};
 window.Rennen = Rennen;
 
+// In der Luft oder gerade gelandet: keine Zusammenstoesse
+function RL0(auto) { return !!auto.flug || auto.schutz > 0; }
+
 Rennen.Rennlauf = {
 
   GEGNER_ZAHL: 7,
@@ -72,7 +75,10 @@ Rennen.Rennlauf = {
     r.zeit += dt;
     if (r.verkehr.length) Rennen.Verkehr.setze(r, r.zeit);
     Rennen.Fahren.schritt(sp, eingabe, dt);
+    if (sp.gelandet) { sp.gelandet = false; r.ereignisse.push('landung'); }
     for (i = 0; i < r.gegner.length; i++) Rennen.Gegner.schritt(r.gegner[i], r, dt);
+    // Nach einer Landung auf oder dicht an einem Auto bleibt der Schutz, bis man wieder frei ist
+    if (sp.schutz > 0 && RL.beruehrtEines(r, sp)) sp.schutz = Math.max(sp.schutz, 0.15);
     for (i = 0; i < r.autos.length; i++) RL.hindernisse(r, r.autos[i]);
     if (r.verkehr.length) for (i = 0; i < r.autos.length; i++) RL.verkehrTreffer(r, r.autos[i]);
     RL.sterne(r, sp);
@@ -106,11 +112,25 @@ Rennen.Rennlauf = {
     return Rennen.Werkzeug.schleife(r.strecke.ziellinie * r.strecke.segLaenge, auto.weg, r.strecke.laenge);
   },
 
+  // Beruehrt das Auto gerade ein anderes Auto oder ein Verkehrsauto?
+  beruehrtEines: function (r, auto) {
+    var T = Rennen.Technik, laenge = r.strecke.laenge, i, c, dz;
+    var liste = r.gegner.concat(r.verkehr);
+    for (i = 0; i < liste.length; i++) {
+      c = liste[i];
+      if (c.art === 'verkehr' && !c.aktiv) continue;
+      dz = c.weg - auto.weg;
+      dz -= laenge * Math.round(dz / laenge);
+      if (Math.abs(dz) < T.autoLaenge * 1.1 && Math.abs(c.x - auto.x) < T.autoBreite * 1.15) return true;
+    }
+    return false;
+  },
+
   // Hindernisse an der Stelle des Autos
   hindernisse: function (r, auto) {
     var S = r.strecke, N = S.teile.length, L = S.segLaenge, T = Rennen.Technik, R = r.regeln;
     var z = Rennen.Rennlauf.weltZ(r, auto), s = Math.floor(z / L), k, i, t, o, dz, vor;
-    if (auto.unverwundbar > 0) return;
+    if (auto.unverwundbar > 0 || RL0(auto)) return;
     for (k = -1; k <= 2; k++) {
       t = S.teile[((s + k) % N + N) % N];
       for (i = 0; i < t.hindernisse.length; i++) {
@@ -149,7 +169,7 @@ Rennen.Rennlauf = {
   // Ein langsameres Auto, und eines, das von hinten an uns vorbeizieht, wird nie getroffen (sonst koennte ein bremsendes Auto "gerammt" werden).
   verkehrTreffer: function (r, auto) {
     var T = Rennen.Technik, laenge = r.strecke.laenge, V = r.verkehr, k, c, dz;
-    if (auto.unverwundbar > 0) return;
+    if (auto.unverwundbar > 0 || RL0(auto)) return;
     for (k = 0; k < V.length; k++) {
       c = V[k];
       if (!c.aktiv || c.deck < 1) continue;
@@ -172,6 +192,8 @@ Rennen.Rennlauf = {
       for (i = 0; i < t.sterne.length; i++) {
         st = t.sterne[i];
         if (sp.sterneGeholt[st.id]) continue;
+        // Sterne in der Luft gibt es nur im Sprung, Sterne am Boden nicht im hohen Flug
+        if (st.h ? !(sp.flug && sp.hoehe > st.h * 0.35) : sp.hoehe > 140) continue;
         dz = st.z - z;
         if (dz > S.laenge / 2) dz -= S.laenge; else if (dz < -S.laenge / 2) dz += S.laenge;
         if (Math.abs(dz) >= 300 || Math.abs(st.x - sp.x) >= st.treffer) continue;
@@ -190,6 +212,7 @@ Rennen.Rennlauf = {
 
   // Zwei Autos beruehren sich: Auffahren bremst das hintere, seitlich werden beide weggeschoben.
   autoKontakt: function (r, a, b) {
+    if (RL0(a) || RL0(b)) return;
     var T = Rennen.Technik, R = r.regeln;
     var dz = a.weg - b.weg, adz = Math.abs(dz);
     if (adz >= T.autoLaenge) return;

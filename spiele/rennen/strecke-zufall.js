@@ -163,6 +163,7 @@ Rennen.Zufallsstrecke = {
     var r = {};
     for (k in regeln) r[k] = regeln[k];
     r.verkehr = v;
+    r.ohneRampen = true;      // Rampen kommen erst danach und aendern den Verlauf nicht
     return r;
   },
 

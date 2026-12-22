@@ -69,6 +69,15 @@ Rennen.Gegner = {
           if (Math.abs(o.x - kand[c]) < o.treffer + T.autoHalb + 0.09) kosten[c] += w;
       }
     }
+    // Sprungrampen: Gegner springen nicht, sie fahren vorbei
+    var rampen = S.rampen || [];
+    for (i = 0; i < rampen.length; i++) {
+      d = rampen[i].z - n0 * L;
+      d -= S.laenge * Math.round(d / S.laenge);
+      if (d < -6 * L || d > opt.sicht * L) continue;
+      for (c = 0; c < kand.length; c++)
+        if (Math.abs(rampen[i].x - kand[c]) < Rennen.Rampen.HALB + T.autoHalb + 0.05) kosten[c] += 100;
+    }
     for (i = 0; i < r.autos.length; i++) {
       a = r.autos[i];
       if (a === g) continue;
@@ -164,6 +173,15 @@ Rennen.Gegner = {
         if (dz > S.laenge / 2) dz -= S.laenge; else if (dz < -S.laenge / 2) dz += S.laenge;
         if (dz < -T.autoLaenge || dz > weit * L) continue;
         liste.push({ x: o.x, dz: dz, w: o.treffer + T.autoHalb });
+      }
+    }
+    var rampen = S.rampen || [], q;
+    for (i = 0; i < rampen.length; i++) {
+      for (q = 0; q <= Rennen.Rampen.LAENGE; q++) {
+        dz = rampen[i].z + q * L - zg;
+        dz -= S.laenge * Math.round(dz / S.laenge);
+        if (dz < -T.autoLaenge || dz > weit * L) continue;
+        liste.push({ x: rampen[i].x, dz: dz, w: Rennen.Rampen.HALB + T.autoHalb + 0.02 });
       }
     }
     liste.sort(function (a, b) { return a.dz - b.dz; });

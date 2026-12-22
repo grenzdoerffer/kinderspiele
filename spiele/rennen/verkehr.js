@@ -87,6 +87,13 @@ Rennen.Verkehr = {
         }
       }
     }
+    // Verkehr faehrt an den Rampen vorbei: die Spur der Rampe ist dort gesperrt wie durch ein hartes Hindernis
+    var rampen = strecke.rampen || [];
+    for (i = 0; i < rampen.length; i++)
+      for (k = 0; k < 3; k++) {
+        if (Math.abs(rampen[i].x - X[k]) >= Rennen.Rampen.HALB + I.AUTO_HALB + rand) continue;
+        for (w = rampen[i].seg - 6; w <= rampen[i].seg + Rennen.Rampen.LAENGE + 4; w++) B[k][((w % N) + N) % N] = 1;
+      }
     // Summen ueber zwei Runden (Index mod N), damit jede Strecke mit einer Abfrage geprueft wird
     for (k = 0; k < 3; k++) {
       PB.push(new Int32Array(LEN + 1));

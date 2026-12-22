@@ -593,6 +593,15 @@ Rennen.Zeichner.prototype.zeichne = function (z, r) {
   // durchsichtig beginnt. "vielfalt.ausduennen": ein fester Anteil der kleinen Objekte (ohne "gross") endet schon bei "ab".
   var V = this.daten.vielfalt || {}, mindest = V.mindestBreite ? V.mindestBreite * B : 2;
   var ein = V.einblenden || 0, duenn = V.ausduennen, sicht = T.sichtweite, grenze, d;
+  // Rampen: an welcher Stelle im Bild gezeichnet wird (ihr Anfang, aber nie nach dem eigenen Auto, damit sie nie darueber liegt)
+  var rampeBei = {}, autoN = (autoTeil.index - basis.index + teile.length) % teile.length, q;
+  for (i = 0; S.rampen && i < S.rampen.length; i++) {
+    q = (S.rampen[i].seg - basis.index + teile.length) % teile.length;
+    if (q > teile.length - Rennen.Rampen.LAENGE) q -= teile.length;      // Anfang schon hinter der Kamera
+    if (q >= T.sichtweite || q + Rennen.Rampen.LAENGE <= 0) continue;
+    q = Math.max(q, autoN, 1);
+    (rampeBei[q] = rampeBei[q] || []).push(S.rampen[i]);
+  }
   // Randobjekte, Hindernisse, Sterne, Autos, von hinten nach vorne
   for (n = T.sichtweite - 1; n > 0; n--) {
     t = teile[(basis.index + n) % teile.length];
@@ -644,6 +653,8 @@ Rennen.Zeichner.prototype.zeichne = function (z, r) {
           if (alpha < 1) ctx.globalAlpha = 1;
         }
       }
+      // Sprungrampe
+      if (rampeBei[n]) for (i = 0; i < rampeBei[n].length; i++) Rennen.Rampen.zeichne(this, rampeBei[n][i], basis.index, tiefe);
       // Hindernisse
       for (i = 0; i < t.hindernisse.length; i++) {
         o = t.hindernisse[i];
@@ -674,10 +685,11 @@ Rennen.Zeichner.prototype.zeichne = function (z, r) {
         if (z.sterneGeholt[o.id]) continue;
         typ = this.objekte.stern;
         wippen = Math.sin(zeit * 4 + o.id * 0.9);
-        dw = typ.breite * s * T.strassenBreite * B / 2 * (1 + 0.08 * wippen);
+        dw = typ.breite * s * T.strassenBreite * B / 2 * (1 + 0.08 * wippen) * (o.h ? 1.5 * Math.max(0.6, T.autoMass) : 1);
         if (dw < 2) continue;
         dh = dw;
-        lift = (0.10 + 0.025 * wippen) * s * T.strassenBreite * B / 2;
+        // Sterne in der Luft haengen auf der Hoehe des Autos im Sprung
+        lift = o.h ? s * (o.h + 190 + 20 * wippen) * H / 2 - dw / 2 : (0.10 + 0.025 * wippen) * s * T.strassenBreite * B / 2;
         sx = t.p1.schirm.x + (s * o.x * T.strassenBreite * B / 2);
         sy = t.p1.schirm.y - lift;
         bx = sx - dw / 2;
@@ -866,11 +878,30 @@ Rennen.Zeichner.prototype.zeichneAuto = function (z, teil, anteil, tiefe) {
   ctx.translate(B / 2, fuss);
   ctx.scale(u, u);
 
-  // Schatten auf der Strasse
-  ctx.fillStyle = 'rgba(0,0,0,0.28)';
-  ctx.beginPath();
-  ctx.ellipse(0, -2, 62, 9, 0, 0, Math.PI * 2);
-  ctx.fill();
+  // Schatten auf der Strasse. Im Sprung bleibt er unten und zeigt, wo man landet; das Auto wird angehoben.
+  var sprung = z.hoehe > 0 ? s * z.hoehe * H / 2 / u : 0;      // Anheben in Zeicheneinheiten
+  if (z.flug) {
+    ctx.fillStyle = 'rgba(0,0,0,0.42)';
+    ctx.beginPath();
+    ctx.ellipse(0, -2, 58, 11, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.ellipse(0, -2, 66, 13, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  } else {
+    ctx.fillStyle = 'rgba(0,0,0,0.28)';
+    ctx.beginPath();
+    ctx.ellipse(0, -2, 62, 9, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  if (z.landung > 0) Rennen.Rampen.staub(ctx, z, this.daten);
+  ctx.translate(0, -sprung);
+  if (z.landung > 0) {      // kurzes Einfedern
+    var feder = Math.sin(Math.PI * Math.min(1, (1 - z.landung / Rennen.Rampen.EINFEDERN) * 1.6)) * (z.landung > Rennen.Rampen.EINFEDERN * 0.4 ? 1 : 0.4);
+    ctx.scale(1 + 0.08 * feder, 1 - 0.13 * feder);
+  }
 
   if (z.drehung !== 0) { ctx.translate(0, -35); ctx.rotate(z.drehung); ctx.translate(0, 35); }
   var F = this.daten.fahrzeuge;

@@ -9,7 +9,7 @@ const vm = require('vm'), fs = require('fs'), path = require('path');
 // Die Dateien laufen im normalen Rahmen (nicht in einer abgeschotteten Huelle), damit die Zeiten dem Browser nahekommen.
 globalThis.window = globalThis;
 globalThis.document = { createElement() { return { getContext() { return new Proxy({}, { get: () => () => ({ addColorStop() {} }) }); } }; } };
-['werkzeug', 'schwierigkeit', 'strecke-daten', ...fs.readFileSync(path.join(__dirname, ['index', 'html'].join('.')), 'utf8').match(/landschaft-[\w-]+(?=\.js)/g), 'strecke', 'strecke-zufall', 'fahren', 'inhalte', 'verkehr', 'autos', 'gegner', 'niveau', 'rennlauf', 'pruefen-simulation']
+['werkzeug', 'schwierigkeit', 'strecke-daten', ...fs.readFileSync(path.join(__dirname, ['index', 'html'].join('.')), 'utf8').match(/landschaft-[\w-]+(?=\.js)/g), 'strecke', 'strecke-zufall', 'fahren', 'inhalte', 'rampen', 'verkehr', 'autos', 'gegner', 'niveau', 'rennlauf', 'pruefen-simulation']
   .forEach(d => vm.runInThisContext(fs.readFileSync(path.join(__dirname, d + '.js'), 'utf8'), { filename: d }));
 const R = globalThis.Rennen, T = R.Technik, Z = R.Zufallsstrecke, ZA = Z.ZAHLEN, land = R.Landschaften[process.env.LANDSCHAFT || 'sommerwald'];
 const nummern = parseInt(process.argv[2] || '200', 10), rennstrecken = parseInt(process.argv[3] || '30', 10);
@@ -19,7 +19,8 @@ const mittel = a => a.reduce((x, y) => x + y, 0) / (a.length || 1);
 
 const sommerDaten = R.Strecke.zusammen(R.Daten.sommer, land);
 const sommer = R.Strecke.bauen(sommerDaten, T);
-const regelnMittel = R.Schwierigkeit.waehle('mittel');
+// Zahl der Hindernisse und Sterne wird ohne Sprungrampen geprueft (die raeumen ihren Bereich frei: pruefen-rampen.js)
+const regelnMittel = Object.assign({}, R.Schwierigkeit.waehle('mittel'), { ohneRampen: true });
 R.Inhalte.setzen(sommer, sommerDaten, regelnMittel);
 const sommerLaenge = sommer.teile.length, sommerSterne = sommer.sterne.length;
 console.log('Sommerstrecke: ' + sommerLaenge + ' Teilstuecke, ' + sommerSterne + ' Sterne je Runde, ' + sommer.ereignisse.length + ' Hindernisse');
@@ -71,6 +72,7 @@ for (let k = 0; k < nummern; k++) {
   const d = R.Strecke.zusammen(f, land);
   const s = R.Strecke.bauen(d, T);
   const regeln = R.Niveau.regeln(R.Schwierigkeit.niveau.start + (k % 4) * 0.9);     // verschiedene Niveaus wie im Spiel
+  regeln.ohneRampen = true;
   R.Inhalte.setzen(s, d, regeln);
   const N = s.teile.length;
   if (N !== L) fail(tag + 'gebaute Teilstuecke ' + N + ' != ' + L);
