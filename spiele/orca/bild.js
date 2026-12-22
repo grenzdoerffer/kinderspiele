@@ -17,7 +17,7 @@
   // Vor jedem Rechenschritt merken: gezeichnet wird zwischen altem und neuem Stand.
   function merken(b, st) { b.alt.x = st.x; b.alt.y = st.y; b.alt.winkel = st.winkel; b.alt.rolle = st.rolle; }
 
-  function teil(b, art, x, y, vx, vy, dauer, r) { if (b.teile.length < 260) b.teile.push({ art: art, x: x, y: y, vx: vx, vy: vy, t: 0, dauer: dauer, r: r }); }
+  function teil(b, art, x, y, vx, vy, dauer, r) { if (b.teile.length < 380) b.teile.push({ art: art, x: x, y: y, vx: vx, vy: vy, t: 0, dauer: dauer, r: r }); }
 
   function spritzen(b, x, anzahl, kraft, ohneWelle) {
     for (let i = 0; i < anzahl; i++) {
@@ -55,8 +55,10 @@
       b.worte.push({ text: (art === 'perfekt' ? '★ ' : '') + e.name + ' +' + e.punkte + (art === 'perfekt' ? ' ★' : ''), art: art, t: 0, dy: 0 });
     } else if (e.art === 'klatscher') {
       b.worte.push({ text: 'Platsch!', art: 'platsch', t: 0, dy: 0 });
+    } else if (e.art === 'nordlicht') {
+      for (let i = 0; i < 30; i++) { const a = i / 30 * TAU; teil(b, 'stern', e.x, e.y, Math.cos(a) * 9, Math.sin(a) * 9, 1.2, i % 2 ? 0.25 : 0.45); }
     } else if (e.art === 'ring') {
-      for (let i = 0; i < 16; i++) { const a = i / 16 * TAU; teil(b, 'funke', e.x, e.y, Math.cos(a) * 6, Math.sin(a) * 6, 0.7, 0.14); }
+      for (let i = 0; i < (e.hoch ? 26 : 16); i++) { const a = i / (e.hoch ? 26 : 16) * TAU; teil(b, 'funke', e.x, e.y, Math.cos(a) * 6, Math.sin(a) * 6, 0.7, 0.14); }
     }
   }
 
@@ -65,20 +67,26 @@
     b.t += dt;
     b.wackel = Math.max(0, (b.wackel || 0) - dt);
     const hoch = Math.max(0, st.y);
-    const soll = 15 + hoch * 0.85 + (st.ort === 'wasser' ? st.tempo * 0.12 : 0);
+    const soll = 15 + hoch * 0.9 + (st.ort === 'wasser' ? st.tempo * 0.12 : 0);
     b.hoehe = nah(b.hoehe, soll, soll > b.hoehe ? 3.2 : 1.6, dt);
-    const sollY = st.ort === 'luft' ? Math.max(1, st.y * 0.62) : klemmen(st.y * 0.75 + 0.8, -12.5, 2);
+    const sollY = st.ort === 'luft' ? Math.max(1, st.y * 0.62 + Math.max(0, st.y - 12) * 0.2) : klemmen(st.y * 0.75 + 0.8, -12.5, 2);
     b.ky = nah(b.ky, sollY, 4.5, dt);
     b.kx = nah(b.kx, st.x + st.vx * 0.22, 6, dt);
     // Der Orca bleibt immer gut im Bild.
     const rand = b.hoehe * 0.36;
     b.ky = klemmen(b.ky, st.y - rand, st.y + rand);
-    // seitlich enger, damit er nie hinter Knöpfen oder Steuerkreis landet
+    // seitlich enger, damit er nie hinter den Pfeilknöpfen (unten links und rechts) landet
     b.kx = klemmen(b.kx, st.x - b.hoehe * 0.2, st.x + b.hoehe * 0.2);
 
     if (st.ort === 'lauf' && Math.random() < dt * 60) spritzen(b, st.x - Math.cos(st.winkel) * 1.5, 2, 5, true);
-    if (st.ort === 'wasser' && st.tempo > 11 && Math.random() < dt * st.tempo * 1.6) {
-      teil(b, 'blase', st.x - Math.cos(st.kurs) * 2.4 + (Math.random() - 0.5) * 0.5, Math.min(-0.2, st.y - Math.sin(st.kurs) * 2.4 + (Math.random() - 0.5) * 0.5), 0, 0.4, 1.1, 0.04 + Math.random() * 0.09);
+    // Der Schwung wächst mit der Serie: die Blasenspur wird dichter, größer und länger (keine Zahl nötig).
+    const schwung = klemmen(st.serie / 6, 0, 1);
+    if (st.ort === 'wasser' && st.tempo > 8 && Math.random() < dt * st.tempo * (1.2 + 4.5 * schwung)) {
+      teil(b, 'blase', st.x - Math.cos(st.kurs) * 2.4 + (Math.random() - 0.5) * (0.5 + schwung), Math.min(-0.2, st.y - Math.sin(st.kurs) * 2.4 + (Math.random() - 0.5) * (0.5 + schwung)), 0, 0.4, 1.1 + 1.5 * schwung, (0.04 + Math.random() * 0.09) * (1 + 0.9 * schwung));
+    }
+    // mit Serie glitzert es auch hinter ihm in der Luft
+    if (st.ort === 'luft' && schwung >= 0.3 && Math.random() < dt * 90 * schwung) {
+      teil(b, 'funke', st.x - st.vx * 0.05 + (Math.random() - 0.5) * 0.8, st.y - st.vy * 0.05 + (Math.random() - 0.5) * 0.8, -st.vx * 0.1, -st.vy * 0.1, 0.55, 0.07 + Math.random() * 0.09);
     }
     b.teile.forEach(function (p) {
       p.t += dt;
@@ -116,7 +124,7 @@
     // Sterne
     c.fillStyle = '#fff';
     for (let i = 0; i < 90; i++) {
-      const hoehe = 11 + hasch(i) * 22, y = v.py(hoehe);
+      const hoehe = 11 + hasch(i) * 34, y = v.py(hoehe);
       if (y < -5 || y > flaeche) continue;
       const x = ((hasch(i + 200) * 1.3 * v.W - b.kx * v.m * 0.03) % (v.W * 1.3) + v.W * 1.3) % (v.W * 1.3) - v.W * 0.15;
       c.globalAlpha = klemmen((hoehe - 11) / 6, 0, 1) * (0.6 + 0.4 * Math.sin(b.t * 2 + i));
@@ -124,6 +132,29 @@
       c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill();
     }
     c.globalAlpha = 1;
+    // Mond, ganz oben
+    if (v.py(21.5) > -v.m * 3) {
+      const mx = v.W * 0.2 - b.kx * v.m * 0.01, my = v.py(21.5), mr = v.m * 1.5;
+      c.fillStyle = 'rgba(235,240,255,0.18)'; c.beginPath(); c.arc(mx, my, mr * 1.9, 0, TAU); c.fill();
+      c.fillStyle = '#f4f1de'; c.beginPath(); c.arc(mx, my, mr, 0, TAU); c.fill();
+      c.fillStyle = 'rgba(190,190,170,0.55)';
+      c.beginPath(); c.arc(mx - mr * 0.3, my - mr * 0.2, mr * 0.22, 0, TAU); c.arc(mx + mr * 0.35, my + mr * 0.25, mr * 0.16, 0, TAU); c.arc(mx + mr * 0.1, my - mr * 0.5, mr * 0.12, 0, TAU); c.fill();
+    }
+    // Nordlicht: grün-violette Vorhänge noch weiter oben
+    if (v.py(23) > 0 && v.py(41) < flaeche) {
+      c.save(); c.globalCompositeOperation = 'lighter';
+      for (let j = 0; j < 3; j++) {
+        const unten = 23.5 + j * 2.4, oben = unten + 8 + j * 2;
+        const lg = c.createLinearGradient(0, v.py(oben), 0, v.py(unten));
+        lg.addColorStop(0, 'rgba(120,80,230,0)'); lg.addColorStop(0.55, j % 2 ? 'rgba(90,255,190,0.55)' : 'rgba(80,240,140,0.6)'); lg.addColorStop(1, 'rgba(40,200,170,0)');
+        c.fillStyle = lg; c.globalAlpha = 0.75 + 0.25 * Math.sin(b.t * 0.8 + j * 2);
+        c.beginPath();
+        for (let px = 0; px <= v.W + 24; px += 24) { const w = Math.sin(px * 0.006 + b.t * 0.35 + j * 1.7) * 2.2 + Math.sin(px * 0.017 - b.t * 0.5 + j) * 0.8; c[px ? 'lineTo' : 'moveTo'](px, v.py(oben + w)); }
+        for (let px = v.W + 24; px >= 0; px -= 24) { const w = Math.sin(px * 0.009 - b.t * 0.3 + j * 2.3) * 1.2; c.lineTo(px, v.py(unten + w)); }
+        c.closePath(); c.fill();
+      }
+      c.restore();
+    }
     // Sonne
     const sx = v.W * 0.82, sy = v.py(9.5);
     c.fillStyle = 'rgba(255,240,170,0.35)'; c.beginPath(); c.arc(sx, sy, v.m * 1.7, 0, TAU); c.fill();
@@ -230,8 +261,8 @@
       if (st.genommen[i] !== undefined) continue;
       const g = O.ring(st, i);
       const x = v.px(g.x), y = v.py(g.y), ry = g.r * v.m, rx = ry * 0.34;
-      c.strokeStyle = vorne ? '#ffd23c' : '#e8952b';
-      c.lineWidth = Math.max(4, v.m * 0.26);
+      c.strokeStyle = g.hoch ? (vorne ? '#f3d9ff' : '#a98bff') : vorne ? '#ffd23c' : '#e8952b';
+      c.lineWidth = Math.max(4, v.m * (g.hoch ? 0.34 : 0.26));
       c.beginPath(); c.ellipse(x, y, rx, ry, 0, vorne ? -Math.PI / 2 : Math.PI / 2, vorne ? Math.PI / 2 : Math.PI * 1.5); c.stroke();
     }
   }
@@ -284,7 +315,7 @@
     teilchen(c, v, b);
     c.restore();
 
-    // Namen der Kunststücke: oben; ist der Orca selbst oben, dann unten zwischen Knöpfen und Steuerkreis
+    // Namen der Kunststücke: oben; ist der Orca selbst oben, dann unten in der Mitte zwischen den Pfeilknöpfen
     const gr = Math.round(klemmen(H * 0.047, 18, 40));
     c.font = '900 ' + gr + 'px ui-rounded, system-ui, sans-serif';
     c.textAlign = 'center'; c.lineJoin = 'round';

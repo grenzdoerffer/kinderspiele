@@ -193,7 +193,7 @@ Rennen.Inhalte = {
     var I = Rennen.Inhalte, T = Rennen.Technik, D = regeln.durchfahrt;
     var teile = strecke.teile, N = teile.length;
     var lenk = T.lenkTempo * D.lenkZuschlag / 60;                 // seitlich je Teilstueck
-    var breit = (D.luecke - 1) * T.autoBreite;                    // so breit muss der freie Streifen fuer die Mitte des Autos sein
+    var breit = (D.luecke - 1) * T.autoBreiteBasis;              // so breit muss der freie Streifen fuer die Mitte des Autos sein
     var anfang = von - D.umblick, ende = (bis < von ? bis + N : bis) + D.umblick;
     var cur = [[-1, 1]], s, n, k, i, j, o, sperr, frei, neu, drift, a, b, lo, hi, q, w;
     var laenge = ende - anfang + 1, weit = D.reaktion + 2, sperrAn = new Array(laenge);
