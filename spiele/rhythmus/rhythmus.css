@@ -277,3 +277,14 @@ button:disabled { opacity: 0.6; }
   .wahl-reihe { gap: 0.4rem; }
   .stufe-knopf { min-width: 72px; padding: 0.1rem 0.3rem; }
 }
+
+/* ---------- Gemeinsam starten: Wartebild mit Uhrzeit ---------- */
+#warte-schirm { z-index: 8; }
+#warte-zeit { font-size: min(13vw, 8rem); font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.05; text-shadow: 0 2px 10px rgba(0,0,0,0.45); }
+#warte-rest { font-size: 1.8rem; min-height: 2.2rem; text-shadow: 0 1px 6px rgba(0,0,0,0.5); }
+.knoepfe { flex-wrap: wrap; justify-content: center; }
+@media (max-height: 560px) {
+  #warte-zeit { font-size: min(20vh, 6rem); }
+  #warte-rest { font-size: 1.2rem; min-height: 1.5rem; }
+  .gross { min-width: 0; }
+}

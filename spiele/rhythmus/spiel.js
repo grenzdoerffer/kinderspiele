@@ -3,7 +3,7 @@
 (function () {
   'use strict';
 
-  const MENUE = '../../index.html?v=6.1';
+  const MENUE = '../../index.html?v=6.2';
   const SPURFARBEN = ['#EE6C4D', '#F4B942', '#5BBF8A', '#6CB4EE', '#9B5DE5']; // orange, gelb, grün, blau, violett
   // Tasten am PC (nur zum Testen) stehen je Stufe in lieder.js (stufe.tasten).
   const PUNKTE = { super: 2, gut: 1, daneben: 0 };   // je Note, kein Serienbonus
@@ -362,7 +362,46 @@
   }
 
   // ---------- Ablauf ----------
+  // ---------- Gemeinsam starten (ohne Netz, nur über die Geräteuhr) ----------
+  let gemeinsamMs = 0;       // vereinbarte Startzeit; 0 = normaler Start
+  let warteUhr = null, warteAnzeige = null;
+  const VORLAUF_LOS = 2500;  // so früh vor dem Start wird alles eingeplant
+  function warteAbbrechen() {
+    clearTimeout(warteUhr); clearInterval(warteAnzeige); warteUhr = warteAnzeige = null;
+    $('warte-schirm').hidden = true;
+  }
+  function gemeinsamStarten() {
+    if ($('start-knopf').disabled) return;
+    if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)();
+    const nr = ++durchlauf;
+    const p = audio.resume();   // Erst nach dem Tipp freischalten (iOS)
+    gemeinsamMs = Gemeinsam.naechsterStart(Date.now());
+    const ms = gemeinsamMs;
+    $('warte-zeit').textContent = Gemeinsam.uhrzeit(ms);
+    $('start-schirm').hidden = true;
+    $('ergebnis-schirm').hidden = true;
+    $('warte-schirm').hidden = false;
+    Gemeinsam.wachhalten();
+    einpassen();
+    const zeige = function () {
+      const rest = ms - Date.now();
+      $('warte-rest').textContent = rest > 0 ? 'noch ' + Math.ceil(rest / 1000) + ' s' : 'Los!';
+      if (rest <= 0) { clearInterval(warteAnzeige); warteAnzeige = null; $('warte-schirm').hidden = true; }
+    };
+    clearInterval(warteAnzeige);
+    warteAnzeige = setInterval(zeige, 100); zeige();
+    const weiter = function () { Hintergruende.bereit(function () { if (nr === durchlauf) los(); }); };
+    clearTimeout(warteUhr);
+    warteUhr = setTimeout(function () {
+      warteUhr = null;
+      if (nr !== durchlauf) return;
+      if (p && p.then) p.then(weiter, weiter); else weiter();
+    }, Math.max(0, ms - Date.now() - VORLAUF_LOS));
+  }
+
   function starten() {
+    gemeinsamMs = 0;
+    warteAbbrechen();
     if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)();
     if ($('start-knopf').disabled) return;
     // Erst nach dem Tipp freischalten (iOS) und warten, bis die Uhr wirklich läuft.
@@ -426,7 +465,15 @@
     feedback.zeit = -99; ringe = [];
     Hund.neueRunde();
 
-    t0 = audio.currentTime + 0.4 + lied.einzaehlen * sek;
+    if (gemeinsamMs) {
+      // Gemeinsamer Start: Die erste Note klingt zur vereinbarten Uhrzeit (Geräteuhr) – Tonverzögerung wie in spielzeit().
+      const lat = audio.outputLatency || audio.baseLatency || 0;
+      const bisErsteNote = (gemeinsamMs + lied.einzaehlen * sek * 1000 - Date.now()) / 1000;
+      t0 = audio.currentTime + bisErsteNote - lat - AUSGLEICH;
+      if (t0 < audio.currentTime + 0.1) t0 = audio.currentTime + 0.1;   // zu spät dran: so früh wie möglich
+    } else {
+      t0 = audio.currentTime + 0.4 + lied.einzaehlen * sek;
+    }
     for (let k = 1; k <= lied.einzaehlen; k++) klick(t0 - k * sek);
     noten.forEach(function (n) {
       n.zeit = t0 + n.schlag * sek;
@@ -471,6 +518,7 @@
   // Ein abgebrochenes Lied wird nicht gewertet.
   function zumStartbild() {
     durchlauf++;
+    warteAbbrechen(); gemeinsamMs = 0; Gemeinsam.freigeben();
     phase = 'start';
     cancelAnimationFrame(bild);
     dimmen(false);
@@ -494,6 +542,7 @@
 
   function ende() {
     phase = 'ende';
+    Gemeinsam.freigeben();
     allesLoslassen();
     dimmen(false);
     planerStoppen();
@@ -769,6 +818,9 @@
   $('start-knopf').addEventListener('click', starten);
   $('nochmal-knopf').addEventListener('click', starten);
   $('menue-knopf').addEventListener('click', function () { window.location.href = MENUE; });
+  $('gemeinsam-knopf').addEventListener('click', gemeinsamStarten);
+  $('warte-zurueck').addEventListener('click', zumStartbild);
+  $('mitsingen-knopf').addEventListener('click', function () { window.location.href = 'mitsingen.html?v=6.2'; });
   $('zurueck-knopf').addEventListener('click', zumStartbild);
   $('ende-knopf').addEventListener('click', zumStartbild);
 
