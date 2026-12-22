@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Liederheft</title>
+<link rel="stylesheet" href="stil.css?v=6.2">
+</head>
+<body>
+<header class="kopf"><h1><span class="stern">✦</span> Liederheft <span class="stern">✦</span></h1></header>
+<main>
+  <section id="verzeichnis">
+    <div class="leiste"><a class="knopf hell" href="../index.html?v=6.2">Zurück</a><a class="knopf" href="druck.html?v=6.2">Druckansicht</a></div>
+    <ol class="verz" id="liste"></ol>
+  </section>
+  <section id="ansicht" hidden>
+    <div class="leiste"><button class="knopf hell" id="zurueck-lied" type="button">Zurück</button></div>
+    <div id="lied" class="lied-feld"></div>
+    <nav class="fuss">
+      <button class="knopf" id="vor" type="button">‹ Vor</button>
+      <span class="mitte" id="zahl"></span>
+      <button class="knopf" id="weiter" type="button">Weiter ›</button>
+    </nav>
+  </section>
+</main>
+<script src="lieder.js?v=6.2"></script>
+<script src="heft.js?v=6.2"></script>
+</body>
+</html>

@@ -68,9 +68,9 @@ html, body {
 
 /* Kacheln: groß, weich, mit kleinem Symbol. Mehr Spiele ordnen sich von selbst daneben ein. */
 #kacheln {
-  --k: clamp(120px, min(29vw, (100vh - 250px) / 2), 290px);   /* Kantenlänge: zwei Reihen passen immer */
-  --k: clamp(120px, min(29vw, (100dvh - 250px) / 2), 290px);
-  display: grid; grid-template-columns: repeat(3, var(--k)); justify-content: center; gap: clamp(0.8rem, 3vmin, 2rem);
+  --k: clamp(110px, min(21vw, (100vh - 250px) / 2), 290px);   /* Kantenlänge: zwei Reihen passen immer */
+  --k: clamp(110px, min(21vw, (100dvh - 250px) / 2), 290px);
+  display: grid; grid-template-columns: repeat(4, var(--k)); justify-content: center; gap: clamp(0.8rem, 3vmin, 2rem);
 }
 .kachel {
   position: relative;
@@ -123,14 +123,14 @@ html, body {
   .z, #titel span, .symbol { animation: none; }
 }
 
-/* Hochkant: zwei Spalten, drei Reihen */
+/* Hochkant: zwei Spalten, vier Reihen */
 @media (orientation: portrait) {
-  #kacheln { --k: clamp(120px, min(40vw, (100vh - 330px) / 3), 290px); grid-template-columns: repeat(2, var(--k)); }
+  #kacheln { --k: clamp(120px, min(40vw, (100vh - 330px) / 4), 290px); grid-template-columns: repeat(2, var(--k)); }
 }
 
 /* Handy quer (sehr niedrig) */
 @media (max-height: 560px) {
   #menue { gap: 0.6rem; padding-top: 0.5rem; padding-bottom: 1.6rem; }
   #titel { font-size: 2.6rem; }
-  #kacheln { --k: min(29vw, (100vh - 110px) / 2); gap: 0.7rem; }
+  #kacheln { --k: min(21vw, (100vh - 110px) / 2); gap: 0.7rem; }
 }
