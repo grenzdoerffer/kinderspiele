@@ -494,8 +494,26 @@ Rennen.Zeichner.prototype.verkehrBild = function (form, farbe, blink) {
   return b;
 };
 
+// Flacher Bildschirm (Handy quer): Das eigene Fahrzeug darf hoechstens die Haelfte der Hoehe zwischen Fahrbahn unten und
+// Horizont verdecken, sonst sieht man die Hindernisse zu spaet. Der Faktor gilt fuer alle Fahrzeuge und die Trefferflaeche
+// (Rennen.Technik.autoMassSetzen). Auf iPad und PC bleibt er 1. Die Rechnung folgt aus dem Bild des eigenen Fahrzeugs.
+Rennen.Zeichner.prototype.fahrzeugMassPruefen = function () {
+  var T = Rennen.Technik, B = this.breite, H = this.hoehe, mobil = this.spielerBild(false);
+  var schluessel = [this.flach ? 1 : 0, B, H, mobil ? mobil.width + 'x' + mobil.height : 'v'].join();
+  if (schluessel === this.massSchluessel) return;
+  this.massSchluessel = schluessel;
+  var k = 1;
+  if (this.flach) {
+    var hoch = (mobil ? 128 * mobil.height / mobil.width : 105) - 5;        // Fahrzeughoehe in Zeicheneinheiten ueber dem Fuss
+    var einheit = (0.5 * 0.5 * 0.96 - 0.03) * H / hoch;                       // Ziel: 48 Prozent der halben Bildhoehe, Fuss liegt 3 Prozent ueber dem Rand
+    k = Math.max(0.3, Math.min(1, einheit * 100 / (T.autoBreiteBasis * B)));
+  }
+  T.autoMassSetzen(k);
+};
+
 Rennen.Zeichner.prototype.zeichne = function (z, r) {
   this.spielerAuto = r.auto;
+  this.fahrzeugMassPruefen();
   var ctx = this.ctx, B = this.breite, H = this.hoehe;
   var T = Rennen.Technik, W = Rennen.Werkzeug, S = this.strecke, teile = S.teile;
   var tiefe = T.kameraTiefe * (1 - 0.14 * z.turboAnteil);     // Turbo: weiterer Blickwinkel
