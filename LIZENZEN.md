@@ -4,6 +4,10 @@
 
 - Die Bilder der Liedkacheln und Liedhintergründe sind selbst erzeugt mit Googles Bildgenerator Gemini (KI-generiert), Dezember 2026.
 
+## Liedtexte (spiele/rhythmus/lieder.js, Feld text)
+
+- Stille Nacht: Text von Joseph Mohr, 1816, gemeinfrei.
+
 ## Klavier-Töne (klang/klavier/)
 
 - Werk: Salamander Grand Piano V3, Yamaha C5, aufgenommen von Alexander Holm

@@ -28,8 +28,8 @@ SPIEL_LIEDER = WURZEL / 'spiele' / 'rhythmus' / 'lieder.js'
 LIED_KEY = 'kinderspiele.rhythmus.lied'
 STUFE_KEY = 'kinderspiele.rhythmus.stufe'
 STROPHEN_KEY = 'kinderspiele.rhythmus.strophen'
-ERLAUBT = {'id', 'name', 'tempo', 'einzaehlen', 'zuordnung', 'begleitung', 'melodie', 'hintergrund'}
-OPTIONAL = {'hintergrund'}   # darf fehlen
+ERLAUBT = {'id', 'name', 'tempo', 'einzaehlen', 'zuordnung', 'begleitung', 'melodie', 'hintergrund', 'text'}
+OPTIONAL = {'hintergrund', 'text'}   # darf fehlen
 HINTERGRUENDE = {'sterne', 'winter'}   # müssen in spiele/rhythmus/hintergruende.js gezeichnet werden
 BEG_ERLAUBT = {'stil', 'akkorde', 'takt'}
 STILE = {'feierlich', 'flott', 'wiegend'}   # 'wiegend' = Wiegenlied im 3/4-Takt, verlangt takt 3
@@ -284,6 +284,21 @@ def lied_pruefen(l, args, stufen):
             if not (3 <= int(ton[1]) <= 5):
                 fehler('Note %d (%s): Oktave %s liegt außerhalb von 3 bis 5 (dafür gibt es keine Klavieraufnahmen)' % (i, ton, ton[1]))
     elif 'melodie' in l: fehler('melodie muss ein Text sein')
+
+    # Liedtext (optional): je Strophe genau so viele Blöcke wie Noten ("|" zählt nicht)
+    if 'text' in l:
+        tx = l['text']
+        if not (isinstance(tx, list) and tx and all(isinstance(t, str) for t in tx)):
+            fehler('text muss eine nicht leere Liste von Texten sein (ein Eintrag je Strophe)')
+        elif noten:
+            for si, t in enumerate(tx, 1):
+                bloecke = [b for b in t.split() if b != '|']
+                schlecht = [b for b in bloecke if b in ('-', '~') or '|' in b]
+                if schlecht: fehler('Text, Strophe %d: ungültiger Block %s' % (si, ', '.join('"%s"' % b for b in schlecht[:5])))
+                if len(bloecke) != len(noten):
+                    fehler('Text, Strophe %d: %d Blöcke, aber %d Noten (%s)' % (si, len(bloecke), len(noten), 'es fehlen ' + str(len(noten) - len(bloecke)) if len(bloecke) < len(noten) else str(len(bloecke) - len(noten)) + ' zu viel'))
+                elif not schlecht: ok('Text, Strophe %d: %d Blöcke passen zu %d Noten' % (si, len(bloecke), len(noten)))
+    else: hinweis('Kein Feld "text": das Lied wird ohne Silben gespielt')
 
     # Zuordnung je Stufe (Tastenzahl)
     karten = {}

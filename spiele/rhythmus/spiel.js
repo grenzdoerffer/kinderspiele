@@ -3,7 +3,7 @@
 (function () {
   'use strict';
 
-  const MENUE = '../../index.html?v=6.0';
+  const MENUE = '../../index.html?v=6.1';
   const SPURFARBEN = ['#EE6C4D', '#F4B942', '#5BBF8A', '#6CB4EE', '#9B5DE5']; // orange, gelb, grün, blau, violett
   // Tasten am PC (nur zum Testen) stehen je Stufe in lieder.js (stufe.tasten).
   const PUNKTE = { super: 2, gut: 1, daneben: 0 };   // je Note, kein Serienbonus
@@ -20,6 +20,9 @@
   // Strophen: Melodie und Begleitung laufen so oft hintereinander (1 bis 4).
   const STROPHEN_KEY = 'kinderspiele.rhythmus.strophen';
   let strophen = 1;
+  // Liedtext: Silben auf den Noten (nur bei Liedern mit Feld "text").
+  const TEXT_KEY = 'kinderspiele.rhythmus.text';
+  let textAn = true;
   let strophenSchlaege = 0; // Länge einer Strophe in Schlägen
   let N = stufe.spuren;
   let sek = 60 / (lied.tempo * stufe.tempoFaktor); // Sekunden pro Schlag
@@ -64,6 +67,16 @@
     const halbton = HALBTON[name[0]] + (parseInt(name.slice(1), 10) - 4) * 12;
     return 261.63 * Math.pow(2, halbton / 12);
   }
+  // Liedtext: Strophe k zeigt Text k (bei mehr Strophen als Texten wieder von vorn).
+  // "_" = nichts anzeigen, "~" = Leerzeichen, "|" = Zeilenwechsel (zählt nicht als Note).
+  function silbenSetzen(strophenNoten, k) {
+    if (!textAn || !lied.text || !lied.text.length) return;
+    const bloecke = lied.text[k % lied.text.length].split(/\s+/).filter(function (b) { return b && b !== '|'; });
+    strophenNoten.forEach(function (n, i) {
+      const b = bloecke[i] || '';
+      n.silbe = b === '_' ? '' : b.replace(/~/g, ' ');
+    });
+  }
   function notenBauen() {
     const karte = stufe.klaviatur ? null : lied.zuordnung[N];
     let schlag = 0;
@@ -81,15 +94,17 @@
       }
       // Klavier: die "Spur" ist die Taste selbst (Halbtonnummer).
       const spur = stufe.klaviatur ? halbtonNr(p[0]) : (eigene >= 0 && eigene < N) ? eigene : karte[p[0]];
-      liste.push({ ton: p[0], typ: 'tipp', schlag: schlag, dauer: dauer, spur: spur, ergebnis: null });
+      liste.push({ ton: p[0], typ: 'tipp', schlag: schlag, dauer: dauer, spur: spur, ergebnis: null, silbe: '' });
       schlag += dauer;
     });
+    silbenSetzen(liste, 0);
     strophenSchlaege = schlag;
     const eine = liste.slice();
     for (let k = 1; k < strophen; k++) {
       eine.forEach(function (n) {
-        liste.push({ ton: n.ton, typ: n.typ, schlag: n.schlag + k * schlag, dauer: n.dauer, spur: n.spur, ergebnis: null });
+        liste.push({ ton: n.ton, typ: n.typ, schlag: n.schlag + k * schlag, dauer: n.dauer, spur: n.spur, ergebnis: null, silbe: '' });
       });
+      silbenSetzen(liste.slice(k * eine.length), k);
     }
     return liste;
   }
@@ -664,6 +679,22 @@
     g.fillRect(0, linieY - 2, W, 4);
   }
 
+  // Silbe auf der Note: mittig, mit dunklem Rand gut lesbar; darf überstehen, bleibt aber im Bild.
+  function silbeZeichnen(n, o, y, h) {
+    const px = Math.max(15, Math.min(22, h * 0.7 + 6));
+    g.font = '700 ' + px + 'px system-ui, -apple-system, sans-serif';
+    g.textBaseline = 'middle';
+    g.textAlign = 'left';
+    const tb = g.measureText(n.silbe).width;
+    const x = Math.max(3, Math.min(W - tb - 3, o.x + o.b / 2 - tb / 2));
+    g.lineJoin = 'round';
+    g.lineWidth = 5;
+    g.strokeStyle = 'rgba(10,20,55,0.9)';
+    g.strokeText(n.silbe, x, y + 1);
+    g.fillStyle = n.ergebnis ? 'rgba(235,238,245,0.6)' : '#fff';
+    g.fillText(n.silbe, x, y + 1);
+  }
+
   function zeichnen() {
     if (phase !== 'spiel') return;
     bild = requestAnimationFrame(zeichnen);
@@ -689,6 +720,7 @@
       g.fillStyle = n.ergebnis ? 'rgba(200,205,215,0.45)' : o.farbe;
       g.fill();
       if (!n.ergebnis) { g.strokeStyle = '#fff'; g.lineWidth = 3; g.stroke(); }
+      if (n.silbe) silbeZeichnen(n, o, y, h);
     }
 
     // Treffer-Ringe
@@ -748,6 +780,7 @@
     try { localStorage.setItem(LIED_KEY, lied.id); } catch (e) { /* ignorieren */ }
     Hintergruende.waehle(lied.hintergrund, lied.id);
     stufeAnwenden();
+    textGruppeZeigen();
     Array.prototype.forEach.call($('lied-wahl').children, function (b) {
       b.classList.toggle('gewaehlt', b.dataset.id === lied.id);
     });
@@ -858,6 +891,32 @@
     strophenWaehlen(/^[1-4]$/.test(gespeichert) ? +gespeichert : 1);
   }
 
+  // ---------- Text an/aus (Wahl bleibt auf dem Gerät, nur bei Liedern mit Text sichtbar) ----------
+  function textWaehlen(an) {
+    textAn = an;
+    try { localStorage.setItem(TEXT_KEY, an ? 'an' : 'aus'); } catch (e) { /* ignorieren */ }
+    Array.prototype.forEach.call($('text-wahl').children, function (b) {
+      b.classList.toggle('gewaehlt', (b.dataset.an === '1') === an);
+    });
+  }
+  function textAufbauen() {
+    [['An', true], ['Aus', false]].forEach(function (e) {
+      const knopf = document.createElement('button');
+      knopf.className = 'text-knopf';
+      knopf.dataset.an = e[1] ? '1' : '0';
+      knopf.textContent = e[0];
+      knopf.addEventListener('click', function () { textWaehlen(e[1]); });
+      $('text-wahl').appendChild(knopf);
+    });
+    let gespeichert = null;
+    try { gespeichert = localStorage.getItem(TEXT_KEY); } catch (e) { /* ignorieren */ }
+    textWaehlen(gespeichert !== 'aus');
+  }
+  function textGruppeZeigen() {
+    $('text-gruppe').hidden = !(lied.text && lied.text.length);
+    einpassen();
+  }
+
   // ---------- Begleiter wählen (Wahl bleibt auf dem Gerät) ----------
   const BG_KEY = 'kinderspiele.rhythmus.begleiter';
   const BG_V = '?v=' + ((document.currentScript && document.currentScript.src.split('?v=')[1]) || '');
@@ -897,6 +956,7 @@
   liedAufbauen();
   stufeAufbauen();
   strophenAufbauen();
+  textAufbauen();
   begleiterAufbauen();
   // Nur für den Testautomaten am PC (Adresse mit ?test=1): liest Zeit und Noten, ändert nichts.
   if (/[?&]test=1/.test(window.location.search)) {

@@ -56,6 +56,14 @@ const STUFEN = {
 // Hintergrund (optional): hintergrund = 'sterne' (Kreis aus zwölf goldenen Sternen auf Blau)
 // oder 'winter' (verschneite Landschaft in der Dämmerung). Gezeichnet wird er in
 // hintergruende.js; neue Hintergründe werden dort ergänzt. Ohne Angabe gilt 'sterne'.
+// Liedtext (optional): text = Liste, ein Eintrag je Strophe. Ein Block je Note, getrennt durch
+// Leerzeichen; die Silbe steht im Spiel auf der fallenden Note. Strophe 1 zeigt Text 1, Strophe 2
+// Text 2 usw.; gibt es mehr Strophen als Texte, beginnt es wieder bei Text 1.
+//   "Sil-"  Bindestrich am Ende: das Wort geht weiter
+//   "_"     die vorige Silbe wird gehalten, auf dieser Note steht nichts
+//   "a~b"   zwei Silben auf einer Note, angezeigt mit Leerzeichen ("a b")
+//   "|"     neue Zeile; zählt nicht als Note (für eine spätere Mitsing-Ansicht)
+// Je Strophe müssen genau so viele Blöcke da sein wie Noten (prüft werkzeuge/lied-pruefen.py).
 const LIEDER = [
   {
     id: 'ode',
@@ -157,6 +165,11 @@ const LIEDER = [
       takt: 3,
       akkorde: 'C:12 G:6 C:6 F:6 C:6 F:6 C:6 G:6 C:6 C:3 G:3 C:6'
     },
+    text: [
+      'Stil- _ le Nacht, | hei- li- ge Nacht! | Al- les schläft, | ein- sam wacht | nur das trau- te, hoch- hei- li- ge Paar. | Hol- der Kna- be im lo- cki- gen Haar, | schlaf in himm- li- scher Ruh, _ | schlaf _ in himm- li- scher Ruh!',
+      'Stil- _ le Nacht, | hei- li- ge Nacht! | Hir- ten erst | kund- ge- macht, | durch der En- gel Hal- le- _ lu- ja | tönt es laut _ von fern _ und nah: | Christ, der Ret- ter, ist da, _ | Christ, _ der Ret- ter, ist da!',
+      'Stil- _ le Nacht, | hei- li- ge Nacht! | Got- tes Sohn, | o wie lacht | Lieb aus dei- nem gött- li- _ chen Mund, | da uns schlägt _ die ret- ten- de Stund, | Christ, in dei- ner Ge- burt, _ | Christ, _ in dei- ner Ge- burt!'
+    ],
     // H4 ist hier Absicht (deutsche Notennamen): B4 wäre ein Halbton tiefer und klänge falsch.
     melodie: 'G4:1.5 A4:0.5 G4:1 E4:3 G4:1.5 A4:0.5 G4:1 E4:3 D5:2 D5:1 H4:3 C5:2 C5:1 G4:3 A4:2 A4:1 C5:1.5 H4:0.5 A4:1 G4:1.5 A4:0.5 G4:1 E4:3 A4:2 A4:1 C5:1.5 H4:0.5 A4:1 G4:1.5 A4:0.5 G4:1 E4:3 D5:2 D5:1 F5:1.5 D5:0.5 H4:1 C5:3 E5:3 C5:1 G4:1 E4:1 G4:1.5 F4:0.5 D4:1 C4:6'
   },
