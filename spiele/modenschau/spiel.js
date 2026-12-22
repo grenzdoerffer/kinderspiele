@@ -1,14 +1,23 @@
 (function () {
   'use strict';
-  var ANHANG = '?v=1.1';
+  var ANHANG = '?v=1.2';
   var SPEICHER = 'kinderspiele.modenschau.looks';
   var HOECHSTENS = 30;
   var GRUPPEN = [['frisur', 'Frisur'], ['oberteil', 'Oberteil'], ['unterteil', 'Unterteil'], ['kleid', 'Kleid'], ['schuhe', 'Schuhe']];
-  // Ausschnitt der Vorschaubilder je Gruppe: x, y, Breite, Höhe im Bild 864 x 1152
+  // Alle Maße in Bildpunkten der großen Bilder (1296 x 1728). Die Bilder in klein/ sind genau ein Drittel
+  // davon, deshalb müssen alle Zahlen hier durch 3 teilbar bleiben.
+  var BREITE = 1296, HOEHE = 1728, KLEIN_TEILER = 3;
+  // Ausschnitt der ganzen Figur (oben mit Platz für die Hochsteckfrisur) und des Gesichts
+  var FIGUR = [90, 84, 1116, 1608];
+  var GESICHT = [228, 120];
+  // Ausschnitt der Vorschaubilder je Gruppe: x, y, Breite, Höhe
   var AUSSCHNITT = {
-    frisur: [327, 74, 212, 296], oberteil: [176, 214, 512, 410], unterteil: [272, 455, 320, 575],
-    kleid: [70, 236, 724, 856], schuhe: [334, 985, 196, 130]
+    frisur: [471, 84, 354, 555], oberteil: [264, 321, 768, 615], unterteil: [360, 690, 576, 855],
+    kleid: [105, 354, 1086, 1284], schuhe: [501, 1476, 294, 195]
   };
+  // So viele große Bilder bleiben höchstens im Speicher (ein Bild belegt etwa 9 MB).
+  var HOECHSTENS_GROSS = 12;
+  var FEST = ['koerper.webp', 'gesicht.webp'];
   var STAERKEN = ['zart', 'mittel', 'kräftig'];
   var ARTEN = ['lippen', 'lid', 'rouge'];
 
@@ -57,74 +66,147 @@
   }
 
   // ---------- Bilder ----------
-  var bilder = {};
-  function laden(fertig) {
-    var namen = ['koerper.webp', 'gesicht.webp', GRUND.oberteil, GRUND.unterteil, GRUND.schuhe]
-      .concat(TEILE.map(function (t) { return t[2]; }));
+  // Kleine Bilder (klein/) werden alle zu Beginn geladen: für Vorschau und Lookbook.
+  // Große Bilder kommen erst, wenn ein Teil getragen wird; nur die zuletzt benutzten bleiben.
+  var klein = {}, gross = {}, uhr = 0;
+
+  function ladenKlein(namen, fertig) {
     var offen = namen.length, fehler = false;
     namen.forEach(function (n) {
       var b = new Image();
       b.onload = function () { if (--offen === 0 && !fehler) fertig(); };
-      b.onerror = function () { fehler = true; $('zu-gestalten').textContent = 'Bitte neu laden'; };
-      b.src = 'bilder/' + n + ANHANG;
-      bilder[n] = b;
+      b.onerror = function () { fehler = true; ladefehler(); };
+      b.src = 'bilder/klein/' + n + ANHANG;
+      klein[n] = b;
     });
   }
+  function ladefehler() { $('zu-gestalten').textContent = 'Bitte neu laden'; }
 
-  var blatt = document.createElement('canvas');
-  blatt.width = 864; blatt.height = 1152;
-
-  // Ganze Figur in Originalgröße auf das Hilfsblatt
-  function zusammensetzen(z) {
-    var g = blatt.getContext('2d');
-    g.clearRect(0, 0, 864, 1152);
-    function lage(n) { g.drawImage(bilder[n], 0, 0); }
-    lage('koerper.webp');
-    SCHMINKE.malen(g, z, SCHMINKE.KLEIN);
-    lage(z.schuhe || (z.kleid ? GRUND.schuheZumKleid : GRUND.schuhe));
-    if (z.kleid) {
-      lage(z.kleid);
-    } else {
-      if (z.unterteil) lage(z.unterteil);
-      else if (!z.oberteil) lage(GRUND.unterteil);
-      else {
-        // Die graue Hose sitzt tief. Unter Jacken nur den oberen Teil bis zur Taille strecken,
-        // damit keine Lücke bleibt; die Beine bleiben unverändert.
-        g.save();
-        g.beginPath(); // oben schmal wie die Taille, damit neben der Jacke nichts hervorschaut
-        g.moveTo(368, 500); g.lineTo(496, 500); g.lineTo(506, 535); g.lineTo(545, 548); g.lineTo(545, 640);
-        g.lineTo(320, 640); g.lineTo(320, 548); g.lineTo(358, 535); g.closePath(); g.clip();
-        g.drawImage(bilder[GRUND.unterteil], 0, 558, 864, 82, 0, 500, 864, 140);
-        g.restore();
-        g.drawImage(bilder[GRUND.unterteil], 0, 640, 864, 380, 0, 640, 864, 380);
-      }
-      lage(z.oberteil || GRUND.oberteil);
+  function holen(n, fertig) {
+    var e = gross[n];
+    if (!e) {
+      var b = new Image();
+      e = gross[n] = { bild: b, da: false, warten: [] };
+      var melden = function (ok) {
+        var w = e.warten;
+        e.warten = [];
+        e.da = ok;
+        if (!ok) delete gross[n];
+        w.forEach(function (f) { f(ok); });
+        aufraeumen();
+      };
+      b.onload = function () { melden(true); };
+      b.onerror = function () { melden(false); };
+      b.src = 'bilder/' + n + ANHANG;
     }
-    if (z.frisur) lage(z.frisur);
+    e.zuletzt = ++uhr;
+    if (e.da) fertig(true);
+    else e.warten.push(fertig);
+  }
+
+  // Die am längsten nicht benutzten großen Bilder freigeben. Was gerade gebraucht wird, bleibt.
+  var zeichenflaechen = [];
+  function aufraeumen() {
+    var fest = FEST.slice();
+    zeichenflaechen.forEach(function (c) { fest = fest.concat(c.braucht || []); });
+    var namen = Object.keys(gross);
+    var frei = namen.filter(function (n) { return gross[n].da && fest.indexOf(n) < 0; })
+      .sort(function (a, b) { return gross[a].zuletzt - gross[b].zuletzt; });
+    for (var zuviel = namen.length - HOECHSTENS_GROSS; zuviel > 0 && frei.length; zuviel--) {
+      var n = frei.shift(), b = gross[n].bild;
+      b.onload = b.onerror = null;
+      b.src = '';
+      delete gross[n];
+    }
+  }
+
+  // Zeichnet erst, wenn alle nötigen Bilder da sind (kein Flackern). Kommt vorher ein neuer
+  // Auftrag für dieselbe Zeichenfläche, gilt nur der neue.
+  function wennDa(c, namen, malen, zweiterVersuch) {
+    if (zeichenflaechen.indexOf(c) < 0) zeichenflaechen.push(c);
+    var nr = c.auftrag = (c.auftrag || 0) + 1, offen = namen.length, kaputt = false;
+    c.braucht = namen;
+    namen.forEach(function (n) {
+      holen(n, function (ok) {
+        if (c.auftrag !== nr || kaputt) return;
+        if (!ok) {
+          kaputt = true;
+          if (!zweiterVersuch) setTimeout(function () { if (c.auftrag === nr) wennDa(c, namen, malen, true); }, 1500);
+          return;
+        }
+        if (--offen) return;
+        malen();
+        c.braucht = null;
+      });
+    });
+  }
+  function leeren(c) { c.getContext('2d').clearRect(0, 0, c.width, c.height); }
+
+  // Die Ebenen eines Looks von unten nach oben (ohne Schminke)
+  function ebenen(z) {
+    var l = ['koerper.webp', z.schuhe || (z.kleid ? GRUND.schuheZumKleid : GRUND.schuhe)];
+    if (z.kleid) l.push(z.kleid);
+    else l.push(z.unterteil || GRUND.unterteil, z.oberteil || GRUND.oberteil);
+    if (z.frisur) l.push(z.frisur);
+    return l;
+  }
+
+  function hilfsblatt(teiler) {
+    var c = document.createElement('canvas');
+    c.width = BREITE / teiler; c.height = HOEHE / teiler;
+    return c;
+  }
+  var blattGross = hilfsblatt(1), blattKlein = hilfsblatt(KLEIN_TEILER);
+
+  // Ganze Figur in Originalgröße auf das Hilfsblatt, Schminke direkt auf den Körper
+  function zusammensetzen(blatt, z, bild, lage) {
+    var g = blatt.getContext('2d');
+    g.clearRect(0, 0, blatt.width, blatt.height);
+    ebenen(z).forEach(function (n, i) {
+      g.drawImage(bild(n), 0, 0);
+      if (i === 0) SCHMINKE.malen(g, z, lage);
+    });
     return blatt;
   }
-  function figurMalen(c, z) {
+  function ausschneiden(c, blatt, teiler) {
     var g = c.getContext('2d');
     g.clearRect(0, 0, c.width, c.height);
-    g.drawImage(zusammensetzen(z), 60, 68, 744, 1060, 0, 0, c.width, c.height);
+    g.drawImage(blatt, FIGUR[0] / teiler, FIGUR[1] / teiler, FIGUR[2] / teiler, FIGUR[3] / teiler, 0, 0, c.width, c.height);
+  }
+  function figurMalen(c, z) {
+    z = kopie(z); // der Look darf sich während des Ladens weiter ändern
+    wennDa(c, ebenen(z), function () {
+      ausschneiden(c, zusammensetzen(blattGross, z, function (n) { return gross[n].bild; }, SCHMINKE.KLEIN), 1);
+    });
+  }
+  // Lookbook-Kachel: nur aus den kleinen Bildern
+  function kachelMalen(c, z) {
+    ausschneiden(c, zusammensetzen(blattKlein, z, function (n) { return klein[n]; }, SCHMINKE.KACHEL), KLEIN_TEILER);
   }
   function gesichtMalen(c, z) {
-    var g = c.getContext('2d');
-    g.clearRect(0, 0, c.width, c.height);
-    g.save();
-    g.translate(-152, -80);
-    g.drawImage(bilder['gesicht.webp'], 0, 0);
-    SCHMINKE.malen(g, z, SCHMINKE.GROSS);
-    g.restore();
+    z = kopie(z);
+    wennDa(c, ['gesicht.webp'], function () {
+      var g = c.getContext('2d');
+      g.clearRect(0, 0, c.width, c.height);
+      g.save();
+      g.translate(-GESICHT[0], -GESICHT[1]);
+      g.drawImage(gross['gesicht.webp'].bild, 0, 0);
+      SCHMINKE.malen(g, z, SCHMINKE.GROSS);
+      g.restore();
+    });
   }
 
   // ---------- Gestalten ----------
   function vorschau(g, datei) {
-    var a = AUSSCHNITT[g], c = neu('canvas');
+    var a = AUSSCHNITT[g].map(function (v) { return v / KLEIN_TEILER; }), c = neu('canvas');
     c.width = a[2]; c.height = a[3];
     var x = c.getContext('2d');
-    if (g === 'frisur') x.drawImage(bilder['koerper.webp'], a[0], a[1], a[2], a[3], 0, 0, a[2], a[3]);
-    x.drawImage(bilder[datei], a[0], a[1], a[2], a[3], 0, 0, a[2], a[3]);
+    // Vom Körper nur Kopf und Hals (bis Höhe 540), sonst ragen unten die Arme ins Bild.
+    if (g === 'frisur') {
+      var h = 540 / KLEIN_TEILER - a[1];
+      x.drawImage(klein['koerper.webp'], a[0], a[1], a[2], h, 0, 0, a[2], h);
+    }
+    x.drawImage(klein[datei], a[0], a[1], a[2], a[3], 0, 0, a[2], a[3]);
     return c;
   }
 
@@ -247,11 +329,13 @@
     $('frage').hidden = true;
     $('meldung').textContent = '';
   }
-  function zumStart() { bild('start'); figurMalen($('start-figur'), look); }
-  function zumGestalten() { bild('gestalten'); zeigen(); }
+  function zumStart() { bild('start'); leeren($('start-figur')); figurMalen($('start-figur'), look); }
+  function zumGestalten() { bild('gestalten'); leeren($('figur')); zeigen(); }
   function zurSchau(z, nummer) {
     offen = nummer;
     bild('schau');
+    leeren($('schau-figur'));
+    leeren($('schau-gesicht'));
     figurMalen($('schau-figur'), z);
     gesichtMalen($('schau-gesicht'), z);
     $('speichern').hidden = nummer !== null;
@@ -268,8 +352,8 @@
     // Neueste zuerst
     l.slice().reverse().forEach(function (e, i) {
       var k = neu('button', 'kachel'), c = neu('canvas');
-      c.width = 372; c.height = 530;
-      figurMalen(c, pruefen(e.look));
+      c.width = FIGUR[2] / KLEIN_TEILER; c.height = FIGUR[3] / KLEIN_TEILER;
+      kachelMalen(c, pruefen(e.look));
       k.setAttribute('aria-label', 'Look ' + (l.length - i));
       k.appendChild(c);
       k.onclick = function () { zurSchau(pruefen(e.look), e.nr); };
@@ -306,7 +390,12 @@
     // Aus dem Ergebnis zum Startbild; ein Look aus dem Lookbook führt zurück ins Lookbook.
     alle('#schau .zurueck').forEach(function (k) { k.onclick = function () { if (offen === null) zumStart(); else zumLookbook(); }; });
     alle('[data-bereich]').forEach(function (k) {
-      k.onclick = function () { bereich = k.getAttribute('data-bereich'); zeigen(); };
+      k.onclick = function () {
+        var neuerBereich = k.getAttribute('data-bereich');
+        if (neuerBereich !== bereich) leeren($('figur'));
+        bereich = neuerBereich;
+        zeigen();
+      };
     });
     $('rueckgaengig').onclick = function () {
       if (!verlauf.length) return;
@@ -336,5 +425,9 @@
       lippen: { farbe: 'klassikrot', staerke: 1 }, rouge: { farbe: 'rose', staerke: 0 } }));
   }
 
-  laden(start);
+  ladenKlein(['koerper.webp', GRUND.oberteil, GRUND.unterteil, GRUND.schuhe].concat(TEILE.map(function (t) { return t[2]; })), function () {
+    // Körper und Gesicht gleich groß laden, damit das Gestalten sofort da ist
+    var offen = FEST.length;
+    FEST.forEach(function (n) { holen(n, function (ok) { if (!ok) ladefehler(); else if (--offen === 0) start(); }); });
+  });
 })();

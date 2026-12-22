@@ -28,10 +28,16 @@ Rennen.Technik = (function () {
   t.beschleunigung = t.hoechstTempo / 5;      // in 5 Sekunden auf Hoechsttempo
   t.bremsen = -t.hoechstTempo;                // Bremse: in 1 Sekunde von 100 auf 0
   t.ausrollen = -t.hoechstTempo / 5;          // ohne Gas und Bremse
-  t.nebenStrasse = -t.hoechstTempo * 4;       // zusaetzliche Bremswirkung neben der Strasse (Gras bremst hart)
+  // Neben der Strasse bremst es umso staerker, je laenger man dort faehrt: je Sekunde (Start + Zuwachs * Sekunden neben
+  // der Strasse) vom Hoechsttempo, hoechstens Hoechstwert. Zurueck auf der Strasse laeuft die gezaehlte Zeit genauso
+  // schnell wieder zurueck (sonst koennte man die Bremse durch Hin und Her umgehen).
+  t.grasBremseStart = 0.2;
+  t.grasBremseZuwachs = 1.0;
+  t.grasBremseHoechst = 4.0;
   t.nebenStrasseMindest = t.hoechstTempo * 0.1; // darunter wird nicht weiter gebremst
   t.grasBeschleunigung = 0.2; // Anteil der Beschleunigung auf dem Gras
-  t.grasNachZeit = 2.5;       // Sekunden nach dem Gras mit schwacher Beschleunigung
+  t.grasNachZeit = 2.5;       // hoechstens so viele Sekunden schwache Beschleunigung nach dem Gras
+  t.grasNachJeSekunde = 2;    // so viele Sekunden davon je gezaehlter Sekunde neben der Strasse
   t.grasNachFaktor = 0.35;     // Anteil der Beschleunigung in dieser Zeit
   t.lenkTempo = 2.2;       // Seitwaerts pro Sekunde bei Hoechsttempo (1 = halbe Strassenbreite)
   t.lenkWeich = 9;         // wie schnell die Lenkung dem Daumen folgt (je Sekunde)
@@ -73,6 +79,7 @@ Rennen.Fahren = {
       stoss: 0,          // seitlicher Schub durch Beruehrung
       bremst: false,
       nebenStrasse: false,
+      grasZeit: 0,       // gezaehlte Sekunden neben der Strasse (bestimmt die Bremswirkung)
       grasNach: 0,       // Restzeit der schwachen Beschleunigung nach dem Gras
       gefahren: 0,       // Weg in Teilstuecken seit Start (fuer Hintergrund)
       himmel: 0, huegel: [], // Verschiebungen der Hintergrundebenen, 0 bis 1
@@ -151,11 +158,19 @@ Rennen.Fahren = {
     else
       z.tempo += T.ausrollen * dt;
 
-    // Neben der Strasse: deutlich langsamer
-    z.nebenStrasse = (z.x < -T.strassenRand || z.x > T.strassenRand);
-    if (z.nebenStrasse) z.grasNach = T.grasNachZeit; else if (z.grasNach > 0) z.grasNach = Math.max(0, z.grasNach - dt);
-    if (z.nebenStrasse && z.tempo > T.nebenStrasseMindest)
-      z.tempo += T.nebenStrasse * dt;
+    // Neben der Strasse: je laenger, desto staerker gebremst. In der Luft zaehlt keine Zeit.
+    z.nebenStrasse = !inLuft && (z.x < -T.strassenRand || z.x > T.strassenRand);
+    if (z.nebenStrasse) {
+      z.grasZeit += dt;
+      z.grasNach = Math.max(z.grasNach, Math.min(T.grasNachZeit, T.grasNachJeSekunde * z.grasZeit));
+      // Mitte des Rechenschritts: so kommt bei jeder Schrittlaenge dasselbe heraus
+      var bremse = Math.min(T.grasBremseHoechst, T.grasBremseStart + T.grasBremseZuwachs * (z.grasZeit - dt / 2));
+      if (z.tempo > T.nebenStrasseMindest)
+        z.tempo = Math.max(T.nebenStrasseMindest, z.tempo - hoechst * bremse * dt);
+    } else {
+      z.grasZeit = Math.max(0, z.grasZeit - dt);
+      if (z.grasNach > 0) z.grasNach = Math.max(0, z.grasNach - dt);
+    }
 
     z.x = W.begrenze(z.x, -T.seitenGrenze, T.seitenGrenze);
     if (z.tempo > grenze) z.tempo = Math.max(grenze, z.tempo - hoechst * 0.5 * dt);
@@ -163,7 +178,7 @@ Rennen.Fahren = {
     if (z.tempo < 0) z.tempo = 0;
 
     // In der Luft wirken weder Gas noch Bremse noch Gras
-    if (inLuft) { z.tempo = tempoVorher; z.nebenStrasse = false; z.grasNach = 0; }
+    if (inLuft) { z.tempo = tempoVorher; z.grasNach = 0; }
 
     // Drehung beim Schleudern (fuer das Bild)
     if (z.schleudern > 0) {
