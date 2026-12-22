@@ -3,9 +3,9 @@
   'use strict';
   const O = window.Orca, Bild = window.Bild, Ton = window.Ton;
   const $ = function (id) { return document.getElementById(id); };
-  const MENUE = '../../index.html?v=6.1';
+  const MENUE = '../../index.html?v=6.2';
   const STUFE_KEY = 'kinderspiele.orca.stufe';
-  const REKORD_KEY = 'kinderspiele.orca.rekord4.';   // neue Schlüssel, seit nur noch vier Pfeile steuern
+  const REKORD_KEY = 'kinderspiele.orca.rekord5.';   // neue Schlüssel, seit Schwung, Abwechslung und Punkte neu abgestimmt sind
 
   const canvas = $('buehne'), c = canvas.getContext('2d');
   let W = 0, H = 0, dpr = 1;
@@ -78,9 +78,9 @@
       if (e.art === 'absprung') Ton.absprung();
       else if (e.art === 'eintauchen') { if (e.note === 'perfekt') Ton.perfekt(); else if (e.sauber) Ton.eintauchen(); }
       else if (e.art === 'klatscher') Ton.klatscher();
-      else if (e.art === 'ring') Ton.ring();
+      else if (e.art === 'ring' || e.art === 'nordlicht') Ton.ring();
       else if (e.art === 'lauf') Ton.lauf();
-      else if (e.art === 'punkte' && e.name !== 'Sauber!' && e.name !== 'Perfekt!' && e.name !== 'Ring' && e.name !== 'Schwanzlauf') Ton.kunststueck();
+      else if (e.art === 'punkte' && e.name !== 'Sauber!' && e.name !== 'Perfekt!' && e.name !== 'Ring' && e.name !== 'Hoher Ring' && e.name !== 'Nordlicht!' && e.name !== 'Schwanzlauf') Ton.kunststueck();
     }
   }
 

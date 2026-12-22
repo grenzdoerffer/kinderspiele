@@ -8,7 +8,11 @@
   const DAUER = 120;                  // Sekunden je Runde
   const G = 15;                       // Schwerkraft
   const GRUND = -16;                  // tiefer geht es nicht
-  const VMAX = 22, VRUHE = 3;
+  const VRUHE = 3;
+  // Schwung wächst mit der Serie (saubere oder perfekte Landungen in Folge): ohne Serie reicht er für etwa 7 bis 8 m,
+  // nach sechs in Folge für etwa 22 bis 24 m. Der Anlauf dauert dabei immer gleich lang.
+  const V_START = 16, V_VOLL = 28.5, SERIE_VOLL = 6;
+  const schwungMax = function (serie) { return V_START + (V_VOLL - V_START) * Math.min(serie, SERIE_VOLL) / SERIE_VOLL; };
   // Sekunden für eine ganze Drehung je Kunststück
   const DREHZEIT = { salto: 0.8, schraube: 0.55, beides: 0.95 };
   const ARTEN = ['salto', 'schraube', 'beides'];
@@ -18,11 +22,12 @@
 
   // folge: wie sehr der Körper der Flugbahn folgt. tol/rolle: so schief darf er eintauchen.
   // auto: ein Tipp ist immer eine ganze Drehung (sonst dreht Salto nur, solange gehalten wird).
-  // eile: höchstens so viel schneller dreht er, damit er noch fertig wird. rett: so wenig darf fehlen, dass er hilft.
+  // eile: höchstens so viel schneller dreht er, damit er noch fertig wird. rett: so wenig darf fehlen, dass er hilft;
+  // genau: fehlt noch weniger, richtet er den Orca ganz genau aus ("Perfekt!").
   const STUFEN = {
-    leicht: { name: 'Leicht', folge: 0.8, tol: 1.0, rolle: 1.4, auto: true, eile: 1.25, rett: 1.5, ring: 2.3 },
-    mittel: { name: 'Mittel', folge: 0.35, tol: 1.25, rolle: 1.1, auto: false, eile: 1.1, rett: 0, ring: 1.8 },
-    schwer: { name: 'Schwer', folge: 0, tol: 0.7, rolle: 0.8, auto: false, eile: 1, rett: 0, ring: 1.35 }
+    leicht: { name: 'Leicht', folge: 0.8, tol: 1.0, rolle: 1.4, auto: true, eile: 1.25, rett: 1.5, genau: 0.6, ring: 2.3 },
+    mittel: { name: 'Mittel', folge: 0.35, tol: 1.25, rolle: 1.1, auto: false, eile: 1.1, rett: 0, genau: 0, ring: 1.8 },
+    schwer: { name: 'Schwer', folge: 0, tol: 0.7, rolle: 0.8, auto: false, eile: 1, rett: 0, genau: 0, ring: 1.35 }
   };
   const PERFEKT = 0.2;                // Nase so genau voran (Bogenmaß)
   const DREHEN = TAU / 0.8;           // gehaltener Salto
@@ -37,12 +42,14 @@
   }
 
   // Alle 28 Meter ein Ring in der Luft.
+  // Etwa jeder dritte hängt so hoch (13 bis 22 m), dass man ihn nur mit Serie erreicht.
   function ring(st, i) {
+    const hoch = zufall(i * 5 + 2 + st.saat) < 0.35;
     return {
-      i: i,
+      i: i, hoch: hoch,
       x: i * 28 + 14 + (zufall(i + st.saat) - 0.5) * 12,
-      y: 3.2 + zufall(i * 3 + 1 + st.saat) * 5.8,
-      r: st.stufe.ring
+      y: hoch ? 13 + zufall(i * 3 + 1 + st.saat) * 9 : 3.2 + zufall(i * 3 + 1 + st.saat) * 5.8,
+      r: st.stufe.ring * (hoch ? 1.1 : 1)
     };
   }
 
@@ -64,12 +71,13 @@
       versatz: 0, versatzTempo: 0, salti: 0, saltoRichtung: 0,
       schraube: 0, schrauben: 0, beides: 0,
       trick: null, naechste: null,
+      mued: {}, arten: {}, nordlicht: false,
       sperre: {}, art: null, kand: null, kandZeit: 0, k: {}, rollSinn: 1,
       omega: 0, dreht: null, summe: {}, rollRest: 0, anschub: {}, schuettel: 0, perfekt: 0,
       luftZeit: 0, gipfel: 0,
       lauf: 0, laufBereit: 0, flach: 0,
       punkte: 0, serie: 0, hoechster: 0, bestes: null,
-      sprunge: 0, sauber: 0, klatscher: 0, ringe: 0, saltiGesamt: 0, schraubenGesamt: 0, beidesGesamt: 0, laeufe: 0,
+      sprunge: 0, sauber: 0, klatscher: 0, ringe: 0, hoheRinge: 0, saltiGesamt: 0, schraubenGesamt: 0, beidesGesamt: 0, laeufe: 0,
       genommen: {}, ereignisse: []
     };
   }
@@ -107,8 +115,9 @@
     st.kurs = wickeln(st.kurs + st.dreh * dt);
 
     // Schwung baut sich nach und nach auf; ohne Taste gleitet er und wird langsam langsamer.
-    const soll = gas > 0 ? VMAX : gas < 0 ? 0.8 : VRUHE;
-    const rate = gas > 0 ? 5.5 : gas < 0 ? 12 : 1.6;
+    const vm = schwungMax(st.serie);
+    const soll = gas > 0 ? vm : gas < 0 ? 0.8 : VRUHE;
+    const rate = gas > 0 ? 5.5 * vm / 22 : gas < 0 ? 12 : 1.6;
     st.tempo += klemmen(soll - st.tempo, -rate * dt, rate * dt);
     st.vx = Math.cos(st.kurs) * st.tempo;
     st.vy = Math.sin(st.kurs) * st.tempo;
@@ -150,6 +159,7 @@
     // Was beim Absprung schon gedrückt ist, zählt erst nach dem Loslassen und neuem Drücken.
     st.sperre = { links: !!st.k.links, rechts: !!st.k.rechts, hoch: !!st.k.hoch, runter: !!st.k.runter };
     st.art = null; st.kand = null; st.kandZeit = 0;
+    st.arten = {}; st.nordlicht = false;
     st.luftZeit = 0; st.gipfel = 0;
     st.seite = st.seiteZiel = Math.cos(st.winkel) >= 0 ? 0 : PI;
     st.ereignisse.push({ art: 'absprung', tempo: st.tempo });
@@ -165,18 +175,32 @@
   const mitVor = function (vorn, wort) { return vorn ? vorn + wort.toLowerCase() : wort; };
 
   // Eine ganze Drehung ist geschafft: Punkte geben.
+  // Dasselbe Kunststück bringt bei jeder Wiederholung weniger; andere Kunststücke erholen es wieder.
+  // Verschiedene Kunststücke im selben Sprung geben einen Bonus.
+  const WERT = { salto: 100, schraube: 120, beides: 320 };
   function zaehlen(st, t) {
+    let n, name;
     if (t.art === 'salto') {
       st.salti = t.vor === st.saltoRichtung ? st.salti + 1 : 1;
       st.saltoRichtung = t.vor;
       st.saltiGesamt++;
-      werten(st, saltoName(st.salti, t.vor), 100 * st.salti);
+      n = st.salti; name = saltoName(n, t.vor);
     } else if (t.art === 'schraube') {
       st.schrauben++; st.schraubenGesamt++;
-      werten(st, mitVor(VIELFACH(st.schrauben), 'Schraube'), 120 * Math.min(st.schrauben, 3));
+      n = st.schrauben; name = mitVor(VIELFACH(n), 'Schraube');
     } else {
       st.beides++; st.beidesGesamt++;
-      werten(st, mitVor(VIELFACH(st.beides), 'Schraubensalto'), 320 * Math.min(st.beides, 3));
+      n = st.beides; name = mitVor(VIELFACH(n), 'Schraubensalto');
+    }
+    const art = t.art + (t.art === 'schraube' ? (t.roll || 1) : t.vor);
+    const muede = st.mued[art] || 0;
+    werten(st, name, Math.round(WERT[t.art] * (1 + 0.4 * (Math.min(n, 4) - 1)) / (1 + 0.5 * muede)));
+    for (const k in st.mued) if (k !== art) st.mued[k] = Math.max(0, st.mued[k] - 0.5);
+    st.mued[art] = muede + 1;
+    if (!st.arten[art]) {
+      st.arten[art] = true;
+      const z = Object.keys(st.arten).length;
+      if (z >= 2) werten(st, z >= 3 ? 'Große Show!' : 'Abwechslung!', 150 * (z - 1));
     }
   }
 
@@ -261,9 +285,12 @@
   function helfen(st, bahn, dt) {
     if (!st.stufe.rett || st.vy >= 0 || zeitBisWasser(st) > 0.35) return;
     const ab = wickeln(bahn - st.winkel);
-    // nur bis "sauber": "Perfekt!" muss man selbst schaffen
+    // Fehlt nur wenig, richtet er ganz genau aus (Perfekt); fehlt mehr, hilft er nur bis "sauber".
     const zuViel = ab - klemmen(ab, -PERFEKT - 0.15, PERFEKT + 0.15);
-    if (!dreht(st) && Math.abs(ab) <= st.stufe.rett) st.winkel += klemmen(zuViel, -3.5 * dt, 3.5 * dt);
+    if (!dreht(st)) {
+      if (Math.abs(ab) <= st.stufe.genau) st.winkel += klemmen(ab, -7 * dt, 7 * dt);
+      else if (Math.abs(ab) <= st.stufe.rett) st.winkel += klemmen(zuViel, -3.5 * dt, 3.5 * dt);
+    }
     const rolle = wickeln(st.schraube);
     if (!st.trick && st.rollRest <= 0 && Math.abs(rolle) <= 1.8) st.schraube -= klemmen(rolle, -4 * dt, 4 * dt);
   }
@@ -290,9 +317,17 @@
       if (!st.genommen[k] && (vorher - g.x) * (st.x - g.x) <= 0 && Math.abs(st.y - g.y) < g.r) {
         st.genommen[k] = st.t;
         st.ringe++;
-        werten(st, 'Ring', 120);
-        st.ereignisse.push({ art: 'ring', x: g.x, y: g.y });
+        if (g.hoch) st.hoheRinge++;
+        werten(st, g.hoch ? 'Hoher Ring' : 'Ring', g.hoch ? 300 : 120);
+        st.ereignisse.push({ art: 'ring', x: g.x, y: g.y, hoch: g.hoch });
       }
+    }
+
+    // Ganz oben gibt es etwas zu entdecken: das Nordlicht
+    if (!st.nordlicht && st.y >= 20) {
+      st.nordlicht = true;
+      werten(st, 'Nordlicht!', 250);
+      st.ereignisse.push({ art: 'nordlicht', x: st.x, y: st.y });
     }
 
     if (st.y <= 0 && st.vy < 0) eintauchen(st);
@@ -313,7 +348,6 @@
     st.ort = 'wasser';
     st.y = -0.01;
     st.kurs = Math.atan2(Math.min(st.vy, -2), st.vx);
-    st.tempo = klemmen(wucht * (sauber ? 0.95 : 0.35), VRUHE, VMAX);
     st.dreh = 0;
     st.nachdreh = schief;
     st.winkel = st.kurs + schief;
@@ -335,6 +369,7 @@
         st.ereignisse.push({ art: 'klatscher' });
       }
     }
+    st.tempo = klemmen(wucht * (sauber ? 0.95 : 0.35), VRUHE, schwungMax(st.serie));
     st.ereignisse.push({ art: 'eintauchen', note: !sprung ? 'klein' : perfekt ? 'perfekt' : sauber ? 'sauber' : 'platsch', sauber: sauber, sprung: sprung, wucht: wucht });
   }
 
@@ -424,7 +459,7 @@
   }
 
   const Orca = {
-    DT: DT, DAUER: DAUER, GRUND: GRUND, VMAX: VMAX, G: G, DREHZEIT: DREHZEIT, PERFEKT: PERFEKT, STUFEN: STUFEN,
+    DT: DT, DAUER: DAUER, GRUND: GRUND, VMAX: V_VOLL, schwungMax: schwungMax, G: G, DREHZEIT: DREHZEIT, PERFEKT: PERFEKT, STUFEN: STUFEN,
     neu: neu, schritt: schritt, ring: ring, tasten: tasten, faktor: faktor, wickeln: wickeln
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = Orca;

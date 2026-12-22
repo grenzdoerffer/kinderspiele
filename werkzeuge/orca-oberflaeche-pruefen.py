@@ -71,7 +71,7 @@ for(let f=0; (T().phase()==='spiel' || (T().phase()==='aus'&&f<60*140)) && f<60*
 sag(stufe+' nur '+(art==='tasten'?'mit Pfeiltasten':'mit Berührungen')+': ganze Runde, Sprünge und Kunststücke', tricks()>=3 && s.sprunge>=3, s.sprunge+' Sprünge, '+tricks()+' Kunststücke, '+s.hoechster.toFixed(1)+' m, '+s.punkte+' Punkte');
 sag(stufe+' '+art+': Lenken und Kunststück gleichzeitig (z. B. Rechts+Hoch)', gleichLenken>60, gleichLenken+' Bilder');
 sag(stufe+' '+art+': Ergebnis erscheint', !$('ergebnis-schirm').hidden && T().phase()==='ende');
-sag(stufe+' '+art+': Rekord gespeichert (neuer Schlüssel)', parseInt(localStorage.getItem('kinderspiele.orca.rekord4.'+stufe),10)>0 && localStorage.getItem('kinderspiele.orca.rekord3.'+stufe)===null);
+sag(stufe+' '+art+': Rekord gespeichert (neuer Schlüssel)', parseInt(localStorage.getItem('kinderspiele.orca.rekord5.'+stufe),10)>0 && localStorage.getItem('kinderspiele.orca.rekord4.'+stufe)===null);
 if(art==='beruehrung') sag(stufe+' '+art+': der Orca liegt nie hinter einem Knopf', hinter===0, hinter+' Bilder');
 alleAus(); bild(1);
 sag(stufe+' '+art+': nach der Runde hängt nichts', !halten().links&&!halten().rechts&&!halten().hoch&&!halten().runter);

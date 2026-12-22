@@ -61,7 +61,13 @@ for (const id of STUFEN) {
   pruefe(id + ': Drehen setzt weich ein und ohne Ruck um', ruck < 0.04, 'größter Schritt ' + ruck.toFixed(3) + ' rad');
   st = O.neu(id, 1);
   laufen(st, 5, function () { return K('hoch'); });
-  pruefe(id + ': Hoch baut Schwung auf', st.tempo > 21, st.tempo.toFixed(1) + ' m/s nach 5 s');
+  pruefe(id + ': Hoch baut Schwung auf (ohne Serie bis ' + O.schwungMax(0) + ' m/s)', gleich(st.tempo, O.schwungMax(0), 0.05), st.tempo.toFixed(1) + ' m/s nach 5 s');
+  for (const serie of [0, 3, 6]) {
+    const sa = O.neu(id, 1); sa.serie = serie;
+    let zeit = null;
+    laufen(sa, 6, function (s) { if (zeit === null && s.tempo >= 0.95 * O.schwungMax(serie)) zeit = s.t; return K('hoch'); });
+    pruefe(id + ': Anlauf bei Serie ' + serie + ' dauert nicht länger als 4 s (95 % von ' + O.schwungMax(serie).toFixed(1) + ' m/s)', zeit !== null && zeit <= 4, (zeit === null ? '-' : zeit.toFixed(2)) + ' s');
+  }
   laufen(st, 2, function () { return K('runter'); });
   pruefe(id + ': Runter bremst', st.tempo < 2, st.tempo.toFixed(1) + ' m/s nach 2 s');
   st = O.neu(id, 1); st.tempo = 20; st.y = -8;
@@ -168,8 +174,9 @@ for (const id of STUFEN) {
   // kleiner Hüpfer schadet nie
   st = O.neu(id, 1);
   Object.assign(st, { ort: 'luft', x: -500, y: 0.01, vx: 3, vy: 4.6, winkel: 2.8 });
+  st.serie = 3;
   bisWasser(st, function () { return K('rechts'); });
-  pruefe(id + ': kleiner Hüpfer schadet nicht', st.klatscher === 0 && st.sprunge === 0);
+  pruefe(id + ': kleiner Hüpfer schadet nicht und ändert die Serie nicht', st.klatscher === 0 && st.sprunge === 0 && st.serie === 3);
 
   // Schwanzlauf: flach und schnell an der Oberfläche, mit Hoch gedrückt
   st = O.neu(id, 1); st.y = -0.6;
@@ -246,7 +253,7 @@ console.log('--- Wildes Drücken (nichts bleibt hängen, nie außerhalb der Welt
         if (![st.x, st.y, st.vx, st.vy, st.winkel, st.rolle, st.biegung, st.tempo].every(Number.isFinite)) ok = false;
         if (st.ort === 'luft') { luft += O.DT; langeLuft = Math.max(langeLuft, luft); } else luft = 0;
         if (i % 480 === 0) {                 // alle 4 s: hat er sich bewegt?
-          if (i && Math.hypot(st.x - ax, st.y - ay) < 0.5) steht++; else steht = 0;
+          if (i && Math.hypot(st.x - ax, st.y - ay) < 0.5 && st.tempo > 2) steht++; else steht = 0;   // Tempo, aber kein Weg = hängt (Kreisen auf der Stelle mit Runter zählt nicht)
           haengt = Math.max(haengt, steht); ax = st.x; ay = st.y;
         }
       }
@@ -257,6 +264,112 @@ console.log('--- Wildes Drücken (nichts bleibt hängen, nie außerhalb der Welt
   pruefe(runden + ' wilde Runden: Werte gültig, jede Runde endet', ok);
   pruefe('bleibt in der Welt', minY >= O.GRUND && maxY < 20, 'tiefster ' + minY.toFixed(1) + ' m, höchster ' + maxY.toFixed(1) + ' m');
   pruefe('bleibt nirgends hängen (auch nicht am Boden oder an der Oberfläche)', haengt < 2 && langeLuft < 4, 'längster Flug ' + langeLuft.toFixed(1) + ' s');
+}
+
+console.log('--- Sprunghöhe über die Serie ---');
+function hoeheBeiSerie(id, serie) {
+  const st = O.neu(id, 1);
+  st.serie = serie;
+  Object.assign(st, { x: -500, y: -0.3, kurs: 1.15, winkel: 1.15, tempo: O.schwungMax(serie) });
+  for (let i = 0; i < 60 && st.ort !== 'luft'; i++) O.schritt(st, RUHE);
+  let max = 0;
+  bisWasser(st, function (s) { max = Math.max(max, s.y); return RUHE; });
+  return max;
+}
+const hoehen = {};
+for (const id of STUFEN) {
+  const h = [0, 1, 2, 3, 4, 5, 6, 8].map(function (s) { return hoeheBeiSerie(id, s); });
+  hoehen[id] = h;
+  console.log(id + ': Serie 0..6, 8 -> ' + h.map(function (x) { return x.toFixed(1); }).join(' / ') + ' m');
+  pruefe(id + ': ohne Serie etwa 7 bis 8 m', h[0] >= 6.5 && h[0] <= 8.5, h[0].toFixed(1) + ' m');
+  pruefe(id + ': nach sechs in Folge etwa 22 bis 24 m', h[6] >= 21.5 && h[6] <= 24.5, h[6].toFixed(1) + ' m');
+  pruefe(id + ': jede Landung mehr bringt spürbar mehr Höhe (mindestens 1,5 m)', [1, 2, 3, 4, 5, 6].every(function (s) { return h[s] - h[s - 1] >= 1.5; }));
+  pruefe(id + ': mehr als sechs bringt nichts mehr', gleich(h[7], h[6], 0.01));
+}
+// Serie in einer echten Landung: sauber erhöht, Platsch setzt zurück, kleine Hüpfer ändern nichts
+for (const id of STUFEN) {
+  const tol = O.STUFEN[id].tol;
+  const lande = function (serie, w) {
+    const st = sprung(id);
+    st.serie = serie;
+    Object.assign(st, { y: 0.01, vx: 6, vy: -12, winkel: Math.atan2(-12 - O.G * O.DT, 6) + w, gipfel: 6 });
+    st.stufe = Object.assign({}, st.stufe, { folge: 0, rett: 0, genau: 0 });
+    O.schritt(st, RUHE);
+    return st;
+  };
+  let st = lande(2, 0.05);
+  pruefe(id + ': sauberes Eintauchen erhöht die Serie und behält Schwung', st.serie === 3 && st.tempo > 10, 'Serie ' + st.serie + ', ' + st.tempo.toFixed(1) + ' m/s');
+  st = lande(5, tol + 0.15);
+  pruefe(id + ': Platsch setzt die Serie auf den Anfang zurück (Schwung wieder ' + O.schwungMax(0) + ')', st.serie === 0 && st.tempo <= O.schwungMax(0) && st.tempo < 8);
+  const klein = sprung(id); klein.serie = 4;
+  Object.assign(klein, { y: 0.01, vx: 3, vy: -3, winkel: 2.8, gipfel: 0.5 });
+  O.schritt(klein, RUHE);
+  pruefe(id + ': kleiner Hüpfer ändert die Serie nicht', klein.serie === 4);
+}
+
+console.log('--- Abwechslung: Wiederholung bringt weniger, Verschiedenes gibt Bonus ---');
+function salto(st, tasten) {                            // ein Salto in einem frischen Sprung, Serie 0, Punkte des Kunststücks
+  Object.assign(st, { ort: 'wasser', x: st.x + 40, y: -0.3, kurs: 1.25, winkel: 1.25, tempo: 22, serie: 0, k: {} });
+  for (let i = 0; i < 60 && st.ort !== 'luft'; i++) O.schritt(st, RUHE);
+  const n = besterHalt(st, tasten(st), 60, 220, function (c) { return c.klatscher === st.klatscher && c.saltiGesamt > st.saltiGesamt; });
+  const vor = st.saltiGesamt;
+  bisWasser(st, n >= 0 ? halten(n, tasten(st)) : null);
+  return st.saltiGesamt > vor ? st.ereignisse.filter(function (e) { return e.art === 'punkte' && /^Salto /.test(e.name); }).map(function (e) { return e.punkte; })[0] : 0;
+}
+for (const id of STUFEN) {
+  const st = O.neu(id, 3);
+  const p = [];
+  for (let i = 0; i < 4; i++) { st.ereignisse.length = 0; p.push(salto(st, function (s) { return K('rechts'); })); }
+  pruefe(id + ': derselbe Salto vier Sprünge hintereinander bringt jedes Mal weniger', p.every(function (x) { return x > 0; }) && p[1] < p[0] && p[2] < p[1] && p[3] < p[2], p.join(' > '));
+  st.ereignisse.length = 0;
+  const anders = salto(st, function (s) { return K('links'); });         // Salto rückwärts: anderes Kunststück
+  pruefe(id + ': ein anderes Kunststück ist wieder frisch (mehr als der Wiederholte)', anders > p[3], anders + ' statt ' + p[3]);
+  // Bonus: Salto und Schraube im selben Sprung
+  const b = O.neu(id, 4);
+  Object.assign(b, { x: -500, y: -0.3, kurs: 1.25, winkel: 1.25, tempo: 22 });
+  for (let i = 0; i < 60 && b.ort !== 'luft'; i++) O.schritt(b, RUHE);
+  const namenB = [];
+  let i2 = 0, phase = 0;
+  while (b.ort === 'luft' && i2 < 3000) {
+    const hs = phase === 0 ? K('rechts') : phase === 2 ? K('hoch') : RUHE;
+    O.schritt(b, i2 < 2 ? RUHE : hs);
+    b.ereignisse.forEach(function (e) { if (e.art === 'punkte') namenB.push(e.name + ' ' + e.punkte); });
+    b.ereignisse.length = 0;
+    if (phase === 0 && b.saltiGesamt >= 1) phase = 1;
+    else if (phase === 1 && b.luftZeit > 1.2) phase = 2;
+    else if (phase === 2 && b.schraubenGesamt >= 1) phase = 3;
+    i2++;
+  }
+  pruefe(id + ': Salto und Schraube im selben Sprung geben den Bonus "Abwechslung!"', namenB.some(function (x) { return /^Abwechslung! \d+$/.test(x); }), namenB.join(', '));
+}
+
+console.log('--- Hohe Ringe und Nordlicht ---');
+{
+  let hoch = 0, ymin = 99, ymax = 0;
+  const st = O.neu('leicht', 5);
+  for (let i = 0; i < 300; i++) { const g = O.ring(st, i); if (g.hoch) { hoch++; ymin = Math.min(ymin, g.y); ymax = Math.max(ymax, g.y); } }
+  pruefe('etwa jeder dritte Ring hängt hoch (13 bis 22 m)', hoch > 60 && hoch < 150 && ymin >= 13 && ymax <= 22.01, hoch + ' von 300, ' + ymin.toFixed(1) + ' bis ' + ymax.toFixed(1) + ' m');
+  for (const id of STUFEN) {
+    const s2 = O.neu(id, 5), r = O.STUFEN[id].ring * 1.1;
+    pruefe(id + ': hohe Ringe sind ohne Serie nicht erreichbar, mit voller Serie schon', hoehen[id][0] < 13 - r && hoehen[id][6] > 13 + 1, 'ohne ' + hoehen[id][0].toFixed(1) + ' m, mit Serie ' + hoehen[id][6].toFixed(1) + ' m, Ring ab ' + (13 - r).toFixed(1) + ' m');
+    const g = O.ring(s2, 0), h = O.ring(s2, 0);
+    let j = 0; while (!O.ring(s2, j).hoch || O.ring(s2, j).y >= 19.5) j++;
+    const hr = O.ring(s2, j);
+    const st3 = O.neu(id, 5);
+    Object.assign(st3, { ort: 'luft', x: hr.x - 0.5, y: hr.y, vx: 8, vy: 0, winkel: 0 });
+    laufen(st3, 0.2);
+    pruefe(id + ': hoher Ring zählt mehr als ein normaler', st3.ringe === 1 && st3.hoheRinge === 1 && st3.punkte === 300, st3.punkte + ' Punkte');
+  }
+  for (const id of STUFEN) {
+    for (const serie of [0, 6]) {
+      const st4 = sprung(id, 19); st4.serie = serie;
+      Object.assign(st4, { ort: 'wasser', x: -500, y: -0.3, kurs: 1.25, tempo: O.schwungMax(serie) });
+      for (let i = 0; i < 60 && st4.ort !== 'luft'; i++) O.schritt(st4, RUHE);
+      let nord = 0, pts = 0;
+      bisWasser(st4, function (s) { s.ereignisse.forEach(function (e) { if (e.art === 'nordlicht') nord++; if (e.name === 'Nordlicht!') pts = e.punkte; }); s.ereignisse.length = 0; return RUHE; });
+      pruefe(id + ': Nordlicht bei Serie ' + serie + (serie ? ' einmal entdeckt (+250 mal Serienfaktor)' : ' nicht'), serie ? nord === 1 && pts > 0 : nord === 0, 'Höhe ' + st4.gipfel.toFixed(1) + ' m');
+    }
+  }
 }
 
 console.log('--- Gleiches Tempo bei 60 und 120 Bildern ---');
@@ -341,9 +454,14 @@ for (const [art, titel] of [['nichts', 'nichts drücken'], ['hoch', 'Hoch bleibt
   if (art === 'hoch') zeile('  Sprünge mit Kunststück ohne Zutun', function (x) { return pz(x.kunst, x.n); });
   if (art === 'gut') { zeile('  davon "Perfekt!"', function (x) { return pz(x.perfekt, x.n); }); zeile('  Sprünge mit Salto', function (x) { return pz(x.salti, x.n); }); }
 }
+console.log('Landungen je Stufe (jeweils ' + anteile['gut leicht'].n + ' Sprünge)       Perfekt   Sauber   Platsch');
+for (const [art, titel] of [['gut', 'guter Testspieler'], ['zulang', 'Drehen und zu lange halten'], ['nichts', 'nichts drücken']]) {
+  for (const id of STUFEN) { const w = anteile[art + ' ' + id]; console.log(('  ' + titel + ', ' + O.STUFEN[id].name + '                                        ').slice(0, 52) + [w.perfekt, w.n - w.perfekt - w.platsch, w.platsch].map(function (x) { return (pz(x, w.n) + '        ').slice(0, 9); }).join('')); }
+}
 const q = function (k) { return anteile[k].platsch / anteile[k].n; };
 pruefe('nichts drücken: Leicht unter 10 %', q('nichts leicht') < 0.1);
-pruefe('nichts drücken gibt kein "Perfekt!" geschenkt', STUFEN.every(function (id) { return anteile['nichts ' + id].perfekt < 50; }));
+pruefe('nichts drücken gibt auf Mittel und Schwer kein "Perfekt!" geschenkt', ['mittel', 'schwer'].every(function (id) { return anteile['nichts ' + id].perfekt < 50; }));
+pruefe('Perfekt auf Leicht mindestens so oft wie auf Mittel (guter Testspieler)', anteile['gut leicht'].perfekt >= anteile['gut mittel'].perfekt, 'Leicht ' + pz(anteile['gut leicht'].perfekt, 500) + ', Mittel ' + pz(anteile['gut mittel'].perfekt, 500) + ', Schwer ' + pz(anteile['gut schwer'].perfekt, 500));
 pruefe('Hoch dauernd gedrückt löst keine Kunststücke aus und ändert nichts', STUFEN.every(function (id) { return anteile['hoch ' + id].kunst === 0 && Math.abs(anteile['hoch ' + id].platsch - anteile['nichts ' + id].platsch) <= 25; }));
 pruefe('nichts drücken: Mittel etwa die Hälfte', q('nichts mittel') > 0.38 && q('nichts mittel') < 0.62);
 pruefe('nichts drücken: Schwer die meisten hohen Sprünge', anteile['nichts schwer'].hochPlatsch / anteile['nichts schwer'].hoch > 0.7);
@@ -356,7 +474,8 @@ pruefe('zu langes Drehen: auf Leicht selten, auf Mittel und Schwer häufiger', q
 console.log('--- Ganze Runde ---');
 // Steuert mit Links/Rechts auf einen Kurswinkel zu, Hoch bleibt gedrückt.
 const lenke = function (st, ziel, mehr) { const ab = O.wickeln(ziel - st.kurs); return Object.assign({}, ab > 0.12 ? { links: true } : ab < -0.12 ? { rechts: true } : {}, mehr); };
-for (const art of ['einfach', 'gut']) {
+const summen = {};
+for (const art of ['einfach', 'gut', 'gleich', 'abwechselnd']) {
   for (const id of STUFEN) {
     const ergebnisse = [];
     for (let runde = 0; runde < 5; runde++) {
@@ -377,7 +496,7 @@ for (const art of ['einfach', 'gut']) {
             zaehler++;
             const basis = { k: st.klatscher, t: st.saltiGesamt + st.beidesGesamt + st.schraubenGesamt };
             const fl = flugzeit(st);
-            const tasten = art === 'einfach' ? K(vorTaste(st)) : K.apply(null, zaehler % 3 === 0 ? [vorTaste(st), 'hoch'] : zaehler % 3 === 1 ? [vorTaste(st)] : ['hoch']);
+            const tasten = art === 'einfach' || art === 'gleich' ? K(vorTaste(st)) : art === 'abwechselnd' ? K.apply(null, [[vorTaste(st)], [rueckTaste(st)], [vorTaste(st), 'hoch']][zaehler % 3]) : K.apply(null, zaehler % 3 === 0 ? [vorTaste(st), 'hoch'] : zaehler % 3 === 1 ? [vorTaste(st)] : ['hoch']);
             const bis = Math.min(Math.floor(fl / O.DT) - 12, 320);
             const n = art === 'einfach' ? Math.round(0.82 / O.DT) : besterHalt(st, tasten, 20, Math.max(20, bis), function (c) { return c.klatscher === basis.k && c.saltiGesamt + c.beidesGesamt + c.schraubenGesamt > basis.t; });
             plan = { n: n, tasten: tasten, i: 0 };
@@ -390,6 +509,7 @@ for (const art of ['einfach', 'gut']) {
         if (ersterSalto === null && st.saltiGesamt > 0) ersterSalto = st.t;
         st.ereignisse.length = 0;
       }
+      (summen[art + ' ' + id] = summen[art + ' ' + id] || []).push(st.punkte);
       ergebnisse.push({ p: st.punkte, h: st.hoechster, s: st.sprunge, k: st.klatscher, salti: st.saltiGesamt, schr: st.schraubenGesamt, b: st.beidesGesamt, r: st.ringe, l: st.laeufe, erster: erster, ersterSalto: ersterSalto });
     }
     const f = function (fn) { return ergebnisse.map(fn).join(' / '); };
@@ -401,6 +521,12 @@ for (const art of ['einfach', 'gut']) {
     }
     pruefe(art + ' ' + id + ': Runde endet, es gibt Punkte und Sprünge', ergebnisse.every(function (x) { return x.p > 0 && x.s >= 3; }));
   }
+}
+console.log('--- Abwechslung lohnt sich (gleiche Fertigkeit, nur andere Auswahl) ---');
+for (const id of STUFEN) {
+  const mittel = function (a) { const v = summen[a + ' ' + id]; return v.reduce(function (x, y) { return x + y; }, 0) / v.length; };
+  const g = mittel('gleich'), a = mittel('abwechselnd');
+  pruefe(id + ': wer abwechselt, holt deutlich mehr Punkte als wer immer dasselbe macht', a > g * 1.25, 'immer Salto vorwärts ' + Math.round(g) + ' Punkte, abwechselnd ' + Math.round(a) + ' Punkte (+' + Math.round(100 * (a / g - 1)) + ' %)');
 }
 
 console.log(fehler ? 'GESAMT: FEHLER (' + fehler + ')' : 'GESAMT: OK');
