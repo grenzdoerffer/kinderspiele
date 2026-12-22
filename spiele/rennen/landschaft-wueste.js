@@ -11,6 +11,7 @@ Rennen.Landschaften = Rennen.Landschaften || {};
 Rennen.Landschaften.wueste = {
 
   name: 'Wüste am Abend',
+  schild: 'blech',   // Material der Kurvenschilder (schilder.js)
 
   panorama: 'bilder/wueste/panorama.webp',
   vorschaubild: 'bilder/wueste/vorschau.webp',

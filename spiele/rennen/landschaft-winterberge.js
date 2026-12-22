@@ -10,6 +10,7 @@ Rennen.Landschaften = Rennen.Landschaften || {};
 Rennen.Landschaften.winterberge = {
 
   name: 'Winterberge',
+  schild: 'winterholz',   // Material der Kurvenschilder (schilder.js)
 
   panorama: 'bilder/winterberge/panorama.webp',
   vorschaubild: 'bilder/winterberge/vorschau.webp',

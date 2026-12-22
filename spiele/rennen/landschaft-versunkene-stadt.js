@@ -11,6 +11,7 @@ Rennen.Landschaften = Rennen.Landschaften || {};
 Rennen.Landschaften.versunkenestadt = {
 
   name: 'Versunkene Stadt',
+  schild: 'stein',   // Material der Kurvenschilder (schilder.js)
 
   panorama: 'bilder/versunkene-stadt/panorama.webp',
   vorschaubild: 'bilder/versunkene-stadt/vorschau.webp',

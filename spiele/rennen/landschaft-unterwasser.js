@@ -11,6 +11,7 @@ Rennen.Landschaften = Rennen.Landschaften || {};
 Rennen.Landschaften.unterwasser = {
 
   name: 'Unterwasser',
+  schild: 'tafel',   // Material der Kurvenschilder (schilder.js)
 
   // Kleines Bild fuer den Knopf auf dem Startbild (Innenteil einer SVG, Flaeche 60 x 50)
   symbol: '<rect x="1" y="1" width="58" height="48" rx="8" fill="#1f86c4"/><path d="M8 1h8l-6 30H1zM28 1h7l-9 34h-5zM46 1h6l-10 28h-5z" fill="#9be8f0" opacity="0.35"/><rect x="1" y="38" width="58" height="11" rx="5" fill="#e6d3a0"/><path d="M14 40c-3-8 0-12-3-18m3 18c1-6 5-8 5-14m-5 14c3-4 8-5 10-9" stroke="#ff7a8a" stroke-width="3.4" fill="none" stroke-linecap="round"/><path d="M40 42c-2-9 3-14 0-22m0 22c4-5 4-9 9-12" stroke="#3fae6a" stroke-width="3.4" fill="none" stroke-linecap="round"/><circle cx="29" cy="20" r="3" fill="none" stroke="#e8fbff" stroke-width="1.6"/><circle cx="33" cy="10" r="2" fill="none" stroke="#e8fbff" stroke-width="1.4"/>',

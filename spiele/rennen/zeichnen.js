@@ -33,6 +33,7 @@ Rennen.Zeichner.prototype.objekteBauen = function () {
   alle.stern = d.sterne.art;
   this.objekte = Rennen.Objekte.erzeuge(alle);
   this.autoBilder = {};   // Fahrzeuge haengen von der Landschaft ab
+  this.schildBilder = Rennen.Schilder.bilder(d.schild);
 };
 
 // Neue Strecke, eventuell mit anderer Landschaft: Bilder und Hintergrund neu machen (Autos bleiben)
@@ -57,6 +58,7 @@ Rennen.Zeichner.prototype.vorwaermen = function () {
     (o.varianten || []).forEach(function (v) { einmal(v.bild); });
   }
   einmal(this.panorama);
+  for (name in this.schildBilder) einmal(this.schildBilder[name]);
   // eigene Fahrzeuge (mit Einfaerben) jetzt fertig machen, nicht erst im Rennen
   if (this.daten.fahrzeuge) {
     var f, b;
@@ -620,6 +622,8 @@ Rennen.Zeichner.prototype.zeichne = function (z, r) {
         this.bildAn(typ.bild, o.spiegel, 1 - clipH / dh, bx, by, dw, dh - clipH);
         if (alpha < 1) ctx.globalAlpha = 1;
       }
+      // Kurvenschild (nach den Randobjekten dieses Teilstuecks, damit keines davor liegt)
+      if (t.schild) this.zeichneSchild(t);
       // Markierungsstangen am Pistenrand
       var P = this.daten.piste;
       if (P && P.stange && t.index % P.stangenAbstand === 0) {
@@ -697,6 +701,21 @@ Rennen.Zeichner.prototype.zeichne = function (z, r) {
   if (z.turboAnteil > 0.03) this.zeichneTurboRand(z);
   if (this.daten.schnee) this.zeichneSchnee(z);
   if (this.daten.blasen) this.zeichneBlasen(z);
+};
+
+// Kurvenschild aussen neben der Fahrbahn (schilder.js). Nie gespiegelt und nie ausgeduennt; im Dunst etwas klarer als der Rest.
+Rennen.Zeichner.prototype.zeichneSchild = function (t) {
+  var ctx = this.ctx, B = this.breite, S = Rennen.Schilder, T = Rennen.Technik;
+  var s = t.p1.schirm.scale, halb = s * T.strassenBreite * B / 2;
+  var dw = S.BREITE * halb;
+  if (dw < 4) return;
+  var bx = t.p1.schirm.x + t.schild.seite * S.VERSATZ * halb - dw / 2, sy = t.p1.schirm.y;
+  var clipH = Math.max(0, sy - t.hinten);   // Teil, der hinter der Kuppe liegt
+  if (bx > B || bx + dw < 0 || clipH >= dw) return;
+  var alpha = Math.min(1, t.nebel * 2.6);
+  if (alpha < 1) ctx.globalAlpha = alpha;
+  this.bildAn(this.schildBilder[S.schluessel(t.schild)], false, 1 - clipH / dw, bx, sy - dw, dw, dw - clipH);
+  if (alpha < 1) ctx.globalAlpha = 1;
 };
 
 // Leichter Schneefall (nur Landschaften mit Feld "schnee"): wenige Flocken, ein einziger Zeichenvorgang je Bild.

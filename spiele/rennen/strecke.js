@@ -81,6 +81,7 @@ Rennen.Strecke = {
     teile[(strecke.ziellinie + 1) % teile.length].ziel = true;
 
     Rennen.Strecke.objekteSetzen(strecke, daten);
+    if (Rennen.Schilder) Rennen.Schilder.setzen(strecke, daten);   // Kurvenschilder (schilder.js)
     return strecke;
   },
 

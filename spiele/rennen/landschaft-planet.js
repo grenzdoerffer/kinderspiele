@@ -13,6 +13,7 @@ Rennen.Landschaften = Rennen.Landschaften || {};
 Rennen.Landschaften.planet = {
 
   name: 'Roter Planet',
+  schild: 'neon',   // Material der Kurvenschilder (schilder.js)
 
   // Kleines Bild fuer den Knopf auf dem Startbild (Innenteil einer SVG, Flaeche 60 x 50)
   symbol: '<rect x="1" y="1" width="58" height="48" rx="8" fill="#14101f"/><circle cx="10" cy="9" r="1" fill="#fff"/><circle cx="50" cy="8" r="1.2" fill="#fff"/><circle cx="44" cy="20" r="0.9" fill="#fff"/><circle cx="20" cy="22" r="0.9" fill="#fff"/><circle cx="23" cy="17" r="9" fill="#c4682f"/><ellipse cx="23" cy="17" rx="15" ry="3.6" fill="none" stroke="#f1c995" stroke-width="2" transform="rotate(-18 23 17)"/><circle cx="48" cy="12" r="3" fill="#cfc6d8"/><rect x="1" y="36" width="58" height="13" rx="6" fill="#a8442f"/><path d="M34 44l3-13 3 13zM42 44l2-8 3 8z" fill="#ff9ec7" stroke="#7a2b57" stroke-width="1"/>',
