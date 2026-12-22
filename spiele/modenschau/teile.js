@@ -17,5 +17,6 @@ var TEILE = [
 var GRUND = {
   oberteil: 'oberteil-shirt-grau.webp',
   unterteil: 'unterteil-leggings-grau.webp',
-  schuhe: 'schuhe-barfuss.webp'
+  schuhe: 'schuhe-barfuss.webp',
+  schuheZumKleid: 'schuhe-sandalen-gold.webp'
 };
