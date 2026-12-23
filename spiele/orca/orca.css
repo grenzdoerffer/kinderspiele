@@ -15,11 +15,10 @@ button { border: none; font-family: inherit; font-weight: 700; cursor: pointer; 
 
 /* Obere Leiste: nur der Knopf fängt Berührungen ab */
 #leiste { position: absolute; top: calc(var(--st) + 0.6rem); left: calc(var(--sl) + 0.7rem); right: calc(var(--sr) + 0.7rem); display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; }
-#ende-knopf { pointer-events: auto; min-width: 110px; min-height: 52px; padding: 0.4rem 1.2rem; border-radius: 1rem; background: rgba(255,255,255,0.9); font-size: 1.2rem; box-shadow: 0 4px 0 rgba(20,40,90,0.25); }
 .mitte { position: absolute; left: 0; right: 0; top: 0; text-align: center; font-weight: 800; }
 #zeit { display: inline-block; background: rgba(255,255,255,0.8); border-radius: 1rem; padding: 0.3rem 1.1rem; font-size: 1.5rem; }
 #serie { color: #fff; font-size: 1.2rem; text-shadow: 0 2px 4px rgba(10,30,70,0.8); margin-top: 0.3rem; min-height: 1.4em; }
-.tafel { background: rgba(255,255,255,0.8); border-radius: 1rem; padding: 0.3rem 1rem; font-weight: 700; min-width: 130px; text-align: center; }
+.tafel { background: rgba(255,255,255,0.8); border-radius: 1rem; padding: 0.3rem 1rem; font-weight: 700; min-width: 130px; text-align: center; margin-left: auto; }
 .tafel b { font-size: 1.7rem; }
 
 /* Vier Pfeilknöpfe nur auf Touch-Geräten: Links und Rechts unten links, Hoch über Runter unten rechts */
@@ -47,7 +46,7 @@ body.touch .pc-hinweis { display: none; }
 .stufe-knopf.gewaehlt { border-color: #EE6C4D; box-shadow: 0 0 0 4px rgba(238,108,77,0.4); }
 .gross { min-width: 190px; min-height: 72px; padding: 0.5rem 1.6rem; border-radius: 1.2rem; font-size: 1.8rem; background: #EE6C4D; color: #fff; box-shadow: 0 6px 0 rgba(0,0,0,0.2); }
 .gross.leise { background: #fff; color: #3D5A80; }
-.gross:active, .stufe-knopf:active, #ende-knopf:active { transform: translateY(3px); }
+.gross:active, .stufe-knopf:active { transform: translateY(3px); }
 .werte { font-size: 1.5rem; }
 .werte b { font-size: 2.8rem; }
 .zeile { font-size: 1.3rem; }
@@ -67,3 +66,4 @@ body.touch .pc-hinweis { display: none; }
   .werte b { font-size: 2rem; }
   .zeile { font-size: 1.05rem; }
 }
+.zurueck-knopf { --zk-grund: rgba(255,255,255,0.92); --zk-farbe: #3D5A80; --zk-schatten: 0 4px 0 rgba(20,40,90,0.25); }
