@@ -111,6 +111,15 @@
       return p;
     }
 
+    if (f.aktion === 'haengt') {
+      // am Magneten: Arme hoch, Beine baumeln und strampeln
+      const z = Math.sin(f.uhr * 11), s = schulter(R, p), arm = R.oberarm + R.unterarm, bein = (R.oberschenkel + R.unterschenkel) * 0.92;
+      p.neigung = Math.sin(f.uhr * 3.2) * 0.07;
+      p.vF = P(R.beinAbstand + z * bein * 0.16, p.hy - bein); p.hF = P(-R.beinAbstand - z * bein * 0.16, p.hy - bein * 0.96);
+      p.vH = P(s.x + arm * 0.5, s.y + arm * (0.42 + 0.08 * z)); p.hH = P(s.x - arm * 0.45 * R.hinterArm, s.y + arm * (0.42 - 0.08 * z) * R.hinterArm);
+      return p;
+    }
+
     if (luft) {
       const hoch = klemm(f.vy / R.sprung, -1, 1);
       p.vF = P(R.beinAbstand * 1.6, R.fuss * 0.5 + R.unterschenkel * (0.55 + 0.25 * hoch));

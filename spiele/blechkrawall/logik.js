@@ -36,13 +36,14 @@
 
   // Ganzer Kampf gegen den selbst spielenden Gegner. "spielerProfil" nur für die Prüfungen: dann spielt
   // auch die linke Seite selbst.
-  function neuKampf(spielerArt, stufe, saat, spielerProfil) {
+  function neuKampf(spielerArt, stufe, saat, spielerProfil, arena) {
     const s = neu(spielerArt, 'still', saat), P = BK.STUFEN[stufe] || BK.STUFEN.leicht;
     s.modus = 'kampf'; s.stufe = BK.STUFEN[stufe] ? stufe : 'leicht';
     s.ki = [spielerProfil ? BK.KI.neu(spielerProfil, s.kaempfer[0].art) : null, BK.KI.neu(P, s.kaempfer[1].art)];
     s.autoDeckung = P.autoDeckung;
     s.runde = 1; s.punkte = [0, 0]; s.wdh = 0; s.treffer = [0, 0]; s.zeitRest = BK.WERTE.rundenZeit;
     s.sieger = -1; s.rundenSieger = -1;
+    s.gefahr = BK.Gefahr ? BK.Gefahr.neu(arena) : null;       // ohne Arena keine Gefahr
     bereit(s);
     return s;
   }
@@ -59,6 +60,7 @@
     s.phase = 'bereit'; s.phaseUhr = 0; s.zahl = 0;
     s.zeitRest = BK.WERTE.rundenZeit; s.treffer = [0, 0];
     s.verlauf = [[], []];
+    if (s.gefahr) BK.Gefahr.ruhe(s.gefahr);
   }
 
   function zufall(s) {
@@ -78,6 +80,7 @@
     if (f.aktion === 'getroffen') return f.benommen - f.t;
     if (f.aktion === 'deckstarre') return W.deckStarre - f.t;
     if (f.aktion === 'aufstehen') return W.aufstehen - f.t;
+    if (f.aktion === 'haengt') return 9;
     if (f.y > 0) return (f.vy + Math.sqrt(f.vy * f.vy + 2 * W.schwerkraft * f.y)) / W.schwerkraft;
     return 0;
   }
@@ -262,7 +265,7 @@
     f.x += f.vx * dt + f.schub * dt;
     f.schub *= Math.exp(-W.reibung * dt);
     if (Math.abs(f.schub) < 2) f.schub = 0;
-    if (f.y > 0) {
+    if (f.y > 0 && f.aktion !== 'haengt') {
       f.vy -= W.schwerkraft * dt;
       f.y += f.vy * dt;
       if (f.y <= 0) {
@@ -340,6 +343,7 @@
     gegnerEingabe(s, dt);
     steuere(s, 1, e1, dt);
     bewege(s, 0, dt); bewege(s, 1, dt);
+    if (s.gefahr) BK.Gefahr.schritt(s, dt, zufall, melde);
     abstand(s);
     for (let i = 0; i < 2; i++) laufen(s, i, s.kaempfer[i].x - vorher[i], dt);
     pose(s, 0, dt); pose(s, 1, dt);
@@ -353,7 +357,7 @@
         if (!f.verfehltGemeldet) { f.verfehltGemeldet = true; melde(s, 'daneben', i); }
         continue;
       }
-      if (g.aktion === 'sitzen' || g.aktion === 'aufstehen' || g.schutz > 0) continue;
+      if (g.aktion === 'sitzen' || g.aktion === 'aufstehen' || g.aktion === 'haengt' || g.schutz > 0) continue;
       const wo = beruehrt(f, g);
       if (wo) funde.push([i, wo, f.aktion]);
     }
@@ -391,7 +395,7 @@
     if (!s.ki[0] && !s.ki[1]) return;
     for (let i = 0; i < 2; i++) {
       const f = s.kaempfer[i], v = s.verlauf[i];
-      v.push({ x: f.x, y: f.y, aktion: f.aktion, t: f.t, tHit: f.tHit, getroffen: f.getroffen, nr: f.nr, schutz: f.schutz > 0 });
+      v.push({ x: f.x, y: f.y, aktion: f.aktion, t: f.t, tHit: f.tHit, getroffen: f.getroffen, nr: f.nr, schutz: f.schutz > 0 || f.aktion === 'haengt' });
       if (v.length > 130) v.shift();
     }
   }
@@ -408,6 +412,7 @@
     if (w >= 0) { s.punkte[w]++; s.wdh = 0; }
     s.rundenSieger = w; s.phase = 'rundenende'; s.phaseUhr = 0; s.still = 0;
     for (const f of s.kaempfer) { f.puffer = null; f.decken = false; f.duckt = false; f.vx = 0; f.schutz = 0; }
+    if (s.gefahr) BK.Gefahr.ende(s);
     melde(s, 'rundenende', w < 0 ? 0 : w, { sieger: w });
   }
 

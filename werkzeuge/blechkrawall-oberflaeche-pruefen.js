@@ -46,7 +46,7 @@ async function foto(name) {
 async function laden(url) {
   await cdp('Page.navigate', { url });
   await warte(300);
-  await bis('document.readyState==="complete" && !!window.BlechkrawallTest && BK.Bild.bereit()', 'Start ' + url);
+  await bis('document.readyState==="complete" && !!window.BlechkrawallTest && BK.Bild.bereit(localStorage.getItem("kinderspiele.blechkrawall.arena")||"dock")', 'Start ' + url);
 }
 
 // Finger: Liste der aufliegenden Punkte, wie ein echtes Touch-Gerät sie meldet
@@ -65,7 +65,7 @@ const nichts = e => !e.links && !e.rechts && !e.hoch && !e.runter;
 // Kampf ohne Umweg starten. geg 'still'/'schnell' ist der frühere Prüfstand (ohne Runden) für die Bedienung.
 async function starte(rob, geg) {
   await js(`(()=>{BlechkrawallTest.beende();document.querySelector('#roboter-wahl [data-id=${rob}]').click();BlechkrawallTest.starte();
-    const s=BlechkrawallTest.spiel();s.modus='pruefstand';s.gegner='${geg}';s.phase='kampf';s.ki=[null,null];s.autoDeckung=false;})()`);
+    const s=BlechkrawallTest.spiel();s.modus='pruefstand';s.gefahr=null;s.gegner='${geg}';s.phase='kampf';s.ki=[null,null];s.autoDeckung=false;})()`);
   await warte(300);
 }
 const S = () => js(`(()=>{const s=BlechkrawallTest.spiel();if(!s)return null;const [a,b]=s.kaempfer;return {modus:s.modus,phase:s.phase,runde:s.runde,punkte:s.punkte,zeit:s.zeitRest,schritt:s.uebung&&s.uebung.schritt,erledigt:s.uebung&&s.uebung.erledigt,abstand:b.x-a.x,ich:a.aktion,er:b.aktion,erTreffer:b.getroffen,sieger:s.sieger,akku:[a.akku,b.akku],decken:a.decken}})()`);
@@ -163,11 +163,11 @@ async function messeRand(w, h) {
 // Der Umriss, mit dem die Ansicht rechnet, umschließt wirklich alles Gezeichnete
 async function messeUmriss() {
   const r = await js(`(()=>{const c=document.createElement('canvas');c.width=900;c.height=700;let schlimm=0,wo='';
-    for(const art of ['bo','kralle'])for(const richtung of [1,-1])for(const fall of ['frei','lauf','duck','sprung','schlag','tritt','decken','getroffen','sitzen','jubel']){
+    for(const art of ['bo','kralle'])for(const richtung of [1,-1])for(const fall of ['frei','lauf','duck','sprung','schlag','tritt','decken','getroffen','sitzen','jubel','haengt']){
       const s=BK.Logik.neu(art,'still'),f=s.kaempfer[0],R=BK.ROBOTER[art];s.kaempfer[1].x=400;f.x=0;f.richtung=richtung;
       for(let t=0;t<1.2;t+=0.05){
-        f.uhr=t;f.t=t;f.aktion=['schlag','tritt','getroffen','sitzen','jubel'].includes(fall)?fall:'frei';f.duckt=fall==='duck';f.decken=fall==='decken';
-        f.lauf=fall==='lauf'?1:0;f.phase=t*2;f.y=fall==='sprung'?40:0;f.vy=fall==='sprung'?R.sprung*(1-2*t):0;
+        f.uhr=t;f.t=t;f.aktion=['schlag','tritt','getroffen','sitzen','jubel','haengt'].includes(fall)?fall:'frei';f.duckt=fall==='duck';f.decken=fall==='decken';
+        f.lauf=fall==='lauf'?1:0;f.phase=t*2;f.y=fall==='sprung'?40:fall==='haengt'?30:0;f.vy=fall==='sprung'?R.sprung*(1-2*t):0;
         const d=R[fall==='tritt'?'tritt':'schlag'];f.tHit=d.tHit;f.tEnde=d.tEnde;if((fall==='schlag'||fall==='tritt')&&t>d.tEnde)break;
         f.pose=BK.Posen.zielPose(R,f,(fall==='schlag'||fall==='tritt')?{x:d.reichweite,y:fall==='tritt'?d.hoehe:R.hueft+R.rumpf}:null);
         BK.Bild.figurAuf(c,f,1,450,600);
@@ -392,6 +392,34 @@ async function pruefen(basis) {
 
   // Zurück vom Startbild zur Startseite
   await groesse(1180, 820, false);
+  // ---- Arenen: Wahl, richtiges Bild, Ruf, Gefahr, alles im Bild ----
+  for (const [w, h] of [[1180, 820], [844, 390]]) {
+    await groesse(w, h, true);
+    await laden(URL);
+    for (const arena of ['dock', 'schrott', 'mole']) {
+      await js(`document.querySelector('#arena-wahl [data-id=${arena}]').click()`);
+      await bis(`BK.Bild.bereit('${arena}')`, 'Bild ' + arena);
+      let gut = true, gepackt = false;
+      for (const rob of ['bo', 'kralle']) {
+        await js(`(()=>{document.querySelector('#roboter-wahl [data-id=${rob}]').click();document.getElementById('start-knopf').click();const s=BlechkrawallTest.spiel();s.phase='kampf';s.ki=[null,null];s.gefahr.warte=0.1;if('${arena}'==='mole'){s.kaempfer[0].x=-400;}})()`);
+        const ruf = await js(`BK.GEFAHREN[BK.ARENEN['${arena}'].gefahr].ruf`);
+        await warte(700);
+        sag(w + 'x' + h + ' ' + arena + ' ' + rob + ': Vorwarnung mit Ruf "' + ruf + '"', await js(`BlechkrawallTest.spiel().gefahr.arena==='${arena}' && BlechkrawallTest.spiel().gefahr.phase==='warnung' && document.getElementById('ansage').textContent==='${ruf}'`));
+        await foto('arena-' + arena + '-' + rob + '-warnung-' + w + 'x' + h);
+        let fotoDa = false;
+        for (let i = 0; i < 50; i++) {
+          await warte(80); gut = gut && await imBild() && await unterLeisten();
+          const z = await js(`(()=>{const s=BlechkrawallTest.spiel();return {p:s.gefahr.phase,a:s.kaempfer.map(f=>f.aktion),k:Math.min(s.kaempfer[0].akku,s.kaempfer[1].akku)}})()`);
+          if (z.a.includes('haengt') || z.k < 100) { gepackt = true; if (!fotoDa) { fotoDa = true; await warte(250); await foto('arena-' + arena + '-' + rob + '-aktiv-' + w + 'x' + h); } }
+        }
+        await js('BlechkrawallTest.beende()');
+      }
+      sag(w + 'x' + h + ' ' + arena + ': Gefahr trifft, alle Roboter bleiben ganz im Bild und unter den Leisten', gut && gepackt);
+    }
+    await laden(URL);
+    sag(w + 'x' + h + ': Arena wird gemerkt', await js(`document.querySelector('#arena-wahl .gewaehlt').dataset.id==='mole'`));
+  }
+
   await laden(URL);
   await js(`document.getElementById('menue-knopf').click()`); await warte(1200);
   sag('Zurück im Startbild führt zur Startseite', await js(`!/blechkrawall/.test(location.pathname) && document.title==='Spiele'`), await js('location.pathname+" "+document.title'));

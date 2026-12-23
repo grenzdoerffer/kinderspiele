@@ -4,6 +4,7 @@
 const pfad = require('path'), dir = pfad.join(__dirname, '..', 'spiele', 'blechkrawall');
 const BK = require(pfad.join(dir, 'daten.js'));
 require(pfad.join(dir, 'posen.js'));
+require(pfad.join(dir, 'gefahr.js'));
 require(pfad.join(dir, 'logik.js'));
 require(pfad.join(dir, 'ki.js'));
 require(pfad.join(dir, 'kamera.js'));
@@ -425,6 +426,89 @@ for (const art of ['bo', 'kralle']) {
   sag('Übung: wer beim Decken stehen bleibt, bekommt einen neuen Versuch', !s.uebung.fertig && s.uebung.erledigt < 0 && nochmal >= 2, nochmal + ' Versuche');
 }
 
+// ---- 17b. Gefahren der Arenen ----
+const ARENEN = Object.keys(BK.ARENEN);
+// Kampf in einer Arena, in dem niemand etwas tut und die Gefahr sofort beginnt
+function gefahrSpiel(arena, art, x0, x1, saat) {
+  const s = L.neuKampf(art, 'mittel', saat || 5, null, arena);
+  s.phase = 'kampf'; s.ki = [null, null]; s.gefahr.warte = 0; s.kaempfer[0].x = x0; s.kaempfer[1].x = x1;
+  return s;
+}
+for (const arena of ARENEN) {
+  const N = BK.ARENEN[arena], G = BK.GEFAHREN[N.gefahr];
+  // Vorwarnung und Pausen in ganzen Kämpfen
+  let kurz = 9, frueh = 9, n = 0, zuSpaet = 0;
+  for (let saat = 1; saat <= 20; saat++) {
+    const s = L.neuKampf(saat % 2 ? 'bo' : 'kralle', ['leicht', 'mittel', 'schwer'][saat % 3], saat * 311, K.SPIELERINNEN.geuebt, arena);
+    let warn = -1, los = 0;
+    for (let i = 0; i < 400 / dt && s.phase !== 'fertig'; i++) {
+      L.schritt(s, null);
+      for (const e of s.ereignisse.splice(0)) {
+        if (e.typ === 'los') los = s.zeit;
+        if (e.typ === 'warnung') { warn = s.zeit; frueh = Math.min(frueh, s.zeit - los); }
+        if (e.typ === 'gefahr') { n++; kurz = Math.min(kurz, s.zeit - warn); if (s.phase !== 'kampf') zuSpaet++; }
+      }
+    }
+  }
+  sag(N.name + ': jede Gefahr mindestens 1,4 s vorher angekündigt, nie in den ersten 7 s einer Runde', n > 20 && kurz >= 1.4 && frueh >= 7 && zuSpaet === 0, n + ' Gefahren, kürzeste Vorwarnung ' + kurz.toFixed(2) + ' s, früheste nach ' + frueh.toFixed(1) + ' s');
+  // Schaden, nie der letzte Rest
+  for (const art of ['bo', 'kralle']) {
+    const s = gefahrSpiel(arena, art, arena === 'mole' ? -400 : -60, arena === 'mole' ? -290 : 60);
+    if (N.gefahr === 'magnet') { lauf(s, 0.05); s.gefahr.x = s.kaempfer[0].x; }
+    s.kaempfer[0].akku = 3;
+    lauf(s, G.warnung + G.dauer + 0.8);
+    const f = s.kaempfer[0], g = s.kaempfer[1];
+    sag(N.name + ': wer stehen bleibt, wird erwischt (' + rob(art).name + '), der letzte Rest Akku bleibt', f.akku === 1 && (arena !== 'dock' || g.akku === 100 - G.schaden) && s.phase === 'kampf', 'Akku ' + f.akku + ' / ' + g.akku);
+    sag(N.name + ': danach stehen beide wieder am Boden und sind frei (' + rob(art).name + ')', s.kaempfer.every(k => k.y === 0 && k.aktion === 'frei'), s.kaempfer.map(k => k.aktion + ' ' + k.y.toFixed(1)).join());
+  }
+}
+// Ausweichen muss jeder Roboter schaffen, auch mit 0,6 s Bedenkzeit
+for (const art of ['bo', 'kralle']) {
+  const R = rob(art), W2 = BK.GEFAHREN;
+  let gut = 0, alle = 0;
+  for (const dir of [1, -1]) for (const x of [-250, 0, 250]) {
+    const s = gefahrSpiel('dock', art, x, 430); lauf(s, 0.05); s.gefahr.dir = dir;
+    for (let i = 0; i < 4.2 / dt; i++) {
+      const an = s.gefahr.phase === 'aktiv' ? (s.kaempfer[0].x - s.gefahr.x) * dir / W2.welle.tempo : 9;
+      L.schritt(s, { drueck: an > 0 && an < R.sprung / W.schwerkraft * 0.95 ? ['sprung'] : [] });
+    }
+    alle++; if (s.kaempfer[0].akku === 100) gut++;
+  }
+  sag('Welle: ' + R.name + ' kann von jeder Stelle darüberspringen', gut === alle, gut + ' von ' + alle);
+  // Spielraum beim Absprung: so viele Sekunden lang führt ein Tipp zum Ziel
+  let fenster = 0;
+  for (let v = 0; v < 0.9; v += 0.02) {
+    const s = gefahrSpiel('dock', art, 0, 430); lauf(s, 0.05); s.gefahr.dir = 1; let ab = false;
+    for (let i = 0; i < 4.2 / dt; i++) {
+      const an = s.gefahr.phase === 'aktiv' ? -s.gefahr.x / W2.welle.tempo : 9;
+      const jetzt = !ab && an <= v; if (jetzt) ab = true;
+      L.schritt(s, { drueck: jetzt ? ['sprung'] : [] });
+    }
+    if (s.kaempfer[0].akku === 100) fenster += 0.02;
+  }
+  sag('Welle: ' + R.name + ' hat beim Absprung mindestens 0,25 s Spielraum', fenster >= 0.25, fenster.toFixed(2) + ' s');
+  const m = gefahrSpiel('schrott', art, 0, 430); lauf(m, 0.05); m.gefahr.x = 0;
+  lauf(m, 0.6); lauf(m, 4, { links: true });
+  sag('Magnet: ' + R.name + ' kommt aus der Mitte des Kreises rechtzeitig weg', m.kaempfer[0].akku === 100);
+  const t = gefahrSpiel('mole', art, -450 + R.breite, 430); lauf(t, 0.05); t.gefahr.dir = 1;
+  lauf(t, 0.6); lauf(t, 4, { rechts: true });
+  sag('Sturmwelle: ' + R.name + ' kommt ganz vom Rand rechtzeitig weg', t.kaempfer[0].akku === 100);
+}
+for (const arena of ARENEN) for (const art of ['bo', 'kralle']) {
+  const eins = hz => {
+    const s = L.neuKampf(art, 'schwer', 991, null, arena);
+    for (let b = 0; b < 60 * hz; b++) { const k = Math.floor(b / hz * 4) % 9; L.takt(s, 1 / hz, { rechts: k < 4, links: k === 7, drueck: b % (hz / 4) === 0 ? (k === 2 ? ['schlag'] : k === 5 ? ['sprung'] : []) : [] }); }
+    return JSON.stringify([s.kaempfer.map(f => [f.x, f.y, f.akku, f.aktion]), s.gefahr, s.punkte]);
+  };
+  sag('60 und 120 Bilder/s gleich: ' + BK.ARENEN[arena].name + ' mit ' + rob(art).name, eins(60) === eins(120));
+}
+{
+  // Runde endet, während jemand am Magneten hängt
+  const s = gefahrSpiel('schrott', 'bo', -30, 60); lauf(s, BK.GEFAHREN.magnet.warnung + 0.8);
+  const hing = s.kaempfer.some(f => f.aktion === 'haengt'); s.zeitRest = 0.01; s.kaempfer[1].akku = 50; lauf(s, 1.5);
+  sag('Rundenende am Magneten: alle kommen herunter', hing && s.kaempfer.every(f => f.y === 0 && f.aktion !== 'haengt'), s.kaempfer.map(f => f.aktion).join());
+}
+
 // ---- 18. Unterschied der Roboter in Zahlen ----
 console.log('\nUnterschied der Roboter        Bo        Kralle');
 const zeile = (n, f) => console.log(n.padEnd(30), String(f(rob('bo'))).padEnd(9), f(rob('kralle')));
@@ -442,6 +526,7 @@ zeile('Treffer in Folge höchstens', R => R.folgeMax);
   for (const profil of ['ungenau', 'geuebt']) for (const stufe of ['leicht', 'mittel', 'schwer']) for (const art of ['bo', 'kralle']) faelle.push({ art: art, stufe: stufe, profil: profil, n: 300 });
   for (const art of ['bo', 'kralle']) faelle.push({ art: art, stufe: 'gleich', profil: 'ausgeglichen', n: 300 });
   const e = await K.viele(faelle);
+  const eA = await K.viele(ARENEN.flatMap(arena => [['ungenau', 'leicht'], ['ungenau', 'mittel'], ['geuebt', 'mittel']].flatMap(([profil, stufe]) => ['bo', 'kralle'].map(art => ({ art, stufe, profil, arena, n: 150 })))));
   // Richtwerte mit 10 Punkten Spielraum
   const ZIEL = { 'ungenau leicht': [80, 100], 'ungenau mittel': [35, 60], 'ungenau schwer': [5, 25], 'geuebt mittel': [75, 100], 'geuebt schwer': [40, 65] };
   console.log('\nSiegquoten der Spielerin (300 Kämpfe je Fall)');
@@ -454,6 +539,12 @@ zeile('Treffer in Folge höchstens', R => R.folgeMax);
     const name = a.profil + ' ' + a.stufe, z = ZIEL[name], text = 'Bo ' + a.quote.toFixed(0) + ' %, Kralle ' + b.quote.toFixed(0) + ' %';
     if (z) sag(name + ': ' + z[0] + ' bis ' + z[1] + ' % (±10)', [a, b].every(r => r.quote >= z[0] - 10 && r.quote <= z[1] + 10 && r.offen === 0), text);
     sag(name + ': Bo und Kralle höchstens 25 Punkte auseinander', Math.abs(a.quote - b.quote) <= 25, text);
+  }
+  console.log('\nMit den Gefahren der Arenen (150 Kämpfe je Fall)');
+  for (let i = 0; i < eA.length; i += 2) {
+    const a = eA[i], b = eA[i + 1], z = a.stufe === 'leicht' ? [80, 100] : a.profil === 'ungenau' ? [25, 75] : [65, 100];
+    sag(BK.ARENEN[a.arena].name + ', ' + a.profil + ' ' + a.stufe + ': ' + z[0] + ' bis ' + z[1] + ' %', [a, b].every(r => r.quote >= z[0] && r.quote <= z[1] && r.offen === 0),
+      'Bo ' + a.quote.toFixed(0) + ' %, Kralle ' + b.quote.toFixed(0) + ' %, ' + ((a.gefahren + b.gefahren) / 300).toFixed(1) + ' Gefahren je Kampf');
   }
   console.log(fehler ? 'GESAMT: FEHLER (' + fehler + ')' : 'GESAMT: OK');
   process.exit(fehler ? 1 : 0);

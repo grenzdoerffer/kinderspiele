@@ -13,7 +13,8 @@
   const WELT = { l: -900, r: 900, u: -60, o: 420 };
 
   // oben: Höhe, die die Leisten brauchen; seite: Rand links und rechts, in den kein Roboter soll
-  function groesse(canvas, oben, seite, arten) {
+  function groesse(canvas, oben, seite, arten, welche) {
+    arena = BK.ARENEN[welche] ? welche : 'dock';
     cv = canvas; g = cv.getContext('2d');
     dpr = Math.min(2, wurzel.devicePixelRatio || 1);
     const r = cv.getBoundingClientRect();
@@ -23,7 +24,7 @@
     hoch = BK.Kamera.bauhoehe(arten);
     kam = BK.Kamera.neu();
     const scharf = Math.min(2.2, Math.max(1, (hoehe - oben) / (hoch + 22) * dpr));
-    if (!welt || welt.scharf < scharf) malWelt(scharf);
+    if (!welt || welt.scharf < scharf || welt.arena !== arena) malWelt(scharf);
     himmel = g.createLinearGradient(0, 0, 0, hoehe);
     himmel.addColorStop(0, '#0d2a33'); himmel.addColorStop(0.65, '#1b4a52'); himmel.addColorStop(1, '#2b5a58');
   }
@@ -35,14 +36,14 @@
 
   // ---- Hintergrund: Trockendock am Abend (einmal gezeichnet, dann nur verschoben und vergrößert) ----
   function malWelt(scharf) {
-    welt = document.createElement('canvas'); welt.scharf = scharf;
+    welt = document.createElement('canvas'); welt.scharf = scharf; welt.arena = arena;
     welt.width = Math.round((WELT.r - WELT.l) * scharf); welt.height = Math.round((WELT.o - WELT.u) * scharf);
     const c = welt.getContext('2d'); c.scale(scharf, scharf);
     const W = BK.WERTE.arenaBreite;
     const fx = k => k - WELT.l, fy = k => WELT.o - k;
-    // Gemaltes Trockendock, leicht abgedunkelt, damit die Roboter davor gut zu sehen sind
+    // Gemalter Hintergrund, leicht abgedunkelt, damit die Roboter davor gut zu sehen sind
     c.imageSmoothingQuality = 'high';
-    c.drawImage(bilder.dock, 0, 0, WELT.r - WELT.l, WELT.o - WELT.u);
+    c.drawImage(bilder[BK.ARENEN[arena].bild], 0, 0, WELT.r - WELT.l, WELT.o - WELT.u);
     c.fillStyle = 'rgba(6,24,30,0.18)'; c.fillRect(0, 0, WELT.r - WELT.l, WELT.o - WELT.u);
     // Poller am Rand des Kampffelds
     for (const x of [-W / 2 - 16, W / 2 + 16]) {
@@ -77,7 +78,8 @@
   // schauend um den Fußpunkt des Roboters; zeichneRoboter spiegelt das Ganze.
   const VERSION = (document.currentScript && document.currentScript.src.split('?')[1]) || '';
   const bilder = {}, dunkel = {};
-  let bereit = null;
+  let bereit = null, arena = 'dock';
+  const grund = {};       // je Arena: lädt gerade oder ist fertig
   // Bricht die Verbindung kurz ab, wird jedes Bild noch bis zu dreimal geholt
   function lade(name, versuch) {
     const nr = versuch || 1;
@@ -87,8 +89,8 @@
       b.src = 'bilder/' + name + '.webp?' + (VERSION || 'v') + (nr > 1 ? '&n=' + nr : '');
     });
   }
-  function laden() {
-    if (!bereit) bereit = Promise.all(Object.keys(BK.TEILE).concat('dock').map(n => lade(n))).then(() => {
+  function teileLaden() {
+    if (!bereit) bereit = Promise.all(Object.keys(BK.TEILE).concat('magnet').map(n => lade(n))).then(() => {
       // Arm und Bein auf der abgewandten Seite: dieselben Bilder, abgedunkelt
       for (const n in BK.TEILE) {
         const b = bilder[n], c = document.createElement('canvas'); c.width = b.naturalWidth; c.height = b.naturalHeight;
@@ -96,11 +98,17 @@
         z.globalCompositeOperation = 'source-atop'; z.fillStyle = 'rgba(8,30,40,0.46)'; z.fillRect(0, 0, c.width, c.height);
         dunkel[n] = c;
       }
-      welt = null;
     });
     bereit.catch(() => { bereit = null; });   // beim nächsten Versuch neu laden
     return bereit;
   }
+  // Teile der Roboter und das Hintergrundbild einer Arena
+  function laden(id) {
+    const a = BK.ARENEN[id] ? id : 'dock', b = BK.ARENEN[a].bild;
+    if (!grund[b]) { grund[b] = lade(b); grund[b].catch(() => { grund[b] = null; }); }
+    return Promise.all([teileLaden(), grund[b]]);
+  }
+  const istBereit = id => !!bilder[BK.ARENEN[BK.ARENEN[id] ? id : 'dock'].bild] && !!dunkel['bo-kopf'];
 
   // Teil zwischen zwei Gelenken: die Länge folgt den Gelenken, die Breite (in Welteinheiten) bleibt.
   function strecke(name, a, b, breit, hinten) {
@@ -215,6 +223,19 @@
       for (let i = 0; i < R.schrauben; i++) schrauben.push({ x: e.x, y: e.y, vx: zufall(-220, 220), vy: zufall(150, 420), w: zufall(0, 6), dw: zufall(-14, 14), t: 0, gross: schwer ? 1.35 : 0.9 });
       ringe.push({ x: e.x, y: e.y, t: 0, farbe: '255,240,170', r: schwer ? 70 : 28 });
       ruck = R.wackeln;
+    } else if (e.typ === 'nass') {
+      spritz(e.x, 40, 34, 330, e.dir * 160);
+      ruck = 5;
+    } else if (e.typ === 'gepackt') {
+      const f = kaempfer[e.wer];
+      for (let i = 0; i < 14; i++) { const w = zufall(0, TAU); funken.push({ x: f.x, y: 150, vx: Math.cos(w) * 220, vy: Math.sin(w) * 220, t: 0, d: 0.3, dick: 3, farbe: '#7fe4ff' }); }
+      for (let i = 0; i < 4; i++) schrauben.push({ x: f.x + zufall(-50, 50), y: 6, vx: zufall(-30, 30), vy: zufall(520, 700), w: 0, dw: zufall(-14, 14), t: 0, gross: 1 });
+    } else if (e.typ === 'gefahr') {
+      if (e.art2 === 'sturm') {
+        const r = -e.dir * BK.WERTE.arenaBreite / 2;
+        for (let i = 0; i < 5; i++) spritz(r + e.dir * (20 + i * 32), 60, 16, 380, e.dir * 200);
+        ruck = 8;
+      }
     } else if (e.typ === 'gedeckt') {
       decke(1 - e.wer, kaempfer);
       for (let i = 0; i < 7; i++) { const w = zufall(0, TAU); funken.push({ x: e.x, y: e.y, vx: Math.cos(w) * 130, vy: Math.sin(w) * 130, t: 0, d: 0.2, dick: 3, farbe: '#7fd0ff' }); }
@@ -224,6 +245,15 @@
       for (const d of [-1, 1]) rauch.push({ x: f.x + d * (schwer ? 30 : 20), y: 4, vx: d * 45, vy: 12, r: schwer ? 9 : 6, t: 0, d: 0.4, farbe: '190,200,190' });
       if (schwer) ruck = Math.max(ruck, e.typ === 'landung' ? 6 : 2.2);
     }
+  }
+
+  // Wassertropfen und Gischt
+  function spritz(x, y, menge, kraft, schub) {
+    for (let i = 0; i < menge; i++) {
+      const w = zufall(0.15, Math.PI - 0.15), v = zufall(0.3, 1) * kraft;
+      funken.push({ x: x + zufall(-18, 18), y: zufall(4, y), vx: Math.cos(w) * v + schub, vy: Math.sin(w) * v, t: 0, d: zufall(0.35, 0.8), dick: zufall(1.5, 4), farbe: i % 3 ? '#bfe6ee' : '#ffffff' });
+    }
+    for (let i = 0; i < menge / 5; i++) rauch.push({ x: x + zufall(-22, 22), y: zufall(6, y), vx: schub * 0.4, vy: zufall(20, 70), r: zufall(8, 16), t: 0, d: 0.7, farbe: '205,232,238' });
   }
 
   // Blauer Schild leuchtet auf, dazu klein "Gedeckt!"
@@ -267,6 +297,92 @@
     g.beginPath(); g.ellipse(x, y, rx, ry, 0, von, bis); g.closePath(); g.fill();
   }
 
+  // ---- Gefahren der Arenen (Regeln in gefahr.js) ----
+  // Pfeile am Boden: hier kommt gleich etwas, in diese Richtung
+  function pfeile(x, dir, zahl, staerke, farbe) {
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    for (let i = 0; i < zahl; i++) {
+      const k = (uhr * 2.4 + 1 - i / zahl) % 1, xx = x + dir * i * 34;
+      g.strokeStyle = 'rgba(' + farbe + ',' + (staerke * (0.35 + 0.65 * k)).toFixed(3) + ')'; g.lineWidth = 7 * m;
+      g.beginPath(); g.moveTo(X(xx - dir * 9), Y(-1)); g.lineTo(X(xx + dir * 7), Y(-9)); g.lineTo(X(xx - dir * 9), Y(-17)); g.stroke();
+    }
+  }
+  const puls = () => 0.65 + 0.35 * Math.sin(uhr * 11);
+
+  function gefahrHinten(ge) {
+    if (!ge || ge.phase === 'ruhe') return;
+    const G = BK.GEFAHREN[ge.art], H = BK.WERTE.arenaBreite / 2, an = ge.phase === 'warnung' ? Math.min(1, ge.t / 0.3) : 1;
+    if (ge.art === 'magnet') {
+      const zu = ge.phase === 'warnung' ? Math.min(1, ge.t / (G.warnung * 0.55)) : 1, weg = ge.phase === 'aktiv' ? Math.max(0, (ge.t - G.halten) / (G.dauer - G.halten)) : 0;
+      const y = G.unten + 260 * (1 - zu * (2 - zu)) + 260 * weg * weg;
+      ge.bildY = y;
+      const an2 = ge.phase === 'warnung' ? 0.18 + 0.3 * zu * puls() : weg ? 0 : 0.6;
+      if (an2) {
+        // Lichtkegel und Kreis am Boden zeigen genau den Bereich, in dem man gepackt wird
+        const v = g.createLinearGradient(0, Y(y), 0, Y(0));
+        v.addColorStop(0, 'rgba(90,215,255,' + an2.toFixed(3) + ')'); v.addColorStop(1, 'rgba(90,215,255,' + (an2 * 0.35).toFixed(3) + ')');
+        g.fillStyle = v; g.beginPath(); g.moveTo(X(ge.x - 40), Y(y)); g.lineTo(X(ge.x + 40), Y(y)); g.lineTo(X(ge.x + G.breite + 8), Y(0)); g.lineTo(X(ge.x - G.breite - 8), Y(0)); g.closePath(); g.fill();
+        g.strokeStyle = 'rgba(140,235,255,' + Math.min(1, an2 * 1.8).toFixed(3) + ')'; g.lineWidth = 4 * m;
+        g.beginPath(); g.ellipse(X(ge.x), Y(0), (G.breite + 8) * m, 9 * m, 0, 0, TAU); g.stroke();
+      }
+      const b = bilder.magnet, br = 128 * m, ho = br * b.naturalHeight / b.naturalWidth, wackel = ge.phase === 'aktiv' && !weg ? Math.sin(uhr * 40) * 1.2 * m : 0;
+      g.strokeStyle = '#1d1a1c'; g.lineWidth = 3.4 * m; g.beginPath(); g.moveTo(X(ge.x) + wackel, Y(y) - ho + 2); g.lineTo(X(ge.x) + wackel, Y(y) - ho - 400 * m); g.stroke();
+      g.drawImage(b, X(ge.x) - br / 2 + wackel, Y(y) - ho, br, ho);
+    } else if (ge.art === 'sturm' && ge.phase === 'warnung') {
+      const l = -ge.dir * H, r = l + ge.dir * G.zone;
+      g.fillStyle = 'rgba(120,205,225,' + (0.32 * an * puls()).toFixed(3) + ')';
+      g.beginPath(); g.moveTo(X(l - ge.dir * 90), Y(12)); g.lineTo(X(r - ge.dir * 6), Y(12)); g.lineTo(X(r + ge.dir * 6), Y(-20)); g.lineTo(X(l - ge.dir * 90), Y(-20)); g.closePath(); g.fill();
+      pfeile(l + ge.dir * 26, ge.dir, 4, 0.95 * an, '225,248,255');
+      if (Math.random() < 0.5) spritz(l + ge.dir * zufall(0, G.zone), 60 + 40 * ge.t, 2, 150 + 70 * ge.t, 0);
+    }
+  }
+
+  // Wasserwand: Kamm bei x, läuft in Richtung dir, hinten flach auslaufend
+  function wasser(x, dir, hoch2, lang, staerke) {
+    const v = g.createLinearGradient(0, Y(hoch2), 0, Y(-22));
+    v.addColorStop(0, 'rgba(214,243,247,' + (0.95 * staerke).toFixed(3) + ')'); v.addColorStop(0.3, 'rgba(92,176,190,' + (0.86 * staerke).toFixed(3) + ')'); v.addColorStop(1, 'rgba(22,82,98,' + (0.8 * staerke).toFixed(3) + ')');
+    g.fillStyle = v;
+    g.beginPath(); g.moveTo(X(x + dir * 22), Y(-20));
+    g.quadraticCurveTo(X(x + dir * 4), Y(hoch2 * 0.35), X(x + dir * 26), Y(hoch2 * 0.8));
+    g.quadraticCurveTo(X(x + dir * 14), Y(hoch2 * 1.12), X(x - dir * 14), Y(hoch2));
+    for (let i = 1; i <= 8; i++) {
+      const k = i / 8, h = hoch2 * Math.pow(1 - k, 1.7) + Math.sin(uhr * 13 + i * 1.7) * 2.6 * (1 - k);
+      g.lineTo(X(x - dir * (14 + lang * k)), Y(Math.max(-16, h - 4 * k)));
+    }
+    g.lineTo(X(x - dir * (14 + lang)), Y(-20)); g.closePath(); g.fill();
+    // Strömung: helle Linien, die im Wasser nach vorn ziehen
+    g.lineCap = 'round';
+    for (let i = 0; i < 7; i++) {
+      const k = 0.12 + i * 0.12, h = hoch2 * Math.pow(1 - k, 1.7) * (0.35 + 0.4 * ((i * 0.37) % 1)), l = 16 + (i * 13) % 22, zug = (uhr * 90 + i * 17) % 26;
+      g.strokeStyle = 'rgba(225,247,250,' + (0.42 * staerke * (1 - k * 0.6)).toFixed(3) + ')'; g.lineWidth = 2.2 * m;
+      const xx = x - dir * (14 + lang * k) + dir * zug;
+      g.beginPath(); g.moveTo(X(xx), Y(h - 6)); g.quadraticCurveTo(X(xx + dir * l * 0.5), Y(h - 1), X(xx + dir * l), Y(h + 3)); g.stroke();
+    }
+    // Schaumkamm
+    for (let i = 0; i < 9; i++) kreis(X(x + dir * (20 - i * 7) + Math.sin(uhr * 17 + i) * 2), Y(hoch2 * (0.92 + 0.1 * Math.sin(i * 1.9 + uhr * 9)) - i * 1.6), (6.5 - i * 0.45) * m, 'rgba(245,253,255,' + (0.9 * staerke).toFixed(3) + ')');
+  }
+
+  function gefahrVorn(ge) {
+    if (!ge || ge.phase === 'ruhe') return;
+    const G = BK.GEFAHREN[ge.art], H = BK.WERTE.arenaBreite / 2;
+    if (ge.art === 'welle') {
+      if (ge.phase === 'warnung') {
+        // Pfeile am Bildrand, damit man sie auch bei naher Ansicht sieht
+        const rand = kam.cx - ge.dir * (breite / 2 / m - 26), x = ge.dir > 0 ? Math.max(rand, -H - 40) : Math.min(rand, H + 40);
+        pfeile(x, ge.dir, 5, Math.min(1, ge.t / 0.25), '150,230,245');
+        g.fillStyle = 'rgba(120,205,220,' + (0.35 * puls()).toFixed(3) + ')';
+        g.fillRect(Math.min(X(x - ge.dir * 60), X(x + ge.dir * 120 * ge.t)), Y(-19), Math.abs(120 * ge.t + 60) * m, 5 * m);
+      } else {
+        const aus = Math.min(1, (G.dauer - ge.t) / 0.3);
+        wasser(ge.x, ge.dir, 44, 210, aus);
+        if (Math.random() < 0.7) spritz(ge.x + ge.dir * 14, 40, 2, 170, ge.dir * 260);
+      }
+    } else if (ge.art === 'sturm' && ge.phase === 'aktiv') {
+      const k = Math.min(1, ge.t / 0.16), ab = Math.max(0, (ge.t - 0.3) / (G.dauer - 0.3));
+      wasser(-ge.dir * H + ge.dir * (G.zone * (0.35 + 0.65 * k) + 60 * ab), ge.dir, 175 * k * Math.pow(1 - ab, 1.6) + 6, G.zone + 120, 1 - ab * 0.9);
+    }
+  }
+
   function zeichne(spiel, dt) {
     if (!g) return;
     if (spiel.still <= 0) effekte(dt, spiel.kaempfer); else effekte(dt * 0.15, spiel.kaempfer);
@@ -278,10 +394,12 @@
     g.save();
     if (ruck > 0.4) g.translate(Math.sin(uhr * 90) * ruck * m, Math.cos(uhr * 117) * ruck * 0.6 * m);
     g.drawImage(welt, X(WELT.l), Y(WELT.o), (WELT.r - WELT.l) * m, (WELT.o - WELT.u) * m);
+    gefahrHinten(spiel.gefahr);
     // Wer gerade angreift, liegt vorne
     const vorn = spiel.kaempfer[1].aktion === 'schlag' || spiel.kaempfer[1].aktion === 'tritt' ? 1 : 0;
     zeichneRoboter(spiel.kaempfer[1 - vorn], 1 - vorn);
     zeichneRoboter(spiel.kaempfer[vorn], vorn);
+    gefahrVorn(spiel.gefahr);
     for (const s of schilde) schild(spiel.kaempfer[s.wer], 1 - s.t / 0.5);
     for (const p of rauch) kreis(X(p.x), Y(p.y), p.r * m, 'rgba(' + p.farbe + ',' + (0.45 * (1 - p.t / p.d)).toFixed(3) + ')');
     for (const p of schrauben) {
@@ -323,5 +441,5 @@
     return schatten;
   }
 
-  BK.Bild = { laden: laden, bereit: () => !!bilder.dock && !!dunkel['bo-kopf'], groesse: groesse, zeichne: zeichne, ereignis: ereignis, leeren: leeren, figurAuf: figurAuf, sicht: () => ({ X: X, Y: Y, m: m }) };
+  BK.Bild = { laden: laden, bereit: istBereit, groesse: groesse, zeichne: zeichne, ereignis: ereignis, leeren: leeren, figurAuf: figurAuf, sicht: () => ({ X: X, Y: Y, m: m }) };
 })(typeof window !== 'undefined' ? window : globalThis);
