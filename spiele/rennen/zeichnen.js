@@ -646,7 +646,8 @@ Rennen.Zeichner.prototype.fahrzeugMassPruefen = function () {
   this.massSchluessel = schluessel;
   var k = 1;
   if (this.flach) {
-    var hoch = (mobil ? 128 * mobil.height / mobil.width : 105) - 5;        // Fahrzeughoehe in Zeicheneinheiten ueber dem Fuss
+    var F = this.daten.fahrzeuge;
+    var hoch = F && F.massHoehe || (mobil ? 128 * mobil.height / mobil.width : 105) - 5;        // Fahrzeughoehe in Zeicheneinheiten ueber dem Fuss
     var einheit = (0.5 * 0.5 * 0.96 - 0.03) * H / hoch;                       // Ziel: 48 Prozent der halben Bildhoehe, Fuss liegt 3 Prozent ueber dem Rand
     k = Math.max(0.3, Math.min(1, einheit * 100 / (T.autoBreiteBasis * B)));
   }
@@ -948,6 +949,16 @@ Rennen.Zeichner.prototype.zeichneBlasen = function (z) {
   ctx.restore();
 };
 
+// Schatten eines Fahrzeugs: schwebende Boote (Feld "weicherSchatten") werfen einen weichen, alle anderen eine klare Ellipse
+Rennen.Zeichner.prototype.schatten = function (x, y, rx, ry) {
+  var ctx = this.ctx, F = this.daten.fahrzeuge;
+  if (F && F.weicherSchatten) { Rennen.Fahrzeuge.schatten(ctx, x, y, rx, ry); return; }
+  ctx.fillStyle = 'rgba(0,0,0,0.28)';
+  ctx.beginPath();
+  ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+  ctx.fill();
+};
+
 // ---------------------------------------------------------------------------
 // Gegnerauto (fertiges Bild, skaliert)
 // ---------------------------------------------------------------------------
@@ -972,10 +983,7 @@ Rennen.Zeichner.prototype.zeichneGegner = function (g, t, tiefe) {
   var clipH = Math.max(0, unten - t.hinten);
   if (g.rutschen > 0) wink += Math.sin(g.rutschen * 28) * 0.07;
   // Schatten
-  ctx.fillStyle = 'rgba(0,0,0,0.28)';
-  ctx.beginPath();
-  ctx.ellipse(sx, fuss - 2 * einheit, 62 * einheit, 9 * einheit, 0, 0, Math.PI * 2);
-  ctx.fill();
+  this.schatten(sx, fuss - 2 * einheit, 62 * einheit, 9 * einheit);
   if (wink !== 0) {
     ctx.save();
     ctx.translate(sx, fuss - 35 * einheit);
@@ -1006,10 +1014,8 @@ Rennen.Zeichner.prototype.zeichneVerkehr = function (c, t, tiefe, blinkAn) {
   if (alpha < 1) ctx.globalAlpha = alpha;
   var unten = fuss + 5 * einheit;
   var clipH = Math.max(0, unten - t.hinten);
-  ctx.fillStyle = 'rgba(0,0,0,0.28)';
-  ctx.beginPath();
-  ctx.ellipse(sx, fuss - 2 * einheit, 62 * einheit, 9 * einheit, 0, 0, Math.PI * 2);
-  ctx.fill();
+  var breit = this.daten.fahrzeuge && this.daten.fahrzeuge.verkehrBreite ? 50 : 62;      // Arbeitsboote sind schmaler
+  this.schatten(sx, fuss - 2 * einheit, breit * einheit, 9 * einheit);
   if (clipH < bh) ctx.drawImage(bild, 0, 0, bild.width, bild.height * (1 - clipH / bh), sx - bw / 2, unten - bh, bw, bh - clipH);
   if (alpha < 1) ctx.globalAlpha = 1;
 };
@@ -1052,12 +1058,7 @@ Rennen.Zeichner.prototype.zeichneAuto = function (z, teil, anteil, tiefe) {
     ctx.beginPath();
     ctx.ellipse(0, -2, 66, 13, 0, 0, Math.PI * 2);
     ctx.stroke();
-  } else {
-    ctx.fillStyle = 'rgba(0,0,0,0.28)';
-    ctx.beginPath();
-    ctx.ellipse(0, -2, 62, 9, 0, 0, Math.PI * 2);
-    ctx.fill();
-  }
+  } else this.schatten(0, -2, 62, 9);
   if (z.landung > 0) Rennen.Rampen.staub(ctx, z, this.daten);
   ctx.translate(0, -sprung);
   if (z.landung > 0) {      // kurzes Einfedern
@@ -1084,7 +1085,9 @@ Rennen.Zeichner.prototype.zeichneAuto = function (z, teil, anteil, tiefe) {
   var turbo = z.turboAnteil > 0.05, flackern = z.zeitGesamt * 50;
   var fl = mobil && F.flammen || { x: 30, y: -14 };      // Lage der Duesen
   var laengen = [-1, 1].map(function (k) { return 34 + 10 * Math.sin(flackern + k) + 6 * Math.sin(flackern * 1.7); });
-  if (salto) {
+  if (mobil && F.blasen) {
+    this.tauchblasen(z, koerper, trick, salto, fl, mobil);
+  } else if (salto) {
     var deckung = ctx.globalAlpha, flammenDeckung = Math.min(1, z.turboAnteil * 1.2);
     if (turbo) { ctx.globalAlpha = flammenDeckung; Rennen.KunstBild.flammen(ctx, koerper, trick.art, trick.p, fl, laengen, false); ctx.globalAlpha = deckung; }
     Rennen.KunstBild.salto(ctx, koerper, trick.art, trick.p, this.daten, this.spielerAuto.farbe);
@@ -1094,7 +1097,7 @@ Rennen.Zeichner.prototype.zeichneAuto = function (z, teil, anteil, tiefe) {
   else Rennen.Objekte.auto(ctx, Rennen.Autos.FARBEN[this.spielerAuto.farbe], z.bremst, vs, this.spielerAuto.form);
 
   // Turbo: Flammen am Heck
-  if (turbo && !salto) {
+  if (turbo && !salto && !(mobil && F.blasen)) {
     var k, fx, len;
     ctx.translate(0, fl.y + 14);
     ctx.globalAlpha = Math.min(1, z.turboAnteil * 1.2);
@@ -1118,6 +1121,23 @@ Rennen.Zeichner.prototype.zeichneAuto = function (z, teil, anteil, tiefe) {
     }
   }
   ctx.restore();
+};
+
+// Tauchboot: Fahrzeug samt Luftblasen und (im Turbo) Blasenstrahl. Beim Salto drehen sich die Duesen mit.
+Rennen.Zeichner.prototype.tauchblasen = function (z, koerper, trick, salto, fl, mobil) {
+  var ctx = this.ctx, T = Rennen.Technik, K = Rennen.KunstBild, V = Rennen.Fahrzeuge;
+  var zeit = z.zeitGesamt, tempo = Math.min(1, z.tempo / (T.hoechstTempo * 0.5));
+  var staerke = z.turboAnteil > 0.05 ? Math.min(1, z.turboAnteil * 1.2) : 0;
+  function stand(s, x, y) { return [s * (fl.x + x), fl.y + y]; }
+  if (salto) {
+    if (staerke) V.strahl(ctx, K.duesenOrt(koerper, trick.art, trick.p, fl, false), zeit, staerke);
+    K.salto(ctx, koerper, trick.art, trick.p, this.daten, this.spielerAuto.farbe);
+    if (staerke) V.strahl(ctx, K.duesenOrt(koerper, trick.art, trick.p, fl, true), zeit, staerke);
+    return;
+  }
+  ctx.drawImage(mobil, -64, 5 - 128 * mobil.height / mobil.width, 128, 128 * mobil.height / mobil.width);
+  if (staerke) V.strahl(ctx, stand, zeit, staerke);
+  V.blasen(ctx, stand, zeit, tempo);
 };
 
 // Turbo: leuchtender Rand und Streifen, die von der Mitte nach aussen laufen

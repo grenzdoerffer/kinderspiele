@@ -128,6 +128,7 @@ Rennen.Vorschau = {
     var F = L && L.fahrzeuge;
     var bild = F && F.kachel && Rennen.Fahrzeuge.mobil(L, farbe, false, true) ||
       Rennen.Objekte.autoBild(Rennen.Autos.FARBEN[farbe], false, form), w = B * 0.30, h = w * bild.height / bild.width;
+    if (F && F.kachel && F.weicherSchatten) Rennen.Fahrzeuge.schatten(c, B / 2, H - H * 0.02 - w * 0.04, w * 0.44, w * 0.07);
     c.drawImage(bild, (B - w) / 2, H - h - H * 0.02, w, h);
   },
 

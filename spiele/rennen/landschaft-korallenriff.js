@@ -56,6 +56,9 @@ Rennen.Landschaften.korallenriff = {
   },
 
   // GEMESSEN (tools/bilder-verarbeiten.py schreibt diesen Block, nicht von Hand aendern)
+  // Tauchboote statt Autos (landschaft-tauchboote.js)
+  fahrzeuge: Rennen.Tauchboote,
+
   farben: {
     himmelOben: '#52d6df', himmelMitte: '#cdcbb1', himmelUnten: '#cdcbb1',
     nebel: '#cdcbb1',

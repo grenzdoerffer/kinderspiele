@@ -214,8 +214,7 @@ async function steuerung(basis, w, h, gname, modus) {
 
 // Bildfolgen: je Fahrzeug eine Zeile, je Kunststueck ein Blatt
 const FAHRZEUGE = [['sommerwald', 'flitzer', 'Gokart'], ['winterberge', 'flitzer', 'Schneemobil'], ['wueste', 'flitzer', 'Buggy'], ['planet', 'flitzer', 'Raumschiff'],
-  ['hochstadt', 'flitzer', 'Stadtauto'], ['unterwasser', 'flitzer', 'Flitzer'], ['unterwasser', 'gelaende', 'Gelaendewagen'], ['unterwasser', 'klein', 'Kleinwagen'],
-  ['versunkenestadt', 'flitzer', 'Versunkene Stadt'], ['korallenriff', 'gelaende', 'Korallenriff']];
+  ['hochstadt', 'flitzer', 'Stadtauto'], ['unterwasser', 'flitzer', 'Tauchboot'], ['versunkenestadt', 'flitzer', 'Versunkene Stadt'], ['korallenriff', 'flitzer', 'Korallenriff']];
 const ARTEN = ['salto-vor', 'salto-rueck', 'schraube-rechts', 'schraube-links'];
 async function bildfolgen(basis, w, h, gname) {
   await cdp('Page.navigate', { url: 'about:blank' });
@@ -244,7 +243,7 @@ async function bildfolgen(basis, w, h, gname) {
 
 // Fahrer in den drei Welten: alle sechs Farben (mit Bremslicht und Turbo), dazu Gegner und Verkehr im Rennen
 async function fahrer(basis, w, h, gname) {
-  for (const welt of ['sommerwald', 'winterberge', 'wueste', 'hochstadt', 'planet']) {
+  for (const welt of ['sommerwald', 'winterberge', 'wueste', 'hochstadt', 'planet', 'unterwasser', 'versunkenestadt', 'korallenriff']) {
     await laden(basis, w, h, welt);
     const farben = await js(`(()=>{const L=Rennen.Lauf,z=L.spieler,Z=Rennen.ZeichnerObjekt,cv=document.getElementById('buehne');
       L.gegner.length=0;L.verkehr.length=0;const bw=cv.width*0.24,bh=cv.height*0.46,B=260,H=Math.round(B*bh/bw),aus=document.createElement('canvas');aus.width=B*6;aus.height=H*3;const x=aus.getContext('2d');
@@ -312,7 +311,7 @@ async function lauf() {
     }
     if (process.env.ALLES) {   // Bilder der Fahrzeuge (nach Aenderungen an Fahrzeugen oder Kunststuecken)
       for (const [gname, w, h] of [['ipad', 1180, 820], ['handy', 844, 390]]) { await bildfolgen(basis, w, h, gname); await fahrer(basis, w, h, gname); }
-      for (const [welt, form, name] of FAHRZEUGE) if (form === 'flitzer' || welt === 'korallenriff') await uebergang(basis, welt, name);
+      for (const [welt, form, name] of FAHRZEUGE) if (form === 'flitzer') await uebergang(basis, welt, name);
     }
     sag('keine Fehlermeldungen', !konsole.length, konsole.slice(0, 3).join('; '));
   } finally {

@@ -47,6 +47,9 @@ Rennen.Landschaften.unterwasser = {
     beiHindernis: 0.2
   },
 
+  // Tauchboote statt Autos (landschaft-tauchboote.js)
+  fahrzeuge: Rennen.Tauchboote,
+
   farben: {
     himmelOben: '#5fe0e0',           // helles Tuerkis oben, nach unten tiefes Blau
     himmelMitte: '#2b9ccf',
