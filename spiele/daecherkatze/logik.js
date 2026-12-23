@@ -28,7 +28,7 @@
     FANG: 14                   // Fangweite für Glühwürmchen
   };
   const E = 1e-6;
-  const STUFEN = { leicht: { nr: 0, leben: 0 }, mittel: { nr: 1, leben: 5 }, schwer: { nr: 2, leben: 3 } };   // leben 0 = unbegrenzt
+  const STUFEN = { leicht: { nr: 0, leben: 0 }, mittel: { nr: 1, leben: 3 }, schwer: { nr: 2, leben: 2 } };   // leben 0 = unbegrenzt
   const EIMER = 500;
 
   // Aus den Streckendaten werden für eine Stufe feste Lagen. Werte dürfen [leicht, mittel, schwer] sein.

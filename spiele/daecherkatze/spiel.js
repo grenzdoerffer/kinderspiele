@@ -2,9 +2,9 @@
 (function () {
   'use strict';
   const $ = id => document.getElementById(id);
-  const K = window.Katze, DATEN = window.STRECKEN.nacht1;
+  const K = window.Katze, STRECKEN = window.STRECKEN, REIHE = Object.keys(STRECKEN);
   const NAMEN = { leicht: 'Leicht', mittel: 'Mittel', schwer: 'Schwer' };
-  let stufe = 'leicht', strecke = K.bauen(DATEN, stufe);
+  let welche = REIHE[0], stufe = 'leicht', strecke = K.bauen(STRECKEN[welche], stufe);
   const buehne = $('buehne'), c = buehne.getContext('2d');
 
   let phase = 'start';                       // start | spiel | fest (Stadt leuchtet) | ziel | verloren
@@ -28,7 +28,7 @@
     try { localStorage.setItem(SCHLUESSEL + k, String(v)); } catch (e) { /* nicht möglich */ }
   }
   // Sterne als drei Bits: 1 = Ziel, 2 = alle Glühwürmchen, 4 = ohne Absturz
-  const sterne = st => (parseInt(holen('sterne.' + st), 10) || 0) & 7;
+  const sterne = (w, st) => (parseInt(holen('sterne.' + w + '.' + st), 10) || 0) & 7;
   const sternText = bits => [1, 2, 4].map(b => bits & b ? '★' : '☆').join('');
 
   // ---------- Eingaben ----------
@@ -80,7 +80,7 @@
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.code === 'Escape') { e.preventDefault(); if (phase !== 'start') zeige('start'); else location.href = $('menue-knopf').href; return; }
     if (phase !== 'spiel') {
-      if (phase !== 'fest' && (e.code === 'Space' || e.code === 'Enter') && e.target.tagName !== 'BUTTON' && e.target.tagName !== 'A') { e.preventDefault(); if (!e.repeat) los(stufe); }
+      if (phase !== 'fest' && (e.code === 'Space' || e.code === 'Enter') && e.target.tagName !== 'BUTTON' && e.target.tagName !== 'A') { e.preventDefault(); if (!e.repeat) los(welche, stufe); }
       return;
     }
     if (!SPIELTASTEN.includes(e.code)) return;
@@ -115,19 +115,35 @@
     if (neu === 'start') { sterneZeigen(); neuAnfangen(); }
     messen();
   }
-  function sterneZeigen() {
-    for (const st of Object.keys(NAMEN)) $('sterne-' + st).textContent = sternText(sterne(st));
+  // Eine Reihe je Strecke, aus den Streckendaten
+  for (const w of REIHE) {
+    const reihe = document.createElement('div');
+    reihe.className = 'reihe';
+    reihe.innerHTML = '<span class="reihe-name"></span>';
+    reihe.firstChild.textContent = STRECKEN[w].name;
+    for (const st of Object.keys(NAMEN)) {
+      const knopf = document.createElement('button');
+      knopf.id = 'k-' + w + '-' + st; knopf.className = 'stufe ' + st;
+      knopf.innerHTML = NAMEN[st] + '<small id="sterne-' + w + '-' + st + '">☆☆☆</small>';
+      knopf.addEventListener('click', () => los(w, st));
+      reihe.appendChild(knopf);
+    }
+    $('strecken').appendChild(reihe);
   }
+  function sterneZeigen() {
+    for (const w of REIHE) for (const st of Object.keys(NAMEN)) $('sterne-' + w + '-' + st).textContent = sternText(sterne(w, st));
+  }
+  const naechste = () => REIHE[REIHE.indexOf(welche) + 1];
   function neuAnfangen() {
     z = K.neuerZustand(strecke); vorher = { x: z.x, y: z.y }; stoss = 0; blass = 1; fest = 0; letzte = null;
     kameraSetzen(); anzeigen();
   }
-  function los(st) {
-    stufe = st; strecke = K.bauen(DATEN, st); neuAnfangen(); zeige('spiel'); neuAnfangen();
+  function los(w, st) {
+    welche = w; stufe = st; strecke = K.bauen(STRECKEN[w], st); neuAnfangen(); zeige('spiel'); neuAnfangen();
   }
-  for (const st of Object.keys(NAMEN)) $('k-' + st).addEventListener('click', () => los(st));
-  $('nochmal-knopf').addEventListener('click', () => los(stufe));
-  $('wieder-knopf').addEventListener('click', () => los(stufe));
+  $('nochmal-knopf').addEventListener('click', () => los(welche, stufe));
+  $('wieder-knopf').addEventListener('click', () => los(welche, stufe));
+  $('weiter-knopf').addEventListener('click', () => los(naechste(), stufe));
   $('zurueck-knopf').addEventListener('click', () => zeige('start'));
   $('zurueck2-knopf').addEventListener('click', () => zeige('start'));
   $('ende-knopf').addEventListener('click', () => zeige('start'));
@@ -144,11 +160,14 @@
   }
   function geschafft() {
     const neu = 1 | (z.anzahl === strecke.gluehwuerm.length ? 2 : 0) | (z.stuerze === 0 ? 4 : 0);
-    sichern('sterne.' + stufe, sterne(stufe) | neu);
-    const alt = parseFloat(holen('bestzeit.' + stufe));
+    const name = welche + '.' + stufe;
+    sichern('sterne.' + name, sterne(welche, stufe) | neu);
+    const alt = parseFloat(holen('bestzeit.' + name));
     const best = !(alt > 0) || z.zeit < alt;
-    if (best) sichern('bestzeit.' + stufe, z.zeit.toFixed(2));
-    $('e-stufe').textContent = NAMEN[stufe];
+    if (best) sichern('bestzeit.' + name, z.zeit.toFixed(2));
+    $('e-stufe').textContent = STRECKEN[welche].name + ', ' + NAMEN[stufe];
+    $('weiter-knopf').hidden = !naechste();
+    if (naechste()) $('weiter-knopf').textContent = STRECKEN[naechste()].name;
     $('e-sterne').textContent = sternText(neu);
     $('e-licht').textContent = z.anzahl + '/' + strecke.gluehwuerm.length;
     $('e-stuerze').textContent = z.stuerze;
@@ -233,7 +252,7 @@
 
   // für die Prüfung der Oberfläche
   window.KatzeTest = {
-    phase: () => phase, zustand: () => z, strecke: () => strecke, eingabe: () => eingabe, stufe: () => stufe, anzeigen: anzeigen,
+    phase: () => phase, zustand: () => z, strecke: () => strecke, eingabe: () => eingabe, stufe: () => stufe, welche: () => welche, anzeigen: anzeigen,
     // Lage der Katze auf dem Bildschirm (Rechteck in Bildpunkten)
     katze: () => ({
       links: (z.x - 30 - kamera.x) * sicht.m, rechts: (z.x + 30 - kamera.x) * sicht.m,

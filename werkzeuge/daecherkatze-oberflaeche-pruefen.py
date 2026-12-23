@@ -29,23 +29,23 @@ SKRIPT = GEMEINSAM + r"""
 try{
 const ohne=location.hash==='#ohnespeicher';
 bild(3);
-const knoepfe=['k-leicht','k-mittel','k-schwer','menue-knopf'];
-sag('Startbild: drei Stufen und Zurück ganz sichtbar', knoepfe.every(i=>sichtbar($(i))));
+const knoepfe=['menue-knopf'].concat(...['strecke1','strecke2'].map(w=>['leicht','mittel','schwer'].map(s=>'k-'+w+'-'+s)));
+sag('Startbild: zwei Reihen mit je drei Stufen und Zurück ganz sichtbar, ohne Scrollen, große Flächen', knoepfe.every(i=>sichtbar($(i))&&$(i).getBoundingClientRect().height>=50)&&$('start-schirm').scrollHeight<=innerHeight+1&&sichtbar(document.querySelector('#start-schirm h1'))&&sichtbar(document.querySelector('.klein')));
 sag('Startbild: Satz zum Doppelsprung', /Doppelsprung/.test($('start-schirm').innerText));
 sag('Startbild: Wort "iPad" kommt nicht vor', !/ipad/i.test(document.body.innerText));
 sag('Startbild: Zurück führt zur Startseite', /\.\.\/\.\.\/index\.html\?v=/.test($('menue-knopf').getAttribute('href')));
-for(const [st,leben] of [['leicht',0],['mittel',5],['schwer',3]]){
-  $('k-'+st).click(); bild(3); let z=T().zustand(), s=T().strecke();
-  sag(st+': ein Tipp startet', T().phase()==='spiel'&&T().stufe()===st&&s.stufe===st);
-  sag(st+': Anzeige Glühwürmchen und Leben', $('a-licht').textContent==='0/30'&&sichtbar($('a-licht'))&&(leben?$('a-leben').textContent==='●'.repeat(leben):$('a-leben-feld').hidden));
+for(const w of ['strecke1','strecke2']) for(const [st,leben] of [['leicht',0],['mittel',3],['schwer',2]]){
+  $('k-'+w+'-'+st).click(); bild(3); let z=T().zustand(), s=T().strecke();
+  sag(st+': ein Tipp startet', T().phase()==='spiel'&&T().stufe()===st&&s.stufe===st&&T().welche()===w);
+  sag(st+': Anzeige Glühwürmchen und Leben', $('a-licht').textContent==='0/15'&&sichtbar($('a-licht'))&&(leben?$('a-leben').textContent==='●'.repeat(leben):$('a-leben-feld').hidden));
   const ids=['k-links','k-rechts','k-sprung','ende-knopf'];
   const k=$('a-licht').parentElement.getBoundingClientRect(), e=$('ende-knopf').getBoundingClientRect();
   sag(st+': Knöpfe sichtbar, Anzeige überlappt Zurück nicht', ids.every(i=>sichtbar($(i)))&&k.left>e.right);
   const x0=z.x; laufen('pointerdown','k-rechts'); bild(30); sprung('pointerdown'); bild(10);
   sag(st+': Laufen und Springen mit zwei Fingern', z.x>x0+100&&!z.boden); sprung('pointerup'); bild(60);
   // erstes Glühwürmchen einsammeln, dann hinunterfallen
-  const g=s.gluehwuerm[0]; z.x=g.x-60; z.y=s.startY; z.boden=true; bild(30);
-  sag(st+': Glühwürmchen wird gezählt', z.anzahl>=1&&$('a-licht').textContent===z.anzahl+'/30', $('a-licht').textContent);
+  const g=s.gluehwuerm[0]; z.x=g.x-10; z.y=g.y+20; z.boden=false; z.vy=0; bild(3); z.x=Math.max(200,z.x-200); z.y=s.startY; z.boden=true; z.vx=0; bild(2);
+  sag(st+': Glühwürmchen wird gezählt', z.anzahl>=1&&$('a-licht').textContent===z.anzahl+'/15', $('a-licht').textContent);
   laufen('pointerup','k-rechts');
   const hatte=z.anzahl, fall=()=>{ z.y=2000; z.boden=false; z.auf=-1; bild(4); };
   fall();
@@ -60,21 +60,23 @@ for(const [st,leben] of [['leicht',0],['mittel',5],['schwer',3]]){
   const l=s.laternen[0]; z.x=l.x-20; z.y=l.y; z.boden=true; laufen('pointerdown','k-rechts'); bild(20); laufen('pointerup','k-rechts');
   sag(st+': Laterne geht an', z.laterne>=0);
   z.y=2000; z.boden=false; bild(3); sag(st+': weiter an der Laterne', Math.abs(z.x-s.laternen[z.laterne].x)<1);
-  if(st==='leicht'){ z.stuerze=0; z.gesammelt=z.gesammelt.map(()=>true); z.anzahl=30; }
+  if(st==='leicht'){ z.stuerze=0; z.gesammelt=z.gesammelt.map(()=>true); z.anzahl=15; }
   z.x=s.zielX-40; z.y=s.turmY; z.boden=true; z.zeit=75; laufen('pointerdown','k-rechts'); bild(30); laufen('pointerup','k-rechts');
   sag(st+': am Uhrturm leuchtet erst die Stadt', T().phase()==='fest'&&$('ziel-schirm').hidden);
   bild(200);
-  sag(st+': Ergebnis mit Sternen, Zahlen und Nochmal', T().phase()==='ziel'&&['nochmal-knopf','zurueck-knopf','e-sterne'].every(i=>sichtbar($(i)))&&/\/30/.test($('e-licht').textContent)&&$('e-best').textContent==='neu!', $('e-sterne').textContent+' '+$('e-licht').textContent+' '+$('e-zeit').textContent);
+  sag(st+': Ergebnis mit Sternen, Zahlen und Nochmal', T().phase()==='ziel'&&['nochmal-knopf','zurueck-knopf','e-sterne'].every(i=>sichtbar($(i)))&&/\/15/.test($('e-licht').textContent)&&$('e-best').textContent==='neu!', $('e-sterne').textContent+' '+$('e-licht').textContent+' '+$('e-zeit').textContent);
   if(st==='leicht') sag('alle drei Sterne', $('e-sterne').textContent==='★★★');
   else sag(st+': mit Absturz nur der Zielstern', $('e-sterne').textContent==='★☆☆');
-  $('zurueck-knopf').click(); bild(2);
-  sag(st+': Zurück zum Startbild, Sterne dort sichtbar', T().phase()==='start'&&$('sterne-'+st).textContent===(st==='leicht'?'★★★':'★☆☆'));
-  if(!ohne) sag(st+': gespeichert', localStorage.getItem('kinderspiele.daecherkatze.sterne.'+st)===(st==='leicht'?'7':'1')&&+localStorage.getItem('kinderspiele.daecherkatze.bestzeit.'+st)>70);
+  sag(w+' '+st+': Knopf "Strecke 2" nur nach Strecke 1', w==='strecke1'?sichtbar($('weiter-knopf'))&&$('weiter-knopf').textContent==='Strecke 2':$('weiter-knopf').hidden);
+  if(w==='strecke1'){ $('weiter-knopf').click(); bild(2); sag(st+': "Strecke 2" startet in derselben Stufe', T().phase()==='spiel'&&T().welche()==='strecke2'&&T().stufe()===st); $('ende-knopf').click(); } else $('zurueck-knopf').click();
+  bild(2);
+  sag(st+': Zurück zum Startbild, Sterne dort sichtbar', T().phase()==='start'&&$('sterne-'+w+'-'+st).textContent===(st==='leicht'?'★★★':'★☆☆'));
+  if(!ohne) sag(w+' '+st+': gespeichert', localStorage.getItem('kinderspiele.daecherkatze.sterne.'+w+'.'+st)===(st==='leicht'?'7':'1')&&+localStorage.getItem('kinderspiele.daecherkatze.bestzeit.'+w+'.'+st)>70);
 }
 // Sterne bleiben aus früheren Läufen
-$('k-leicht').click(); bild(2); let z=T().zustand(), s=T().strecke(); z.stuerze=2; z.x=s.zielX-30; z.y=s.turmY; z.zeit=99; laufen('pointerdown','k-rechts'); bild(30); laufen('pointerup','k-rechts'); bild(200);
+$('k-strecke1-leicht').click(); bild(2); let z=T().zustand(), s=T().strecke(); z.stuerze=2; z.x=s.zielX-30; z.y=s.turmY; z.zeit=99; laufen('pointerdown','k-rechts'); bild(30); laufen('pointerup','k-rechts'); bild(200);
 sag('Sterne bleiben, Bestzeit bleibt die bessere', $('e-sterne').textContent==='★☆☆'&&$('e-best').textContent!=='neu!');
-$('zurueck-knopf').click(); sag('Startbild behält drei Sterne', $('sterne-leicht').textContent==='★★★');
+$('zurueck-knopf').click(); sag('Startbild behält drei Sterne', $('sterne-strecke1-leicht').textContent==='★★★');
 // Tasten
 const e1=taste('keydown','Space'); taste('keyup','Space'); bild(2); sag('Leertaste startet', T().phase()==='spiel'&&e1.defaultPrevented);
 z=T().zustand(); taste('keydown','ArrowRight'); bild(30); taste('keydown','ArrowUp'); bild(8); sag('Pfeiltasten laufen und springen', z.x>200&&!z.boden); taste('keyup','ArrowUp'); taste('keyup','ArrowRight');
@@ -91,14 +93,15 @@ $('aus').textContent='@@'+L.join('\n')+'@@';
 BILD = GEMEINSAM + r"""
 const was=location.hash.slice(1); bild(3);
 const stufe={korb:'mittel',ziegel:'schwer'}[was]||'mittel';
+const welche={korb:'strecke2',ziegel:'strecke2'}[was]||'strecke1';
 if(was!=='start'){
-  $('k-'+stufe).click(); bild(2); const z=T().zustand(), s=T().strecke();
+  $('k-'+welche+'-'+stufe).click(); bild(2); const z=T().zustand(), s=T().strecke();
   const setze=(x,y)=>{z.x=x;z.y=y;z.boden=true;z.auf=-1;z.laterne=s.laternen.filter(l=>l.x<x).length-1;bild(100);};
   if(was==='spiel'){ setze(200,s.startY); laufen('pointerdown','k-rechts'); bild(40); sprung('pointerdown'); bild(18); }
   if(was==='laterne'){ const l=s.laternen[1]; setze(l.x+40,l.y); }
   if(was==='korb'){ const m=s.stege.find(m=>m.art==='korb'); const d=s.daecher.filter(d=>d.x+d.b<=m.x).pop(); setze(d.x+d.b-60,d.y); }
-  if(was==='ziegel'){ const m=s.stege.find(m=>m.art==='broeckel'); z.x=m.x+m.b/2;z.y=m.y;z.boden=true;z.laterne=2;bild(1);z.x=m.x+m.b/2;bild(55); }
-  if(was==='ergebnis'){ z.gesammelt=z.gesammelt.map((v,i)=>i<27); z.anzahl=27; setze(s.zielX-30,s.turmY); laufen('pointerdown','k-rechts'); bild(30); bild(200); }
+  if(was==='ziegel'){ const m=s.stege.find(m=>m.art==='broeckel'); z.x=m.x+m.b/2;z.y=m.y;z.boden=true;z.laterne=0;bild(1);z.x=m.x+m.b/2;bild(55); }
+  if(was==='ergebnis'){ z.gesammelt=z.gesammelt.map((v,i)=>i<13); z.anzahl=13; setze(s.zielX-30,s.turmY); laufen('pointerdown','k-rechts'); bild(30); bild(200); }
 }
 const img=new Image(), cv=$('buehne'); img.src=cv.toDataURL(); img.style.cssText='position:absolute;left:0;top:0;width:100%;height:100%'; cv.replaceWith(img);
 """
@@ -150,6 +153,6 @@ if __name__ == '__main__':
     ok = bool(re.search(r'href="spiele/daecherkatze/\?v=%s"' % (spiel / 'version.txt').read_text().strip(), start))
     ausgaben.append(('ok    ' if ok else 'FEHLER') + ' Kachel auf der Startseite zeigt auf die aktuelle Version')
     text = '\n'.join(ausgaben)
-    gut = 'FEHLER' not in text and text.count('ok   ') >= 150
+    gut = 'FEHLER' not in text and text.count('ok   ') >= 300
     print(text); print('GESAMT: OK' if gut else 'GESAMT: FEHLER')
     sys.exit(0 if gut else 1)
