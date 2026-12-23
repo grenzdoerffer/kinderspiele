@@ -1,7 +1,7 @@
 // Landschaft "Hochstadt": Nachtfahrt auf einer Hochstrasse durch eine erfundene Zukunftsstadt (Bilder in bilder/hochstadt/, KI-generiert).
 // Es gibt keinen Boden ("hochstrasse"): neben der Fahrbahn liegt ein Standstreifen, dahinter eine Leitplanke, darunter geht es in die Tiefe.
 // Die Hochhaeuser ("stadt", strecke.js) werden VOR der Strasse gezeichnet, also nie ueber Fahrbahn, Leitplanke oder Kurvenschildern.
-// Spaeter moeglich: Tunnel (Waende und Decke) - dafuer die Stadt-Ebene und das Panorama je Teilstueck auslassen (zeichnen.js, zeichneStadt).
+// Feld "tunnel": Tunnel mit Einfahrtsbild, Waenden und Decke (tunnel.js).
 // Hindernisse haben dieselben Lagen, Breiten und Trefferflaechen wie in "Roter Planet". Fehlt ein Bild, zeichnet das Spiel die Form "art".
 
 var Rennen = window.Rennen || {};
@@ -37,6 +37,16 @@ Rennen.Landschaften.hochstadt = (function () {
       spiegel: [[-0.84, 0.07, 'rgba(80,230,255,0.20)'], [-0.45, 0.028, 'rgba(255,110,215,0.14)'],
                 [0.18, 0.045, 'rgba(150,180,255,0.11)'], [0.54, 0.022, 'rgba(255,170,90,0.15)'], [0.85, 0.07, 'rgba(255,90,210,0.19)']],
       randlinie: ['#8ff6ff', '#ff9be4']
+    },
+
+    // Tunnel (tunnel.js). Die Werte links, rechts, oben der Einfahrt nennt tools/bilder-verarbeiten.py tunnel.
+    tunnel: {
+      einfahrt: { bild: bild('tunnel-einfahrt'), links: 0.2369, rechts: 0.7471, oben: 0.7105 },
+      farben: {
+        dunkel: '#0b0d18', fassade: '#1d223a', fuge: '#0e1122', ausfahrt: '#8ff6ff',
+        decke: ['#1b2034', '#1e2339'], schraege: ['#242a43', '#272e49'], wand: ['#2c3350', '#303857'], sockel: ['#22263a', '#252a40'],
+        cyan: ['#8ff6ff', '#1f7f99'], magenta: ['#ff9be4', '#8a2f78'], orange: ['#ffb45a', '#7a4a2a']
+      }
     },
 
     hindernisse: {

@@ -519,7 +519,7 @@ Rennen.Zeichner.prototype.zeichneStadt = function (basis, tiefe) {
   var sicht = T.sichtweite, weich = sicht * 0.14, mindest = B * 0.006;
   for (n = sicht - 1; n > 0; n--) {
     t = teile[(basis.index + n) % teile.length];
-    if (!t.stadt.length || t.p1.kamera.z <= tiefe) continue;
+    if (!t.stadt.length || t.ohneStadt || t.p1.kamera.z <= tiefe) continue;
     s = t.p1.schirm.scale;
     halb = s * T.strassenBreite * B / 2;
     for (i = 0; i < t.stadt.length; i++) {
@@ -663,7 +663,6 @@ Rennen.Zeichner.prototype.zeichne = function (z, r) {
   var dx = -(basis.kurve * basisAnteil);
   var n, i, t, o, s, sx, sy, dw, dh, bx, by, clipH, typ, alpha, bild, spiegel, h;
 
-  this.zeichneHintergrund(z);
   var spaeter = [];
 
   for (n = 0; n < T.sichtweite; n++) {
@@ -684,16 +683,21 @@ Rennen.Zeichner.prototype.zeichne = function (z, r) {
         t.p2.schirm.y >= maxY)                  // hinter einer Kuppe
       continue;
 
-    if (this.daten.stadt) spaeter.push(t);      // erst die Stadt, dann die Strasse darueber
-    else this.teilstueck(t.p1.schirm.x, t.p1.schirm.y, t.p1.schirm.w,
-                    t.p2.schirm.x, t.p2.schirm.y, t.p2.schirm.w, t);
+    spaeter.push(t);
     maxY = t.p1.schirm.y;
   }
-  if (this.daten.stadt) {
-    this.zeichneStadt(basis, tiefe);
+  // Tunnel (tunnel.js): innen wird nichts von draussen gezeichnet, solange die Ausfahrt nicht zu sehen ist
+  var TN = Rennen.Tunnel, tv = TN && this.daten.tunnel ? TN.blick(this, basis, tiefe) : null;
+  if (!tv || tv.aussenSichtbar) {
+    var rahmen = tv && tv.innen ? TN.ausfahrtRahmen(this, tv) : null;
+    if (rahmen) { ctx.save(); ctx.beginPath(); ctx.rect(rahmen[0], rahmen[1], rahmen[2], rahmen[3]); ctx.clip(); }
+    this.zeichneHintergrund(z);
+    if (this.daten.stadt) this.zeichneStadt(basis, tiefe);
+    if (tv) TN.sockel(this, tv);
+    if (rahmen) ctx.restore();
     for (i = 0; i < spaeter.length; i++) {
       t = spaeter[i];
-      this.teilstueck(t.p1.schirm.x, t.p1.schirm.y, t.p1.schirm.w, t.p2.schirm.x, t.p2.schirm.y, t.p2.schirm.w, t);
+      if (!t.tunnel) this.teilstueck(t.p1.schirm.x, t.p1.schirm.y, t.p1.schirm.w, t.p2.schirm.x, t.p2.schirm.y, t.p2.schirm.w, t);
     }
   }
 
@@ -746,11 +750,16 @@ Rennen.Zeichner.prototype.zeichne = function (z, r) {
     (rampeBei[q] = rampeBei[q] || []).push(S.rampen[i]);
   }
   // Randobjekte, Hindernisse, Sterne, Autos, von hinten nach vorne
-  for (n = T.sichtweite - 1; n > 0; n--) {
+  for (n = T.sichtweite - 1; n >= 0; n--) {
     t = teile[(basis.index + n) % teile.length];
-    if (t.p1.kamera.z > tiefe) {
+    if (tv) {
+      if (n === tv.bis - 1) TN.anfang(this, tv);
+      if (tv.stuecke[n] !== undefined) TN.scheibe(this, tv, tv.stuecke[n], n + 1);
+      if (n === tv.von && !tv.innen) TN.einfahrt(this, tv);
+    }
+    if (n > 0 && t.p1.kamera.z > tiefe) {
       s = t.p1.schirm.scale;
-      for (i = 0; i < t.objekte.length; i++) {
+      for (i = 0; !t.tunnel && i < t.objekte.length; i++) {
         o = t.objekte[i];
         // welche Objekte ausgeduennt werden, folgt fest aus ihrer Lage (keine Zufallszahl, kein Flackern)
         grenze = duenn && !this.daten.objekte[o.name].gross && (Math.abs(o.versatz) * 97.13) % 1 < duenn.anteil ? duenn.ab : sicht;
@@ -774,7 +783,7 @@ Rennen.Zeichner.prototype.zeichne = function (z, r) {
         this.bildAn(typ.bild, o.spiegel, 1 - clipH / dh, bx, by, dw, dh - clipH);
         if (alpha < 1) ctx.globalAlpha = 1;
       }
-      if (this.daten.hochstrasse) this.leitplanke(t);
+      if (this.daten.hochstrasse && !t.tunnel) this.leitplanke(t);
       // Kurvenschild (nach den Randobjekten dieses Teilstuecks, damit keines davor liegt)
       if (t.schild) this.zeichneSchild(t);
       // Markierungsstangen am Pistenrand
@@ -863,9 +872,11 @@ Rennen.Zeichner.prototype.zeichne = function (z, r) {
 Rennen.Zeichner.prototype.zeichneSchild = function (t) {
   var ctx = this.ctx, B = this.breite, S = Rennen.Schilder, T = Rennen.Technik;
   var s = t.p1.schirm.scale, halb = s * T.strassenBreite * B / 2;
-  var dw = S.BREITE * halb;
+  // im Tunnel etwas kleiner und weiter innen, damit das Schild vor der Wand steht
+  var TN = t.tunnel ? Rennen.Tunnel : null;
+  var dw = (TN ? TN.SCHILD_BREIT : S.BREITE) * halb;
   if (dw < 4) return;
-  var bx = t.p1.schirm.x + t.schild.seite * S.VERSATZ * halb - dw / 2, sy = t.p1.schirm.y;
+  var bx = t.p1.schirm.x + t.schild.seite * (TN ? TN.SCHILD_QUER : S.VERSATZ) * halb - dw / 2, sy = t.p1.schirm.y;
   var clipH = Math.max(0, sy - t.hinten);   // Teil, der hinter der Kuppe liegt
   if (bx > B || bx + dw < 0 || clipH >= dw) return;
   var alpha = Math.min(1, t.nebel * 2.6);

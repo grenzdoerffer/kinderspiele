@@ -389,5 +389,17 @@ var FARBEN = {
     ['Schwarz', '#34323a', 'acc-abendtasche-gold--schwarz.webp'],
     ['Roségold', '#dc9d91', 'acc-abendtasche-gold--rosegold.webp'],
     ['Saphir', '#2f58b0', 'acc-abendtasche-gold--saphir.webp']
+  ],
+  'kleid-fee-violett.webp': [
+    ['Violett', '#7d79ae', 'kleid-fee-violett.webp'],
+    ['Rosenrot', '#b16680', 'kleid-fee-violett--rosenrot.webp'],
+    ['Waldgrün', '#669d7a', 'kleid-fee-violett--waldgruen.webp'],
+    ['Eisblau', '#82aec1', 'kleid-fee-violett--eisblau.webp'],
+    ['Abendrot', '#bf7562', 'kleid-fee-violett--abendrot.webp']
+  ],
+  'kopf-blumenkranz-bunt.webp': [
+    ['Rosa', '#e58fab', 'kopf-blumenkranz-bunt.webp'],
+    ['Blau', '#7faee8', 'kopf-blumenkranz-bunt--blau.webp'],
+    ['Orange', '#efa75c', 'kopf-blumenkranz-bunt--orange.webp']
   ]
 };

@@ -67,7 +67,9 @@ var TEILE = [
   ['kette',      'Perlenkette',     'acc-perlenkette.webp', { merkmale: 'elegant maerchenhaft' }],
   ['tasche',     'Handtasche',      'acc-handtasche-rot.webp', { merkmale: 'elegant' }],
   ['tasche',     'Strandtasche',    'acc-strandtasche-bunt.webp', { merkmale: 'sommerlich western' }],
-  ['tasche',     'Abendtasche',     'acc-abendtasche-gold.webp', { merkmale: 'elegant glitzernd maerchenhaft' }]
+  ['tasche',     'Abendtasche',     'acc-abendtasche-gold.webp', { merkmale: 'elegant glitzernd maerchenhaft' }],
+  ['kleid',      'Feenkleid',       'kleid-fee-violett.webp', { merkmale: 'maerchenhaft glitzernd sommerlich' }],
+  ['kopfschmuck', 'Blumenkranz',     'kopf-blumenkranz-bunt.webp', { merkmale: 'maerchenhaft sommerlich' }]
 ];
 // Das trägt die Figur, wenn in einer Gruppe nichts gewählt ist.
 var GRUND = {

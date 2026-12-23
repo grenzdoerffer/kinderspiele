@@ -102,10 +102,11 @@ SOFTWARE.
 
 - KI-generiert mit Googles Bildgenerator Gemini nach eigenem Konzept, Dezember 2026. Keine Rechte Dritter bekannt.
 - Panorama, Hochhäuser, Randobjekte, Hindernisse und Fahrzeuge (keine Markenfahrzeuge, keine nachgebauten Bauwerke; zwei Hochhäuser, die bekannten Vorbildern ähneln, werden nicht verwendet). Zugeschnitten, umlaufend gemacht, freigestellt und verkleinert (tools/bilder-verarbeiten.py).
+- Tunneleinfahrt (tunnel-einfahrt.webp): ebenso mit Gemini erzeugt, Dezember 2026; freigestellt, die Fensterreihen nach oben fortgesetzt und verkleinert. Wände, Decke und Licht im Tunnel zeichnet das Spiel selbst.
 
 ## Bilder der Modenschau (spiele/modenschau/bilder/)
 
-- Figur, Gesicht, Kleidung, Frisuren und Schuhe sind selbst erzeugt mit Googles Bildgenerator Gemini (KI-generiert), Dezember 2026, und danach freigestellt und deckungsgleich ausgerichtet. Das gilt auch für die zweite Lieferung (schärfere Fassungen, 14 neue Teile, kleine Bilder in klein/). Keine Rechte Dritter bekannt. Die Farbvarianten der dritten Lieferung sind selbst aus diesen Gemini-Bildern umgefärbt; die Frisur "Streng" ist ebenso mit Gemini erzeugt. Die vierte Lieferung (31 Teile mit Kopfschmuck, Brillen, Ketten und Taschen, neue Körper-Datei und linke Hand) ist ebenfalls mit Gemini erzeugt, selbst ausgeschnitten und umgefärbt.
+- Figur, Gesicht, Kleidung, Frisuren und Schuhe sind selbst erzeugt mit Googles Bildgenerator Gemini (KI-generiert), Dezember 2026, und danach freigestellt und deckungsgleich ausgerichtet. Das gilt auch für die zweite Lieferung (schärfere Fassungen, 14 neue Teile, kleine Bilder in klein/). Keine Rechte Dritter bekannt. Die Farbvarianten der dritten Lieferung sind selbst aus diesen Gemini-Bildern umgefärbt; die Frisur "Streng" ist ebenso mit Gemini erzeugt. Die vierte Lieferung (31 Teile mit Kopfschmuck, Brillen, Ketten und Taschen, neue Körper-Datei und linke Hand) ist ebenfalls mit Gemini erzeugt, selbst ausgeschnitten und umgefärbt. Die fünfte Lieferung (Feenkleid, Blumenkranz und die am Hals sauberere Frisur "Lang und glatt") ist mit Gemini erzeugt, mit dem KI-Werkzeug von Canva korrigiert, selbst ausgeschnitten und umgefärbt.
 
 ## Modenschau (spiele/modenschau/)
 

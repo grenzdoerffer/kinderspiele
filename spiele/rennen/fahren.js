@@ -34,6 +34,7 @@ Rennen.Technik = (function () {
   t.grasBremseStart = 0.2;
   t.grasBremseZuwachs = 1.0;
   t.grasBremseHoechst = 4.0;
+  t.grasZeitHoechst = 1.5;     // mehr Sekunden neben der Strasse werden nicht gezaehlt (sonst braeme nach langem Abstecher jeder Ausrutscher voll)
   t.nebenStrasseMindest = t.hoechstTempo * 0.1; // darunter wird nicht weiter gebremst
   t.grasBeschleunigung = 0.2; // Anteil der Beschleunigung auf dem Gras
   t.grasNachZeit = 2.5;       // hoechstens so viele Sekunden schwache Beschleunigung nach dem Gras
@@ -161,7 +162,7 @@ Rennen.Fahren = {
     // Neben der Strasse: je laenger, desto staerker gebremst. In der Luft zaehlt keine Zeit.
     z.nebenStrasse = !inLuft && (z.x < -T.strassenRand || z.x > T.strassenRand);
     if (z.nebenStrasse) {
-      z.grasZeit += dt;
+      z.grasZeit = Math.min(T.grasZeitHoechst, z.grasZeit + dt);
       z.grasNach = Math.max(z.grasNach, Math.min(T.grasNachZeit, T.grasNachJeSekunde * z.grasZeit));
       // Mitte des Rechenschritts: so kommt bei jeder Schrittlaenge dasselbe heraus
       var bremse = Math.min(T.grasBremseHoechst, T.grasBremseStart + T.grasBremseZuwachs * (z.grasZeit - dt / 2));
