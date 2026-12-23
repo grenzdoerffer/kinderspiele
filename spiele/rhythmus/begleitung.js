@@ -103,6 +103,7 @@ const Begleitung = (function () {
     if (!b) return [];
     const akkorde = akkordeLesen(b.akkorde);
     const takt = b.takt || 4;
+    const auftakt = b.auftakt || 0;   // Schläge vor dem ersten vollen Takt
     const stil = STILE[b.stil] || STILE.feierlich;
     const ende = akkorde[akkorde.length - 1].schlag + akkorde[akkorde.length - 1].dauer;
     const ev = [];
@@ -114,7 +115,7 @@ const Begleitung = (function () {
       for (let schlag = 0; schlag < ende; schlag++) {
         while (i < akkorde.length - 1 && akkorde[i].schlag + akkorde[i].dauer <= schlag) i++;
         const a = akkorde[i];
-        stil(a, schlag, schlag % takt, a.schlag === schlag, teil, letzte ? ende : Infinity, takt);
+        stil(a, schlag, (schlag - auftakt + takt) % takt, a.schlag === schlag, teil, letzte ? ende : Infinity, takt);
       }
       // Schlussakkord: länger klingen lassen (Stile mit eigenem Schluss regeln das selbst)
       if (letzte && !stil.eigenerSchluss) teil.forEach(function (e) {
