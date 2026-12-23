@@ -169,8 +169,19 @@ Rennen.Eingabe = (function () {
       if (n) { taste[n] = false; E.zusammensetzen(); ev.preventDefault(); }
     });
 
+    // Liegt der Finger in einem Menue, das nicht ganz auf den Bildschirm passt? Nur dort darf gewischt werden.
+    // Im Rennen (auch Laden, Countdown, Zielbild) gibt es kein solches Element, die Seite bleibt fest.
+    function wischbar(el) {
+      for (; el && el.nodeType === 1 && el.id !== 'spiel'; el = el.parentNode) {
+        if (el.scrollHeight > el.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(el).overflowY)) return true;
+      }
+      return false;
+    }
+
     // Finger. Bedienelemente (Links, Knoepfe) duerfen weiter normal antippbar bleiben.
     function beruehrt(ev) {
+      // Ein Finger auf einem wischbaren Menue: der Browser wischt selbst. Zwei Finger (Vergroessern) bleiben gesperrt.
+      if (ev.touches.length <= 1 && wischbar(ev.target)) return;
       var ziel = ev.target, normal = false;
       while (ziel && ziel.nodeType === 1) {
         if (ziel.tagName === 'A' || ziel.tagName === 'BUTTON' || ziel.hasAttribute('data-klick')) { normal = true; break; }

@@ -466,3 +466,39 @@ button.klein {
 #einstellfenster .stufe.gewaehlt { background: rgba(255,138,43,0.22); border-color: #FF8A2B; box-shadow: 0 0 0 3px #FF8A2B; }
 #einstellfenster .hinweis-drehsperre { display: none; font-size: 15px !important; color: #B7C2E6; margin: 12px 0 0 !important; max-width: none !important; }
 #startschirm, #einstellfenster { touch-action: pan-y; }
+
+/* ===== Handy (quer niedrig oder hochkant schmal). iPad und PC bleiben unberuehrt. =====
+   Der Kopf bleibt stehen, nur die Welten werden gewischt. Fenster, die nicht passen, lassen sich ebenfalls wischen. */
+@media (max-height: 500px), (max-width: 500px) {
+  #startschirm, #einstellfenster, #autoschirm {
+    padding-left: max(14px, env(safe-area-inset-left, 0px)); padding-right: max(14px, env(safe-area-inset-right, 0px));
+  }
+  #startschirm { overflow: hidden; padding-bottom: 0; }
+  #welten {
+    flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; touch-action: pan-y; overscroll-behavior: contain;
+    grid-auto-rows: max-content; gap: 10px; padding: 3px 3px calc(12px + env(safe-area-inset-bottom, 0px)); margin: -3px -3px 0;
+  }
+  #welten.mehr { -webkit-mask-image: linear-gradient(#000 calc(100% - 44px), transparent); mask-image: linear-gradient(#000 calc(100% - 44px), transparent); }
+  .welt { min-height: 0; border-radius: 18px; }
+  .welt canvas { aspect-ratio: 8 / 5; }
+  #startschirm .welt-name {
+    left: 5px; top: 5px; max-width: calc(100% - 10px); padding: 2px 7px; border-radius: 12px; font-size: 13px; line-height: 1.2; white-space: normal;
+  }
+  .welt-play { width: 32px; height: 32px; right: 6px; bottom: 6px; }
+  .welt-play::after { left: 12px; top: 9px; border-width: 7px 0 7px 11px; }
+  #einstellfenster { padding-bottom: calc(28px + env(safe-area-inset-bottom, 0px)); }
+  #autoschirm { overflow-y: auto; overflow-x: hidden; touch-action: pan-y; overscroll-behavior: contain; justify-content: flex-start; }
+  #autoschirm > :first-child { margin-top: auto; }
+  #autoschirm > :last-child { margin-bottom: auto; }
+  #auto-kopf, #auto-mitte { flex: none; }
+  #einstellfenster.mehr::after, #autoschirm.mehr::after {
+    content: ""; position: sticky; bottom: -28px; flex: none; align-self: stretch; height: 48px; margin-top: -48px;
+    background: linear-gradient(rgba(16,22,58,0), #10163A); pointer-events: none;
+  }
+  #autoschirm.mehr::after { bottom: calc(-1.5 * var(--e)); }
+}
+/* Ab etwa 800 Pixel Breite passen quer alle neun Welten auf einmal: fuenf je Reihe */
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 800px) {
+  #welten { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .welt canvas { aspect-ratio: 4 / 3; object-fit: cover; }
+}

@@ -16,6 +16,7 @@ Einfache Browser-Spiele (nur HTML, CSS, JavaScript, keine externen Bibliotheken)
 - Texte auf Deutsch, kurz und einfach. Nur Text und Sound, keine Sprachausgabe.
 - "Zurück" geht immer nur eine Stufe zurück: aus dem laufenden Spiel und aus dem Ergebnis zum Startbild des Spiels, vom Startbild zur Startseite. Ohne Rückfrage, ein Abbruch zählt nicht. Gilt auch für neue Bildschirme und Spiele.
 - Audio erst nach der ersten Berührung starten (iOS).
+- Menüs sind mit dem Finger wischbar, wenn sie nicht auf den Bildschirm passen; laufende Spiele nie. Beim nächsten Auftrag an Orca, Pferdesport, Dächerkatze oder Frechdachse dort mitprüfen (sie sperren das Wischen ebenfalls; Vorbild `wischbar` in `spiele/rennen/steuerung.js`).
 - Mindestens zwei Schwierigkeitsstufen je Spiel, große Touch-Flächen, klares Feedback.
 - Bei Rhythmus- und Reaktionsspielen Touch-Verzögerung und Timing auf dem iPad beachten.
 

@@ -575,8 +575,38 @@
   }
   (function () {
     var knoepfe = elWelten.querySelectorAll('.welt'), k;
-    for (k = 0; k < knoepfe.length; k++) knoepfe[k].addEventListener('click', function () { weltTippen(this.getAttribute('data-land')); });
+    // Nur ein kurzes Antippen startet: Wer den Finger bewegt (Wischen) oder lange liegen laesst, loest nichts aus.
+    var finger = null, gewischt = false;
+    elWelten.addEventListener('touchstart', function (ev) {
+      var t = ev.touches[0];
+      finger = { x: t.clientX, y: t.clientY, seit: performance.now() };
+      gewischt = ev.touches.length > 1;
+    }, { passive: true });
+    elWelten.addEventListener('touchend', function (ev) {
+      var t = ev.changedTouches[0];
+      if (finger && (Math.abs(t.clientX - finger.x) > 12 || Math.abs(t.clientY - finger.y) > 12 || performance.now() - finger.seit > 800)) gewischt = true;
+    }, { passive: true });
+    for (k = 0; k < knoepfe.length; k++) knoepfe[k].addEventListener('click', function () {
+      var nein = gewischt;
+      gewischt = false;
+      if (!nein) weltTippen(this.getAttribute('data-land'));
+    });
   })();
+
+  // Weicher Verlauf am unteren Rand, solange in einem Menue unten noch etwas kommt (sichtbar nur auf dem Handy, siehe rennen.css)
+  var wischMenues = [elStart, elWelten, document.getElementById('einstellfenster'), document.getElementById('autoschirm')];
+  function mehrZeigen() {
+    var k, m;
+    for (k = 0; k < wischMenues.length; k++) {
+      m = wischMenues[k];
+      m.classList.toggle('mehr', m.scrollHeight - m.clientHeight - m.scrollTop > 6);
+    }
+  }
+  function mehrSpaeter() { requestAnimationFrame(mehrZeigen); }
+  document.addEventListener('scroll', mehrZeigen, true);
+  document.addEventListener('click', mehrSpaeter);
+  window.addEventListener('resize', mehrSpaeter);
+  mehrSpaeter();
 
   // Fenster "Auto und Steuerung"
   var elEin = document.getElementById('einstellfenster');
