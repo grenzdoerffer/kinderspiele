@@ -24,18 +24,13 @@ button { border: none; font-family: inherit; font-weight: 700; cursor: pointer; 
   position: absolute; inset: 0;
   display: flex; align-items: center; justify-content: center;
   gap: 2rem; padding: 0.75rem;
+  padding-left: var(--zk-breite);   /* oben links steht "Zurück" */
 }
 
 /* Rechter Bereich */
 .rechte-spalte {
   display: flex; flex-direction: column;
   align-items: center; gap: 0.8rem;
-}
-#ende-knopf {
-  min-width: 110px; min-height: 52px;
-  padding: 0.4rem 1.2rem; border-radius: 1rem;
-  background: #fff; font-size: 1.2rem;
-  box-shadow: 0 4px 0 rgba(40,60,110,0.22);
 }
 .tafel {
   background: rgba(255,255,255,0.72);
@@ -138,7 +133,7 @@ button { border: none; font-family: inherit; font-weight: 700; cursor: pointer; 
   box-shadow: 0 6px 0 rgba(0,0,0,0.2);
 }
 .gross.leise { background: #fff; color: #3D5A80; }
-.gross:active, .stufe-knopf:active, #ende-knopf:active,
+.gross:active, .stufe-knopf:active,
 .zahl-knopf:active, #loeschen-knopf:active, #hilfe-knopf:active {
   transform: translateY(3px);
 }
@@ -166,17 +161,22 @@ button { border: none; font-family: inherit; font-weight: 700; cursor: pointer; 
   .werte               { font-size: 1.2rem; }
   .werte b             { font-size: 2rem; }
   .zahl-knopf          { width: 68px; height: 60px; min-width: 0; min-height: 0; font-size: 1.8rem; }
-  #ende-knopf          { min-width: 90px; min-height: 44px; font-size: 1rem; }
   #loeschen-knopf,
   #hilfe-knopf         { min-width: 90px; min-height: 44px; font-size: 1rem; }
   .tafel b             { font-size: 1.4rem; }
   /* Niedrig: Knöpfe paarweise, damit die Zahlen groß bleiben */
   .rechte-spalte       { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; justify-items: stretch; align-items: stretch; }
   #zahlen              { grid-column: 1 / -1; justify-content: center; }
-  .tafel               { min-width: 90px; padding: 0.1rem 0.5rem; font-size: 0.8rem; }
-  #spiel-schirm        { gap: 1.5rem; padding: 0.25rem 0.5rem; }
+  .tafel               { grid-column: 1 / -1; min-width: 90px; padding: 0.1rem 0.5rem; font-size: 0.8rem; }
+  #spiel-schirm        { gap: 1.5rem; padding: 0.25rem 0.5rem 0.25rem var(--zk-breite); }
   .schirm              { gap: 0.5rem; }
   .version             { font-size: 0.7rem; }
 }
 
 .version { position: absolute; bottom: max(4px, var(--sb)); left: 0; right: 0; font-size: 0.75rem; opacity: 0.6; }
+.zurueck-knopf { --zk-farbe: #3D5A80; --zk-schatten: 0 4px 0 rgba(40,60,110,0.22); }
+@media (max-height: 360px) {
+  #stufe-wahl { gap: 0.6rem; flex-wrap: nowrap; }
+  .stufe-knopf { min-width: 0; padding: 0.3rem 0.6rem; }
+  .stufe-knopf small { font-size: 0.72rem; white-space: nowrap; }
+}

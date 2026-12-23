@@ -3,7 +3,7 @@
   'use strict';
   const O = window.Orca, Bild = window.Bild, Ton = window.Ton;
   const $ = function (id) { return document.getElementById(id); };
-  const MENUE = '../../index.html?v=6.2';
+  const MENUE = '../../index.html?v=6.3';
   const STUFE_KEY = 'kinderspiele.orca.stufe';
   const REKORD_KEY = 'kinderspiele.orca.rekord5.';   // neue Schlüssel, seit Schwung, Abwechslung und Punkte neu abgestimmt sind
 
@@ -64,7 +64,7 @@
     $('e-punkte').textContent = st.punkte;
     $('e-hoehe').textContent = st.hoechster.toFixed(1).replace('.', ',') + ' m';
     $('e-bestes').textContent = st.bestes ? st.bestes.name + ' +' + st.bestes.punkte : '–';
-    $('e-rekord').textContent = neuerRekord ? 'Neuer Rekord!' : 'Rekord (' + st.stufe.name + '): ' + rekord(st.id);
+    $('e-rekord').textContent = neuerRekord ? 'Neuer Rekord!' : rekord(st.id) ? 'Rekord (' + st.stufe.name + '): ' + rekord(st.id) : 'noch kein Rekord';
     $('ergebnis-schirm').hidden = false;
     $('leiste').hidden = true;
     allesLos(); $('steuer').hidden = true;
@@ -208,7 +208,7 @@
       k.className = 'stufe-knopf' + (id === stufeId ? ' gewaehlt' : '');
       k.textContent = O.STUFEN[id].name;
       const klein = document.createElement('small');
-      klein.textContent = 'Rekord ' + rekord(id);
+      klein.textContent = rekord(id) ? 'Rekord ' + rekord(id) : 'noch kein Rekord';
       k.appendChild(klein);
       k.addEventListener('click', function () { stufeId = id; merken(STUFE_KEY, id); stufenZeigen(); });
       wahl.appendChild(k);

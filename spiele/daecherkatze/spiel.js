@@ -47,7 +47,7 @@
   musikZeigen();
   // Kleiner Klang für die Knöpfe (die Karten haben ihr eigenes Umblättern)
   document.addEventListener('click', e => {
-    const k = e.target.closest('button, a.gross');
+    const k = e.target.closest('button, a.gross, a.zurueck-knopf');
     if (k && !k.closest('#karte')) TON.klang('knopf');
   }, true);
 

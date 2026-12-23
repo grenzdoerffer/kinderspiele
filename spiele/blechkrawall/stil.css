@@ -85,10 +85,9 @@ button { font-family: inherit; font-weight: 700; cursor: pointer; border: none; 
 .wahl b { display: block; }
 .wahl small { font-size: 0.85rem; font-weight: 600; }
 .wahl.gewaehlt { border-color: #ee6c4d; box-shadow: 0 0 0 4px rgba(238,108,77,0.5); }
-.zeichen { display: block; width: 44px; height: 44px; margin-bottom: 4px; position: relative; }
-.zeichen.bo { border-radius: 50%; background: linear-gradient(#e4333d 36%, #fff 36% 66%, #e4333d 66%); border: 3px solid #3a1418; }
-.zeichen.kralle { width: 26px; height: 54px; border: 3px solid #4a3400; background: repeating-linear-gradient(45deg, #f5bd1f 0 8px, #b88a0e 8px 11px); }
-.zeichen.kralle::after { content: ''; position: absolute; left: 18px; top: 8px; width: 30px; height: 7px; background: #f5bd1f; border: 2px solid #4a3400; }
+.zeichen { display: block; width: 72px; height: 84px; margin: -4px 0 2px; background: center / contain no-repeat; }
+.zeichen.bo { background-image: url(bilder/bo-kopf.webp); }
+.zeichen.kralle { background-image: url(bilder/kralle-kopf.webp); }
 .startreihe { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 18px; }
 #uebung-knopf { min-width: 140px; min-height: 60px; border-radius: 16px; background: #35666a; color: #fff; font-size: 1.3rem; box-shadow: 0 4px 0 rgba(0,0,0,0.3); }
 /* Ergebnis unten über den Knöpfen, damit Sieger und Verlierer zu sehen bleiben */
@@ -117,5 +116,19 @@ button { font-family: inherit; font-weight: 700; cursor: pointer; border: none; 
   #uebung-knopf { min-height: 52px; font-size: 1.1rem; }
   #start-knopf { min-height: 60px; font-size: 1.6rem; }
 }
+
+/* flache Handys: Wahl, Arena und Start passen zusammen aufs Bild */
+@media (max-height: 420px) {
+  #start-schirm { gap: 4px; padding-top: calc(var(--st) + 6px); padding-bottom: calc(var(--sb) + 6px); }
+  #start-schirm h1 { font-size: 1.7rem; line-height: 1.1; }
+  #start-schirm h2 { font-size: 0.9rem; line-height: 1.15; }
+  .wahl { min-height: 48px; padding: 1px 10px; border-width: 4px; line-height: 1.15; }
+  .wahl small { font-size: 0.8rem; }
+  #start-schirm .startreihe { margin-top: 5px; }
+  #start-knopf, #uebung-knopf { min-height: 50px; }
+  .version { font-size: 0.7rem; line-height: 1; }
+}
+
+@media (max-height: 350px) { #start-schirm { gap: 2px; } #start-schirm .startreihe { margin-top: 3px; } }
 
 #quer-hinweis { position: absolute; inset: 0; z-index: 20; background: #17414b; display: flex; align-items: center; justify-content: center; padding: 2rem; text-align: center; font-size: 1.8rem; font-weight: 800; }

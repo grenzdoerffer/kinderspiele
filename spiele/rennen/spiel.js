@@ -159,7 +159,8 @@
   }
 
   // Bilder pro Sekunde (nur Testanzeige)
-  var fps = { anzahl: 0, seit: 0, laengster: 0, rechnen: 0, sichtbar: true };
+  var fps = { anzahl: 0, seit: 0, laengster: 0, rechnen: 0, sichtbar: /[?&]messen\b/.test(location.search) };
+  if (fps.sichtbar) elFps.classList.add('messen');   // Messzeile nur zum Prüfen: …/rennen/?messen
 
   var i;
   for (i = 0; i < regeln.turbo.sterne; i++) {
@@ -679,7 +680,7 @@
 
   elFps.addEventListener('click', function () {
     fps.sichtbar = !fps.sichtbar;
-    elFps.className = fps.sichtbar ? '' : 'aus';
+    elFps.className = fps.sichtbar ? 'messen' : 'messen aus';
     if (!fps.sichtbar) elSensor.style.display = 'none';
     if (!fps.sichtbar) elFps.textContent = 'Bilder/s';
   });

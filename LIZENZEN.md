@@ -131,9 +131,13 @@ SOFTWARE.
 
 - Selbst erzeugt mit der lokalen Bild-KI Z-Image-Turbo (Lizenz des Modells: Apache 2.0), Dezember 2026, und nachbearbeitet (freigestellt und zusammengestellt).
 
+## Bilder von Blechkrawall (spiele/blechkrawall/bilder/)
+
+- Teile der Roboter, Kranmagnet und die drei Arenen (Trockendock, Schrottplatz, Leuchtturm) selbst erzeugt mit der lokalen Bild-KI Z-Image-Turbo (Lizenz des Modells: Apache 2.0), Dezember 2026, und nachbearbeitet (freigestellt, zugeschnitten, aufgehellt).
+
 ## Bilder der Kacheln auf der Startseite (spiele/*/kachel.webp, liederheft/kachel.webp)
 
-- Blechkrawall: selbst erzeugt mit Z-Image-Turbo (lokale KI, KI-generiert), Dezember 2026. Die Figuren, Geräusche und der Hintergrund im Spiel werden im Code erzeugt.
+- Blechkrawall: selbst erzeugt mit Z-Image-Turbo (lokale KI, KI-generiert), Dezember 2026. Geräusche im Spiel werden im Code erzeugt.
 
 - Rennen, Seifenblasen und Dächerkatze: mit dem KI-Bildgenerator von Canva erzeugt (keine fertigen Canva-Grafiken), Dezember 2026.
 - Rhythmus, Würfel, Sudoku, Orca-Sprung, Pferdesport, Modenschau, Liederheft und Frechdachse: mit der Bild-KI Z-Image-Turbo auf dem eigenen PC erzeugt, Dezember 2026. Lizenz des Modells: Apache 2.0, angegeben auf der Modellseite https://huggingface.co/Tongyi-MAI/Z-Image-Turbo (geprüft am 23.12.2026).

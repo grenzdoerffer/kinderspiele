@@ -128,12 +128,12 @@ const MESSEN = `(async()=>{
     sag('Pfoten im Takt der Laufbilder, im Stand still', pfoten[0] === 0 && pfoten[1] >= 6 && pfoten[1] <= 10, pfoten[1] + ' in einer Sekunde Laufen');
 
     // Echte Berührung weckt den Ton, im Hintergrund ist er still, Ruckeln stört nicht
-    await b.tippe(20, 20); await schlaf(400);
+    await b.tippe(5, 5); await schlaf(400);
     sag('nach der ersten Berührung läuft der Ton', (await b.lies('KatzeTon.zustand()')) === 'running');
     await b.lies("Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});document.dispatchEvent(new Event('visibilitychange'))"); await schlaf(300);
     sag('im Hintergrund ist es still', (await b.lies('KatzeTon.zustand()')) === 'suspended');
     await b.lies("delete document.hidden;document.dispatchEvent(new Event('visibilitychange'))");
-    await b.tippe(20, 20); await schlaf(400);
+    await b.tippe(5, 5); await schlaf(400);
     sag('beim nächsten Tippen läuft er wieder', (await b.lies('KatzeTon.zustand()')) === 'running');
     await b.lies('(()=>{const e=performance.now()+700;while(performance.now()<e);})()'); await schlaf(1500);
     sag('nach einem Ruckler läuft alles weiter', (await b.lies('KatzeTon.zustand()')) === 'running');
@@ -146,7 +146,7 @@ const MESSEN = `(async()=>{
     sag('"Musik aus" bleibt nach dem Neuladen', (await knopf()) === 'Musik aus' && (await b.lies('KatzeTon.wunsch.an')) === false && (await b.lies("localStorage.getItem('kinderspiele.daecherkatze.musik')")) === 'aus');
     for (const [g, m] of Object.entries(GROESSEN)) {
       await b.groesse(...m); await b.lade();
-      const lage = await b.lies(`(()=>{const s=document.getElementById('start-schirm');const k=[...s.querySelectorAll('button,a.gross,h1,.klein')].filter(e=>e.offsetParent).map(e=>e.getBoundingClientRect());
+      const lage = await b.lies(`(()=>{const s=document.getElementById('start-schirm');const k=[...s.querySelectorAll('button,a.gross,a.zurueck-knopf,h1,.klein')].filter(e=>e.offsetParent).map(e=>e.getBoundingClientRect());
         return {scroll:s.scrollHeight<=innerHeight+1&&s.scrollWidth<=innerWidth+1,drin:k.every(r=>r.left>=0&&r.top>=0&&r.right<=innerWidth+.5&&r.bottom<=innerHeight+.5),
         hoch:Math.min(...[...s.querySelectorAll('button,a.gross')].map(e=>e.getBoundingClientRect().height))}})()`);
       sag(g + ': Startbild mit Musik-Knopf ganz sichtbar, ohne Scrollen', lage.scroll && lage.drin && lage.hoch >= 50, JSON.stringify(lage));

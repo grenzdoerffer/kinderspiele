@@ -16,9 +16,8 @@ button { border: none; font-family: inherit; font-weight: 700; cursor: pointer; 
 
 /* Seitenspalten neben dem Spielfeld; ihre Breite setzt spiel.js. Sie fangen keine Berührungen ab. */
 .seite { position: absolute; top: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; gap: 0.8rem; padding: 0.6rem 0.4rem; pointer-events: none; }
-#links { left: 0; }
+#links { left: 0; padding-top: var(--zk-hoehe); }  /* oben links steht "Zurück" */
 #rechts { right: 0; justify-content: center; }
-#ende-knopf { pointer-events: auto; min-width: 110px; min-height: 52px; padding: 0.4rem 1.2rem; border-radius: 1rem; background: #fff; font-size: 1.2rem; box-shadow: 0 4px 0 rgba(40,60,110,0.22); }
 .tafel { background: rgba(255,255,255,0.72); border-radius: 1rem; padding: 0.4rem 0.8rem; text-align: center; font-size: 1rem; font-weight: 700; min-width: 110px; max-width: 100%; }
 .tafel b { display: block; font-size: 1.7rem; }
 #zaehler { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; max-width: 110px; margin: 0.3rem auto 0.1rem; }
@@ -34,7 +33,7 @@ button { border: none; font-family: inherit; font-weight: 700; cursor: pointer; 
 .stufe-knopf.gewaehlt { border-color: #EE6C4D; box-shadow: 0 0 0 4px rgba(238,108,77,0.4); }
 .gross { min-width: 190px; min-height: 72px; padding: 0.5rem 1.6rem; border-radius: 1.2rem; font-size: 1.8rem; background: #EE6C4D; color: #fff; box-shadow: 0 6px 0 rgba(0,0,0,0.2); }
 .gross.leise { background: #fff; color: #3D5A80; }
-.gross:active, .stufe-knopf:active, #ende-knopf:active { transform: translateY(3px); }
+.gross:active, .stufe-knopf:active { transform: translateY(3px); }
 .werte { font-size: 1.5rem; }
 .werte b { font-size: 2.6rem; }
 #e-rekord { font-size: 1.4rem; font-weight: 700; }
@@ -56,3 +55,11 @@ button { border: none; font-family: inherit; font-weight: 700; cursor: pointer; 
 
 /* Unter Start- und Ergebnisbild bleiben die Seitenspalten unsichtbar. */
 #spiel:has(.schirm:not([hidden])) .seite { visibility: hidden; }
+.zurueck-knopf { --zk-farbe: #3D5A80; --zk-schatten: 0 4px 0 rgba(40,60,110,0.22); }
+.tafel.ohne-rekord b, .tafel.ohne-rekord > span { display: none; }
+.tafel.ohne-rekord::after { content: "noch kein Rekord"; }
+@media (max-height: 360px) {
+  #stufe-wahl { gap: 0.6rem; flex-wrap: nowrap; }
+  .stufe-knopf { min-width: 0; padding: 0.3rem 0.6rem; }
+  .stufe-knopf small { font-size: 0.72rem; white-space: nowrap; }
+}

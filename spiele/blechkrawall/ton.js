@@ -58,6 +58,16 @@
         ton(110 * h, 60 * h, 0.14, 0.45);
         zisch(300 * h, 150 * h, 0.08, 0.3, 'lowpass');
         break;
+      // Gefahren: jede hat ihre eigene Vorwarnung
+      case 'warnung-welle': [0, 0.45, 0.9].forEach(w => ton(440, 415, 0.3, 0.2, 'square', w)); break;             // Schleusenhupe
+      case 'warnung-magnet': ton(55, 130, 1.8, 0.34, 'sawtooth'); ton(110, 262, 1.8, 0.12, 'square'); break;       // Brummen, das steigt
+      case 'warnung-sturm': zisch(180, 900, 2.3, 0.5, 'lowpass'); ton(98, 92, 1.1, 0.26, 'sawtooth'); break;       // Tosen und Nebelhorn
+      case 'gefahr-welle': zisch(500, 1100, 1.6, 0.4); zisch(200, 400, 2, 0.4, 'lowpass'); break;
+      case 'gefahr-magnet': ton(1200, 300, 0.12, 0.2, 'square'); ton(120, 116, 1.7, 0.3, 'sawtooth'); break;
+      case 'gefahr-sturm': ton(80, 34, 0.5, 0.6); zisch(1400, 250, 1.1, 0.6); break;
+      case 'nass': zisch(2200, 400, 0.4, 0.4); break;
+      case 'gepackt': ton(900 * h, 1500 * h, 0.08, 0.25, 'square'); ton(210 * h, 190 * h, 0.35, 0.35, 'triangle'); break;
+      case 'faellt': ton(500 * h, 140 * h, 0.3, 0.16, 'triangle'); break;
       case 'daneben': zisch(900 * h, 250 * h, 0.14, 0.09); break;
       case 'schritt':
         if (h < 1) { ton(90, 40, 0.14, 0.42); zisch(380, 120, 0.09, 0.22, 'lowpass'); }   // Stampfen

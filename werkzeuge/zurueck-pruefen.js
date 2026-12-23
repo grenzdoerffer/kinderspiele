@@ -1,0 +1,161 @@
+// Misst auf allen Bildschirmen aller Spiele und im Liederheft den "Zurück"-Knopf (Edge ohne Fenster, Node ab 22):
+// genau ein Knopf, 10 px vom sicheren Rand, 112 x 52 px, ganz antippbar; kein Text und kein Knopf liegt darunter.
+// Drei Fenstergrößen, jeweils ohne und mit nachgestelltem Geräterand.
+// Aufruf:  node werkzeuge/zurueck-pruefen.js [seite,seite] [Ordner für Bildschirmfotos]   -> "GESAMT: OK"
+// Seiten: seifenblasen sudoku orca frechdachse pferdesport rhythmus daecherkatze wuerfel rennen modenschau
+//         blechkrawall liederheft. Neues Spiel: unten bei SEITEN eintragen.
+'use strict';
+const fs = require('fs'), path = require('path'), http = require('http'), os = require('os');
+const { spawn } = require('child_process');
+const wurzel = path.join(__dirname, '..');
+const EDGE = ['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe'].find(fs.existsSync);
+const TYP = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css', webp: 'image/webp', jpg: 'image/jpeg', png: 'image/png', json: 'application/json' };
+const GROESSEN = [[1180, 820], [844, 390], [667, 331]];
+const RAENDER = { 1180: { top: 24, bottom: 20, left: 0, right: 0 }, 844: { top: 0, bottom: 21, left: 47, right: 47 }, 667: { top: 0, bottom: 21, left: 47, right: 47 } };
+
+const klick = s => `document.querySelector(${JSON.stringify(s)}).click()`;
+const zeig = (an, aus) => `(()=>{${JSON.stringify(aus)}.forEach(i=>{const e=document.getElementById(i);if(e)e.hidden=true});${JSON.stringify(an)}.forEach(i=>{const e=document.getElementById(i);e.hidden=false})})()`;
+// Je Seite: Liste von [Name des Bildschirms, Schritt dorthin (JS), Wartezeit ms]
+const SEITEN = {
+  seifenblasen: ['spiele/seifenblasen/', [['start', ''], ['spiel', klick('#start-knopf'), 500],
+    ['ergebnis', zeig(['ergebnis-schirm'], [])]]],
+  sudoku: ['spiele/sudoku/', [['start', ''], ['spiel', klick('#start-knopf'), 500],
+    ['ergebnis', zeig(['ergebnis-schirm'], [])]]],
+  orca: ['spiele/orca/', [['start', 'document.body.classList.add("touch")'], ['spiel', klick('#start-knopf'), 900],
+    ['ergebnis', zeig(['ergebnis-schirm'], ['leiste', 'steuer'])]]],
+  frechdachse: ['spiele/frechdachse/', [['start', '', 1500], ['spiel', klick('#los-knopf'), 900],
+    ['pause', 'window.dispatchEvent(new Event("blur"))', 400], ['ergebnis', zeig(['ergebnis-schirm'], ['pause-schirm', 'anzeige', 'lade-knopf'])],
+    ['laden', zeig(['lade-schirm'], ['ergebnis-schirm'])]]],
+  pferdesport: ['spiele/pferdesport/', [['start', '', 1200], ['spiel', klick('#start-knopf'), 2500],
+    ['ergebnis', zeig(['ergebnis-schirm'], ['leiste', 'gas-knopf', 'sprung-knopf'])],
+    ['laden', zeig(['lade-schirm'], ['ergebnis-schirm'])]]],
+  rhythmus: ['spiele/rhythmus/', [['lieder', '', 1200], ['einstellungen', klick('#einstell-knopf'), 400],
+    ['spiel', klick('#einstell-zurueck') + ';' + klick('.lied-knopf'), 1500],
+    ['ergebnis', zeig(['ergebnis-schirm'], [])]]],
+  daecherkatze: ['spiele/daecherkatze/', [['start', '', 1200], ['geschichte', klick('#geschichte-knopf'), 1500],
+    ['spiel', klick('#ende-knopf') + ';' + klick('#strecken button') + ';', 2500],
+    ['ziel', zeig(['ziel-schirm'], ['ende-knopf', 'karte', 'steuer', 'anzeige'])],
+    ['abgestuerzt', zeig(['aus-schirm'], ['ziel-schirm'])]]],
+  wuerfel: ['spiele/wuerfel/', [['spiel', ''], ['sechs', '[...document.querySelectorAll("#anzahl button")].pop().click()', 900]]],
+  rennen: ['spiele/rennen/', [['start', '', 1500], ['einstellungen', klick('#pille-steuer'), 500],
+    ['garage', klick('#auto-aendern'), 500],
+    ['laden', 'document.getElementById("autoschirm").style.display="none";document.getElementById("einstellfenster").style.display="none";document.getElementById("ladeschirm").style.display="flex"'],
+    ['rennen', 'document.getElementById("ladeschirm").style.display="none";' + klick('.welt'), 6000],
+    ['ergebnis', 'document.getElementById("zielschirm").style.display="flex";["ziel-platz","ziel-zeit","ziel-sterne"].forEach(i=>document.getElementById(i).textContent="1. Platz 1:23")']]],
+  modenschau: ['spiele/modenschau/', [['start', '', 2500], ['stufen', klick('#zu-schau'), 500],
+    ['motto', klick('[data-stufe=leicht]'), 500], ['mottokarte', klick('#motto-liste button'), 500],
+    ['gestalten-motto', klick('#motto-los'), 900], ['laufsteg', klick('#fertig'), 2500],
+    ['pause', 'window.dispatchEvent(new Event("blur"))', 500],
+    ['jury', zeig(['jury'], ['lauf', 'pause'])], ['schau', zeig(['schau'], ['jury'])], ['lookbook', zeig(['lookbook'], ['schau'])],
+    ['gestalten', zeig(['gestalten'], ['lookbook'])]]],
+  blechkrawall: ['spiele/blechkrawall/', [['start', '', 1500]]],
+  liederheft: ['liederheft/', [['verzeichnis', '', 500], ['verzeichnis-unten', 'scrollTo(0,1e5)', 300],
+    ['lied', 'scrollTo(0,0);' + klick('#liste a'), 500], ['lied-unten', 'scrollTo(0,1e5)', 300],
+    ['druck', 'location.href="druck.html"', 900], ['druck-unten', 'scrollTo(0,1e5)', 300]]],
+};
+
+// Wird in der Seite ausgeführt
+const MESSEN = `((rand) => {
+  const vw = innerWidth, vh = innerHeight;
+  const sichtbar = e => { const r = e.getBoundingClientRect(), s = getComputedStyle(e);
+    if (!r.width || !r.height || s.visibility === 'hidden') return false;
+    for (let n = e; n; n = n.parentElement) if (getComputedStyle(n).opacity === '0') return false; return true; };
+  const oben = (e, x, y) => { const t = document.elementFromPoint(x, y); return t && (t === e || e.contains(t)); };
+  const alle = [...document.querySelectorAll('button, a, [role=button]')].filter(e =>
+    /^(zur[uü]ck)$/i.test((e.textContent.trim() || e.getAttribute('aria-label') || '')) && sichtbar(e));
+  const da = alle.filter(e => { const r = e.getBoundingClientRect();
+    return oben(e, r.left + r.width / 2, r.top + r.height / 2) || r.bottom < 0 || r.top > vh; });
+  const aus = { anzahl: da.length, fehler: [] };
+  if (da.length !== 1) { aus.fehler.push(da.length + ' Zurück-Knöpfe: ' + da.map(e => e.id || e.className).join(', ')); if (!da.length) return aus; }
+  const k = da[0], q = k.getBoundingClientRect();
+  const soll = [rand.left + 10, rand.top + 10, 112, 52], ist = [q.left, q.top, q.width, q.height].map(v => Math.round(v * 10) / 10);
+  aus.ist = ist.join(' ');
+  if (ist.some((v, i) => Math.abs(v - soll[i]) > 0.6)) aus.fehler.push('Lage ' + ist.join(' ') + ' statt ' + soll.join(' '));
+  for (const [x, y] of [[q.left + 6, q.top + 6], [q.right - 6, q.top + 6], [q.left + 6, q.bottom - 6], [q.right - 6, q.bottom - 6]])
+    if (!oben(k, x, y)) { const t = document.elementFromPoint(x, y); aus.fehler.push('verdeckt von ' + (t ? t.id || t.className || t.tagName : '?')); break; }
+  // Nichts darunter: Texte, Knöpfe und Bilder, die in die Ecke des Knopfs ragen (ganzflächige Bilder zählen nicht).
+  // Auf gewischten Seiten darf beim Wischen Inhalt unter dem Knopf durchlaufen; geprüft wird dort nur der Anfang.
+  const gewischt = e => { for (let n = e.parentElement; n; n = n.parentElement) if (n.scrollTop > 2) return true; return scrollY > 2; };
+  const trifft = r => r.right > q.left + 1 && r.left < q.right - 1 && r.bottom > q.top + 1 && r.top < q.bottom - 1;
+  const drunter = new Set();
+  for (const e of document.querySelectorAll('body *')) {
+    if (e === k || k.contains(e) || e.contains(k) || !sichtbar(e) || gewischt(e)) continue;
+    const r = e.getBoundingClientRect();
+    let kasten = [];
+    if (/^(BUTTON|A|IMG|CANVAS|SVG|INPUT)$/i.test(e.tagName)) { if (r.width < vw * 0.7 || r.height < vh * 0.7) kasten = [r]; }
+    else for (const n of e.childNodes) if (n.nodeType === 3 && n.textContent.trim()) { const g = document.createRange(); g.selectNodeContents(n); kasten.push(...g.getClientRects()); }
+    for (const b of kasten) if (trifft(b)) {
+      // Liegt das Element hinter einem deckenden Bildschirm, ist es nicht zu sehen
+      const x = Math.min(Math.max((Math.max(b.left, q.left) + Math.min(b.right, q.right)) / 2, 0), vw - 1), y = (Math.max(b.top, q.top) + Math.min(b.bottom, q.bottom)) / 2;
+      const stapel = document.elementsFromPoint(x, y), i = stapel.indexOf(e), decke = stapel.slice(0, i < 0 ? stapel.length : i).some(n => n !== k && !k.contains(n) && /schirm|frage/.test(n.id + ' ' + n.className));
+      if (!decke) drunter.add((e.id || e.className.baseVal || e.className || e.tagName) + ' "' + e.textContent.trim().slice(0, 20) + '"');
+    }
+  }
+  if (drunter.size) aus.fehler.push('darunter: ' + [...drunter].join(', '));
+  return aus;
+})`;
+
+let ws, nr = 0, fehler = 0;
+const offen = new Map();
+const cdp = (method, params) => new Promise((gut, schlecht) => { const id = ++nr; offen.set(id, { gut, schlecht }); ws.send(JSON.stringify({ id, method, params: params || {} })); });
+const warte = ms => new Promise(r => setTimeout(r, ms));
+async function js(ausdruck) {
+  const r = await cdp('Runtime.evaluate', { expression: ausdruck, awaitPromise: true, returnByValue: true, userGesture: true });
+  if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception.description.split('\n')[0]);
+  return r.result.value;
+}
+
+async function lauf() {
+  const nur = (process.argv[2] || '').split(',').filter(Boolean);
+  const fotos = process.argv[3];
+  if (fotos) fs.mkdirSync(fotos, { recursive: true });
+  const server = http.createServer((q, a) => {
+    let p = decodeURIComponent(q.url.split('?')[0]).slice(1);
+    if (p.endsWith('/')) p += 'index.html';
+    let daten;
+    try { daten = fs.readFileSync(path.join(wurzel, p)); } catch (e) { a.writeHead(404); return a.end(); }
+    a.writeHead(200, { 'Content-Type': TYP[p.split('.').pop()] || 'application/octet-stream' });
+    a.end(daten);
+  });
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  const profil = fs.mkdtempSync(path.join(os.tmpdir(), 'zk-profil-'));
+  const edge = spawn(EDGE, ['--headless=new', '--remote-debugging-port=0', '--user-data-dir=' + profil, '--autoplay-policy=no-user-gesture-required', '--mute-audio', '--no-first-run', 'about:blank']);
+  try {
+    let port;
+    for (let i = 0; i < 100 && !port; i++) { await warte(100); try { port = fs.readFileSync(path.join(profil, 'DevToolsActivePort'), 'utf8').split('\n')[0]; } catch (e) { } }
+    const ziele = await (await fetch('http://127.0.0.1:' + port + '/json/list')).json();
+    ws = new WebSocket(ziele.find(z => z.type === 'page').webSocketDebuggerUrl);
+    await new Promise(r => ws.onopen = r);
+    ws.onmessage = m => { const d = JSON.parse(m.data), o = offen.get(d.id); if (o) { offen.delete(d.id); d.error ? o.schlecht(new Error(d.error.message)) : o.gut(d.result); } };
+    await cdp('Page.enable');
+    for (const [name, [pfad, schritte]] of Object.entries(SEITEN)) {
+      if (nur.length && !nur.includes(name)) continue;
+      for (const [w, h] of GROESSEN) for (const mitRand of [false, true]) {
+        const rand = mitRand ? RAENDER[w] : { top: 0, bottom: 0, left: 0, right: 0 };
+        await cdp('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false });
+        await cdp('Emulation.setSafeAreaInsetsOverride', { insets: rand });
+        await cdp('Page.navigate', { url: 'http://127.0.0.1:' + server.address().port + '/' + pfad });
+        await warte(700);
+        await js('localStorage.clear()');
+        const zeilen = [];
+        for (const [schirm, schritt, dauer] of schritte) {
+          const wo = name + ' ' + schirm + ' ' + w + 'x' + h + (mitRand ? ' mit Rand' : '');
+          try {
+            if (schritt) await js(schritt);
+            await warte(dauer || 250);
+            const m = await js(MESSEN + '(' + JSON.stringify(rand) + ')');
+            if (m.fehler.length) { fehler++; console.log('FEHLER ' + wo + ': ' + m.fehler.join(' | ')); } else zeilen.push(schirm);
+            if (fotos) { const r = await cdp('Page.captureScreenshot', { format: 'jpeg', quality: 70 });
+              fs.writeFileSync(path.join(fotos, `${name}-${schirm}-${w}x${h}${mitRand ? '-rand' : ''}.jpg`), Buffer.from(r.data, 'base64')); }
+          } catch (e) { fehler++; console.log('FEHLER ' + wo + ': ' + e.message); }
+        }
+        console.log('ok     ' + name + ' ' + w + 'x' + h + (mitRand ? ' mit Rand' : '') + ': ' + zeilen.join(', '));
+      }
+    }
+  } finally {
+    edge.kill(); server.close();
+    console.log(fehler ? 'GESAMT: ' + fehler + ' Fehler' : 'GESAMT: OK');
+    setTimeout(() => process.exit(fehler ? 1 : 0), 300);
+  }
+}
+lauf();
