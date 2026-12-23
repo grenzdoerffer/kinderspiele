@@ -919,6 +919,35 @@ def hochstadt():
 
 
 
+def tunnel():
+    """Tunneleinfahrt der Hochstadt: Gruen weg, zugeschnitten und die Fensterreihen nach oben fortgesetzt
+    (mit Verlauf ins Durchsichtige), damit die Fassade oben nicht abgeschnitten wirkt.
+    Die Lage der Oeffnung im fertigen Bild wird ausgegeben; sie steht in landschaft-hochstadt.js (tunnel.einfahrt)."""
+    a = np.asarray(Image.open(os.path.join(HOCH_ROH, 'Gemini_Generated_Image_151ec10cec5bd649.jpeg')).convert('RGB')).astype(np.float32)
+    gruen = a[..., 1] - np.maximum(a[..., 0], a[..., 2])
+    alpha = np.clip((110 - gruen) / 80, 0, 1)
+    rgb = a.copy()
+    rgb[..., 1] = np.minimum(rgb[..., 1], np.maximum(rgb[..., 0], rgb[..., 2]) + 4)
+    rgba = np.dstack([rgb, alpha * 255]).astype(np.uint8)
+    links, rechts, oben, unten = 145, 2581, 248, 1262      # Inhalt ohne den gruenen Rand
+    bild = rgba[oben:unten, links:rechts]
+    # vier Fensterreihen (je 65,8 Punkte) mehrfach darueber; jede zweite Lage gespiegelt, damit es nicht gleich aussieht
+    lage = bild[0:263]
+    stapel = [lage[:, ::-1] if i % 2 == 0 else lage for i in range(3)]
+    hoch = np.concatenate(stapel + [bild], axis=0).copy()
+    weich = 3 * 263
+    verlauf = np.clip(np.arange(weich) / (weich * 0.8), 0, 1)
+    hoch[:weich, :, 3] = (hoch[:weich, :, 3] * verlauf[:, None]).astype(np.uint8)
+    breite = 1440
+    f = breite / hoch.shape[1]
+    klein = Image.fromarray(hoch, 'RGBA').resize((breite, int(round(hoch.shape[0] * f))), Image.LANCZOS)
+    speichern(klein, os.path.join(HOCH_ZIEL, 'tunnel-einfahrt.webp'), 140)
+    plus = 3 * 263 - oben
+    melde('  Oeffnung: links %.4f rechts %.4f oben %.4f (Anteile von Breite und Hoehe), Unterkante = Bildunterkante' % (
+        (722 - links) / (rechts - links), (1965 - links) / (rechts - links), (740 + plus) / (unten + plus)))
+
+
+
 def eintragen(farben, landschaft=LANDSCHAFT):
     melde('[3/3] Gemessene Farben in die Landschaftsdatei schreiben')
     block = ('  // GEMESSEN (tools/bilder-verarbeiten.py schreibt diesen Block, nicht von Hand aendern)\n'
@@ -968,6 +997,10 @@ def main():
         return
     if sys.argv[1:] == ['hochstadt']:
         hochstadt()
+        melde('GESAMT: OK')
+        return
+    if sys.argv[1:] == ['tunnel']:
+        tunnel()
         melde('GESAMT: OK')
         return
     if sys.argv[1:] == ['riff']:

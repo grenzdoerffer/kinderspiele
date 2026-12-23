@@ -61,6 +61,7 @@ Rennen.Bilder = (function () {
         (a.aufbau || []).forEach(function (teile) { teile.forEach(function (t) { liste.push(t[0]); }); });
         liste = liste.concat(a.bilder || []);
       }
+      if (L.tunnel) liste.push(L.tunnel.einfahrt.bild);
       var F = L.fahrzeuge;
       if (F) liste = liste.concat([F.grau, F.maske], F.farbig, F.verkehr);
       return ohneDoppelte(liste);

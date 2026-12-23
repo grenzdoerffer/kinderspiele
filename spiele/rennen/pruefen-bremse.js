@@ -41,6 +41,14 @@ const anteil = z => z.tempo / T.hoechstTempo;
   pruefe('nach 0,5 s zurueck auf der Bahn', z.grasZeit, 0.5, 1e-6);
   fahre(z, false, 1, fps);
   pruefe('nach weiteren 1 s', z.grasZeit, 0, 1e-6);
+  // Nach einem langen Abstecher ist bei 1,5 s Schluss: zurueck auf der Bahn ist nach 1,5 s alles vergessen,
+  // und ein kurzer Ausrutscher danach bremst nicht voll
+  z = fahre(neu(), true, 10, fps);
+  pruefe('gezaehlte Zeit nach 10 s daneben (Hoechstwert)', z.grasZeit, 1.5, 1e-6);
+  fahre(z, false, 1.5, fps);
+  pruefe('1,5 s nach dem Abstecher', z.grasZeit, 0, 1e-6);
+  z = fahre(neu(), true, 10, fps); fahre(z, false, 1.4, fps); z.tempo = T.hoechstTempo; fahre(z, true, 0.1, fps);
+  pruefe('kurzer Ausrutscher kurz danach: Tempoverlust in 0,1 s (nicht voll)', (T.hoechstTempo - z.tempo) / T.hoechstTempo, 0.031, 0.003);
   // Hin und Her: 6 mal 0,3 s daneben und 0,1 s auf der Bahn zaehlt sich auf
   z = neu();
   for (let i = 0; i < 6; i++) { fahre(z, true, 0.3, fps); fahre(z, false, 0.1, fps); }

@@ -40,7 +40,7 @@ function mittel(art, sicherheit) {
 }
 const felder = ['grasBremseStart', 'grasBremseZuwachs', 'grasBremseHoechst', 'grasNachJeSekunde'];
 const neu = {}; felder.forEach(f => neu[f] = T[f]);
-// bisher (bis Version 6.5): sofort volle Bremswirkung 4,0 und immer 2,5 Sekunden schwache Beschleunigung danach
+// bisher (alte Regel vor der Zeitmessung): sofort volle Bremswirkung 4,0 und immer 2,5 Sekunden schwache Beschleunigung danach
 const bisher = { grasBremseStart: 4, grasBremseZuwachs: 0, grasBremseHoechst: 4, grasNachJeSekunde: 1e9 };
 let vorsprung = 0;
 [['bisherige Grasregel', bisher], ['neue Grasregel', neu]].forEach(p => {

@@ -101,6 +101,7 @@ SOFTWARE.
 
 - KI-generiert mit Googles Bildgenerator Gemini nach eigenem Konzept, Dezember 2026. Keine Rechte Dritter bekannt.
 - Panorama, Hochhäuser, Randobjekte, Hindernisse und Fahrzeuge (keine Markenfahrzeuge, keine nachgebauten Bauwerke; zwei Hochhäuser, die bekannten Vorbildern ähneln, werden nicht verwendet). Zugeschnitten, umlaufend gemacht, freigestellt und verkleinert (tools/bilder-verarbeiten.py).
+- Tunneleinfahrt (tunnel-einfahrt.webp): ebenso mit Gemini erzeugt, Dezember 2026; freigestellt, die Fensterreihen nach oben fortgesetzt und verkleinert. Wände, Decke und Licht im Tunnel zeichnet das Spiel selbst.
 
 ## Bilder der Modenschau (spiele/modenschau/bilder/)
 
