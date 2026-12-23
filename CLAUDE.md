@@ -20,6 +20,15 @@ Einfache Browser-Spiele (nur HTML, CSS, JavaScript, keine externen Bibliotheken)
 - Mindestens zwei Schwierigkeitsstufen je Spiel, große Touch-Flächen, klares Feedback.
 - Bei Rhythmus- und Reaktionsspielen Touch-Verzögerung und Timing auf dem iPad beachten.
 
+## Zurück-Knopf und Bezeichnungen
+- "Zurück" steht auf jedem Bildschirm oben links (Startbild, Spiel, Ergebnis, Pause, Einstellungen und alle Unterseiten): 10 px vom sicheren Geräterand, 112 x 52 px, Pfeil plus "Zurück". Je Bildschirm genau ein Zurück-Knopf, auch statt eines "Fertig", das nur zurückführt.
+- Lage, Größe und Pfeil kommen nur aus `css/zurueck.css` (Klasse `zurueck-knopf`, im Spiel vor der eigenen Stildatei einbinden). Ein Spiel setzt nur Farben (`--zk-grund`, `--zk-farbe`, `--zk-rand`, `--zk-schatten`). Den Knopf direkt in den Bildschirm legen, nicht in einen Kasten mit `transform`; verdeckt ihn ein Inhaltskasten, hilft `z-index` im Spiel.
+- Würde etwas verdeckt, rückt der Inhalt, nie der Knopf (frei halten: `--zk-breite` 132 px, `--zk-hoehe` 72 px). Auf gewischten Seiten bleibt der Knopf stehen. Im Druck erscheint er nicht.
+- Der Knopf zum Losspielen heißt "Start" (Ausnahmen: Startsignal im Rennen, Knöpfe der Modenschau). Ohne Rekord steht "noch kein Rekord", nie "Rekord 0".
+- Technische Messzeilen sind aus und nur über einen Zusatz in der Adresse einschaltbar (Rennen: `?messen`, an eine vorhandene Nummer mit `&messen`).
+- Nach Änderungen an Bildschirmen `node werkzeuge/zurueck-pruefen.js [spiel]` (Edge); es muss "GESAMT: OK" melden. Ein neues Spiel dort bei `SEITEN` eintragen.
+- Blechkrawall hat noch eigene Regeln für seinen Knopf (im Kampf 8 px / 6 px vom Rand) und wird bei dessen nächstem Umbau auf `css/zurueck.css` umgestellt.
+
 ## Arbeitsweise
 - Stand holen: Zu Beginn `git fetch` mit GIT_TERMINAL_PROMPT=0 und GCM_INTERACTIVE=never und höchstens 30 Sekunden Zeitlimit. Hängt es oder will es eine Anmeldung: sofort abbrechen und melden, nicht warten. Neuere Commits auf GitHub sind normal (mehrere Sitzungen veröffentlichen gleichzeitig auf main, siehe "Arbeitsordner je Spiel"). Versions- und Commit-Angaben im Auftrag sind nur Orientierung. Gibt es keine ungespeicherten Änderungen und keine eigenen, nicht gepushten Commits, ohne Rückfrage origin/main zusammenführen (`git merge --ff-only origin/main`, sonst `git merge --no-edit origin/main`) und weiterarbeiten.
 - Anhalten und nachfragen nur, wenn: ungespeicherte Änderungen oder eigene, nicht gepushte Commits da sind, das Zusammenführen Konflikte hat, oder die neuen Commits den Auftrag unmöglich oder widersprüchlich machen. Kleine Abweichungen (Knopf heißt anders, Teil schon erledigt) selbst sinnvoll anpassen und im Bericht nennen.
