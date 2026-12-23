@@ -58,12 +58,13 @@
   }
 
   // ---------- Laufsteg ----------
-  var figur = $('lauf-figur'), huelle = $('lauf-huelle');
+  var figur = $('lauf-figur'), huelle = $('lauf-huelle'), schatten = huelle.querySelector('.schatten');
 
   function stopp() {
     if (lauf) { cancelAnimationFrame(lauf.bild); lauf.weg = true; lauf = null; }
     if (runde && runde.uhren) runde.uhren.forEach(clearTimeout);
     if (runde) runde.uhren = [];
+    lichtAus();
     MUSIK.stoppen();
     $('pause').hidden = true;
   }
@@ -80,6 +81,7 @@
     var jetzt = lauf = { weg: false };
     A.figurMalen(figur, runde.look, function () {
       if (jetzt.weg) return;
+      lichtschein(figur);
       loslegen(jetzt, ctx);
     });
   }
@@ -91,9 +93,9 @@
     l.ctx = ctx;
     l.ersatz = performance.now(); // ohne Web Audio zählt die normale Uhr
     l.t0 = ctx ? ctx.currentTime + 0.5 : 0.5;
-    l.blick = { kipp: 0, seite: 1 };
-    l.ziel = { kipp: 0, seite: 1 };
-    l.posen = 0; l.huepf = -9; l.letzte = null;
+    l.blick = { kipp: 0, x: 0, nah: 0 };   // x: Schritt zur Seite (-1 links, 1 rechts), nah: etwas näher
+    l.ziel = { kipp: 0, x: 0, nah: 0 };
+    l.seite = -1; l.posen = 0; l.huepf = -9; l.letzte = null; l.glitzer = 0; l.blitzNr = 0;
     if (ctx) MUSIK.spielen(m.musik, l.plan.bpm, l.plan.schlaege, l.t0);
     l.knoepfe = knoepfeBauen(S.knoepfe);
     l.ringe = l.plan.posen.map(function (p) {
@@ -160,6 +162,15 @@
     huelle.style.width = breite + 'px';
     huelle.style.height = l.hoehe + 'px';
     $('knoepfe').style.setProperty('--knopf', knopf + 'px');
+    // Wie viel Luft neben der Figur bis zu den Knöpfen bleibt: so weit darf sie zur Seite und näher kommen.
+    var kante = (W - breite) / 2, frei = [kante, kante];
+    l.knoepfe.forEach(function (k) {
+      var b = k.getBoundingClientRect(), links = b.left + b.width / 2 < r.left + W / 2;
+      var luft = links ? r.left + kante - b.right : b.left - (r.left + W - kante);
+      frei[links ? 0 : 1] = Math.min(frei[links ? 0 : 1], luft);
+    });
+    l.schritt = frei.map(function (f) { return Math.max(0, Math.min(l.hoehe * 0.06, f - 6)); });
+    l.naeher = Math.max(0.025, Math.min(0.05, 2 * Math.min(frei[0], frei[1]) / breite));
   }
 
   var WORTE = { perfekt: 'Perfekt!', gut: 'Schön!' };
@@ -175,13 +186,19 @@
     MUSIK.glanz(wert === 'perfekt');
     wort(p.halten ? 'Halten …' : WORTE[wert], wert);
     l.knoepfe[p.spur].classList.remove('blitz'); void l.knoepfe[p.spur].offsetWidth; l.knoepfe[p.spur].classList.add('blitz');
-    // Vier ruhige Posen im Wechsel: neigen, spiegeln, andere Seite neigen, kleiner Hüpfer
-    var art = l.posen++ % 4;
-    if (art === 0) l.ziel.kipp = 4;
-    else if (art === 1) { l.ziel.kipp = 0; l.ziel.seite = -l.ziel.seite; }
-    else if (art === 2) l.ziel.kipp = -4;
-    else { l.ziel.kipp = 0; l.huepf = t; }
-    if (p.halten) l.halte = p;
+    if (p.halten) {
+      // Halte-Pose: in die Mitte, langsam näher, Scheinwerfer und Glitzer (siehe figurStellen)
+      l.halte = p;
+      l.ziel.kipp = 0; l.ziel.x = 0;
+    } else {
+      // Vier ruhige Posen im Wechsel: neigen, Schritt zur Seite (abwechselnd), andersherum neigen, kleiner Hüpfer
+      var art = l.posen++ % 4;
+      l.ziel.x = 0;
+      if (art === 0) l.ziel.kipp = 4;
+      else if (art === 1) { l.seite = -l.seite; l.ziel.x = l.seite; l.ziel.kipp = 3 * l.seite; }
+      else if (art === 2) l.ziel.kipp = -4;
+      else { l.ziel.kipp = 0; l.huepf = t; }
+    }
     blitze(wert === 'perfekt' ? 4 : 2);
   }
   function melden(l, liste) {
@@ -203,25 +220,78 @@
 
   function glatt(x) { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); }
 
-  // Stellung der Figur zur Zeit t. weg 0 = hinten, 1 = vorn.
+  // Sanftes Licht und weiche Schattenkanten, nur auf der Figur ("source-atop"). Einmal gemalt, kostet im Lauf nichts.
+  function lichtschein(c) {
+    var g = c.getContext('2d'), w = c.width, h = c.height;
+    g.save();
+    g.globalCompositeOperation = 'source-atop';
+    var seiten = g.createLinearGradient(w * 0.12, 0, w * 0.88, 0);
+    seiten.addColorStop(0, 'rgba(45,18,58,.26)'); seiten.addColorStop(0.36, 'rgba(45,18,58,0)');
+    seiten.addColorStop(0.68, 'rgba(45,18,58,0)'); seiten.addColorStop(1, 'rgba(45,18,58,.22)');
+    g.fillStyle = seiten; g.fillRect(0, 0, w, h);
+    var schein = g.createRadialGradient(w * 0.45, h * 0.24, 0, w * 0.45, h * 0.24, h * 0.55);
+    schein.addColorStop(0, 'rgba(255,238,205,.22)'); schein.addColorStop(1, 'rgba(255,238,205,0)');
+    g.fillStyle = schein; g.fillRect(0, 0, w, h);
+    g.restore();
+  }
+  function lichtAus() { // alles auf Anfang: Scheinwerfer, Glitzer und Abdunkeln weg
+    $('scheinwerfer').classList.remove('an');
+    $('glitzer').textContent = '';
+    $('dunkel').style.opacity = 0;
+  }
+  function glitzern(l) {
+    var i = neu('i'), breit = parseFloat(huelle.style.width);
+    i.style.left = (l.W / 2 + (Math.random() - 0.5) * breit).toFixed(0) + 'px';
+    i.style.top = (Math.random() * 30).toFixed(0) + '%';
+    i.style.animationDuration = (1.1 + Math.random() * 0.8).toFixed(2) + 's';
+    if (Math.random() < 0.4) i.className = 'weiss';
+    i.addEventListener('animationend', function () { i.remove(); });
+    $('glitzer').appendChild(i);
+  }
+
+  // Schluss: die Figur bleibt vorn, Schluss-Pose, Blitzlichter (in Schlägen nach Beginn des Schlusses).
+  var SCHLUSSBLITZE = [0.3, 1.5, 2.5, 4, 5, 7];
+  function schluss(l, t) {
+    var P = l.plan;
+    if (!l.schluss) {
+      l.schluss = true;
+      l.halte = null; l.huepf = t;
+      l.ziel.x = 0; l.ziel.kipp = -3; l.ziel.nah = 1;
+      wort('Bravo!', 'perfekt');
+    }
+    if (l.blitzNr < SCHLUSSBLITZE.length && t >= P.zurueck + SCHLUSSBLITZE[l.blitzNr] * P.sek) { l.blitzNr++; blitze(4); }
+  }
+
+  // Stellung der Figur zur Zeit t. Sie kommt von hinten nach vorn und bleibt dort; nie gedreht oder gestaucht.
   function figurStellen(l, t, dt) {
     var P = l.plan, b = t / P.sek;
-    var weg = t < P.vorn ? glatt(t / P.vorn) : t < P.zurueck ? 1 : 1 - glatt((t - P.zurueck) / (P.dauer - P.zurueck));
+    var haelt = !!(l.halte && l.halte.zustand === 'haelt');
+    var weg = glatt(t / P.vorn);
     var horizont = l.H * 0.53, unten = l.H * 0.975, fuss = l.H * 0.70 + (unten - l.H * 0.70) * weg;
     var s = (fuss - horizont) / (unten - horizont);
-    var gehen = t < P.vorn || t >= P.zurueck;
-    var wippe = Math.abs(Math.sin(Math.PI * b)) * l.hoehe * (gehen ? 0.012 : 0.004);
-    var schwung = Math.sin(Math.PI * b) * (gehen ? 1.4 : 0.5);
-    var k = Math.min(1, dt * 9);
-    l.blick.kipp += (l.ziel.kipp - l.blick.kipp) * k;
-    l.blick.seite += (l.ziel.seite - l.blick.seite) * Math.min(1, dt * 7);
-    var seite = l.blick.seite;
-    // Halte-Pose: eine langsame Drehung. Kehrtwende vor dem Rückweg.
-    if (l.halte && l.halte.zustand === 'haelt') seite *= Math.cos(2 * Math.PI * glatt((t - l.halte.zeit) / l.halte.halten));
-    if (t > P.zurueck && t < P.zurueck + 2 * P.sek) seite *= Math.cos(2 * Math.PI * glatt((t - P.zurueck) / (2 * P.sek)));
+    var gehen = t < P.vorn;
+    var wippe = Math.abs(Math.sin(Math.PI * b)) * l.hoehe * (gehen ? 0.012 : l.schluss ? 0 : 0.004);
+    var schwung = Math.sin(Math.PI * b) * (gehen ? 1.4 : l.schluss ? 0 : 0.5);
+    if (!l.schluss) l.ziel.nah = haelt ? 1 : 0;
+    l.blick.kipp += (l.ziel.kipp - l.blick.kipp) * Math.min(1, dt * 9);
+    l.blick.x += (l.ziel.x - l.blick.x) * Math.min(1, dt * 6);
+    l.blick.nah += (l.ziel.nah - l.blick.nah) * Math.min(1, dt * (haelt || l.schluss ? 2.2 : 3.5));
+    var nah = l.blick.nah, x = l.blick.x * l.schritt[l.blick.x < 0 ? 0 : 1];
+    s *= 1 + l.naeher * nah;
+    fuss += l.H * 0.012 * nah;
     var h = (t - l.huepf) / 0.4, hupf = h > 0 && h < 1 ? Math.sin(Math.PI * h) * l.hoehe * 0.025 : 0;
-    huelle.style.transform = 'translate(-50%,' + (fuss - l.H - (wippe + hupf) * s).toFixed(1) + 'px) scale(' + s.toFixed(4) + ')';
-    figur.style.transform = 'rotate(' + (schwung + l.blick.kipp).toFixed(2) + 'deg) scaleX(' + seite.toFixed(3) + ')';
+    var hoch = wippe + hupf;
+    huelle.style.transform = 'translate(-50%,0) translate(' + x.toFixed(1) + 'px,' + (fuss - l.H - hoch * s).toFixed(1) + 'px) scale(' + s.toFixed(4) + ')';
+    figur.style.transform = 'rotate(' + (schwung + l.blick.kipp).toFixed(2) + 'deg)'; // nur die leichte Neigung
+    // Der Schatten bleibt am Boden und wird beim Hüpfen kleiner und blasser.
+    var fern = Math.min(1, hoch / (l.hoehe * 0.025));
+    schatten.style.transform = 'translateY(' + hoch.toFixed(1) + 'px) scale(' + (1 - 0.2 * fern).toFixed(3) + ')';
+    schatten.style.opacity = (1 - 0.35 * fern).toFixed(2);
+
+    $('scheinwerfer').classList.toggle('an', haelt || !!l.schluss);
+    if (haelt && t >= l.glitzer) { l.glitzer = t + 0.07; glitzern(l); }
+    // Das Licht geht mit dem Schlussakkord der Musik aus.
+    $('dunkel').style.opacity = (0.94 * glatt((t - (P.dauer - P.sek)) / (P.sek + 0.75))).toFixed(3);
   }
 
   function zeichnen() {
@@ -231,6 +301,7 @@
     l.letzte = t;
     var S = L.STUFEN[runde.stufe];
     melden(l, l.wertung.ticken(t));
+    if (t >= l.plan.zurueck) schluss(l, t);
     figurStellen(l, Math.max(0, t), dt);
     l.plan.posen.forEach(function (p, i) {
       var r = l.ringe[i], bis = p.zeit - t;
