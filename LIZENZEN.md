@@ -8,6 +8,10 @@
 
 - Die App-Symbole sind selbst erzeugt mit Googles Bildgenerator Gemini (KI-generiert), Dezember 2026.
 
+## Bilder im Pferdesport (spiele/pferdesport/bilder/)
+
+- Selbst mit KI erzeugt, Dezember 2026. Pferdevorlage mit Google Gemini, Bewegungen mit Wan 2.2 (Apache 2.0) und Umgebung mit Z-Image-Turbo (Apache 2.0) auf dem eigenen PC.
+
 ## Liedtexte (spiele/rhythmus/lieder.js, Feld text)
 
 - Stille Nacht: Text von Joseph Mohr, 1816, gemeinfrei.
@@ -106,7 +110,3 @@ SOFTWARE.
 
 - Laufsteg-Hintergründe (bilder/laufsteg/): mit dem KI-Bildgenerator von Canva aus eigenen Prompts erzeugt (keine fertigen Canva-Grafiken), Dezember 2026.
 - Musik, Geräusche und die Zeichnungen der Jury: selbst erzeugt im Spiel (Web Audio und SVG).
-
-## Bilder im Pferdesport (spiele/pferdesport/bilder/)
-
-- Selbst mit KI erzeugt, Dezember 2026. Pferdevorlage mit Google Gemini, Bewegungen mit Wan 2.2 (Apache 2.0) und Umgebung mit Z-Image-Turbo (Apache 2.0) auf dem eigenen PC.
