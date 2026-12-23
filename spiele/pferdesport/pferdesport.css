@@ -14,8 +14,7 @@ button { border: none; font-family: inherit; font-weight: 700; cursor: pointer; 
 .schirm button { touch-action: pan-y; }
 #buehne { width: 100%; height: 100%; display: block; }
 
-#leiste { position: absolute; top: calc(var(--st) + 0.6rem); left: calc(var(--sl) + 0.7rem); right: calc(var(--sr) + 0.7rem); display: flex; align-items: center; gap: 0.6rem; pointer-events: none; }
-.klein { pointer-events: auto; min-width: 110px; min-height: 52px; margin-right: auto; border-radius: 1rem; background: var(--tafel); border: 2px solid var(--gold); font-size: 1.2rem; box-shadow: 0 4px 10px rgba(40,30,15,0.3); }
+#leiste { position: absolute; top: calc(var(--st) + 0.6rem); left: calc(var(--sl) + 0.7rem); right: calc(var(--sr) + 0.7rem); display: flex; align-items: center; justify-content: flex-end; gap: 0.6rem; min-height: 52px; pointer-events: none; }
 .tafel { background: var(--tafel); border: 2px solid var(--gold); box-shadow: 0 3px 8px rgba(40,30,15,0.25); border-radius: 0.9rem; padding: 0.45rem 0.9rem; font-size: 1.15rem; font-weight: 600; white-space: nowrap; }
 .tafel b { font-size: 1.4rem; }
 .zeit { min-width: 6.2em; text-align: center; font-variant-numeric: tabular-nums; font-size: 1.35rem; font-weight: 700; }
@@ -55,8 +54,7 @@ body.touch .pc { display: none; }
 .gross { min-width: 150px; min-height: 68px; padding: 0.4rem 1.5rem; border-radius: 1.2rem; font-size: 1.6rem; background: var(--wein); color: #fff; box-shadow: 0 5px 0 rgba(0,0,0,0.22); }
 .gross.leise { background: var(--creme); color: var(--gruen); }
 .gross { border: 2px solid var(--gold); }
-.karte .gross.leise { border: 3px solid var(--gruen); }
-.gross:active, .figur:active, .klein:active { transform: translateY(3px); }
+.gross:active, .figur:active { transform: translateY(3px); }
 .version { position: absolute; bottom: max(3px, var(--sb)); left: 0; right: 0; text-align: center; font-size: 0.75rem; opacity: 0.8; }
 
 #ergebnis-schirm { z-index: 5; display: flex; align-items: center; justify-content: center; background: rgba(30,50,40,0.35); padding: calc(var(--st) + 0.5rem) calc(var(--sr) + 0.5rem) calc(var(--sb) + 0.5rem) calc(var(--sl) + 0.5rem); }
@@ -79,7 +77,6 @@ dd { margin: 0; font-size: min(2.4rem, 8.5vh); font-weight: 800; font-variant-nu
 @media (max-height: 560px) {
   #start-schirm { gap: 0.7rem; }
   .gross { min-height: 52px; min-width: 130px; font-size: 1.3rem; }
-  .klein { min-height: 48px; min-width: 96px; font-size: 1.05rem; }
   .tafel { font-size: 0.95rem; padding: 0.35rem 0.6rem; }
   .tafel b { font-size: 1.15rem; }
   .zeit { font-size: 1.1rem; }
@@ -93,3 +90,8 @@ dd { margin: 0; font-size: min(2.4rem, 8.5vh); font-weight: 800; font-variant-nu
   .tipp { font-size: 0.72rem; line-height: 1.2; }
   #wahl { gap: 0.3rem; }
 }
+.zurueck-knopf { --zk-grund: var(--tafel); --zk-farbe: var(--gruen); --zk-rand: 2px solid var(--gold); --zk-schatten: 0 4px 10px rgba(40,30,15,0.3); }
+/* oben links steht "Zurück": Ist die linke Spalte schmal, rückt die Überschrift nach rechts */
+@media (max-width: 950px) { #vorschau-kasten h1, .unter { align-self: flex-end; } }
+@media (max-width: 700px) { #vorschau-kasten h1 { font-size: 1.6rem; padding: 0 0.6rem; } .unter { padding: 0 0.6rem 0.1rem; } }
+@media (max-width: 700px) { #vorschau-kasten h1 { font-size: 1.45rem; padding: 0 0.4rem; } }

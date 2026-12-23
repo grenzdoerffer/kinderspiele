@@ -3,7 +3,7 @@
   'use strict';
   const R = window.Regeln, D = window.Daten, Bild = window.Bild, Ton = window.Ton, Bilder = window.Bilder;
   const $ = function (id) { return document.getElementById(id); };
-  const MENUE = '../../index.html?v=4.0';
+  const MENUE = '../../index.html?v=4.1';
   const VOR = 'kinderspiele.pferdesport.';
   const DISZIPLIN = 'springen', STUFE = 'leicht';
   const REKORD_KEY = VOR + 'rekord3.' + DISZIPLIN + '.' + STUFE;

@@ -4,22 +4,23 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Pferdesport</title>
-<link rel="manifest" href="../../manifest.json?v=4.0">
+<link rel="manifest" href="../../manifest.json?v=4.1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Pferdesport">
-<link rel="apple-touch-icon" href="../../icon-180.png?v=4.0">
+<link rel="apple-touch-icon" href="../../icon-180.png?v=4.1">
 <meta name="theme-color" content="#2e5d50">
-<link rel="stylesheet" href="pferdesport.css?v=4.0">
-<style>#start-schirm { --platz: url(bilder/hintergrund.webp?v=4.0); }</style>
+<link rel="stylesheet" href="../../css/zurueck.css?v=4.1">
+<link rel="stylesheet" href="pferdesport.css?v=4.1">
+<style>#start-schirm { --platz: url(bilder/hintergrund.webp?v=4.1); }</style>
 </head>
 <body>
 <div id="spiel">
   <canvas id="buehne"></canvas>
 
   <div id="leiste" hidden>
-    <button id="ende-knopf" class="klein">Zurück</button>
+    <button type="button" id="ende-knopf" class="zurueck-knopf">Zurück</button>
     <div class="tafel" id="t-nr">Hindernis <b id="nr">1</b>/<span id="anzahl">12</span></div>
     <div class="tafel">Fehler <b id="fehler">0</b></div>
     <div class="tafel zeit" id="zeit">0:00,0</div>
@@ -29,6 +30,7 @@
   <button id="sprung-knopf" class="reitknopf" hidden>Sprung</button>
 
   <div id="start-schirm" class="schirm">
+    <button type="button" id="menue-knopf" class="zurueck-knopf">Zurück</button>
     <div id="vorschau-kasten">
       <h1>Pferdesport</h1>
       <div class="unter">Springreiten</div>
@@ -40,14 +42,14 @@
       <div class="reihe" id="wahl-reiterin" role="group" aria-label="Reiterin"></div>
       <div class="tipp">Ist die goldene Marke im Feld, „Sprung“ drücken und halten. Im Streifen in der Mitte wird es perfekt!<span class="pc"> (Leertaste, Pfeil rechts)</span></div>
       <div class="knoepfe">
-        <button id="menue-knopf" class="gross leise">Zurück</button>
-        <button id="start-knopf" class="gross">Losreiten</button>
+        <button id="start-knopf" class="gross">Start</button>
       </div>
     </div>
-    <div class="version">Version 4.0</div>
+    <div class="version">Version 4.1</div>
   </div>
 
   <div id="ergebnis-schirm" class="schirm" hidden>
+    <button type="button" id="zurueck-knopf" class="zurueck-knopf">Zurück</button>
     <div class="karte">
       <div id="e-krone" hidden><svg viewBox="0 0 100 60" aria-label="Krone"><path d="M10 52 L6 12 L30 30 L50 4 L70 30 L94 12 L90 52 Z" fill="#f0b323" stroke="#8a5f0e" stroke-width="4" stroke-linejoin="round"/><circle cx="50" cy="38" r="6" fill="#a92f45"/><circle cx="27" cy="41" r="4" fill="#2a4d86"/><circle cx="73" cy="41" r="4" fill="#2a4d86"/></svg></div>
       <div id="e-sterne"></div>
@@ -59,27 +61,27 @@
       </dl>
       <div id="e-rekord"></div>
       <div class="knoepfe">
-        <button id="zurueck-knopf" class="gross leise">Zurück</button>
         <button id="nochmal-knopf" class="gross">Nochmal</button>
       </div>
     </div>
   </div>
 
   <div id="lade-schirm" class="schirm" hidden>
-    <div class="karte"><div id="lade-text">Lädt ...</div><button id="lade-knopf" class="gross leise">Zurück</button></div>
+    <button type="button" id="lade-knopf" class="zurueck-knopf">Zurück</button>
+    <div class="karte"><div id="lade-text">Lädt ...</div></div>
   </div>
 
   <div id="quer-hinweis" hidden>Bitte das Gerät quer halten.</div>
 </div>
 
-<script src="daten.js?v=4.0"></script>
-<script src="logik.js?v=4.0"></script>
-<script src="bildmasse.js?v=4.0"></script>
-<script src="geometrie.js?v=4.0"></script>
-<script src="bilder.js?v=4.0"></script>
-<script src="hindernisse.js?v=4.0"></script>
-<script src="bild.js?v=4.0"></script>
-<script src="ton.js?v=4.0"></script>
-<script src="spiel.js?v=4.0"></script>
+<script src="daten.js?v=4.1"></script>
+<script src="logik.js?v=4.1"></script>
+<script src="bildmasse.js?v=4.1"></script>
+<script src="geometrie.js?v=4.1"></script>
+<script src="bilder.js?v=4.1"></script>
+<script src="hindernisse.js?v=4.1"></script>
+<script src="bild.js?v=4.1"></script>
+<script src="ton.js?v=4.1"></script>
+<script src="spiel.js?v=4.1"></script>
 </body>
 </html>
