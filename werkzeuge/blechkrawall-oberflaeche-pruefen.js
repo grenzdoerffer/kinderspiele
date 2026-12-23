@@ -46,7 +46,7 @@ async function foto(name) {
 async function laden(url) {
   await cdp('Page.navigate', { url });
   await warte(300);
-  await bis('document.readyState==="complete" && !!window.BlechkrawallTest', 'Start ' + url);
+  await bis('document.readyState==="complete" && !!window.BlechkrawallTest && BK.Bild.bereit()', 'Start ' + url);
 }
 
 // Finger: Liste der aufliegenden Punkte, wie ein echtes Touch-Gerät sie meldet

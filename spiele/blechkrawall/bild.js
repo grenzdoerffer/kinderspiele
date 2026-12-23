@@ -1,6 +1,6 @@
 // Zeichnung: Hintergrund, Roboter aus starren Einzelteilen, Funken, Schrauben, Rauch.
-// Liest nur den Zustand der Regeln, ändert dort nichts. In Schritt 3 ersetzen Bilder die Formen:
-// jedes Teil wird an seinen zwei Gelenkpunkten gezeichnet (siehe "glied").
+// Liest nur den Zustand der Regeln, ändert dort nichts. Die Teile sind
+// Bilder und hängen an den Gelenkpunkten der Regeln (siehe "strecke").
 (function (wurzel) {
   'use strict';
   const BK = wurzel.BK = wurzel.BK || {};
@@ -39,223 +39,161 @@
     welt.width = Math.round((WELT.r - WELT.l) * scharf); welt.height = Math.round((WELT.o - WELT.u) * scharf);
     const c = welt.getContext('2d'); c.scale(scharf, scharf);
     const W = BK.WERTE.arenaBreite;
-    const fx = k => k - WELT.l, fy = k => WELT.o - k, B = WELT.r - WELT.l, unten = WELT.o - WELT.u;
-    let v;
-    // ferne Kräne und Speicher
-    c.fillStyle = '#123640';
-    for (const [x, h] of [[-860, 120], [-700, 180], [-520, 150], [-360, 100], [-180, 190], [120, 130], [300, 170], [480, 110], [650, 190], [780, 120]]) {
-      c.fillRect(fx(x), fy(h), 110, h);
-      c.beginPath(); c.moveTo(fx(x), fy(h)); c.lineTo(fx(x + 55), fy(h + 30)); c.lineTo(fx(x + 110), fy(h)); c.fill();
-    }
-    c.strokeStyle = '#143a44'; c.lineWidth = 7;
-    for (const [x, h, a] of [[-640, 330, 1], [-290, 270, 1], [230, 300, -1], [620, 340, -1]]) {
-      c.beginPath(); c.moveTo(fx(x), fy(0)); c.lineTo(fx(x), fy(h)); c.lineTo(fx(x + 150 * a), fy(h - 20));
-      c.moveTo(fx(x), fy(h)); c.lineTo(fx(x - 50 * a), fy(h - 12)); c.moveTo(fx(x + 150 * a), fy(h - 20)); c.lineTo(fx(x + 150 * a), fy(h - 90)); c.stroke();
-    }
-    // Dockwand mit Steinfugen
-    v = c.createLinearGradient(0, fy(120), 0, fy(0));
-    v.addColorStop(0, '#264d4c'); v.addColorStop(1, '#1d3d3d');
-    c.fillStyle = v; c.fillRect(0, fy(110), B, 110);
-    c.fillStyle = '#3a6764'; c.fillRect(0, fy(118), B, 10);
-    c.strokeStyle = 'rgba(8,24,28,0.45)'; c.lineWidth = 1.6;
-    for (let r = 0; r < 4; r++) {
-      const yy = fy(108 - r * 27);
-      c.beginPath(); c.moveTo(0, yy); c.lineTo(B, yy); c.stroke();
-      for (let x = -900 + (r % 2) * 40; x < 900; x += 80) { c.beginPath(); c.moveTo(fx(x), yy); c.lineTo(fx(x), yy + 27); c.stroke(); }
-    }
-    // Laternen
-    for (const x of [-840, -600, -360, -120, 120, 360, 600, 840]) {
-      const lx = fx(x), ly = fy(168);
-      const s = c.createRadialGradient(lx, ly, 2, lx, ly, 120);
-      s.addColorStop(0, 'rgba(255,190,90,0.55)'); s.addColorStop(1, 'rgba(255,190,90,0)');
-      c.fillStyle = s; c.fillRect(lx - 120, ly - 120, 240, 240);
-      c.fillStyle = '#0c2229'; c.fillRect(lx - 2.5, ly, 5, 52);
-      c.fillStyle = '#ffd58a'; c.beginPath(); c.arc(lx, ly, 8, 0, TAU); c.fill();
-      c.fillStyle = '#0c2229'; c.fillRect(lx - 11, ly - 12, 22, 5);
-    }
-    // Steinboden
-    v = c.createLinearGradient(0, fy(0), 0, unten);
-    v.addColorStop(0, '#6d7b76'); v.addColorStop(1, '#3f4d4b');
-    c.fillStyle = v; c.fillRect(0, fy(0), B, unten - fy(0));
-    c.fillStyle = '#8c9a92'; c.fillRect(0, fy(0), B, 3);
-    c.strokeStyle = 'rgba(20,35,35,0.4)';
-    for (let x = -900; x < 900; x += 95) { c.beginPath(); c.moveTo(fx(x), fy(-3)); c.lineTo(fx(x - 14), unten); c.stroke(); }
+    const fx = k => k - WELT.l, fy = k => WELT.o - k;
+    // Gemaltes Trockendock, leicht abgedunkelt, damit die Roboter davor gut zu sehen sind
+    c.imageSmoothingQuality = 'high';
+    c.drawImage(bilder.dock, 0, 0, WELT.r - WELT.l, WELT.o - WELT.u);
+    c.fillStyle = 'rgba(6,24,30,0.18)'; c.fillRect(0, 0, WELT.r - WELT.l, WELT.o - WELT.u);
     // Poller am Rand des Kampffelds
     for (const x of [-W / 2 - 16, W / 2 + 16]) {
-      c.fillStyle = '#2a2f33'; c.fillRect(fx(x - 9), fy(30), 18, 30);
-      c.fillStyle = '#e0a84a'; c.fillRect(fx(x - 11), fy(36), 22, 8);
+      c.fillStyle = '#101c22'; c.fillRect(fx(x - 9), fy(30), 18, 30);
+      c.fillStyle = '#a8752c'; c.fillRect(fx(x - 11), fy(36), 22, 8);
     }
   }
 
   // ---- Grundformen ----
-  // Rundes Band von a nach b (Ober- oder Unterteil eines Glieds)
-  function glied(a, b, dicke, farbe, rand) {
-    g.lineCap = 'round';
-    g.strokeStyle = rand; g.lineWidth = dicke + 4;
-    g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
-    g.strokeStyle = farbe; g.lineWidth = dicke;
-    g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
-  }
   function kreis(x, y, r, farbe, rand, dicke) {
     g.beginPath(); g.arc(x, y, r, 0, TAU); g.fillStyle = farbe; g.fill();
     if (rand) { g.strokeStyle = rand; g.lineWidth = dicke || 2; g.stroke(); }
   }
-  function feder(a, b, dicke, windungen, farbe) {
-    const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, nx = -dy / d, ny = dx / d;
-    g.strokeStyle = farbe; g.lineWidth = 3; g.lineJoin = 'round';
-    g.beginPath(); g.moveTo(a.x, a.y);
-    for (let i = 1; i < windungen * 2; i++) {
-      const k = i / (windungen * 2), s = (i % 2 ? 1 : -1) * dicke / 2;
-      g.lineTo(a.x + dx * k + nx * s, a.y + dy * k + ny * s);
-    }
-    g.lineTo(b.x, b.y); g.stroke();
-  }
-  // Gitterträger (Kran)
-  function traeger(a, b, dicke, farbe, rand) {
-    glied(a, b, dicke, farbe, rand);
-    const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, nx = -dy / d, ny = dx / d;
-    g.strokeStyle = 'rgba(90,62,0,0.55)'; g.lineWidth = 2; g.beginPath();
-    const n = Math.max(2, Math.round(d / (dicke * 0.9)));
-    for (let i = 0; i <= n; i++) {
-      const k = i / n, s = (i % 2 ? 1 : -1) * dicke * 0.38;
-      const x = a.x + dx * k + nx * s, y = a.y + dy * k + ny * s;
-      if (i) g.lineTo(x, y); else g.moveTo(x, y);
-    }
-    g.stroke();
-  }
-
   // ---- Roboter ----
   function zeichneRoboter(f, i) {
     const R = BK.ROBOTER[f.art], sk = BK.Posen.skelett(R, f.pose);
     const zittern = (f.aktion === 'getroffen' && f.t < 0.1) ? Math.sin(uhr * 140) * 3.5 : 0;
-    const P = p => ({ x: X(f.x + p.x * f.richtung) + zittern * m, y: Y(f.y + p.y) });
+    const P = p => ({ x: p.x * m, y: -p.y * m });   // um den Fußpunkt, nach rechts schauend
     // Schatten
     const s = Math.max(0.45, 1 - f.y / 320);
     g.fillStyle = 'rgba(5,15,18,0.38)';
     g.beginPath(); g.ellipse(X(f.x), Y(0) + 2 * m, R.breite * 1.25 * m * s, 6 * m * s, 0, 0, TAU); g.fill();
-    g.globalAlpha = f.schutz > 0 && Math.floor(uhr * 16) % 2 ? 0.65 : 1;
+    g.globalAlpha = f.schutz > 0 && Math.floor(uhr * 16) % 2 ? 0.8 : 1;
+    g.save(); g.translate(X(f.x) + zittern * m, Y(f.y)); g.scale(f.richtung, 1); g.imageSmoothingQuality = 'high';
     if (R.bild === 'boje') boje(f, R, sk, P); else kran(f, R, sk, P);
+    g.restore();
     g.globalAlpha = 1;
   }
 
+  // ---- Bildteile ----
+  // Jedes Teil hängt an seinen Gelenkpunkten (BK.TEILE, siehe teile.js). Gezeichnet wird nach rechts
+  // schauend um den Fußpunkt des Roboters; zeichneRoboter spiegelt das Ganze.
+  const VERSION = (document.currentScript && document.currentScript.src.split('?')[1]) || '';
+  const bilder = {}, dunkel = {};
+  let bereit = null;
+  function lade(name) {
+    return new Promise((gut, schlecht) => {
+      const b = new Image(); b.onload = () => { bilder[name] = b; gut(); }; b.onerror = () => schlecht(new Error(name));
+      b.src = 'bilder/' + name + '.webp' + (VERSION ? '?' + VERSION : '');
+    });
+  }
+  function laden() {
+    if (!bereit) bereit = Promise.all(Object.keys(BK.TEILE).concat('dock').map(lade)).then(() => {
+      // Arm und Bein auf der abgewandten Seite: dieselben Bilder, abgedunkelt
+      for (const n in BK.TEILE) {
+        const b = bilder[n], c = document.createElement('canvas'); c.width = b.naturalWidth; c.height = b.naturalHeight;
+        const z = c.getContext('2d'); z.drawImage(b, 0, 0);
+        z.globalCompositeOperation = 'source-atop'; z.fillStyle = 'rgba(8,30,40,0.46)'; z.fillRect(0, 0, c.width, c.height);
+        dunkel[n] = c;
+      }
+      welt = null;
+    });
+    bereit.catch(() => { bereit = null; });   // beim nächsten Versuch neu laden
+    return bereit;
+  }
+
+  // Teil zwischen zwei Gelenken: die Länge folgt den Gelenken, die Breite (in Welteinheiten) bleibt.
+  function strecke(name, a, b, breit, hinten) {
+    const T = BK.TEILE[name], vx = T.q[0] - T.p[0], vy = T.q[1] - T.p[1], l = Math.hypot(vx, vy);
+    g.save(); g.translate(a.x, a.y); g.rotate(Math.atan2(b.y - a.y, b.x - a.x));
+    g.scale(Math.max(0.5, Math.hypot(b.x - a.x, b.y - a.y)) / l, breit * m / T.b);
+    g.rotate(-Math.atan2(vy, vx)); g.translate(-T.p[0], -T.p[1]);
+    g.drawImage((hinten ? dunkel : bilder)[name], 0, 0); g.restore();
+  }
+  // Teil an einem Punkt, gedreht, mit fester Breite
+  function setze(name, a, winkel, breit, hinten, danach) {
+    const T = BK.TEILE[name], k = breit * m / T.b;
+    g.save(); g.translate(a.x, a.y); g.rotate(winkel); g.scale(k, k); g.translate(-T.p[0], -T.p[1]);
+    g.drawImage((hinten ? dunkel : bilder)[name], 0, 0);
+    if (danach) danach(T);
+    g.restore();
+  }
+  const winkel = (a, b) => Math.atan2(b.y - a.y, b.x - a.x);
+  const benommen = f => f.aktion === 'sitzen' || (f.aktion === 'getroffen' && f.t < 0.18);
+  function zugekniffen(x, y, r, dick, farbe) {
+    g.strokeStyle = farbe; g.lineWidth = dick; g.lineCap = 'round'; g.lineJoin = 'round';
+    g.beginPath(); g.moveTo(x - r * 0.6, y - r * 0.6); g.lineTo(x + r * 0.5, y); g.lineTo(x - r * 0.6, y + r * 0.6); g.stroke();
+  }
+
   function boje(f, R, sk, P) {
-    const k = R.rumpfR, rand = '#3a1418';
     const bein = (b, hinten) => {
       const a = P(b.start), n = P(b.knick), e = P(b.ende);
-      feder(a, n, 13 * m, 3, hinten ? '#7d8b92' : '#c6d3da');
-      feder(n, e, 13 * m, 3, hinten ? '#7d8b92' : '#c6d3da');
-      kreis(n.x, n.y, 4 * m, hinten ? '#68757c' : '#98a7af', rand, 1.5);
-      // Fuß: flache Scheibe
-      g.fillStyle = hinten ? '#7a1d22' : '#b8262e'; g.strokeStyle = rand; g.lineWidth = 2;
-      g.beginPath(); g.ellipse(e.x + f.richtung * 3 * m, e.y + 1 * m, R.fuss * 1.15 * m, R.fuss * 0.55 * m, 0, 0, TAU); g.fill(); g.stroke();
+      strecke('bo-feder', a, n, 15, hinten); strecke('bo-feder', n, e, 15, hinten);
+      const kipp = f.y > 0 || f.aktion === 'tritt' ? Math.max(-0.7, Math.min(0.5, -(b.ende.y - R.fuss * 0.5) * 0.012)) : 0;
+      setze('bo-stiefel', { x: e.x, y: e.y - 15 * m }, kipp, 29, hinten);
+    };
+    const rohr = (a, b, hinten) => {
+      for (const [d, c] of hinten ? [[8, '#0f1f27'], [5.5, '#43545d']] : [[8, '#1c2a31'], [5.5, '#8495a0'], [2, '#c9d6dd']]) {
+        g.strokeStyle = c; g.lineWidth = d * m; g.lineCap = 'round'; g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
+      }
     };
     const arm = (b, hinten) => {
       const a = P(b.start), n = P(b.knick), e = P(b.ende);
-      glied(a, n, 8 * m, hinten ? '#93a1a8' : '#d5e0e6', rand);
-      glied(n, e, 8 * m, hinten ? '#93a1a8' : '#d5e0e6', rand);
-      kreis(n.x, n.y, 4.5 * m, '#8a999f', rand, 1.5);
-      // Boxhandschuh
-      kreis(e.x, e.y, R.hand * m, hinten ? '#9c1d26' : '#e4333d', rand, 2.5);
-      kreis(e.x - f.richtung * R.hand * 0.75 * m, e.y + 3 * m, R.hand * 0.5 * m, hinten ? '#9c1d26' : '#e4333d', rand, 2);
-      kreis(e.x + f.richtung * R.hand * 0.25 * m, e.y - R.hand * 0.35 * m, R.hand * 0.22 * m, 'rgba(255,255,255,0.55)');
+      rohr(a, n, hinten); rohr(n, e, hinten);
+      kreis(n.x, n.y, 5 * m, hinten ? '#33434b' : '#5d6d77', '#1c2a31', 1.2 * m);
+      const w = winkel(n, e), T = BK.TEILE['bo-handschuh'], k = 35 / T.b;
+      setze('bo-handschuh', { x: e.x - Math.cos(w) * 18 * m, y: e.y - Math.sin(w) * 18 * m }, w, T.b * k, hinten);
     };
     arm(sk.hArm, true); bein(sk.hBein, true); bein(sk.vBein, false);
-    // Rumpf: die Boje
+    // Rumpf: die Boje, wird beim Ducken flacher und breiter
     const mitte = P({ x: (sk.huefte.x + sk.schulter.x) / 2, y: (sk.huefte.y + sk.schulter.y) / 2 + 3 });
-    const hoch = Math.min(1, sk.stauchen + 0.06), rx = k * m * (1 + (1 - hoch) * 0.45), ry = k * m * hoch;
-    g.save(); g.translate(mitte.x, mitte.y); g.rotate(sk.neigung * f.richtung);
-    g.beginPath(); g.ellipse(0, 0, rx, ry, 0, 0, TAU); g.fillStyle = '#e4333d'; g.fill();
-    g.save(); g.clip();
-    g.fillStyle = '#fbf6ee'; g.fillRect(-rx, -ry * 0.3, rx * 2, ry * 0.62);
-    g.fillStyle = 'rgba(60,0,10,0.18)'; g.fillRect(-rx, ry * 0.45, rx * 2, ry);
-    g.restore();
-    g.beginPath(); g.ellipse(0, 0, rx, ry, 0, 0, TAU); g.strokeStyle = rand; g.lineWidth = 3; g.stroke();
-    for (const nx of [-0.6, -0.2, 0.2, 0.6]) kreis(nx * rx, ry * 0.55, 1.6 * m, '#8a1520');
-    g.restore();
-    // Kopf mit Augen und grüner Lampe
-    const kp = P(sk.kopf), r = R.kopfR * m;
-    g.save(); g.translate(kp.x, kp.y); g.rotate(sk.kopfKipp * f.richtung); g.scale(f.richtung, 1);
-    const lg = g.createRadialGradient(0, -r * 1.25, 1, 0, -r * 1.25, r * 1.4);
-    lg.addColorStop(0, f.akku > 0 ? 'rgba(120,255,150,0.55)' : 'rgba(0,0,0,0)'); lg.addColorStop(1, 'rgba(120,255,150,0)');
-    g.fillStyle = lg; g.beginPath(); g.arc(0, -r * 1.25, r * 1.4, 0, TAU); g.fill();
-    kreis(0, -r * 1.08, r * 0.38, f.akku > 0 ? '#5df07a' : '#345b3c', rand, 2);
-    kreis(0, 0, r, '#fbf6ee', rand, 2.5);
-    g.fillStyle = '#e4333d'; g.beginPath(); g.arc(0, 0, r, Math.PI * 1.12, Math.PI * 1.88); g.closePath(); g.fill();
-    augen(f, r * 0.3, r * 0.1, r * 0.25, r * 0.62);
-    g.restore();
+    const hoch = Math.min(1, sk.stauchen + 0.06), T = BK.TEILE['bo-rumpf'], k = R.rumpfR * 2.04 * m / T.h;
+    g.save(); g.translate(mitte.x, mitte.y); g.rotate(sk.neigung); g.scale(k * (1 + (1 - hoch) * 0.45), k * hoch);
+    g.drawImage(bilder['bo-rumpf'], -T.p[0], -T.p[1]); g.restore();
+    // Kopf
+    const kp = P(sk.kopf);
+    setze('bo-kopf', kp, sk.kopfKipp, 38, false, t => {
+      if (f.akku <= 0) { g.fillStyle = 'rgba(20,50,35,0.8)'; g.beginPath(); g.arc(t.lampe[0], t.lampe[1], 27, 0, TAU); g.fill(); }
+      if (benommen(f)) {
+        g.fillStyle = '#efe2cd'; g.beginPath(); g.ellipse(t.auge[0], t.auge[1], 43, 57, 0, 0, TAU); g.fill();
+        zugekniffen(t.auge[0] + 3, t.auge[1], 40, 13, '#23303a');
+      }
+    });
+    if (f.akku > 0) {
+      const w = sk.kopfKipp, x = kp.x + (Math.cos(w) * -11 + Math.sin(w) * 27) * m, y = kp.y + (Math.sin(w) * -11 - Math.cos(w) * 27) * m;
+      const lg = g.createRadialGradient(x, y, 1, x, y, 15 * m);
+      lg.addColorStop(0, 'rgba(120,255,150,0.5)'); lg.addColorStop(1, 'rgba(120,255,150,0)');
+      g.fillStyle = lg; g.beginPath(); g.arc(x, y, 15 * m, 0, TAU); g.fill();
+    }
     arm(sk.vArm, false);
   }
 
-  function augen(f, x, y, r, abstand) {
-    for (const dx of [x - abstand * 0.15, x + abstand * 0.85]) {
-      if (f.aktion === 'sitzen' || (f.aktion === 'getroffen' && f.t < 0.18)) {
-        g.strokeStyle = '#1b2430'; g.lineWidth = Math.max(1.5, r * 0.55);
-        g.beginPath(); g.moveTo(dx - r, y - r * 0.7); g.lineTo(dx + r * 0.6, y); g.lineTo(dx - r, y + r * 0.7); g.stroke();
-      } else {
-        kreis(dx, y, r, '#1b2430'); kreis(dx + r * 0.3, y - r * 0.3, r * 0.35, '#fff');
-      }
-    }
-  }
-
   function kran(f, R, sk, P) {
-    const rand = '#4a3400', gelb = '#f5bd1f', dunkel = '#b88a0e';
     const bein = (b, hinten) => {
       const a = P(b.start), n = P(b.knick), e = P(b.ende);
-      traeger(a, n, 13 * m, hinten ? dunkel : gelb, rand);
-      traeger(n, e, 10 * m, hinten ? dunkel : gelb, rand);
-      kreis(n.x, n.y, 6 * m, '#4c5560', '#20262c', 2);
-      const fr = R.fuss * m, d = f.richtung;
-      g.fillStyle = hinten ? '#333a42' : '#4c5560'; g.strokeStyle = '#1b2026'; g.lineWidth = 2;
-      g.beginPath(); g.moveTo(e.x - d * fr * 0.8, e.y - fr * 0.4); g.lineTo(e.x + d * fr * 0.6, e.y - fr * 0.4);
-      g.lineTo(e.x + d * fr * 1.3, e.y + fr * 0.5); g.lineTo(e.x - d * fr * 1.0, e.y + fr * 0.5); g.closePath(); g.fill(); g.stroke();
+      strecke('kralle-unterschenkel', n, e, 21, hinten);
+      const kipp = f.y > 0 || f.aktion === 'tritt' ? Math.max(-0.7, Math.min(0.5, -(b.ende.y - R.fuss * 0.5) * 0.008)) : 0;
+      setze('kralle-fuss', { x: e.x, y: e.y - 12 * m }, kipp, 42, hinten);
+      strecke('kralle-oberschenkel', a, n, 24, hinten);
     };
     bein(sk.hBein, true);
     // Gegengewichts-Arm
-    const ha = sk.hArm;
-    traeger(P(ha.start), P(ha.knick), 9 * m, dunkel, rand); traeger(P(ha.knick), P(ha.ende), 7 * m, dunkel, rand);
-    const he = P(ha.ende);
-    g.fillStyle = '#4c5560'; g.strokeStyle = '#1b2026'; g.lineWidth = 2;
-    g.beginPath(); g.rect(he.x - 9 * m, he.y - 8 * m, 18 * m, 16 * m); g.fill(); g.stroke();
+    const ha = sk.hArm, he = P(ha.ende);
+    strecke('kralle-oberarm', P(ha.start), P(ha.knick), 13, true); strecke('kralle-unterarm', P(ha.knick), he, 12, true);
+    setze('kralle-gewicht', he, 0, 22, true);
     bein(sk.vBein, false);
-    // Rumpf: schlanker Gitterturm
-    const h = P(sk.huefte), s = P(sk.schulter);
-    traeger(h, s, 30 * m, gelb, rand);
-    // Warnstreifen an der Hüfte
-    g.save(); g.translate(h.x, h.y); g.rotate(sk.neigung * f.richtung);
-    g.beginPath(); g.rect(-20 * m, -9 * m, 40 * m, 18 * m); g.fillStyle = '#f5bd1f'; g.fill(); g.save(); g.clip();
-    g.strokeStyle = '#24282d'; g.lineWidth = 6 * m;
-    for (let x = -30; x < 30; x += 13) { g.beginPath(); g.moveTo(x * m, 12 * m); g.lineTo((x + 12) * m, -12 * m); g.stroke(); }
-    g.restore(); g.beginPath(); g.rect(-20 * m, -9 * m, 40 * m, 18 * m); g.strokeStyle = rand; g.lineWidth = 2; g.stroke(); g.restore();
-    // Kopf: Führerkabine
-    const kp = P(sk.kopf), r = R.kopfR * m;
-    glied(s, kp, 7 * m, '#4c5560', '#1b2026');
-    g.save(); g.translate(kp.x, kp.y); g.rotate(sk.kopfKipp * f.richtung); g.scale(f.richtung, 1);
-    g.fillStyle = gelb; g.strokeStyle = rand; g.lineWidth = 2.5;
-    g.beginPath(); g.moveTo(-r, -r * 0.8); g.lineTo(r * 0.75, -r * 0.8); g.lineTo(r * 1.25, r * 0.05); g.lineTo(r * 1.1, r * 0.85); g.lineTo(-r, r * 0.85); g.closePath(); g.fill(); g.stroke();
-    g.fillStyle = '#bfe9f2'; g.beginPath(); g.moveTo(-r * 0.45, -r * 0.55); g.lineTo(r * 0.65, -r * 0.55); g.lineTo(r * 1.02, r * 0.08); g.lineTo(r * 0.95, r * 0.45); g.lineTo(-r * 0.45, r * 0.45); g.closePath(); g.fill(); g.stroke();
-    augen(f, r * 0.15, -r * 0.05, r * 0.17, r * 0.6);
-    kreis(-r * 0.3, -r * 1.02, r * 0.2, f.akku > 0 ? '#ff9a3c' : '#6a4a30', rand, 1.5);
-    g.restore();
+    // Hals, Rumpf, Kopf
+    const h = P(sk.huefte), s = P(sk.schulter), kp = P(sk.kopf);
+    g.strokeStyle = '#2a2622'; g.lineWidth = 10 * m; g.lineCap = 'round'; g.beginPath(); g.moveTo(s.x, s.y); g.lineTo(kp.x, kp.y); g.stroke();
+    strecke('kralle-rumpf', s, h, 37, false);
+    setze('kralle-kopf', kp, sk.kopfKipp, 37, false, t => {
+      if (f.akku <= 0) { g.fillStyle = 'rgba(40,25,20,0.75)'; g.beginPath(); g.arc(t.lampe[0], t.lampe[1], 20, 0, TAU); g.fill(); }
+      if (benommen(f)) {
+        g.fillStyle = f.akku > 0 ? '#58c9d6' : '#39636b'; g.save(); g.translate(t.auge[0], t.auge[1]); g.rotate(0.08); g.fillRect(-43, -52, 88, 96); g.restore();
+        zugekniffen(t.auge[0] - 19, t.auge[1] + 2, 19, 9, '#1c2a31'); zugekniffen(t.auge[0] + 24, t.auge[1] + 6, 19, 9, '#1c2a31');
+      }
+    });
     // langer Greifarm
     const va = sk.vArm, a = P(va.start), n = P(va.knick), e = P(va.ende);
-    traeger(a, n, 14 * m, gelb, rand); traeger(n, e, 11 * m, gelb, rand);
-    kreis(a.x, a.y, 9 * m, '#4c5560', '#1b2026', 2); kreis(n.x, n.y, 7 * m, '#4c5560', '#1b2026', 2);
-    greifer(f, R, n, e);
-  }
-
-  function greifer(f, R, von, e) {
-    const w = Math.atan2(e.y - von.y, e.x - von.x), r = R.hand * m;
-    const zu = f.aktion === 'schlag' ? 0.28 : 0.62;
-    g.save(); g.translate(e.x, e.y); g.rotate(w);
-    g.lineCap = 'round';
-    for (const s of [-1, 1]) {
-      g.strokeStyle = '#1b2026'; g.lineWidth = 8 * m;
-      g.beginPath(); g.moveTo(-r * 0.3, s * r * 0.35); g.quadraticCurveTo(r * 0.55, s * r * (0.45 + zu), r * 0.95, s * r * zu * 0.6); g.stroke();
-      g.strokeStyle = '#8a96a3'; g.lineWidth = 5 * m;
-      g.stroke();
-    }
-    kreis(-r * 0.3, 0, r * 0.55, '#4c5560', '#1b2026', 2);
-    g.restore();
+    strecke('kralle-oberarm', a, n, 22, false); strecke('kralle-unterarm', n, e, 20, false);
+    setze('kralle-greifer', { x: e.x - Math.cos(winkel(n, e)) * 3 * m, y: e.y - Math.sin(winkel(n, e)) * 3 * m }, winkel(n, e), 37, false);
   }
 
   // ---- Effekte ----
@@ -382,5 +320,5 @@
     return schatten;
   }
 
-  BK.Bild = { groesse: groesse, zeichne: zeichne, ereignis: ereignis, leeren: leeren, figurAuf: figurAuf, sicht: () => ({ X: X, Y: Y, m: m }) };
+  BK.Bild = { laden: laden, bereit: () => !!bilder.dock && !!dunkel['bo-kopf'], groesse: groesse, zeichne: zeichne, ereignis: ereignis, leeren: leeren, figurAuf: figurAuf, sicht: () => ({ X: X, Y: Y, m: m }) };
 })(typeof window !== 'undefined' ? window : globalThis);

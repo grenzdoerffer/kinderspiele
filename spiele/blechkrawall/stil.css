@@ -85,10 +85,9 @@ button { font-family: inherit; font-weight: 700; cursor: pointer; border: none; 
 .wahl b { display: block; }
 .wahl small { font-size: 0.85rem; font-weight: 600; }
 .wahl.gewaehlt { border-color: #ee6c4d; box-shadow: 0 0 0 4px rgba(238,108,77,0.5); }
-.zeichen { display: block; width: 44px; height: 44px; margin-bottom: 4px; position: relative; }
-.zeichen.bo { border-radius: 50%; background: linear-gradient(#e4333d 36%, #fff 36% 66%, #e4333d 66%); border: 3px solid #3a1418; }
-.zeichen.kralle { width: 26px; height: 54px; border: 3px solid #4a3400; background: repeating-linear-gradient(45deg, #f5bd1f 0 8px, #b88a0e 8px 11px); }
-.zeichen.kralle::after { content: ''; position: absolute; left: 18px; top: 8px; width: 30px; height: 7px; background: #f5bd1f; border: 2px solid #4a3400; }
+.zeichen { display: block; width: 72px; height: 84px; margin: -4px 0 2px; background: center / contain no-repeat; }
+.zeichen.bo { background-image: url(bilder/bo-kopf.webp); }
+.zeichen.kralle { background-image: url(bilder/kralle-kopf.webp); }
 .startreihe { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 18px; }
 #uebung-knopf { min-width: 140px; min-height: 60px; border-radius: 16px; background: #35666a; color: #fff; font-size: 1.3rem; box-shadow: 0 4px 0 rgba(0,0,0,0.3); }
 /* Ergebnis unten über den Knöpfen, damit Sieger und Verlierer zu sehen bleiben */

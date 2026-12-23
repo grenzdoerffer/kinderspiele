@@ -231,13 +231,14 @@
       o.l = Math.min(o.l, x - r); o.r = Math.max(o.r, x + r); o.o = Math.max(o.o, y + r); o.u = Math.min(o.u, y - r);
     };
     const kran = R.bild === 'kran';
-    for (const a of [sk.vArm, sk.hArm]) { dazu(a.start, 10); dazu(a.knick, 10); dazu(a.ende, R.hand * 1.5); }
-    for (const b of [sk.vBein, sk.hBein]) { dazu(b.start, 10); dazu(b.knick, 10); dazu(b.ende, R.fuss * 1.5); }
+    for (const a of [sk.vArm, sk.hArm]) { dazu(a.start, 14); dazu(a.knick, 14); dazu(a.ende, R.hand * (kran ? 2.2 : 1.5)); }
+    for (const b of [sk.vBein, sk.hBein]) { dazu(b.start, kran ? 14 : 10); dazu(b.knick, kran ? 14 : 10); dazu(b.ende, R.fuss * (kran ? 1.85 : 2)); }
     dazu(sk.huefte, kran ? 24 : 12); dazu(sk.schulter, kran ? 18 : 12);
     if (!kran) dazu(P((sk.huefte.x + sk.schulter.x) / 2, (sk.huefte.y + sk.schulter.y) / 2 + 3), R.rumpfR * (1 + (1 - Math.min(1, sk.stauchen + 0.06)) * 0.45) + 4);
-    dazu(sk.kopf, R.kopfR * 1.55);
+    dazu(sk.kopf, R.kopfR * (kran ? 1.75 : 1.55));
     // Lampe über dem Kopf
     dazu(P(sk.kopf.x + Math.sin(sk.kopfKipp) * R.kopfR * 1.2, sk.kopf.y + Math.cos(sk.kopfKipp) * R.kopfR * 1.2), R.kopfR * (kran ? 0.35 : 1.15));
+    o.u = Math.max(o.u, f.y - R.fuss);      // unter die Sohle ragt nichts
     if (f.aktion === 'getroffen') { o.l -= 4; o.r += 4; }     // bild.js lässt ihn kurz zittern
     return o;
   }

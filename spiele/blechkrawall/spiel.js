@@ -62,8 +62,19 @@
     for (const el of document.querySelectorAll('.knopf')) el.classList.toggle('puls', el.dataset.knopf === knopf);
   }
 
+  // Die Bilder laden schon auf dem Startbild. Ist man schneller, steht kurz "Lädt ..." im Startknopf.
+  let laedt = false;
   function oeffne(neuesSpiel) {
     BK.Ton.wecken();
+    if (laedt) return;
+    if (BK.Bild.bereit()) { zeigeKampf(neuesSpiel); return; }
+    laedt = true;
+    const k = $('start-knopf'), alt = k.textContent, w = setTimeout(() => { k.textContent = 'Lädt ...'; }, 150);
+    const fertig = () => { clearTimeout(w); k.textContent = alt; laedt = false; };
+    BK.Bild.laden().then(() => { fertig(); zeigeKampf(neuesSpiel); }, () => { fertig(); k.textContent = 'Nochmal versuchen'; });
+  }
+
+  function zeigeKampf(neuesSpiel) {
     spiel = neuesSpiel;
     $('start-schirm').hidden = true; $('ergebnis').hidden = true; $('kampf').hidden = false;
     const uebung = spiel.modus === 'uebung';
@@ -206,7 +217,7 @@
   $('uebung-knopf').addEventListener('click', () => starteUebung(false));
   $('nochmal-knopf').addEventListener('click', () => { if (Date.now() >= freiAb) starteKampf(); });
   $('fertig-knopf').addEventListener('click', () => { if (Date.now() >= freiAb) beende(); });
-  $('menue-knopf').addEventListener('click', () => { location.href = '../../index.html?v=2.0'; });
+  $('menue-knopf').addEventListener('click', () => { location.href = '../../index.html?v=3.0'; });
   tipp($('ende-knopf'), () => { if (spiel) beende(); });
   tipp($('weiter-knopf'), () => { if (spiel && spiel.modus === 'uebung') uebungVorbei(); });
   window.addEventListener('keydown', e => {
@@ -223,5 +234,6 @@
   pruefeLage();
 
   // Für die Prüfungen
+  BK.Bild.laden().catch(() => {});
   window.BlechkrawallTest = { spiel: () => spiel, starte: starteKampf, uebung: starteUebung, beende: beende };
 })();
