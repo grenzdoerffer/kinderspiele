@@ -1,6 +1,8 @@
 // Spielt die Modenschau in der echten Oberfläche (Edge ohne Fenster): Mittel und Schwer perfekt, Leicht ohne
 // Tippen, dazu Zurück, Pause, Lookbook und alte Looks. Für alle acht Mottos auf iPad quer, Handy quer und PC:
 // Knöpfe verdecken die Figur nicht, nichts ragt aus dem Bild. Braucht Node ab 22 und Edge.
+// Ein Wächter prüft in jedem Bild des Laufs: Figur nie gedreht, gespiegelt oder gestaucht (nur leichte Neigung),
+// Kopf und Füße im Bild, kein sichtbarer Bildpunkt über einem Knopf.
 // Aufruf:  node werkzeuge/modenschau-oberflaeche-pruefen.js [Ordner für Bildschirmfotos] -> "GESAMT: OK"
 // Live prüfen: Umgebungsvariable LIVE=https://…/ setzen (der Vergleich mit 1.4 bleibt lokal gezeichnet).
 'use strict';
@@ -89,9 +91,44 @@ window.spielen = () => { const erledigt = new Set(); const tick = () => {
   requestAnimationFrame(tick); }; tick(); };
 window.ausserhalb = wo => [...document.querySelectorAll(wo)].filter(e => { const r = e.getBoundingClientRect(); return r.width && (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1); }).map(e => e.id || e.className || e.tagName);
 // Springt im Lauf an die Stelle t (Sekunden)
-window.springen = t => { const l = SCHAU.test().lauf; l.t0 -= t - SCHAU.test().zeit; };`;
+window.springen = t => { const l = SCHAU.test().lauf; l.t0 -= t - SCHAU.test().zeit; };
+// Schaut bei jedem Bild auf die Figur: Form, Lage zum Bildschirm und zu den Knöpfen (nach den sichtbaren Bildpunkten)
+window.waechter = () => {
+  const w = window.wache = { bilder: 0, form: 0, rand: 0, knopf: 0, neigung: 0, nah: 0, links: 0, rechts: 0, licht: false, glitzer: 0, dunkel: 0 };
+  let punkte = null;
+  const tick = () => {
+    const t = SCHAU.test(); if (window.wache !== w || !t.lauf) return;
+    requestAnimationFrame(tick);
+    const h = document.getElementById('lauf-huelle'), c = document.getElementById('lauf-figur');
+    if (!t.lauf.plan || h.style.visibility === 'hidden' || !h.style.transform) return;
+    if (!punkte) { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; punkte = [];
+      for (let y = 0; y < c.height; y += 5) { let a = -1, b = -1; for (let x = 0; x < c.width; x += 3) if (d[(y * c.width + x) * 4 + 3] > 40) { if (a < 0) a = x; b = x; }
+        if (a >= 0) punkte.push([a / c.width, y / c.height], [b / c.width, y / c.height]); } }
+    const M = new DOMMatrix(getComputedStyle(c).transform), H = new DOMMatrix(getComputedStyle(h).transform);
+    w.bilder++;
+    if (Math.abs(M.a - M.d) > 1e-4 || Math.abs(M.b + M.c) > 1e-4 || Math.abs(M.a * M.a + M.b * M.b - 1) > 1e-3 || Math.abs(H.a - H.d) > 1e-4 || H.a <= 0 || H.b || H.c || !H.is2D || !M.is2D) w.form++;
+    w.neigung = Math.max(w.neigung, Math.abs(Math.atan2(M.b, M.a) * 180 / Math.PI));
+    const r = h.getBoundingClientRect(), bw = h.offsetWidth, bh = h.offsetHeight, s = r.width / bw;
+    const k = [...document.querySelectorAll('.takt, #lauf .leiste .knopf')].map(e => e.getBoundingClientRect());
+    let raus = false, drauf = false;
+    for (const [u, v] of punkte) {
+      const px = u * bw - bw / 2, py = v * bh - bh;
+      const x = r.left + (bw / 2 + M.a * px + M.c * py) * s, y = r.top + (bh + M.b * px + M.d * py) * s;
+      if (x < 0 || x > innerWidth || y < 0 || y > innerHeight) raus = true;
+      if (k.some(q => x > q.left && x < q.right && y > q.top && y < q.bottom)) drauf = true;
+    }
+    if (raus) w.rand++; if (drauf) w.knopf++;
+    w.nah = Math.max(w.nah, t.lauf.blick.nah); w.links = Math.min(w.links, t.lauf.blick.x); w.rechts = Math.max(w.rechts, t.lauf.blick.x);
+    if (document.getElementById('scheinwerfer').classList.contains('an')) w.licht = true;
+    w.glitzer = Math.max(w.glitzer, document.getElementById('glitzer').children.length);
+    w.dunkel = Math.max(w.dunkel, +document.getElementById('dunkel').style.opacity);
+  }; tick(); };`;
 
 const GROESSEN = [['ipad', 1180, 820], ['handy', 844, 390], ['pc', 1920, 1080]];
+function wacheSag(name, w) {
+  sag(name + ': nie gedreht, gespiegelt oder gestaucht', w.bilder > 100 && !w.form && w.neigung <= 6, w.bilder + ' Bilder, Neigung höchstens ' + w.neigung.toFixed(1) + '°, falsch ' + w.form);
+  sag(name + ': Kopf und Füße immer im Bild, kein Knopf verdeckt', !w.rand && !w.knopf, 'außerhalb ' + w.rand + ', über Knopf ' + w.knopf);
+}
 const zumLaufsteg = async () => { await klick('fertig'); await bis('!!(SCHAU.test().lauf && SCHAU.test().lauf.plan)', 'Lauf startet'); };
 const bilderDa = () => bis('[...document.images].every(i => !i.getAttribute("src") || (i.complete && i.naturalWidth))', 'Hintergrund');
 
@@ -169,6 +206,44 @@ async function lauf() {
     await js('document.querySelector("#jury .zum-start").click()');
     sag('Zurück aus dem Ergebnis: Startbild, freies Gestalten unverändert', await js('!document.getElementById("start").hidden && JSON.stringify(ATELIER.look())') === freiVorher);
 
+    // ---- Posen und Schluss mit weitem Kleid, großem Hut und Tasche, auf allen Größen ----
+    const GROSS = 'Object.assign(ATELIER.L.leer(), { kleid: "kleid-winterball--rot.webp", kopfschmuck: "kopf-cowboyhut-braun.webp", tasche: "acc-handtasche-rot.webp", frisur: "frisur-flechtzoepfe-braun.webp" })';
+    for (const [n, w, h] of GROESSEN) {
+      await groesse(w, h);
+      await klick('zu-schau'); await js('document.querySelector("[data-stufe=schwer]").click()'); await klick('motto-los');
+      await js('anziehen(' + GROSS + ')');
+      await zumLaufsteg(); await bilderDa(); await js('waechter()');
+      // Tippt die nächste Pose der gewünschten Art (vorher an ihren Zeitpunkt springen); halten = gedrückt lassen
+      await js(`window.naechste = halten => { const l = SCHAU.test().lauf, i = l.plan.posen.findIndex(p => p.zustand === 'offen' && !!p.halten === halten && p.zeit > SCHAU.test().zeit);
+        const p = l.plan.posen[i], k = l.knoepfe[p.spur]; springen(p.zeit - 0.01);
+        k.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 1, bubbles: true, cancelable: true }));
+        if (!halten) k.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1, bubbles: true }));
+        window.gehalten = k; return true; }`);
+      await js('naechste(false)'); await warte(250); await js('naechste(false)'); await warte(600); await foto(n + '-seitschritt-rechts');
+      await js('naechste(true)'); await warte(900); await foto(n + '-halten');
+      await warte(500); await js('gehalten.dispatchEvent(new PointerEvent("pointerup", { pointerId: 1, bubbles: true }))');
+      await warte(700); await foto(n + '-losgelassen');
+      for (let i = 0; i < 4; i++) { await js('naechste(false)'); await warte(200); }
+      await warte(500); await foto(n + '-seitschritt-links');
+      await js('springen(SCHAU.test().lauf.plan.zurueck + 0.2)'); await warte(1000); await foto(n + '-schluss');
+      await js('springen(SCHAU.test().lauf.plan.dauer + 0.2)'); await warte(150); await foto(n + '-licht-aus');
+      const wache = await js('wache');
+      wacheSag(n + ' Posen', wache);
+      sag(n + ': Schritt nach beiden Seiten, näher, Scheinwerfer, Glitzer, Licht aus', wache.links < -0.7 && wache.rechts > 0.7 && wache.nah > 0.7 && wache.licht && wache.glitzer > 3 && wache.dunkel > 0.5, JSON.stringify(wache));
+      await bis('!document.getElementById("jury").hidden', 'Jury');
+      await js('document.querySelector("#jury .zum-start").click()');
+    }
+
+    // ---- Leicht: ein ganzer Lauf in echter Zeit ----
+    await groesse(1180, 820);
+    await klick('zu-schau'); await js('document.querySelector("[data-stufe=leicht]").click()');
+    await js('document.querySelectorAll("#motto-liste button")[0].click()');
+    await js('anziehen(' + GROSS + ')');
+    await zumLaufsteg(); await js('waechter()'); await js('spielen()');
+    await bis('!document.getElementById("jury").hidden', 'Applaus', 60000);
+    wacheSag('leicht ganzer Lauf', await js('wache'));
+    await js('document.querySelector("#jury .zum-start").click()');
+
     // ---- Mittel und Schwer perfekt, in echter Zeit ----
     for (const stufe of ['mittel', 'schwer']) {
       await groesse(1180, 820);
@@ -184,9 +259,10 @@ async function lauf() {
       sag(stufe + ': alle Wünsche abgehakt', await js('document.querySelectorAll("#aufgabe .ok").length === SCHAU.test().runde.wuensche.length'));
       for (const [n, w, h] of GROESSEN) { await groesse(w, h); await warte(400); await foto('gestalten-' + stufe + '-' + n); sag(n + ' ' + stufe + ': Gestalten passt', !(await js('ausserhalb("#gestalten .leiste button, #aufgabe span, .tafel")')).length); }
       await groesse(1180, 820);
-      await zumLaufsteg(); await js('spielen()');
+      await zumLaufsteg(); await js('waechter()'); await js('spielen()');
       await warte(12000); await foto('lauf-' + stufe);
       await bis('!document.getElementById("jury").hidden', 'Jury', 45000);
+      wacheSag(stufe + ' ganzer Lauf', await js('wache'));
       await warte(5000);
       const e = await js('({ e: SCHAU.test().runde.ergebnis, s: SCHAU.test().runde.stand })');
       sag(stufe + ': perfekter Lauf gibt 30 von 30', e.e.summe === 30, JSON.stringify(e.e.punkte) + ' ' + JSON.stringify(e.s));
