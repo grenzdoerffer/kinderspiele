@@ -1,7 +1,7 @@
 // Bilder der Dächerkatze: Maße (in Spiel-Einheiten) und Laden. Fehlt ein Bild, zeichnet bild.js wie bisher per Code.
 (function (ziel) {
   'use strict';
-  const V = '?v=3.1';
+  const V = '?v=4.0';
   // b/h = Größe in Spiel-Einheiten. tuer: Höhe des Türbodens über der Unterkante, lampe: Höhe des Leuchtfeuers.
   const MASSE = {
     'katze': { zelle: [130, 100], anker: [76, 92] },
@@ -26,15 +26,15 @@
     }));
   }
   // alle Bilder, die in den Welten der Strecken vorkommen
-  function alleLaden(strecken, karten) {
+  function alleLaden(strecken) {
     laden('katze');
     for (const s of Object.values(strecken)) {
       const w = s.welt;
       if (!w) continue;
       [w.hintergrund, w.kante, w.korb, w.feder, w.turm].concat(w.laterne).forEach(n => laden(n));
       w.waende.forEach(n => { laden(n); laden(n + '-licht'); });
+      Object.values(w.karten || {}).forEach(k => k.forEach(karte => laden(karte.bild)));
     }
-    (karten || []).forEach(n => laden(n));
     let ganz = false;
     const alles = Promise.all(liste).then(() => { ganz = true; });
     // hängt ein Bild, geht es nach 8 Sekunden auch ohne weiter

@@ -7,13 +7,16 @@
   let welche = REIHE[0], stufe = 'leicht', strecke = K.bauen(STRECKEN[welche], stufe);
   const buehne = $('buehne'), c = buehne.getContext('2d');
 
-  let phase = 'start';                       // start | spiel | fest (Stadt leuchtet) | ziel | verloren
+  let phase = 'start';                       // start | spiel | fest (Katze geht in die Tür) | karte | ziel | verloren
   let fest = 0;
   let z = K.neuerZustand(strecke);
   let sicht = { b: 900, h: 560, m: 1, px: 1, maxFuss: 420 };
   const kamera = { x: 0, y: 0 };
   let standY = 0;
   let festZeit = 0;
+  // Auftritt am Turm, Licht beim Ankommen, Ergebnisse dieses Durchlaufs
+  let auftritt = null, strahl = 0, hell = 0, laufStart = welche, ergebnisse = [];
+  let karten = null;                         // { liste, nr, danach, seit }
   let vorher = { x: z.x, y: z.y }, letzte = null, uhr = 0, stoss = 0, blass = 1;
   let an = [];                               // wann welche Laterne anging (für die Fenster)
   const BILDER = window.KatzeBilder;
@@ -83,7 +86,10 @@
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.code === 'Escape') { e.preventDefault(); if (phase !== 'start') zeige('start'); else location.href = $('menue-knopf').href; return; }
     if (phase !== 'spiel') {
-      if (phase !== 'fest' && (e.code === 'Space' || e.code === 'Enter') && e.target.tagName !== 'BUTTON' && e.target.tagName !== 'A') { e.preventDefault(); if (!e.repeat) los(welche, stufe); }
+      if (phase !== 'fest' && (e.code === 'Space' || e.code === 'Enter') && e.target.tagName !== 'BUTTON' && e.target.tagName !== 'A') {
+        e.preventDefault();
+        if (!e.repeat) { if (phase === 'karte') weiter(); else if (phase === 'start') starten(welche, stufe); else if (phase === 'ziel') nochmal(); else los(welche, stufe); }
+      }
       return;
     }
     if (!SPIELTASTEN.includes(e.code)) return;
@@ -113,9 +119,12 @@
     $('ziel-schirm').hidden = neu !== 'ziel';
     $('aus-schirm').hidden = neu !== 'verloren';
     $('steuer').hidden = neu !== 'spiel';
-    $('ende-knopf').hidden = neu !== 'spiel';
+    $('ende-knopf').hidden = neu !== 'spiel' && neu !== 'fest' && neu !== 'karte';
+    $('karte').hidden = neu !== 'karte';
+    if (neu !== 'karte') karten = null;
+    $('kurz-sterne').hidden = true;
     $('anzeige').hidden = neu !== 'spiel' && neu !== 'fest';
-    if (neu === 'start') { sterneZeigen(); neuAnfangen(); }
+    if (neu === 'start') { sterneZeigen(); neuAnfangen(); ergebnisse = []; }
     messen();
   }
   // Eine Reihe je Strecke, aus den Streckendaten
@@ -128,7 +137,7 @@
       const knopf = document.createElement('button');
       knopf.id = 'k-' + w + '-' + st; knopf.className = 'stufe ' + st;
       knopf.innerHTML = NAMEN[st] + '<small id="sterne-' + w + '-' + st + '">☆☆☆</small>';
-      knopf.addEventListener('click', () => los(w, st));
+      knopf.addEventListener('click', () => starten(w, st));
       reihe.appendChild(knopf);
     }
     $('strecken').appendChild(reihe);
@@ -138,23 +147,59 @@
   }
   const naechste = () => REIHE[REIHE.indexOf(welche) + 1];
   function neuAnfangen() {
-    z = K.neuerZustand(strecke); vorher = { x: z.x, y: z.y }; stoss = 0; blass = 1; fest = 0; letzte = null; an = [];
+    z = K.neuerZustand(strecke); vorher = { x: z.x, y: z.y }; stoss = 0; blass = 1; fest = 0; letzte = null; an = []; auftritt = null; strahl = 0; hell = 0; festZeit = 0;
     kameraSetzen(); anzeigen();
   }
+  // erst die Bilder laden, dann weiter (auch nur vom Startbild oder Ergebnis aus)
   let wartet = false;
-  function los(w, st) {
-    // erst die Bilder laden
-    if (!BILDER.istFertig()) {
-      if (wartet) return;
-      wartet = true; $('laedt').hidden = false;
-      BILDER.fertig.then(() => { wartet = false; $('laedt').hidden = true; if (phase !== 'weg') los(w, st); });
-      return;
-    }
-    welche = w; stufe = st; strecke = K.bauen(STRECKEN[w], st); neuAnfangen(); zeige('spiel'); neuAnfangen();
+  function bereit(tun) {
+    if (BILDER.istFertig()) return tun();
+    if (wartet) return;
+    wartet = true; $('laedt').hidden = false;
+    BILDER.fertig.then(() => { wartet = false; $('laedt').hidden = true; tun(); });
   }
-  $('nochmal-knopf').addEventListener('click', () => los(welche, stufe));
+  const kartenVon = (w, art) => (STRECKEN[w].welt && STRECKEN[w].welt.karten && STRECKEN[w].welt.karten[art]) || [];
+  // Vom Startbild: je nach Welt kommt vorher die Geschichte
+  function starten(w, st) {
+    bereit(() => {
+      laufStart = w; ergebnisse = []; stufe = st;
+      const erste = holen('geschichte') ? [] : kartenVon(w, 'erste');
+      if (erste.length) return erzaehlen(erste, () => { sichern('geschichte', 1); los(w, st); });
+      erzaehlen(kartenVon(w, 'davor'), () => los(w, st));
+    });
+  }
+  function los(w, st) {
+    bereit(() => {
+      welche = w; stufe = st; strecke = K.bauen(STRECKEN[w], st); neuAnfangen(); zeige('spiel'); neuAnfangen();
+    });
+  }
+  function nochmal() { ergebnisse = []; los(laufStart, stufe); }          // ohne Karten
+
+  // ---------- Erzählkarten ----------
+  function erzaehlen(liste, danach) {
+    if (!liste.length) return danach();
+    const k = { liste: liste, nr: 0, danach: danach, seit: 0 };
+    zeige('karte'); karten = k; karteZeigen();
+  }
+  function karteZeigen() {
+    const k = karten.liste[karten.nr], img = $('karte-bild'), bild = BILDER.bild(k.bild);
+    karten.seit = uhr;
+    img.hidden = !bild;
+    if (bild) img.src = bild.src;
+    img.style.animation = 'none'; void img.offsetWidth; img.style.animation = '';          // Bewegung neu beginnen
+    $('karte-text').textContent = k.text;
+  }
+  // kurz gesperrt, damit ein Tipp aus dem Spiel nicht gleich die Karte überblättert
+  const karteReif = () => phase === 'karte' && karten && uhr - karten.seit > 0.4;
+  function weiter() {
+    if (!karteReif()) return;
+    if (++karten.nr < karten.liste.length) karteZeigen(); else karten.danach();
+  }
+  $('karte').addEventListener('click', e => { if (e.target.closest('#karte-ueber')) { if (karteReif()) karten.danach(); } else weiter(); });
+  $('geschichte-knopf').addEventListener('click', () => bereit(() => erzaehlen(REIHE.flatMap(w => kartenVon(w, 'erste')), () => zeige('start'))));
+
+  $('nochmal-knopf').addEventListener('click', nochmal);
   $('wieder-knopf').addEventListener('click', () => los(welche, stufe));
-  $('weiter-knopf').addEventListener('click', () => los(naechste(), stufe));
   $('zurueck-knopf').addEventListener('click', () => zeige('start'));
   $('zurueck2-knopf').addEventListener('click', () => zeige('start'));
   $('ende-knopf').addEventListener('click', () => zeige('start'));
@@ -176,14 +221,51 @@
     const alt = parseFloat(holen('bestzeit.' + name));
     const best = !(alt > 0) || z.zeit < alt;
     if (best) sichern('bestzeit.' + name, z.zeit.toFixed(2));
-    $('e-stufe').textContent = STRECKEN[welche].name + ', ' + NAMEN[stufe];
-    $('weiter-knopf').hidden = !naechste();
-    if (naechste()) $('weiter-knopf').textContent = STRECKEN[naechste()].name;
-    $('e-sterne').textContent = sternText(neu);
-    $('e-licht').textContent = z.anzahl + '/' + strecke.gluehwuerm.length;
-    $('e-stuerze').textContent = z.stuerze;
-    $('e-zeit').textContent = zeitText(z.zeit);
-    $('e-best').textContent = best ? 'neu!' : zeitText(alt);
+    ergebnisse = ergebnisse.filter(e => e.welche !== welche);
+    ergebnisse.push({ welche: welche, sterne: neu, licht: z.anzahl + '/' + strecke.gluehwuerm.length, stuerze: z.stuerze, zeit: zeitText(z.zeit), best: best ? 'neu!' : zeitText(alt) });
+  }
+  function ergebnisZeigen() {
+    $('e-stufe').textContent = 'Stufe ' + NAMEN[stufe];
+    $('e-welten').innerHTML = ergebnisse.map(e => '<div class="e-welt" data-welt="' + e.welche + '"><h2>' + STRECKEN[e.welche].name + '</h2>' +
+      '<div class="gross-sterne">' + sternText(e.sterne) + '</div>' +
+      '<p>Glühwürmchen <b class="e-licht">' + e.licht + '</b> · Abstürze <b class="e-stuerze">' + e.stuerze + '</b><br>Zeit <b class="e-zeit">' + e.zeit + '</b> · Bestzeit <b class="e-best">' + e.best + '</b></p></div>').join('');
+    zeige('ziel');
+  }
+
+  // ---------- Am Ziel: in die Tür, Lichter an, dann weiter ----------
+  const GEHEN = 0.7, HINEIN = 1.4;
+  function auftrittBeginnen() {
+    auftritt = { x0: z.x, y0: z.y, x: z.x, y: z.y, lauf: z.lauf, haltung: 'laufen', groesse: 1, alpha: 1 };
+  }
+  function auftrittSchritt(dt) {
+    festZeit += dt;
+    const t = festZeit, a = auftritt, turmX = window.KatzeBild.turmMitte(strecke);
+    const mass = BILDER.MASSE[strecke.welt && strecke.welt.turm] || {};
+    const anteil = (von, bis) => Math.max(0, Math.min(1, (t - von) / (bis - von)));
+    const vx = a.x;
+    a.x = a.x0 + (turmX - a.x0) * anteil(0, GEHEN);
+    const rein = anteil(GEHEN, HINEIN);
+    a.y = a.y0 + (strecke.turmY - a.y0) * anteil(0, GEHEN) - (mass.tuer || 0) * rein;
+    a.lauf += Math.abs(a.x - vx) + (t < HINEIN ? 90 * dt : 0);
+    a.groesse = 1 - 0.45 * rein; a.alpha = 1 - rein * rein;
+    fest = anteil(HINEIN, HINEIN + 1.4);
+    const letzte_ = !naechste();
+    strahl = letzte_ ? anteil(HINEIN, HINEIN + 1) : 0;
+    hell = letzte_ ? 0 : anteil(3.2, 4.2);
+    const sterneDa = t > HINEIN + 0.2 && t < 3.3;
+    $('kurz-sterne').hidden = !sterneDa;
+    if (sterneDa) $('kurz-sterne').textContent = sternText(ergebnisse[ergebnisse.length - 1].sterne);
+    // Kamera: Turm in die Mitte, so hoch, dass das Licht oben zu sehen ist
+    if (t > GEHEN) {
+      const k = 1 - Math.exp(-dt * 2.5);
+      kamera.x += (turmX - sicht.b / 2 - kamera.x) * k;
+      kamera.y += (Math.min(kamera.y, strecke.turmY - (mass.lampe || 260) - 70) - kamera.y) * k;
+    }
+    if (t > 4.5) {
+      const n = naechste();
+      if (n) erzaehlen(kartenVon(n, 'davor'), () => { los(n, stufe); hell = 1; blass = 0; });
+      else erzaehlen(kartenVon(welche, 'danach'), ergebnisZeigen);
+    }
   }
 
   // ---------- Größe und Kamera ----------
@@ -243,12 +325,11 @@
       z.rest = rest;
       if (neuZeigen) anzeigen();
       if (z.verloren) zeige('verloren');
-      else if (z.fertig) { geschafft(); zeige('fest'); }
+      else if (z.fertig) { geschafft(); auftrittBeginnen(); festZeit = 0; zeige('fest'); }
     }
-    if (phase === 'fest' || phase === 'ziel') {
-      fest = Math.min(1, fest + dt / 1.8);
-      if (phase === 'fest') { festZeit += dt; if (festZeit > 2.4) zeige('ziel'); }
-    } else festZeit = 0;
+    if (phase === 'fest') auftrittSchritt(dt);
+    else hell = Math.max(0, hell - dt / 1.3);
+    if (phase === 'karte') return;                // die Karte deckt alles zu
     stoss = Math.max(0, stoss - dt * 4);
     blass = Math.min(1, blass + dt * 3);
     // zwischen den Rechenschritten weich zeichnen
@@ -256,7 +337,7 @@
     const x = vorher.x + (z.x - vorher.x) * a, y = vorher.y + (z.y - vorher.y) * a;
     if (phase === 'spiel') kameraFolgen(dt, x, y); else if (phase === 'start') kameraSetzen();
     c.setTransform(sicht.px, 0, 0, sicht.px, 0, 0);
-    window.KatzeBild.welt(c, { strecke: strecke, zustand: z, kx: kamera.x, ky: kamera.y, b: sicht.b, h: sicht.h, x: x, y: y, zeit: uhr, stoss: stoss, blass: blass, fest: fest, px: sicht.px, an: an });
+    window.KatzeBild.welt(c, { strecke: strecke, zustand: z, kx: kamera.x, ky: kamera.y, b: sicht.b, h: sicht.h, x: x, y: y, zeit: uhr, stoss: stoss, blass: blass, fest: fest, px: sicht.px, an: an, auftritt: auftritt, strahl: strahl, hell: hell });
   }
 
   zeige('start');
@@ -265,7 +346,7 @@
 
   // für die Prüfung der Oberfläche
   window.KatzeTest = {
-    phase: () => phase, zustand: () => z, strecke: () => strecke, eingabe: () => eingabe, stufe: () => stufe, welche: () => welche, anzeigen: anzeigen,
+    phase: () => phase, karte: () => karten && karten.nr, festZeit: () => festZeit, zustand: () => z, strecke: () => strecke, eingabe: () => eingabe, stufe: () => stufe, welche: () => welche, anzeigen: anzeigen,
     // Lage der Katze auf dem Bildschirm (Rechteck in Bildpunkten)
     katze: () => ({
       links: (z.x - 30 - kamera.x) * sicht.m, rechts: (z.x + 30 - kamera.x) * sicht.m,

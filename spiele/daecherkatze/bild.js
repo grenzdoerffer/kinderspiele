@@ -337,6 +337,20 @@
     c.restore();
   }
 
+  // Lichtstrahlen vom Leuchtturm
+  function strahlen(c, x, y, zeit, staerke) {
+    c.save(); c.globalCompositeOperation = 'lighter'; c.translate(x, y);
+    for (const seite of [1, -1]) {
+      c.save(); c.scale(seite, 1); c.rotate(-0.05 + Math.sin(zeit * 1.3 + seite) * 0.22);
+      const g = c.createLinearGradient(0, 0, 900, 0);
+      g.addColorStop(0, 'rgba(255,240,180,' + 0.75 * staerke + ')'); g.addColorStop(1, 'rgba(255,230,150,0)');
+      c.fillStyle = g; c.beginPath(); c.moveTo(0, -7); c.lineTo(900, -120); c.lineTo(900, 120); c.lineTo(0, 7); c.closePath(); c.fill();
+      c.restore();
+    }
+    schein(c, 0, 0, 90, 0.9 * staerke);
+    c.restore();
+  }
+
   function welt(c, o) {
     const s = o.strecke, z = o.zustand, w = s.welt, b = o.b, h = o.h, fest = o.fest || 0, K = window.Katze;
     px = o.px || 1;
@@ -379,6 +393,7 @@
       if (name && bi(name)) laterneBild(c, l, name, an); else laterne(c, l, an);
     });
     s.gluehwuerm.forEach((g, i) => { if (!z.gesammelt[i] && g.x > links && g.x < rechts) gluehwurm(c, g.x, g.y, o.zeit, i); });
+    if (o.strahl > 0) strahlen(c, turmMitte(s), s.turmY - (w && B().MASSE[w.turm] ? B().MASSE[w.turm].lampe : 260), o.zeit, o.strahl);
     const k = o.auftritt;                       // das Spiel führt die Katze (in die Tür)
     const haltung = k ? k.haltung : !z.boden ? (z.vy < 0 ? 'springen' : 'fallen') : Math.abs(z.vx) > 30 ? 'laufen' : 'stehen';
     const x = k ? k.x : o.x, y = k ? k.y : o.y, lauf = k ? k.lauf : z.lauf, richtung = k ? 1 : z.richtung;
@@ -391,6 +406,7 @@
     }
     c.globalAlpha = 1;
     c.restore();
+    if (o.hell > 0) { c.fillStyle = 'rgba(255,229,166,' + o.hell + ')'; c.fillRect(0, 0, b, h); }
   }
 
   ziel.KatzeBild = { welt: welt, katze: katze, turmMitte: turmMitte };

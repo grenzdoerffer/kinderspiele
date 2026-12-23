@@ -42,7 +42,6 @@ button, .gross, .knopf { font-family: inherit; font-weight: 700; cursor: pointer
 .reihe { display: flex; align-items: center; justify-content: center; }
 .reihe-name { width: 6.2em; text-align: right; margin-right: 6px; font-size: 1.25rem; font-weight: 700; color: #f3e3ae; }
 .reihe .stufe { margin: 5px 7px; }
-.gross.weiter { background: #2f7d5c; }
 .stufe small { display: block; font-size: 1.4rem; letter-spacing: 3px; color: #ffe9a6; }
 .stufe:active { transform: translateY(2px); }
 .schirm .klein { font-size: 0.95rem; opacity: 0.8; }
@@ -53,3 +52,17 @@ button, .gross, .knopf { font-family: inherit; font-weight: 700; cursor: pointer
 @media (max-height: 520px) { .version { display: none; } }
 @media (max-width: 640px) { #anzeige { justify-content: flex-end; right: 8px; } }
 #laedt { position: absolute; left: 0; right: 0; top: 45%; z-index: 8; text-align: center; font-size: 2rem; font-weight: 700; text-shadow: 0 2px 8px #000; pointer-events: none; }
+/* "Zurück" liegt auch über den Erzählkarten */
+#ende-knopf { z-index: 5; }
+#karte { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 3; overflow: hidden; background: #080c20; cursor: pointer; }
+#karte-bild { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; animation: karte-zug 24s ease-out forwards; pointer-events: none; }
+@keyframes karte-zug { from { transform: scale(1); } to { transform: scale(1.09) translate(-1%, -1%); } }
+.karte-unten { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; text-align: center; padding: 12vh calc(var(--sr) + 20px) calc(var(--sb) + 12px) calc(var(--sl) + 20px); background: linear-gradient(to bottom, rgba(5,8,25,0), rgba(5,8,25,0.75) 40%, rgba(5,8,25,0.94)); }
+.karte-unten p { text-wrap: balance; margin: 0 0 1.5vh; max-width: 30em; font-size: 1.5rem; font-size: clamp(1.3rem, 5vh, 2.1rem); font-weight: 700; line-height: 1.35; text-shadow: 0 2px 6px #000; }
+#karte-ueber { position: absolute; top: calc(var(--st) + 10px); right: calc(var(--sr) + 12px); min-height: 48px; padding: 0 16px; border-radius: 14px; border: 2px solid rgba(255,255,255,0.55); background: rgba(20,28,62,0.7); color: #fff; font-size: 1.1rem; }
+#kurz-sterne { position: absolute; left: 0; right: 0; top: 22%; z-index: 2; text-align: center; font-size: clamp(3.4rem, 18vh, 6.5rem); letter-spacing: 14px; color: #ffd95e; text-shadow: 0 0 22px rgba(255,190,50,0.9), 0 2px 4px #000; pointer-events: none; }
+#e-welten { display: flex; flex-wrap: wrap; justify-content: center; }
+.e-welt { margin: 0 3vw; }
+.e-welt h2 { margin: 0; font-size: clamp(1.2rem, 4.5vh, 1.7rem); color: #f3e3ae; text-shadow: 0 2px 6px #000; }
+.e-welt .gross-sterne { font-size: clamp(2.2rem, 10vh, 3.8rem); }
+@media (max-height: 480px) { .ergebnis h1 { font-size: 1.9rem; margin-bottom: 0; } .e-welt p, #e-stufe { font-size: 0.95rem; margin-bottom: 4px; } }
