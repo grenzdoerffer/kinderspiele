@@ -3,7 +3,7 @@
   'use strict';
   const B = window.Blasen, Ton = window.Ton;
   const $ = function (id) { return document.getElementById(id); };
-  const MENUE = '../../index.html?v=6.0';
+  const MENUE = '../../index.html?v=6.1';
   const STUFE_KEY = 'kinderspiele.seifenblasen.stufe';
   const REKORD_KEY = 'kinderspiele.seifenblasen.rekord.';
   const TEMPO = 48;                                    // Einheiten je Sekunde
@@ -108,6 +108,7 @@
     if (!st) return;
     $('punkte').textContent = st.punkte;
     $('rekord').textContent = rekord(st.id);
+    $('rekord-tafel').classList.toggle('ohne-rekord', !rekord(st.id));
     $('stufe-name').textContent = st.stufe.name;
     const z = $('zaehler');
     z.textContent = '';
@@ -145,7 +146,7 @@
     $('e-titel').textContent = gewonnen ? 'Gewonnen!' : 'Fast geschafft!';
     $('e-text').textContent = gewonnen ? 'Alle Blasen sind weg. Super gemacht!' : 'Die Blasen sind unten angekommen. Gleich nochmal?';
     $('e-punkte').textContent = st.punkte;
-    $('e-rekord').textContent = warRekord ? 'Neuer Rekord!' : 'Rekord: ' + rekord(st.id);
+    $('e-rekord').textContent = warRekord ? 'Neuer Rekord!' : rekord(st.id) ? 'Rekord: ' + rekord(st.id) : 'noch kein Rekord';
     $('ergebnis-schirm').hidden = false;
     if (gewonnen) Ton.gewonnen(); else Ton.verloren();
   }
@@ -378,7 +379,7 @@
       k.dataset.id = id;
       k.textContent = B.STUFEN[id].name;
       const klein = document.createElement('small');
-      klein.textContent = B.STUFEN[id].farben + ' Farben · Rekord ' + rekord(id);
+      klein.textContent = B.STUFEN[id].farben + ' Farben · ' + (rekord(id) ? 'Rekord ' + rekord(id) : 'noch kein Rekord');
       k.appendChild(klein);
       k.addEventListener('click', function () { stufeId = id; merken(STUFE_KEY, id); stufenZeigen(); });
       wahl.appendChild(k);
