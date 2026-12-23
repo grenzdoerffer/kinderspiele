@@ -12,11 +12,11 @@ var MODE = function (TEILE, FARBEN, SCHMINK) {
   var FAMILIEN = {
     bunt: ['Bunt'],
     rot: ['Rot', 'Weinrot', 'Bordeaux', 'kirschrot', 'klassikrot'],
-    rosa: ['Rosa', 'Pink', 'Pink-Gelb', 'Altrosa', 'Roségold', 'rose', 'pink', 'himbeere'],
-    orange: ['Koralle', 'Kupfer', 'koralle', 'kupfer', 'pfirsich', 'apricot', 'terrakotta'],
+    rosa: ['Rosa', 'Pink', 'Pink-Gelb', 'Altrosa', 'Roségold', 'Rosenrot', 'rose', 'pink', 'himbeere'],
+    orange: ['Koralle', 'Kupfer', 'Orange', 'Abendrot', 'koralle', 'kupfer', 'pfirsich', 'apricot', 'terrakotta'],
     gelb: ['Gelb', 'Senfgelb', 'Sonnengelb'],
-    gruen: ['Grün', 'Dunkelgrün', 'Smaragd', 'Tannengrün', 'Mint', 'smaragd'],
-    blau: ['Blau', 'Dunkelblau', 'Hellblau', 'Himmelblau', 'Marine', 'Nachtblau', 'Saphir', 'Petrol', 'Türkis', 'nachtblau', 'Jeansblau', 'Meer'],
+    gruen: ['Grün', 'Dunkelgrün', 'Smaragd', 'Tannengrün', 'Waldgrün', 'Mint', 'smaragd'],
+    blau: ['Blau', 'Dunkelblau', 'Hellblau', 'Himmelblau', 'Marine', 'Nachtblau', 'Saphir', 'Petrol', 'Türkis', 'Eisblau', 'nachtblau', 'Jeansblau', 'Meer'],
     lila: ['Violett', 'Beeren', 'Flieder', 'Lavendel', 'Lila', 'pflaume', 'beere'],
     braun: ['Braun', 'Beige', 'Champagner', 'bronze', 'zimt']
   };
@@ -77,8 +77,8 @@ var MODE = function (TEILE, FARBEN, SCHMINK) {
     zirkus: 'Etwas für den Zirkus', sportlich: 'Etwas Sportliches' };
   // Eindeutige Wunschfarben: [Farbnamen, "-e Schuhe", "Etwas …"]
   var WUNSCHFARBEN = {
-    rot: [['Rot', 'Weinrot', 'Bordeaux'], 'Rote', 'Rotes'], rosa: [['Rosa', 'Pink', 'Altrosa'], 'Rosa', 'Rosafarbenes'],
-    blau: [['Blau', 'Dunkelblau', 'Hellblau', 'Himmelblau', 'Nachtblau', 'Marine', 'Saphir', 'Jeansblau'], 'Blaue', 'Blaues'],
+    rot: [['Rot', 'Weinrot', 'Bordeaux'], 'Rote', 'Rotes'], rosa: [['Rosa', 'Pink', 'Altrosa', 'Rosenrot'], 'Rosa', 'Rosafarbenes'],
+    blau: [['Blau', 'Dunkelblau', 'Hellblau', 'Himmelblau', 'Nachtblau', 'Marine', 'Saphir', 'Jeansblau', 'Eisblau'], 'Blaue', 'Blaues'],
     lila: [['Violett', 'Flieder', 'Lavendel', 'Lila'], 'Lila', 'Lilafarbenes'], schwarz: [['Schwarz'], 'Schwarze', 'Schwarzes'],
     weiss: [['Weiß'], 'Weiße', 'Weißes'], gold: [['Gold'], 'Goldene', 'Goldenes'], braun: [['Braun'], 'Braune', 'Braunes'],
     gelb: [['Gelb', 'Sonnengelb', 'Senfgelb'], 'Gelbe', 'Gelbes']
