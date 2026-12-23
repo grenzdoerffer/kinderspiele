@@ -4,16 +4,17 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Spiele</title>
-<link rel="manifest" href="manifest.json?v=6.9">
+<link rel="manifest" href="manifest.json?v=6.10">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Spiele">
-<link rel="apple-touch-icon" href="icon-180.png?v=6.9">
+<link rel="apple-touch-icon" href="icon-180.png?v=6.10">
 <meta name="theme-color" content="#3D5A80">
-<link rel="stylesheet" href="css/stil.css?v=6.9">
+<link rel="stylesheet" href="css/leiste.css?v=6.10">
+<link rel="stylesheet" href="css/stil.css?v=6.10">
 </head>
 <body>
+<div class="ios-leiste" aria-hidden="true" style="background-color: #fbe4f3"></div>
   <!-- Verzierungen: nur zum Anschauen, nicht antippbar -->
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
     <defs>
@@ -41,48 +42,48 @@
     <!-- Neue Kachel: einen weiteren <a class="kachel">-Block unten einfügen. Das Bild liegt als
          kachel.webp (3:4) im Ordner des Spiels, der Name steht hier (nicht im Bild). -->
     <nav id="kacheln">
-      <a href="spiele/rhythmus/?v=6.6" class="kachel">
-        <img src="spiele/rhythmus/kachel.webp?v=6.6" alt="" width="3" height="4" draggable="false">
+      <a href="spiele/rhythmus/?v=6.7" class="kachel">
+        <img src="spiele/rhythmus/kachel.webp?v=6.7" alt="" width="3" height="4" draggable="false">
         <span class="name">Rhythmus</span>
       </a>
-      <a href="spiele/rennen/?v=7.2" class="kachel">
-        <img src="spiele/rennen/kachel.webp?v=7.2" alt="" width="3" height="4" draggable="false">
+      <a href="spiele/rennen/?v=7.3" class="kachel">
+        <img src="spiele/rennen/kachel.webp?v=7.3" alt="" width="3" height="4" draggable="false">
         <span class="name">Rennen</span>
       </a>
-      <a href="spiele/seifenblasen/?v=6.1" class="kachel">
-        <img src="spiele/seifenblasen/kachel.webp?v=6.1" alt="" width="3" height="4" draggable="false">
+      <a href="spiele/seifenblasen/?v=6.2" class="kachel">
+        <img src="spiele/seifenblasen/kachel.webp?v=6.2" alt="" width="3" height="4" draggable="false">
         <span class="name">Seifenblasen</span>
       </a>
-      <a href="spiele/wuerfel/?v=6.1" class="kachel">
-        <img src="spiele/wuerfel/kachel.webp?v=6.1" alt="" width="3" height="4" draggable="false">
+      <a href="spiele/wuerfel/?v=6.2" class="kachel">
+        <img src="spiele/wuerfel/kachel.webp?v=6.2" alt="" width="3" height="4" draggable="false">
         <span class="name">Würfel</span>
       </a>
-      <a href="spiele/sudoku/?v=6.1" class="kachel">
-        <img src="spiele/sudoku/kachel.webp?v=6.1" alt="" width="3" height="4" draggable="false">
+      <a href="spiele/sudoku/?v=6.2" class="kachel">
+        <img src="spiele/sudoku/kachel.webp?v=6.2" alt="" width="3" height="4" draggable="false">
         <span class="name">Sudoku</span>
       </a>
-      <a href="spiele/orca/?v=6.3" class="kachel">
-        <img src="spiele/orca/kachel.webp?v=6.3" alt="" width="3" height="4" draggable="false">
+      <a href="spiele/orca/?v=6.4" class="kachel">
+        <img src="spiele/orca/kachel.webp?v=6.4" alt="" width="3" height="4" draggable="false">
         <span class="name">Orca-Sprung</span>
       </a>
-      <a href="spiele/pferdesport/?v=4.1" class="kachel">
-        <img src="spiele/pferdesport/kachel.webp?v=4.1" alt="" width="3" height="4" draggable="false">
+      <a href="spiele/pferdesport/?v=4.2" class="kachel">
+        <img src="spiele/pferdesport/kachel.webp?v=4.2" alt="" width="3" height="4" draggable="false">
         <span class="name">Pferdesport</span>
       </a>
-      <a href="spiele/modenschau/?v=1.9" class="kachel">
-        <img src="spiele/modenschau/kachel.webp?v=1.9" alt="" width="3" height="4" draggable="false">
+      <a href="spiele/modenschau/?v=1.10" class="kachel">
+        <img src="spiele/modenschau/kachel.webp?v=1.10" alt="" width="3" height="4" draggable="false">
         <span class="name">Modenschau</span>
       </a>
-      <a href="spiele/daecherkatze/?v=7.1" class="kachel">
-        <img src="spiele/daecherkatze/kachel.webp?v=7.1" alt="" width="3" height="4" draggable="false">
+      <a href="spiele/daecherkatze/?v=7.2" class="kachel">
+        <img src="spiele/daecherkatze/kachel.webp?v=7.2" alt="" width="3" height="4" draggable="false">
         <span class="name">Dächerkatze</span>
       </a>
-      <a href="liederheft/index.html?v=6.9" class="kachel">
-        <img src="liederheft/kachel.webp?v=6.9" alt="" width="3" height="4" draggable="false">
+      <a href="liederheft/index.html?v=6.10" class="kachel">
+        <img src="liederheft/kachel.webp?v=6.10" alt="" width="3" height="4" draggable="false">
         <span class="name">Liederheft</span>
       </a>
-      <a href="spiele/frechdachse/?v=1.2" class="kachel">
-        <img src="spiele/frechdachse/kachel.webp?v=1.2" alt="" width="3" height="4" draggable="false">
+      <a href="spiele/frechdachse/?v=1.3" class="kachel">
+        <img src="spiele/frechdachse/kachel.webp?v=1.3" alt="" width="3" height="4" draggable="false">
         <span class="name">Frechdachse</span>
       </a>
       <a href="spiele/blechkrawall/?v=6.0" class="kachel">
@@ -90,7 +91,7 @@
         <span class="name">Blechkrawall</span>
       </a>
     </nav>
-    <div id="version">Version 6.9</div>
+    <div id="version">Version 6.10</div>
   </main>
   <button id="neu-laden" type="button" aria-label="Neu laden">
     <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5h-5"/></svg>

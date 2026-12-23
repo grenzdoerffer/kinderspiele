@@ -1,9 +1,7 @@
 :root { color-scheme: light; }
-/* Oberer Sicherheitsabstand: Die Statuszeile des iPads (Uhrzeit, Datum) liegt ueber dem Spielbild. Alles Antippbare und alle Anzeigen
-   bleiben darunter, der Himmel darf dahinter liegen. Als Web-App meldet das iPad manchmal 0: dann gilt mindestens 28 px. */
+/* Oberer Sicherheitsabstand: Alles Antippbare und alle Anzeigen bleiben unter dem sicheren Rand, den das Geraet meldet
+   (als App vom Home-Bildschirm beginnt die Seite meist schon unter der Statuszeile, dann ist er 0). */
 :root { --oben: env(safe-area-inset-top, 0px); }
-@media (display-mode: standalone) { :root { --oben: max(env(safe-area-inset-top, 0px), 28px); } }
-html.web-app { --oben: max(env(safe-area-inset-top, 0px), 28px); }
 * {
   box-sizing: border-box;
   -webkit-tap-highlight-color: transparent;

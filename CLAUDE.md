@@ -20,6 +20,13 @@ Einfache Browser-Spiele (nur HTML, CSS, JavaScript, keine externen Bibliotheken)
 - Mindestens zwei Schwierigkeitsstufen je Spiel, große Touch-Flächen, klares Feedback.
 - Bei Rhythmus- und Reaktionsspielen Touch-Verzögerung und Timing auf dem iPad beachten.
 
+## Obere Leiste als App (iPadOS 26)
+- Nie `apple-mobile-web-app-status-bar-style` setzen (`black-translucent` macht oben unscharf). `viewport-fit=cover` bleibt.
+- Jede Seite: `css/leiste.css` einbinden und als erstes Element in `<body>` `<div class="ios-leiste" aria-hidden="true" style="background-color: #…"></div>`. Deckende Farbe passend zum oberen Bildrand, Uhrzeit lesbar. Aussehen nur in `css/leiste.css`.
+- Als App beginnt die Seite unter der Statuszeile, der obere sichere Rand ist 0: keine festen Mindestabstände für die App-Ansicht.
+- Höhen mit `100dvh` oder `100%` (mit Ersatz für ältere Geräte), nicht mit `100vh`/`100lvh`.
+- `node werkzeuge/zurueck-pruefen.js` (ohne Angabe) prüft auch den Streifen auf allen Seiten. Die Unschärfe selbst zeigt nur ein echtes iPad, mit neu angelegtem Symbol.
+
 ## Zurück-Knopf und Bezeichnungen
 - "Zurück" steht auf jedem Bildschirm oben links (Startbild, Spiel, Ergebnis, Pause, Einstellungen und alle Unterseiten): 10 px vom sicheren Geräterand, 112 x 52 px, Pfeil plus "Zurück". Je Bildschirm genau ein Zurück-Knopf, auch statt eines "Fertig", das nur zurückführt.
 - Lage, Größe und Pfeil kommen nur aus `css/zurueck.css` (Klasse `zurueck-knopf`, im Spiel vor der eigenen Stildatei einbinden). Ein Spiel setzt nur Farben (`--zk-grund`, `--zk-farbe`, `--zk-rand`, `--zk-schatten`). Den Knopf direkt in den Bildschirm legen, nicht in einen Kasten mit `transform`; verdeckt ihn ein Inhaltskasten, hilft `z-index` im Spiel.

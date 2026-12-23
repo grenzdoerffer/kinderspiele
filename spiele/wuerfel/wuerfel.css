@@ -2,6 +2,7 @@
 :root { --filz: #1E6B45; --filz-dunkel: #154F33; --wuerfel: #FFFDF8; --kante: #D9D2C3; --auge: #1A1A1A; --text: #E6F2EA;
   --st: env(safe-area-inset-top, 0px); --sr: env(safe-area-inset-right, 0px); --sb: env(safe-area-inset-bottom, 0px); --sl: env(safe-area-inset-left, 0px); }
 @media (prefers-color-scheme: dark) { :root { --filz: #123F29; --filz-dunkel: #0B2A1B; --text: #C9DDD0; } }
+@media (prefers-color-scheme: dark) { .ios-leiste { background-color: #113b26 !important; } }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
 [hidden] { display: none !important; }
 html, body {

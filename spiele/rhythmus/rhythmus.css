@@ -308,3 +308,5 @@ button:disabled { opacity: 0.6; }
   #start-schirm h1 { display: none; }
 }
 .schirm > .zurueck-knopf { z-index: 2; }   /* der Inhaltskasten (beim Verkleinern mit transform) darf ihn nicht verdecken */
+/* Kleines Fenster mit oberem Geraeterand: Platz fuer "Zurueck" */
+@media (max-width: 700px) and (max-height: 350px) { #ergebnis-schirm h1 { margin-top: 28px; } }
