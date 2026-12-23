@@ -1,5 +1,5 @@
 // Eigene Fahrzeuge einer Landschaft (Feld "fahrzeuge"): Schneemobile oder Buggys fuer Spieler und Gegner,
-// Pistenraupen oder Laster als Verkehr.
+// Pistenraupen oder Laster als Verkehr. Unter Wasser: Tauchboote (landschaft-tauchboote.js).
 // Die Bilder werden einmal fertig gemacht (auch das Einfaerben) und dann nur noch skaliert.
 // Jede Flaeche ist 128 Einheiten breit, der Fuss liegt 5 Einheiten ueber dem unteren Rand (wie bei den Autos).
 // Fehlt ein Bild, kommt null zurueck und das Spiel nimmt das Auto.
@@ -59,6 +59,80 @@ Rennen.Fahrzeuge = (function () {
     x.restore();
   }
 
+  // weicher Schatten und eine Luftblase: einmal zeichnen, danach nur noch skalieren
+  var schattenBild = null, blaseBild = null;
+  function schatten(x, mx, my, rx, ry) {
+    if (!schattenBild) {
+      schattenBild = flaeche(128, 128);
+      var c = schattenBild.getContext('2d'), g = c.createRadialGradient(64, 64, 0, 64, 64, 64);
+      g.addColorStop(0, 'rgba(0,10,30,0.50)');
+      g.addColorStop(0.55, 'rgba(0,10,30,0.34)');
+      g.addColorStop(1, 'rgba(0,10,30,0)');
+      c.fillStyle = g;
+      c.fillRect(0, 0, 128, 128);
+    }
+    x.drawImage(schattenBild, mx - rx * 1.15, my - ry * 1.5, rx * 2.3, ry * 3);
+  }
+
+  function blase() {
+    if (blaseBild) return blaseBild;
+    blaseBild = flaeche(48, 48);
+    var c = blaseBild.getContext('2d');
+    c.fillStyle = 'rgba(200,245,255,0.30)';
+    c.strokeStyle = 'rgba(240,253,255,0.95)';
+    c.lineWidth = 4;
+    c.beginPath(); c.arc(24, 24, 21, 0, Math.PI * 2); c.fill(); c.stroke();
+    c.fillStyle = '#ffffff';
+    c.beginPath(); c.arc(17, 16, 6, 0, Math.PI * 2); c.fill();
+    return blaseBild;
+  }
+
+  // Luftblasen der zwei Propeller. ort(seite, x, y) liefert die Stelle (x nach aussen, y nach unten, von der Propellermitte)
+  // oder null. tempo 0..1: ohne Fahrt keine Blasen. Lage nur aus Nummer und Zeit, nichts wird gespeichert.
+  function blasen(x, ort, zeit, tempo) {
+    if (tempo <= 0.02) return;
+    var b = blase(), vorher = x.globalAlpha, s, i, t, p, r;
+    for (s = -1; s <= 1; s += 2) {
+      for (i = 0; i < 4; i++) {
+        t = (zeit * 1.1 + i / 4 + (s > 0 ? 0.13 : 0)) % 1;
+        p = ort(s, 9 + 9 * t + 3 * Math.sin(zeit * 5 + i * 2 + s), 4 - 34 * t);
+        if (!p) continue;
+        r = 1.6 + 2.2 * t + (i % 2);
+        x.globalAlpha = vorher * Math.min(1, tempo * 3) * (1 - t) * 0.95;
+        x.drawImage(b, p[0] - r, p[1] - r, r * 2, r * 2);
+      }
+    }
+    x.globalAlpha = vorher;
+  }
+
+  // Turbo: kraeftiger Blasenstrahl nach hinten (statt Flammen), staerke 0..1
+  function strahl(x, ort, zeit, staerke) {
+    var b = blase(), vorher = x.globalAlpha, s, i, t, p, r, h;
+    for (s = -1; s <= 1; s += 2) {
+      // heller Kern, damit der Strahl auch klein gut zu sehen ist
+      var m = ort(s, 0, 2), l = ort(s, -9, 46), c = ort(s, 0, 58), q = ort(s, 9, 46);
+      if (m && l && c && q) {
+        x.globalAlpha = vorher * staerke * 0.40;
+        x.fillStyle = '#c8f4ff';
+        x.beginPath();
+        x.moveTo(m[0], m[1]);
+        x.quadraticCurveTo(l[0], l[1], c[0], c[1]);
+        x.quadraticCurveTo(q[0], q[1], m[0], m[1]);
+        x.fill();
+      }
+      for (i = 0; i < 22; i++) {
+        t = (zeit * 2.3 + i * 0.6180339) % 1;
+        h = (i * 0.7548776 + (s > 0 ? 0.4 : 0)) % 1 - 0.5;
+        p = ort(s, h * (7 + 24 * t), 3 + 56 * t);
+        if (!p) continue;
+        r = 2.6 + 6 * t * (0.6 + (i % 3) * 0.3);
+        x.globalAlpha = vorher * staerke * (1 - t * t);
+        x.drawImage(b, p[0] - r, p[1] - r, r * 2, r * 2);
+      }
+    }
+    x.globalAlpha = vorher;
+  }
+
   // F (wahlweise): schweben = Abstand zum Boden, leuchtfleck = Farbe des Lichts darunter (Raumschiffe)
   function setzen(quelle, stauchen, F, breite) {
     var B = breite || BREITE;           // gezeichnete Breite in Einheiten
@@ -89,6 +163,9 @@ Rennen.Fahrzeuge = (function () {
   return {
     faerben: faerben,
     licht: licht,
+    schatten: schatten,
+    blasen: blasen,
+    strahl: strahl,
     // farbe: Nummer in Rennen.Autos.FARBEN; spieler: immer das eingefaerbte graue Schneemobil
     mobil: function (daten, farbe, bremst, spieler) {
       var F = daten.fahrzeuge;
@@ -113,8 +190,10 @@ Rennen.Fahrzeuge = (function () {
       var nr = F && F.mischen ? farbe * 3 + Rennen.Verkehr.FORMEN.indexOf(form) : farbe;
       var foto = F && holen(F.verkehr[nr % F.verkehr.length]);
       if (!foto) return null;
-      var c = setzen(foto, F.stauchen || STAUCHEN, F), l = F.blinker || { x: 0.27, y: 0.15 };
-      if (blink) leuchte(c.getContext('2d'), c.width / 2 + blink * BREITE * l.x * PX, c.oben + c.hoch * l.y, 10 * PX, 'rgba(255,190,0,1)');
+      var i = nr % F.verkehr.length, B = F.verkehrBreite ? F.verkehrBreite[i] : BREITE;
+      var c = setzen(foto, F.stauchen || STAUCHEN, F, B), l = F.blinker || { x: 0.27, y: 0.15 };
+      if (l.length) l = l[i];     // je Verkehrsbild eigene Lampen
+      if (blink) leuchte(c.getContext('2d'), c.width / 2 + blink * B * l.x * PX, c.oben + c.hoch * l.y, 10 * PX, 'rgba(255,190,0,1)');
       return c;
     }
   };

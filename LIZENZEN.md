@@ -97,6 +97,11 @@ SOFTWARE.
 - KI-generiert mit Googles Bildgenerator Gemini nach eigenem Konzept, Dezember 2026. Keine Rechte Dritter bekannt.
 - Panorama, Rand-Objekte, Hindernisse und Raumschiffe; die Schiffe sind eigene Entwuerfe ohne Vorbild aus Film oder Spiel. Zugeschnitten, freigestellt und verkleinert (tools/bilder-verarbeiten.py).
 
+## Tauchboote der drei Unterwasserwelten (spiele/rennen/bilder/tauchboote/)
+
+- Selbst erzeugt mit Z-Image-Turbo und Wan 2.2 (Salto-Ansichten), beide Apache 2.0, Dezember 2026. Eigene Entwuerfe ohne Vorbild aus Film oder Spiel.
+- Tauchboote mit Pilot, Frachter und Forschungsboot; freigestellt und verkleinert.
+
 ## Bilder der Rennwelt "Sommerwald" (spiele/rennen/bilder/sommerwald/)
 
 - KI-generiert mit Googles Bildgenerator Gemini nach eigenem Konzept, Dezember 2026. Keine Rechte Dritter bekannt.

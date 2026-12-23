@@ -59,6 +59,9 @@ Rennen.Landschaften.versunkenestadt = {
   },
 
   // GEMESSEN (tools/bilder-verarbeiten.py schreibt diesen Block, nicht von Hand aendern)
+  // Tauchboote statt Autos (landschaft-tauchboote.js)
+  fahrzeuge: Rennen.Tauchboote,
+
   farben: {
     himmelOben: '#1e7590', himmelMitte: '#14313e', himmelUnten: '#14313e',
     nebel: '#14313e',

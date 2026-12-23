@@ -233,5 +233,13 @@ Rennen.KunstBild = (function () {
     });
   }
 
-  return { meldung: meldung, koerper: koerper, vorbereiten: vorbereiten, bildNummer: bildNummer, schraubeDrehen: schraubeDrehen, salto: salto, flammen: flammen };
+  // Ort einer Blase hinter den Duesen waehrend eines Saltos (fahrzeuge.js, strahl). vorne wie bei flammen.
+  function duesenOrt(k, art, p, fl, vorne) {
+    var t = (art === 'salto-vor' ? 1 : -1) * 2 * Math.PI * p, P = projektion(k, t);
+    var l = k.lang / 2, y = k.mitte - fl.y;
+    if ((P(0, y, -l)[2] <= 0) !== vorne) return function () { return null; };
+    return function (s, x, weg) { return P(s * (fl.x + x), y - weg * 0.6, -l - weg * 0.6); };
+  }
+
+  return { duesenOrt: duesenOrt, meldung: meldung, koerper: koerper, vorbereiten: vorbereiten, bildNummer: bildNummer, schraubeDrehen: schraubeDrehen, salto: salto, flammen: flammen };
 })();
