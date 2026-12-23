@@ -9,6 +9,9 @@ html, body {
 }
 button { border: none; font-family: inherit; font-weight: 700; cursor: pointer; touch-action: none; color: var(--gruen); }
 #spiel, .schirm, #buehne { position: absolute; inset: 0; }
+/* Passt ein Menü nicht auf den Bildschirm, lässt es sich mit dem Finger wischen (der Ritt nie). */
+.schirm { overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
+.schirm button { touch-action: pan-y; }
 #buehne { width: 100%; height: 100%; display: block; }
 
 #leiste { position: absolute; top: calc(var(--st) + 0.6rem); left: calc(var(--sl) + 0.7rem); right: calc(var(--sr) + 0.7rem); display: flex; align-items: center; gap: 0.6rem; pointer-events: none; }
