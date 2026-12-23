@@ -106,3 +106,7 @@ SOFTWARE.
 
 - Laufsteg-Hintergründe (bilder/laufsteg/): mit dem KI-Bildgenerator von Canva aus eigenen Prompts erzeugt (keine fertigen Canva-Grafiken), Dezember 2026.
 - Musik, Geräusche und die Zeichnungen der Jury: selbst erzeugt im Spiel (Web Audio und SVG).
+
+## Bilder der Dächerkatze (spiele/daecherkatze/bilder/)
+
+- Selbst erzeugt mit dem Bildgenerator von Canva (KI-generiert), Dezember 2026, und danach ausgeschnitten. Keine fertigen Canva-Grafiken.

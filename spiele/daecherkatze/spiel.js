@@ -15,6 +15,9 @@
   let standY = 0;
   let festZeit = 0;
   let vorher = { x: z.x, y: z.y }, letzte = null, uhr = 0, stoss = 0, blass = 1;
+  let an = [];                               // wann welche Laterne anging (für die Fenster)
+  const BILDER = window.KatzeBilder;
+  BILDER.alleLaden(STRECKEN);
 
   // ---------- Speichern (das Spiel läuft auch, wenn das nicht geht) ----------
   const SCHLUESSEL = 'kinderspiele.daecherkatze.';
@@ -135,10 +138,18 @@
   }
   const naechste = () => REIHE[REIHE.indexOf(welche) + 1];
   function neuAnfangen() {
-    z = K.neuerZustand(strecke); vorher = { x: z.x, y: z.y }; stoss = 0; blass = 1; fest = 0; letzte = null;
+    z = K.neuerZustand(strecke); vorher = { x: z.x, y: z.y }; stoss = 0; blass = 1; fest = 0; letzte = null; an = [];
     kameraSetzen(); anzeigen();
   }
+  let wartet = false;
   function los(w, st) {
+    // erst die Bilder laden
+    if (!BILDER.istFertig()) {
+      if (wartet) return;
+      wartet = true; $('laedt').hidden = false;
+      BILDER.fertig.then(() => { wartet = false; $('laedt').hidden = true; if (phase !== 'weg') los(w, st); });
+      return;
+    }
     welche = w; stufe = st; strecke = K.bauen(STRECKEN[w], st); neuAnfangen(); zeige('spiel'); neuAnfangen();
   }
   $('nochmal-knopf').addEventListener('click', () => los(welche, stufe));
@@ -225,6 +236,7 @@
           if (was === 'feder') stoss = 1;
           if (was === 'absturz') { vorher.x = z.x; vorher.y = z.y; blass = 0; neuZeigen = true; }
           if (was === 'licht') neuZeigen = true;
+          if (was === 'laterne') an[z.laterne] = uhr;
         }
         z.ereignisse.length = 0;
       }
@@ -244,10 +256,11 @@
     const x = vorher.x + (z.x - vorher.x) * a, y = vorher.y + (z.y - vorher.y) * a;
     if (phase === 'spiel') kameraFolgen(dt, x, y); else if (phase === 'start') kameraSetzen();
     c.setTransform(sicht.px, 0, 0, sicht.px, 0, 0);
-    window.KatzeBild.welt(c, { strecke: strecke, zustand: z, kx: kamera.x, ky: kamera.y, b: sicht.b, h: sicht.h, x: x, y: y, zeit: uhr, stoss: stoss, blass: blass, fest: fest });
+    window.KatzeBild.welt(c, { strecke: strecke, zustand: z, kx: kamera.x, ky: kamera.y, b: sicht.b, h: sicht.h, x: x, y: y, zeit: uhr, stoss: stoss, blass: blass, fest: fest, px: sicht.px, an: an });
   }
 
   zeige('start');
+  BILDER.fertig.then(messen);
   requestAnimationFrame(bild);
 
   // für die Prüfung der Oberfläche

@@ -52,3 +52,4 @@ button, .gross, .knopf { font-family: inherit; font-weight: 700; cursor: pointer
 @media (max-height: 480px) { .stufe { min-height: 58px; min-width: 150px; font-size: 1.25rem; line-height: 1.15; } .reihe .stufe { margin: 3px 6px; } #start-schirm { padding-top: 4px; padding-bottom: 6px; } #start-schirm .pc-hinweis { display: none; } #start-schirm .knoepfe { margin-top: 2px; } #start-schirm h1 { font-size: 2rem; } .stufe small { font-size: 1.1rem; } .schirm h1 { margin-bottom: 1vh; } .schirm p { margin-bottom: 1vh; } .version { display: none; } }
 @media (max-height: 520px) { .version { display: none; } }
 @media (max-width: 640px) { #anzeige { justify-content: flex-end; right: 8px; } }
+#laedt { position: absolute; left: 0; right: 0; top: 45%; z-index: 8; text-align: center; font-size: 2rem; font-weight: 700; text-shadow: 0 2px 8px #000; pointer-events: none; }

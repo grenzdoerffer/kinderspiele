@@ -26,12 +26,14 @@ const sprung=t=>{const m=mitte('k-sprung');zeiger(t,12,m[0],m[1],t==='pointerdow
 const sichtbar=el=>{const r=el.getBoundingClientRect();return r.width>0&&r.left>=-0.5&&r.top>=-0.5&&r.right<=innerWidth+0.5&&r.bottom<=innerHeight+0.5;};
 """
 SKRIPT = GEMEINSAM + r"""
+addEventListener('load',async()=>{ await KatzeBilder.fertig;
 try{
 const ohne=location.hash==='#ohnespeicher';
 bild(3);
 const knoepfe=['menue-knopf'].concat(...['strecke1','strecke2'].map(w=>['leicht','mittel','schwer'].map(s=>'k-'+w+'-'+s)));
 sag('Startbild: zwei Reihen mit je drei Stufen und Zurück ganz sichtbar, ohne Scrollen, große Flächen', knoepfe.every(i=>sichtbar($(i))&&$(i).getBoundingClientRect().height>=50)&&$('start-schirm').scrollHeight<=innerHeight+1&&sichtbar(document.querySelector('#start-schirm h1'))&&sichtbar(document.querySelector('.klein')));
 sag('Startbild: Satz zum Doppelsprung', /Doppelsprung/.test($('start-schirm').innerText));
+sag('Alle Bilder geladen', ['katze','dachkante','stegkante','uhrturm','leuchtturm','wand-holz-licht'].every(n=>KatzeBilder.bild(n)));
 sag('Startbild: Wort "iPad" kommt nicht vor', !/ipad/i.test(document.body.innerText));
 sag('Startbild: Zurück führt zur Startseite', /\.\.\/\.\.\/index\.html\?v=/.test($('menue-knopf').getAttribute('href')));
 for(const w of ['strecke1','strecke2']) for(const [st,leben] of [['leicht',0],['mittel',3],['schwer',2]]){
@@ -67,7 +69,7 @@ for(const w of ['strecke1','strecke2']) for(const [st,leben] of [['leicht',0],['
   sag(st+': Ergebnis mit Sternen, Zahlen und Nochmal', T().phase()==='ziel'&&['nochmal-knopf','zurueck-knopf','e-sterne'].every(i=>sichtbar($(i)))&&/\/15/.test($('e-licht').textContent)&&$('e-best').textContent==='neu!', $('e-sterne').textContent+' '+$('e-licht').textContent+' '+$('e-zeit').textContent);
   if(st==='leicht') sag('alle drei Sterne', $('e-sterne').textContent==='★★★');
   else sag(st+': mit Absturz nur der Zielstern', $('e-sterne').textContent==='★☆☆');
-  sag(w+' '+st+': Knopf "Strecke 2" nur nach Strecke 1', w==='strecke1'?sichtbar($('weiter-knopf'))&&$('weiter-knopf').textContent==='Strecke 2':$('weiter-knopf').hidden);
+  sag(w+' '+st+': Knopf "Hafen" nur nach der Altstadt', w==='strecke1'?sichtbar($('weiter-knopf'))&&$('weiter-knopf').textContent==='Hafen':$('weiter-knopf').hidden);
   if(w==='strecke1'){ $('weiter-knopf').click(); bild(2); sag(st+': "Strecke 2" startet in derselben Stufe', T().phase()==='spiel'&&T().welche()==='strecke2'&&T().stufe()===st); $('ende-knopf').click(); } else $('zurueck-knopf').click();
   bild(2);
   sag(st+': Zurück zum Startbild, Sterne dort sichtbar', T().phase()==='start'&&$('sterne-'+w+'-'+st).textContent===(st==='leicht'?'★★★':'★☆☆'));
@@ -85,6 +87,7 @@ for(const was of ['contextmenu','dblclick','touchmove','selectstart']){ const e=
 }catch(x){ sag('AUSNAHME',false,x.stack); }
 sag('keine Programmfehler'+(location.hash?' (ohne Speichern)':''), __err.length===0, __err.join(';'));
 $('aus').textContent='@@'+L.join('\n')+'@@';
+});
 """
 HOCH = GEMEINSAM + r"""
 bild(3); sag('Hochformat (schmal): Hinweis quer halten', !$('quer-hinweis').hidden);
@@ -103,7 +106,7 @@ if(was!=='start'){
   if(was==='ziegel'){ const m=s.stege.find(m=>m.art==='broeckel'); z.x=m.x+m.b/2;z.y=m.y;z.boden=true;z.laterne=0;bild(1);z.x=m.x+m.b/2;bild(55); }
   if(was==='ergebnis'){ z.gesammelt=z.gesammelt.map((v,i)=>i<13); z.anzahl=13; setze(s.zielX-30,s.turmY); laufen('pointerdown','k-rechts'); bild(30); bild(200); }
 }
-const img=new Image(), cv=$('buehne'); img.src=cv.toDataURL(); img.style.cssText='position:absolute;left:0;top:0;width:100%;height:100%'; cv.replaceWith(img);
+try{ const img=new Image(), cv=$('buehne'); img.src=cv.toDataURL(); img.style.cssText='position:absolute;left:0;top:0;width:100%;height:100%'; cv.replaceWith(img); }catch(e){}
 """
 
 # Fenstergröße mit Rahmen, damit die sichtbare Fläche 1180x820, 1366x768 und 844x390 misst

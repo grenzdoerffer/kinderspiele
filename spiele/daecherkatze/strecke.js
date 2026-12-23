@@ -3,13 +3,16 @@
 // Je Teil: l = Lücke zum Dach davor, b = Breite, dh = Höhenunterschied zum Dach davor (nach oben).
 // gw: Glühwürmchen auf dem Dach [Anteil der Breite, Höhe darüber]; lg: in der Lücke davor [Anteil, Höhe über dem Dach davor].
 // laterne: Anteil der Breite. markise: ab = Abstand vom vorigen Dach (liegt 140 tiefer).
+// welt: Name und Bilder der Welt (Ordner bilder/), siehe bilder.js. Neue Welt = neuer Eintrag mit eigenen Bildern.
 // korb: bewegte Plattform in der Lücke (achse 'x' oder 'y', weg = Ausschlag, periode in Sekunden).
 // broeckel: 1 = Ziegel, die nach dem Betreten wackeln und fallen. name 'turm' = Dach mit dem Uhrturm.
 (function (ziel) {
   'use strict';
   const STRECKEN = {
     strecke1: {
-      name: 'Strecke 1',
+      name: 'Altstadt',
+      welt: { hintergrund: 'hintergrund-stadt', grund: '#0c1535', waende: ['wand-fachwerk', 'wand-ziegel', 'wand-blau'], kante: 'dachkante',
+        laterne: ['laterne-aus', 'laterne-an'], feder: 'markise', korb: 'korb', turm: 'uhrturm' },
       zielAb: 640,
       teile: [
         { b: 900, gw: [[0.7, 25]] },
@@ -40,7 +43,9 @@
       ]
     },
     strecke2: {
-      name: 'Strecke 2',
+      name: 'Hafen',
+      welt: { hintergrund: 'hintergrund-hafen', grund: '#396e79', waende: ['wand-holz', 'wand-stein', 'wand-ziegel'], kante: 'stegkante',
+        laterne: ['schiffslaterne-aus', 'schiffslaterne-an'], feder: 'segel', korb: 'korb', turm: 'leuchtturm' },
       zielAb: 640,
       teile: [
         { b: 900 },
