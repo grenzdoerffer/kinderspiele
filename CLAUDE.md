@@ -45,7 +45,8 @@ Jede Sitzung (auch die lokale KI) hält für jeden Auftrag mit Änderungen eine 
 Mehrere Sitzungen arbeiten gleichzeitig, jede in ihrem Ordner, alle auf `main`, ein Repository, eine Webseite:
 | Ordner | Spiel / Zuständigkeit | Befehl für Versionen |
 |---|---|---|
-| C:\SPIELE | Rhythmus, Startseite und Gemeinsames | `rhythmus`, `start` |
+| C:\SPIELE | Startseite und Gemeinsames | `start` |
+| C:\SPIELE-RHYTHMUS | Rhythmus | `rhythmus` |
 | C:\SPIELE-RENNEN | Rennen | `rennen` |
 | C:\SPIELE-ORCA | Orca-Sprung | `orca` |
 | C:\SPIELE-SEIFENBLASEN | Seifenblasen | `seifenblasen` |
@@ -55,7 +56,7 @@ Mehrere Sitzungen arbeiten gleichzeitig, jede in ihrem Ordner, alle auf `main`, 
 | C:\SPIELE-MODENSCHAU | Modenschau | `modenschau` |
 | C:\SPIELE-KATZE | Dächerkatze | `daecherkatze` |
 | C:\SPIELE-FRECHDACHSE | Frechdachse | `frechdachse` |
-- Eine Sitzung ändert nur den Ordner ihres Spiels (`spiele/<spiel>/`) und höchstens dessen Kachel auf der Startseite. Anderes (Startseite, Gemeinsames, andere Spiele) nur in C:\SPIELE und nur, wenn der Auftrag es verlangt.
+- Eine Sitzung ändert nur den Ordner ihres Spiels (`spiele/<spiel>/`) und höchstens dessen Kachel auf der Startseite. Anderes (Startseite, Gemeinsames, andere Spiele) nur in C:\SPIELE und nur, wenn der Auftrag es verlangt. Zum Rhythmusspiel gehören fachlich auch `werkzeuge/lied-pruefen.py` und `bilder/begleiter/`; beides darf aus C:\SPIELE-RHYTHMUS geändert werden.
 - Veröffentlichen nach dem Commit mit `python werkzeuge/veroeffentlichen.py`: holt den Stand, führt neuere Veröffentlichungen anderer Sitzungen zusammen, prüft, pusht (`HEAD:main`), wiederholt bei Ablehnung. Ohne Rückfrage; angehalten wird nur bei einem echten Konflikt (es nimmt das Zusammenführen zurück und nennt die Dateien). Ein Ordner auf einem anderen Zweig (Rennen: `rennen`) führt `origin/main` zuerst hinein; das Skript tut das ebenfalls.
 - Neues Spiel: `python werkzeuge/neuer-arbeitsordner.py <name>` legt `C:\SPIELE-<NAME>` als frische Kopie auf main an. Das Spiel braucht `spiele/<name>/` mit `version.txt` und eine Kachel auf der Startseite (diese Tabelle ergänzen).
 - Bei ungespeicherten oder nicht gepushten Änderungen in einem Ordner anhalten und melden. Nie force-push.

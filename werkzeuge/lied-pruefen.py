@@ -1,7 +1,7 @@
 # Prüfwerkzeug für Liedeinträge des Rhythmusspiels.
 # Die Zahlen und das Urteil kommen von diesem Programm, nicht von der KI, die das Lied schreibt.
 #
-# Aufruf (im Ordner C:\SPIELE):
+# Aufruf (im Ordner C:\SPIELE-RHYTHMUS):
 #   python werkzeuge/lied-pruefen.py DATEI [--soll "E4:1 E4:1 ..." | --soll-datei NOTEN.txt]
 #                                    [--lied ID] [--bericht BERICHT.md] [--ohne-automat]
 #
