@@ -76,7 +76,7 @@ Rennen.Rennlauf = {
     if (r.verkehr.length) Rennen.Verkehr.setze(r, r.zeit);
     Rennen.Fahren.schritt(sp, eingabe, dt);
     if (sp.gelandet) { sp.gelandet = false; r.ereignisse.push('landung'); }
-    if (eingabe.setzeLuft) eingabe.setzeLuft(!!sp.flug);      // Felder umschalten (steuerung.js)
+    if (eingabe.setzeSprung) eingabe.setzeSprung(Rennen.Rampen.bereit(sp), !!sp.flug);      // Felder umschalten (steuerung.js)
     if (sp.kunstErgebnis) RL.kunstLandung(r, sp);
     for (i = 0; i < r.gegner.length; i++) Rennen.Gegner.schritt(r.gegner[i], r, dt);
     // Nach einer Landung auf oder dicht an einem Auto bleibt der Schutz, bis man wieder frei ist

@@ -185,7 +185,7 @@
     elMeldung.className = '';
     kunstBis = 0;
     elKunst.className = '';
-    Rennen.Eingabe.setzeLuft(false);
+    Rennen.Eingabe.setzeSprung(false, false);
     elZiel.style.display = 'none';
   }
 

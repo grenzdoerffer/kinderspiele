@@ -1,7 +1,8 @@
 // Pruefwerkzeug (wird im Spiel NICHT geladen): Kunststuecke im Sprung (kunststuecke.js, steuerung.js, rampen.js).
 // Aufruf (im Projektordner):   node spiele/rennen/pruefen-kunststuecke.js   -> muss "GESAMT: OK" melden
 //   1. Rechenteil (Ablauf, Vormerken, Sterne, Landung)
-//   2. Eingabe: beim Absprung Gehaltenes loest nichts aus, neues Druecken schon; Sperre nach der Landung
+//   2. Eingabe: Sprung-Knoepfe auf der Rampe und in der Luft; Gehaltenes loest nichts aus, neues Druecken schon;
+//      zu langsam und seitlich herunter; nach der Landung Gas rechts, Lenken links erst neu
 //   3. Im Spiel: Sterne und Turbo, Wackler mit genau einmal minus 20 Prozent, gleich bei 30, 60 und 120 Bildern,
 //      ohne Druecken derselbe Sprung wie vor den Kunststuecken (Vergleich mit dem Stand in git)
 // Echte Touch-Ereignisse im Browser prueft pruefen-kunststuecke-touch.js.
@@ -17,7 +18,8 @@ function welt(alt) {
   // iPad quer 1180 x 820: links die Lenkfelder, rechts Bremse und Gas
   const kasten = (l, o, r, u) => ({ left: l, top: o, right: r, bottom: u });
   const RECHTECKE = { lenkpad: kasten(18, 620, 376, 798), pedalpad: kasten(834, 590, 1162, 798), 'knopf-links': kasten(18, 620, 190, 798),
-    'knopf-rechts': kasten(204, 620, 376, 798), 'knopf-bremse': kasten(834, 683, 927, 798), 'knopf-gas': kasten(941, 590, 1162, 798) };
+    'knopf-rechts': kasten(204, 620, 376, 798), 'knopf-bremse': kasten(834, 683, 927, 798), 'knopf-gas': kasten(941, 590, 1162, 798),
+    'sprung-schraube': kasten(18, 593, 376, 798), 'sprung-salto': kasten(822, 593, 1162, 798) };
   const elemente = {};
   const element = id => elemente[id] = elemente[id] || { id, nodeType: 1, hasAttribute: () => false, className: '', getBoundingClientRect: () => RECHTECKE[id] || kasten(0, 0, 0, 0),
     classList: { toggle: (k, an) => an ? klassen.add(k) : klassen.delete(k), remove: k => klassen.delete(k), contains: k => klassen.has(k) } };
@@ -46,6 +48,7 @@ function welt(alt) {
   return { R, klassen, E: R.Eingabe,
     ab: (id, feld) => touch('touchstart', id, ...(Array.isArray(feld) ? feld : mitte('knopf-' + feld))),
     los: id => touch('touchend', id, 0, 0),
+    zieh: (id, feld) => touch('touchmove', id, ...mitte('knopf-' + feld)),
     taste: (art, code, repeat) => ereignis('w:', art, { keyCode: code, repeat: !!repeat }) };
 }
 
@@ -79,6 +82,15 @@ function fliege(w, p, bild, plan) {
 }
 const zeitpunkt = (t, soll, bild) => t >= soll - bild / 2 && t < soll + bild / 2;
 
+// Bis die Sprung-Knoepfe erscheinen (das Auto ist auf der Rampe, noch nicht in der Luft)
+function bisRampe(w, p) {
+  for (let i = 0; i < 600 && !w.E.sprung; i++) w.R.Rennlauf.aktualisiere(p.lauf, w.E, 1 / 60);
+  return w.E.sprung && !p.z.flug && !!p.z.aufRampe;
+}
+const weiter = (w, p, n) => { for (let i = 0; i < n; i++) w.R.Rennlauf.aktualisiere(p.lauf, w.E, 1 / 60); };
+const art = p => p.z.kunst.laeuft && p.z.kunst.laeuft.art;
+const still = E => !E.links && !E.rechts && !E.gas && !E.bremse && !E.sprung && !E.kunst.length;
+
 // --- 1. Rechenteil ------------------------------------------------------------------------------
 {
   const K = welt().R.Kunststuecke;
@@ -98,57 +110,109 @@ const zeitpunkt = (t, soll, bild) => t >= soll - bild / 2 && t < soll + bild / 2
 // --- 2. Eingabe ---------------------------------------------------------------------------------
 {
   let w = welt(), p = rennen(w, 1, 0.15), e;      // etwas rechts, denn das gehaltene linke Feld lenkt
-  w.ab(1, 'gas'); w.ab(2, 'links'); w.taste('keydown', 38);
-  e = fliege(w, p, 1 / 60, t => { if (zeitpunkt(t, 0.2, 1 / 60)) w.taste('keydown', 38, true); });
-  sag('beim Absprung Gehaltenes (Finger, Taste, Tastenwiederholung) loest nichts aus', !e.meldungen.includes('kunst') && p.z.sterneGesamt === e.vor.sterne && !p.z.wackler);
+  w.ab(1, 'gas'); w.ab(2, 'links');
+  sag('vor der Rampe normale Felder', !w.E.sprung && !w.klassen.has('sprung'));
+  sag('auf der Rampe erscheinen die Sprung-Knoepfe', bisRampe(w, p) && w.klassen.has('sprung'));
+  sag('... gehaltenes Gas und Lenken wirken dort weiter', w.E.gas && w.E.links);
+  let inLuft = null;
+  e = fliege(w, p, 1 / 60, t => { if (zeitpunkt(t, 0.3, 1 / 60)) inLuft = w.E.gas && w.E.links; });
+  sag('beim Auffahren Gehaltenes loest nichts aus und wirkt in der Luft weiter', !e.meldungen.includes('kunst') && inLuft && !p.z.wackler);
+  sag('Landung: normale Felder, Gas rechts bleibt, links erst nach neuem Druecken', !w.klassen.has('sprung') && w.E.gas && !w.E.links);
+  w.los(2); w.ab(3, 'links');
+  sag('... neu gedrueckt lenkt es wieder', w.E.links);
+  w.los(3); w.los(1);
+  sag('nach dem Loslassen haengt nichts', still(w.E));
 
-  w = welt(); p = rennen(w); w.ab(1, 'gas');
-  let art = null;
-  e = fliege(w, p, 1 / 60, t => {
-    if (zeitpunkt(t, 0.1, 1 / 60)) w.ab(2, 'links');           // zweiter Finger, Gas bleibt
-    if (zeitpunkt(t, 0.2, 1 / 60)) art = p.z.kunst.laeuft && p.z.kunst.laeuft.art;
-  });
-  sag('Gas halten und mit zweitem Finger druecken loest aus', art === 'schraube-links' && e.meldungen.includes('kunst'), art);
-
-  w = welt(); p = rennen(w); w.ab(1, 'gas');
-  art = null;
-  e = fliege(w, p, 1 / 60, t => {
-    if (zeitpunkt(t, 0.05, 1 / 60)) w.los(1);
-    if (zeitpunkt(t, 0.15, 1 / 60)) w.ab(3, 'gas');
-    if (zeitpunkt(t, 0.25, 1 / 60)) art = p.z.kunst.laeuft && p.z.kunst.laeuft.art;
-  });
-  sag('Gas loslassen und neu druecken gibt Salto vorwaerts', art === 'salto-vor', art);
-  sag('... und nach der Landung gibt das gehaltene Feld Gas', w.E.gas === true);
-
-  const PAARE = [['links', 'schraube-links', 'links'], ['rechts', 'schraube-rechts', 'rechts'], ['bremse', 'salto-rueck', 'bremse'], ['gas', 'salto-vor', 'gas']];
-  for (const [feld, soll, wirkung] of PAARE) {
-    w = welt(); p = rennen(w);
-    let ist = null;
-    fliege(w, p, 1 / 60, t => { if (zeitpunkt(t, 0.3, 1 / 60)) w.ab(5, feld); if (zeitpunkt(t, 0.4, 1 / 60)) ist = p.z.kunst.laeuft && p.z.kunst.laeuft.art; });
-    const nach = w.E[wirkung];
-    w.los(5); w.ab(6, feld);
-    sag('Feld ' + feld + ' = ' + soll + (feld === 'gas' ? '' : ', nach der Landung wirkt der Druck nicht nach, neu gedrueckt schon'),
-      ist === soll && nach === (feld === 'gas') && w.E[wirkung] === true, ist + ' / ' + nach);
+  // Druck auf der Rampe: beginnt beim Absprung
+  for (const [feld, soll] of [['rechts', 'schraube-rechts'], ['gas', 'salto-vor'], ['bremse', 'salto-vor']]) {
+    w = welt(); p = rennen(w); bisRampe(w, p);
+    const tempo = p.z.tempo;
+    w.ab(5, feld);
+    const wirkt = w.E.links || w.E.rechts || w.E.gas || w.E.bremse;
+    weiter(w, p, 1);
+    const vorher = p.z.flug ? null : art(p);
+    for (let i = 0; i < 100 && !p.z.flug; i++) weiter(w, p, 1);
+    sag('Druck auf der Rampe (' + feld + '): lenkt/bremst/beschleunigt nicht, ' + soll + ' beginnt beim Absprung',
+      !wirkt && !vorher && art(p) === soll && p.z.kunst.laeuft.p < 0.05 && p.z.tempo <= tempo, art(p));
+    fliege(w, p, 1 / 60);
+    sag('... bei der Landung noch gehalten (' + feld + '): ' + (soll === 'salto-vor' ? 'gibt Gas' : 'wirkt nicht'),
+      !w.E.links && !w.E.rechts && !w.E.bremse && w.E.gas === (soll === 'salto-vor'));
+    w.los(5);
+    sag('... danach haengt nichts', still(w.E));
   }
+
+  // Richtung der Schraube nach der letzten Lenkung
+  w = welt(); p = rennen(w);
+  w.ab(2, 'links'); w.los(2); bisRampe(w, p); w.ab(5, 'rechts');
+  for (let i = 0; i < 100 && !p.z.flug; i++) weiter(w, p, 1);
+  sag('zuletzt links gelenkt: Schraube links herum', art(p) === 'schraube-links', art(p));
+
+  // beide nacheinander, Druck in der Luft
+  w = welt(); p = rennen(w); bisRampe(w, p); w.ab(1, 'links'); w.los(1);
+  e = fliege(w, p, 1 / 60, t => { if (zeitpunkt(t, 0.15, 1 / 60)) { w.ab(2, 'bremse'); } });
+  sag('erst Schraube auf der Rampe, dann Salto in der Luft', p.lauf.kunstMeldung.fertig.join() === 'schraube-rechts,salto-vor', p.lauf.kunstMeldung.fertig.join());
+  weiter(w, p, 1);
+  sag('nach dem Sprung: Finger vom Salto-Knopf gibt Gas', w.E.gas && !w.E.bremse);
+  w.zieh(2, 'gas'); w.zieh(2, 'bremse');
+  sag('... war er einmal auf Gas, bremst er auf der Bremse wieder', w.E.bremse && !w.E.gas);
+  w.los(2);
+  sag('... danach haengt nichts', still(w.E));
+
+  // zu langsam ueber die Rampe
+  w = welt(); p = rennen(w, 0.27);
+  let gezeigt = false;
+  for (let i = 0; i < 900; i++) { weiter(w, p, 1); gezeigt = gezeigt || w.E.sprung; }
+  sag('zu langsam: kein Umschalten, kein Sprung', !gezeigt && !p.z.spruenge);
+  w = welt(); p = rennen(w); w.ab(1, 'gas'); bisRampe(w, p); w.ab(5, 'rechts');
+  p.z.tempo = w.R.Technik.hoechstTempo * 0.2; w.los(1); weiter(w, p, 1);
+  sag('auf der Rampe zu langsam geworden: sofort normale Felder, Druck verfaellt', !w.E.sprung && !w.klassen.has('sprung') && !w.E.kunst.length && !w.E.rechts);
+  w.los(5);
+  sag('... danach haengt nichts', still(w.E));
+
+  // seitlich herunter
+  for (const feld of ['rechts', 'bremse']) {
+    w = welt(); p = rennen(w); bisRampe(w, p); w.ab(5, feld);
+    p.z.x += 0.8; weiter(w, p, 1);
+    sag('seitlich herunter (' + feld + '): normale Felder, Druck verfaellt, ' + (feld === 'bremse' ? 'Finger rechts gibt Gas' : 'Finger links wirkt nicht'),
+      !w.E.sprung && !p.z.flug && !w.E.kunst.length && w.E.gas === (feld === 'bremse') && !w.E.rechts && !w.E.bremse);
+    w.los(5);
+    sag('... danach haengt nichts', still(w.E));
+  }
+  w = welt(); p = rennen(w); w.ab(2, 'rechts'); p.z.x -= 0.1; bisRampe(w, p); p.z.x += 0.8; weiter(w, p, 1);
+  sag('seitlich herunter mit gehaltener Lenkung: sie lenkt weiter', !w.E.sprung && w.E.rechts);
+
+  // Abbruch mitten im Sprung
+  w = welt(); p = rennen(w); bisRampe(w, p); w.ab(5, 'gas'); w.E.loslassen();
+  sag('Abbruch (Zurueck, Drehen, App weg): normale Felder, nichts gedrueckt', !w.klassen.has('sprung') && still(w.E));
+  p = rennen(w);
+  sag('... naechstes Rennen beginnt mit normalen Feldern', (weiter(w, p, 2), !w.E.sprung && !w.klassen.has('sprung')));
+
+  // Pfeiltasten: wie in 6.8 nur in der Luft
   for (const [code, soll] of [[37, 'schraube-links'], [39, 'schraube-rechts'], [38, 'salto-vor'], [40, 'salto-rueck']]) {
     w = welt(); p = rennen(w);
     let ist = null;
-    fliege(w, p, 1 / 60, t => { if (zeitpunkt(t, 0.2, 1 / 60)) w.taste('keydown', code); if (zeitpunkt(t, 0.3, 1 / 60)) ist = p.z.kunst.laeuft && p.z.kunst.laeuft.art; });
+    fliege(w, p, 1 / 60, t => { if (zeitpunkt(t, 0.2, 1 / 60)) w.taste('keydown', code); if (zeitpunkt(t, 0.3, 1 / 60)) ist = art(p); });
     const nach = w.E.links || w.E.rechts || w.E.bremse;
     w.taste('keyup', code);
     sag('Pfeiltaste ' + code + ' = ' + soll, ist === soll && !nach, ist);
   }
 
-  // Neigung: links tippen = Schraube (Richtung nach der Lenkung, Mitte = rechts), rechts tippen = Salto vorwaerts
+  // Neigung: links tippen = Schraube (Richtung nach der Lenkung), rechts tippen = Salto vorwaerts; auch auf der Rampe
   for (const modus of ['lenkrad', 'kippen']) {
     for (const [lenk, punkt, soll] of [[0, [200, 300], 'schraube-rechts'], [-0.5, [200, 700], 'schraube-links'], [0.5, [200, 700], 'schraube-rechts'], [0, [900, 300], 'salto-vor'], [-1, [900, 700], 'salto-vor']]) {
-      w = welt(); p = rennen(w); w.E.setzeModus(modus);
-      let ist = null;
-      fliege(w, p, 1 / 60, t => {
-        if (zeitpunkt(t, 0.2, 1 / 60)) { w.E.lenkAnalog = lenk; w.ab(8, punkt); }
-        if (zeitpunkt(t, 0.3, 1 / 60)) ist = p.z.kunst.laeuft && p.z.kunst.laeuft.art;
-      });
-      sag(modus + ': Tippen bei x=' + punkt[0] + ', Lenkung ' + lenk + ' = ' + soll, ist === soll && !w.E.bremse, ist);
+      for (const wo of ['Rampe', 'Luft']) {
+        w = welt(); p = rennen(w); w.E.setzeModus(modus);
+        let ist = null;
+        if (wo === 'Rampe') { bisRampe(w, p); w.E.lenkAnalog = lenk; w.ab(8, punkt); }
+        const bremst = w.E.bremse;
+        fliege(w, p, 1 / 60, t => {
+          if (wo === 'Luft' && zeitpunkt(t, 0.2, 1 / 60)) { w.E.lenkAnalog = lenk; w.ab(8, punkt); }
+          if (zeitpunkt(t, 0.3, 1 / 60)) ist = art(p);
+        });
+        sag(modus + ', ' + wo + ': Tippen x=' + punkt[0] + ', Lenkung ' + lenk + ' = ' + soll, ist === soll && !bremst && !w.E.bremse, ist);
+        w.los(8);
+        if (!still(w.E)) sag(modus + ': haengt', false);
+      }
     }
     w = welt(); p = rennen(w); w.E.setzeModus(modus);
     const e2 = fliege(w, p, 1 / 60, () => { w.E.lenkAnalog = 1; });
@@ -165,7 +229,7 @@ const zeitpunkt = (t, soll, bild) => t >= soll - bild / 2 && t < soll + bild / 2
   let e = fliege(w, p, 1 / 60, t => { if (zeitpunkt(t, 0.05, 1 / 60)) w.ab(1, 'gas'); if (zeitpunkt(t, 0.15, 1 / 60)) w.ab(2, 'links'); });
   sag('Salto + Schraube = 3 Sterne und Turbo', p.z.sterneGesamt - e.vor.sterne === 3 && p.z.turbo > 0 && p.z.sterne === 1 && e.meldungen.includes('turbo'),
     (p.z.sterneGesamt - e.vor.sterne) + ' Sterne, Zaehler ' + p.z.sterne);
-  sag('Meldung', p.lauf.kunstMeldung.fertig.join() === 'salto-vor,schraube-links' && !p.lauf.kunstMeldung.wackelig);
+  sag('Meldung', p.lauf.kunstMeldung.fertig.join() === 'salto-vor,schraube-rechts' && !p.lauf.kunstMeldung.wackelig);
 
   // Wackler: kurz vor der Landung gedrueckt
   w = welt(); p = rennen(w);
@@ -202,8 +266,9 @@ const zeitpunkt = (t, soll, bild) => t >= soll - bild / 2 && t < soll + bild / 2
   // ohne Druecken derselbe Sprung wie vorher
   function bahn(alt, bild, tempo) {
     const v = welt(alt), q = rennen(v, tempo), spur = [];
-    v.ab(1, 'gas'); v.ab(2, 'rechts');
-    for (let i = 0; i < 4 / bild; i++) {
+    v.ab(1, 'gas'); v.ab(2, 'rechts');   // bis einschliesslich Landung
+    for (let i = 0, war = false; i < 4 / bild && !(war && !q.z.flug); i++) {
+      war = !!q.z.flug;
       v.R.Rennlauf.aktualisiere(q.lauf, v.E, bild);
       spur.push([q.z.weg, q.z.x, q.z.hoehe, q.z.tempo, q.z.sterneGesamt, q.z.flug ? 1 : 0]);
     }

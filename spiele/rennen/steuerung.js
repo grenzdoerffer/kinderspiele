@@ -19,16 +19,23 @@ Rennen.Eingabe = (function () {
   var felder = null;
   var neigung = { lenk: null, gas: false, bremse: false };   // Werte der Neigungssteuerung (null = nicht benutzt)
 
-  // Kunststuecke: welcher Finger liegt wo, und welche Druecke haben eine Drehung ausgeloest (die wirken nach der
-  // Landung nicht als Lenken oder Bremsen nach, erst nach Loslassen und neuem Druecken wieder)
+  // Sprung: Auf der Rampe und in der Luft liegen statt der vier Felder die Knoepfe "Schraube" und "Salto" da.
+  // Was beim Auffahren schon gehalten wird, wirkt weiter wie bisher. Ein neuer Druck auf einen Knopf lenkt, bremst und
+  // beschleunigt nicht; danach gibt ein Finger rechts Gas, links muss man neu druecken.
   var finger = [];                  // [{ id, name }] liegende Finger auf Flaechen
-  var trickFinger = {}, totFinger = {}, trickTaste = {}, totTaste = {};
+  var knopfFinger = {};             // Finger, die neu auf "schraube" oder "salto" gedrueckt haben
+  var gasFinger = {};               // nach dem Sprung: Finger vom Salto-Knopf, auch ueber der (unsichtbaren) Bremse Gas
+  var totFinger = {}, trickTaste = {}, totTaste = {};
   var tastenDruck = {};             // gedrueckte Tasten: keyCode -> Name
-  var SCHRAUBE = { links: 'schraube-links', rechts: 'schraube-rechts', gas: 'salto-vor', bremse: 'salto-rueck' };
+  var PFEILE = { links: 'schraube-links', rechts: 'schraube-rechts', gas: 'salto-vor', bremse: 'salto-rueck' };
+  var sprungKnoepfe = {};
+  var LENK_AB = 0.15;               // Neigung ab hier gilt als Lenkung (fuer die Richtung der Schraube)
 
   var E = {
-    luft: false,             // das Auto fliegt: die Felder loesen Kunststuecke aus
-    kunst: [],               // frische Druecke in der Luft, die das Fahren noch abholen muss
+    sprung: false,           // Auto auf der Rampe (Sprung moeglich) oder in der Luft: die zwei Sprung-Knoepfe sind da
+    luft: false,             // das Auto fliegt: die Pfeiltasten loesen Kunststuecke aus
+    kunst: [],               // frische Druecke, die das Fahren noch abholen muss (auf der Rampe: bis zum Absprung)
+    richtung: 1,             // zuletzt gelenkt: -1 links, 1 rechts (Drehrichtung der Schraube)
     links: false, rechts: false, gas: false, bremse: false,
     lenkAnalog: null,        // Zahl von -1 bis 1 bei Lenkrad-Steuerung, sonst null (dann zaehlen links und rechts)
     modus: 'tasten',         // 'tasten', 'lenkrad' oder 'kippen'
@@ -41,7 +48,13 @@ Rennen.Eingabe = (function () {
       beruehrung.links = beruehrung.rechts = beruehrung.gas = beruehrung.bremse = false;
       for (i = 0; i < finger.length; i++) {
         f = finger[i];
-        if (!totFinger[f.id] || f.name === 'gas') beruehrung[f.name] = true;
+        if (knopfFinger[f.id]) continue;                  // liegt auf Schraube oder Salto
+        var n = f.name;
+        if (gasFinger[f.id]) {
+          if (n === 'gas') delete gasFinger[f.id];         // einmal auf Gas gewesen: danach wieder wie jeder Finger
+          else if (n === 'bremse') n = 'gas';
+        }
+        if (!totFinger[f.id] || n === 'gas') beruehrung[n] = true;
       }
       E.links = taste.links || beruehrung.links;
       E.rechts = taste.rechts || beruehrung.rechts;
@@ -49,6 +62,8 @@ Rennen.Eingabe = (function () {
       E.bremse = taste.bremse || beruehrung.bremse || neigung.bremse;
       // Pfeiltasten gehen immer; sonst lenkt die Neigung stufenlos
       E.lenkAnalog = (neigung.lenk !== null && !taste.links && !taste.rechts) ? neigung.lenk : null;
+      if (E.lenkAnalog !== null) { if (Math.abs(E.lenkAnalog) > LENK_AB) E.richtung = E.lenkAnalog < 0 ? -1 : 1; }
+      else if (E.links !== E.rechts) E.richtung = E.links ? -1 : 1;
       var name;
       for (name in knoepfe) {
         if (knoepfe.hasOwnProperty(name)) {
@@ -66,7 +81,6 @@ Rennen.Eingabe = (function () {
     setzeModus: function (modus) {
       E.modus = modus;
       document.getElementById('spiel').className = 'modus-' + modus;
-      E.luft = false;
       E.loslassen();
     },
 
@@ -88,34 +102,57 @@ Rennen.Eingabe = (function () {
       E.zusammensetzen();
     },
 
-    // Das Auto hebt ab oder landet (Rennablauf). Die Felder zeigen dann, was sie jetzt tun.
-    setzeLuft: function (luft) {
-      if (luft === E.luft) return;
-      E.luft = luft;
-      var k;
-      if (!luft) {
-        for (k in trickFinger) totFinger[k] = true;
+    // Vom Rennablauf nach jedem Schritt: sprung = Rampe (Sprung moeglich) oder Flug, luft = Flug.
+    setzeSprung: function (sprung, luft) {
+      luft = !!luft; sprung = !!sprung || luft;
+      if (sprung === E.sprung && luft === E.luft) return;
+      var k, i;
+      if (E.luft && !luft) {            // gelandet
         for (k in trickTaste) totTaste[k] = true;
-        trickFinger = {}; trickTaste = {};
-        E.kunst.length = 0;
+        trickTaste = {};
+        // links liegende Finger lenken erst nach neuem Druecken wieder
+        for (i = 0; i < finger.length; i++)
+          if (finger[i].name === 'links' || finger[i].name === 'rechts') totFinger[finger[i].id] = true;
       }
-      var spiel = document.getElementById('spiel');
-      if (spiel) spiel.classList.toggle('flug', luft);
+      E.luft = luft;
+      if (!sprung) {
+        for (k in knopfFinger) (knopfFinger[k] === 'salto' ? gasFinger : totFinger)[k] = true;
+        knopfFinger = {};
+        E.kunst.length = 0;             // kein Sprung: der Druck verfaellt
+      }
+      if (sprung !== E.sprung) {
+        E.sprung = sprung;
+        var spiel = document.getElementById('spiel');
+        if (spiel) spiel.classList.toggle('sprung', sprung);
+      }
       E.zusammensetzen();
+      knoepfeZeigen();
     },
 
     // Alles loslassen (App verlassen, Drehen, Pause, Abbruch).
     loslassen: function () {
       finger = []; tastenDruck = {};
-      trickFinger = {}; totFinger = {}; trickTaste = {}; totTaste = {};
+      knopfFinger = {}; gasFinger = {}; totFinger = {}; trickTaste = {}; totTaste = {};
       E.kunst.length = 0;
-      E.luft = false;
+      E.sprung = E.luft = false;
+      E.richtung = 1;
       var spiel = document.getElementById('spiel');
-      if (spiel) spiel.classList.remove('flug');
+      if (spiel) spiel.classList.remove('sprung');
       maus = null;
       E.zusammensetzen();
+      knoepfeZeigen();
     }
   };
+
+  // Gedrueckte Sprung-Knoepfe hervorheben
+  function knoepfeZeigen() {
+    var an = {}, k, name;
+    for (k in knopfFinger) an[knopfFinger[k]] = true;
+    for (name in sprungKnoepfe) {
+      var klasse = an[name] ? 'sprungknopf an' : 'sprungknopf';
+      if (sprungKnoepfe[name]._klasse !== klasse) sprungKnoepfe[name].className = sprungKnoepfe[name]._klasse = klasse;
+    }
+  }
 
   // --- Flaechen am Bildschirm --------------------------------------------
 
@@ -128,6 +165,8 @@ Rennen.Eingabe = (function () {
     felder = {
       lenk: rand(document.getElementById('lenkpad'), 28),
       pedal: rand(document.getElementById('pedalpad'), 28),
+      schraube: rand(document.getElementById('sprung-schraube'), 28),
+      salto: rand(document.getElementById('sprung-salto'), 28),
       gasLinks: document.getElementById('knopf-gas').getBoundingClientRect().left,
       bremseRechts: document.getElementById('knopf-bremse').getBoundingClientRect().right
     };
@@ -163,27 +202,33 @@ Rennen.Eingabe = (function () {
       if (name) liste.push({ id: punkte[i].id, name: name });
     }
     // abgehobene Finger vergessen (auch ihre Sperre)
-    for (k in trickFinger) if (!unten[k]) delete trickFinger[k];
+    for (k in knopfFinger) if (!unten[k]) delete knopfFinger[k];
+    for (k in gasFinger) if (!unten[k]) delete gasFinger[k];
     for (k in totFinger) if (!unten[k]) delete totFinger[k];
     return liste;
   }
 
-  // Ein neuer Druck in der Luft. Tasten am Bildschirm: nach Flaeche. Neigung: links Schraube (Richtung wie gelenkt, sonst
-  // rechts), rechts Salto vorwaerts. Gibt true zurueck, wenn er eine Drehung ausloest.
+  // Ein neuer Druck waehrend des Sprungs. Tasten: auf einem der zwei Knoepfe. Neigung: irgendwo in der linken
+  // (Schraube) oder rechten Bildhaelfte (Salto). Loest das Kunststueck aus; gibt 'schraube', 'salto' oder null zurueck.
   function frischerFinger(p) {
-    var art;
-    if (!E.luft) return false;
-    if (E.modus === 'tasten') { felderLesen(); art = SCHRAUBE[flaeche(p)]; }
-    else if (p.x < window.innerWidth / 2) art = (E.lenkAnalog !== null ? E.lenkAnalog < 0 : E.links && !E.rechts) ? 'schraube-links' : 'schraube-rechts';
-    else art = 'salto-vor';
-    if (!art) return false;
-    E.kunst.push(art);
-    return true;
+    var knopf = null, richtung = E.richtung;
+    if (!E.sprung) return null;
+    if (E.modus === 'tasten') {
+      felderLesen();
+      if (drin(felder.schraube, p.x, p.y)) knopf = 'schraube';
+      else if (drin(felder.salto, p.x, p.y)) knopf = 'salto';
+    } else {
+      knopf = p.x < window.innerWidth / 2 ? 'schraube' : 'salto';
+      if (E.lenkAnalog !== null && Math.abs(E.lenkAnalog) > LENK_AB) richtung = E.lenkAnalog < 0 ? -1 : 1;
+    }
+    if (knopf) E.kunst.push(knopf === 'salto' ? 'salto-vor' : richtung < 0 ? 'schraube-links' : 'schraube-rechts');
+    return knopf;
   }
 
   function uebernehmen(neu) {
     finger = neu;
     E.zusammensetzen();
+    knoepfeZeigen();
   }
 
   function alleFinger(ev) {
@@ -210,6 +255,8 @@ Rennen.Eingabe = (function () {
       bremse: document.getElementById('knopf-bremse')
     };
 
+    sprungKnoepfe = { schraube: document.getElementById('sprung-schraube'), salto: document.getElementById('sprung-salto') };
+
     // Tastatur
     var belegung = {
       37: 'links', 65: 'links',
@@ -220,7 +267,7 @@ Rennen.Eingabe = (function () {
     window.addEventListener('keydown', function (ev) {
       var n = belegung[ev.keyCode];
       if (!n) return;
-      if (!ev.repeat && !tastenDruck[ev.keyCode] && E.luft) { E.kunst.push(SCHRAUBE[n]); trickTaste[ev.keyCode] = true; }
+      if (!ev.repeat && !tastenDruck[ev.keyCode] && E.luft) { E.kunst.push(PFEILE[n]); trickTaste[ev.keyCode] = true; }
       tastenDruck[ev.keyCode] = n; E.zusammensetzen(); ev.preventDefault();
     });
     window.addEventListener('keyup', function (ev) {
@@ -245,11 +292,12 @@ Rennen.Eingabe = (function () {
       // Ein Finger auf einem wischbaren Menue: der Browser wischt selbst. Zwei Finger (Vergroessern) bleiben gesperrt.
       if (ev.touches.length <= 1 && wischbar(ev.target)) return;
       if (!aufKnopf(ev.target) || ev.type === 'touchmove') ev.preventDefault();
-      // Kunststuecke: nur neu aufgesetzte Finger zaehlen (was beim Absprung schon liegt, nicht)
+      // Kunststuecke: nur neu aufgesetzte Finger zaehlen (was beim Auffahren schon liegt, nicht)
       if (ev.type === 'touchstart') {
         for (var k = 0, t; k < ev.changedTouches.length; k++) {
           t = ev.changedTouches[k];
-          if (!aufKnopf(t.target) && frischerFinger({ x: t.clientX, y: t.clientY })) trickFinger[t.identifier] = true;
+          var knopf = !aufKnopf(t.target) && frischerFinger({ x: t.clientX, y: t.clientY });
+          if (knopf) knopfFinger[t.identifier] = knopf;
         }
       }
       uebernehmen(ausPunkten(alleFinger(ev)));
@@ -261,7 +309,8 @@ Rennen.Eingabe = (function () {
     // Maus (zum Ausprobieren am PC): gedrueckt halten und ueber die Flaechen gleiten
     document.addEventListener('mousedown', function (ev) {
       maus = { id: 'maus', x: ev.clientX, y: ev.clientY };
-      if (!aufKnopf(ev.target) && frischerFinger(maus)) trickFinger.maus = true;
+      var knopf = !aufKnopf(ev.target) && frischerFinger(maus);
+      if (knopf) knopfFinger.maus = knopf;
       uebernehmen(ausPunkten([maus]));
     });
     document.addEventListener('mousemove', function (ev) {

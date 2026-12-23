@@ -225,6 +225,11 @@ Rennen.Rampen = {
     if (z.hoehe > 0) z.hoehe = Math.max(0, z.hoehe - weg * 0.25);
   },
 
+  // Ist ein Sprung im Gang oder auf der Rampe noch moeglich (schnell genug, nicht am Schleudern)?
+  bereit: function (z) {
+    return !!z.flug || (!!z.aufRampe && z.tempo >= Rennen.Rampen.FLUG_TEMPO_MIN * Rennen.Technik.hoechstTempo && z.schleudern <= 0);
+  },
+
   landen: function (z) {
     var R = Rennen.Rampen;
     z.flug = null;

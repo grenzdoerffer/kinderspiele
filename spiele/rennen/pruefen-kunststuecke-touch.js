@@ -1,6 +1,7 @@
 // Pruefwerkzeug (wird im Spiel NICHT geladen): Kunststuecke mit echten Touch-Ereignissen (Chrome ohne Fenster) in allen
 // drei Steuerungsarten auf iPad quer und Handy quer, dazu Bildfolgen von Salto und Schraube fuer alle Fahrzeuge.
 // Aufruf:  node spiele/rennen/pruefen-kunststuecke-touch.js [Ordner fuer Bildschirmfotos]  -> "GESAMT: OK"
+// Mit Umgebungsvariable ALLES=1 zusaetzlich die Bildfolgen aller Fahrzeuge.
 // Live pruefen: Umgebungsvariable LIVE=https://…/ (Adresse der Startseite) setzen.
 'use strict';
 const fs = require('fs'), path = require('path'), http = require('http'), os = require('os');
@@ -45,6 +46,7 @@ window.anSprung=(tempo)=>{const L=Rennen.Lauf,z=L.spieler,S=z.strecke,r=S.rampen
   z.weg=r.seg*S.segLaenge-S.ziellinie*S.segLaenge-1500;z.x=r.x;z.tempo=Rennen.Technik.hoechstTempo*(tempo||1);z.turbo=0;z.sterne=0;z.flug=null;z.hoehe=0;z.aufRampe=null;};
 window.biszumAbsprung=()=>{for(let i=0;i<300&&!Rennen.Zustand.flug;i++)bild(1);return !!Rennen.Zustand.flug;};
 window.bisLandung=()=>{for(let i=0;i<300&&Rennen.Zustand.flug;i++)bild(1);};
+window.bisRampe=()=>{for(let i=0;i<300&&!Rennen.Eingabe.sprung;i++)bild(1);return Rennen.Eingabe.sprung&&!Rennen.Zustand.flug;};
 window.art=()=>{const k=Rennen.Zustand.kunst.laeuft;return k?k.art:null;};`;
 
 async function laden(basis, w, h, welt) {
@@ -63,7 +65,13 @@ async function tippe(id, x, y) { liegt.set(id, { id, x, y }); await cdp('Input.d
 async function hebe(id) { liegt.delete(id); await cdp('Input.dispatchTouchEvent', { type: liegt.size ? 'touchMove' : 'touchEnd', touchPoints: punkte() }); }
 async function alleHoch() { if (liegt.size) { liegt.clear(); await cdp('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); } }
 const mitte = id => js(`(()=>{const r=document.getElementById('${id}').getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]})()`);
-const sichtbar = () => js(`[...document.querySelectorAll('.kunsttext, .kipp-hinweis, .knopf span, .knopf .pfeil')].filter(e=>e.getClientRects().length).map(e=>e.textContent||e.className).join('|')`);
+// Was liegt sichtbar unten? (Felder und Sprung-Knoepfe)
+const sichtbar = () => js(`['knopf-links','knopf-rechts','knopf-bremse','knopf-gas','sprung-schraube','sprung-salto'].filter(id=>{const e=document.getElementById(id);return e.getClientRects().length&&getComputedStyle(e).visibility==='visible'}).join()`);
+// Groesse, Lage und Schrift der zwei Knoepfe
+const masse = () => js(`(()=>{const R=id=>document.getElementById(id).getBoundingClientRect(),a=R('sprung-schraube'),b=R('sprung-salto'),g=R('knopf-gas'),l=R('lenkpad'),p=R('pedalpad');
+  const vmin=Math.min(innerWidth,innerHeight)/100;
+  return {schrift:parseFloat(getComputedStyle(document.getElementById('sprung-salto')).fontSize),h:Math.min(a.height,b.height),gas:g.height,
+    a:a.width,b:b.width,sollA:42*vmin+14,sollB:44*vmin+14,mitte:b.left-a.right,breite:innerWidth,oben:Math.min(a.top,b.top)/innerHeight}})()`);
 const eingabe = () => js('(()=>{const E=Rennen.Eingabe;return {gas:E.gas,bremse:E.bremse,links:E.links,rechts:E.rechts,luft:E.luft}})()');
 const meldung = () => js(`document.getElementById('kunst-meldung').textContent`);
 const freiVonTempo = () => js(`(()=>{const a=document.getElementById('kunst-meldung'),r=document.createRange();r.selectNodeContents(a);const m=r.getBoundingClientRect(),t=document.getElementById('tempo').getBoundingClientRect(),x=document.getElementById('anzeige');
@@ -73,77 +81,135 @@ async function steuerung(basis, w, h, gname, modus) {
   const wo = gname + ', ' + modus + ': ';
   await laden(basis, w, h, 'sommerwald');
   await js(`Rennen.Eingabe.setzeModus('${modus}')`);
+  await js('bild(2)');
   const P = modus === 'tasten' ? { gas: await mitte('knopf-gas'), bremse: await mitte('knopf-bremse'), links: await mitte('knopf-links'), rechts: await mitte('knopf-rechts') }
-    : { gas: [w * 0.82, h * 0.8], bremse: [w * 0.18, h * 0.8], links: [w * 0.25, h * 0.55], rechts: [w * 0.75, h * 0.55] };
-  const gas = modus !== 'kippen';
+    : { gas: [w * 0.82, h * 0.8], bremse: [w * 0.18, h * 0.8], links: [w * 0.25, h * 0.75], rechts: [w * 0.75, h * 0.75] };
+  const normal = modus === 'tasten' ? 'knopf-links,knopf-rechts,knopf-bremse,knopf-gas' : modus === 'lenkrad' ? 'knopf-bremse,knopf-gas' : '';
+  const gas = modus !== 'kippen', lenken = modus === 'tasten', neu = 'sprung-schraube,sprung-salto';
+  const istNormal = async () => await sichtbar() === normal;
+  const nichts = async () => { const e = await eingabe(); return !e.gas && !e.bremse && !e.links && !e.rechts && !e.luft; };
+  const lande = async () => { await js('bisLandung()'); await js('bild(2)'); };
 
-  // Gas beim Absprung gehalten: loest nichts aus
-  await js('anSprung(1)');
+  // vor der Rampe
+  await js('anSprung(1)'); await js('bild(2)');
+  sag(wo + 'vor der Rampe normale Felder', await istNormal(), await sichtbar());
+  await foto(gname + '-' + modus + '-1-vor');
+
+  // Auffahren mit gehaltenem Gas und gehaltener Lenkung
   if (gas) await tippe(1, ...P.gas);
-  sag(wo + 'Absprung', await js('biszumAbsprung()'));
-  await js('bild(12)');
-  sag(wo + 'gehaltenes Gas loest nichts aus', await js('art()') === null);
-  const texte = await sichtbar();
-  const soll = modus === 'tasten' ? 'Schraube|Schraube|Salto↓|Salto↑' : modus === 'lenkrad' ? 'Schraube|Salto' : 'Tippen: Schraube|Tippen: Salto';
-  sag(wo + 'Felder zeigen Schraube und Salto', texte === soll, texte);
-  await foto(gname + '-' + modus + '-felder');
-
-  // mit zweitem Finger, waehrend Gas gehalten wird
-  await tippe(2, ...P.links);
-  await js('bild(6)');
-  sag(wo + 'zweiter Finger links = Schraube' + (gas ? ' (Gas bleibt gehalten)' : ''), await js('art()') === 'schraube-rechts' || await js('art()') === 'schraube-links', await js('art()'));
-  await js('bisLandung()');
-  await js('bild(2)');
+  if (lenken) await tippe(2, ...P.links);
+  await js('Rennen.Zustand.x+=0.15');
+  sag(wo + 'auf der Rampe zwei Knoepfe', await js('bisRampe()') && await sichtbar() === neu, await sichtbar());
+  const m = await masse();
+  sag(wo + 'Knoepfe: Breite, Hoehe, Schrift, Mitte frei', m.a >= m.sollA - 1 && m.b >= m.sollB - 1 && (modus === 'kippen' || m.h >= m.gas - 1) && m.schrift >= 18 && m.mitte > m.breite * 0.25, JSON.stringify(m));
   let e = await eingabe();
-  sag(wo + 'nach der Landung: Meldung', /Schraube! \+1/.test(await meldung()), await meldung());
-  sag(wo + 'Meldung verdeckt weder Tempo noch Anzeige noch Fahrbahnmitte', await freiVonTempo());
-  sag(wo + 'nach der Landung: kein Nachlenken, kein Bremsen, Gas wie gehalten', !e.links && !e.rechts && !e.bremse && e.gas === gas && !e.luft, JSON.stringify(e));
-  await foto(gname + '-' + modus + '-meldung');
-  await alleHoch();
-
-  // Gas in der Luft loslassen und neu druecken
-  await js('anSprung(1)');
-  if (gas) await tippe(1, ...P.gas);
-  await js('biszumAbsprung()');
-  await js('bild(3)');
-  await alleHoch();
-  await js('bild(3)');
-  await tippe(3, ...P.gas);
-  await js('bild(6)');
-  sag(wo + (gas ? 'Gas loslassen und neu druecken' : 'rechts tippen') + ' = Salto vorwaerts', await js('art()') === 'salto-vor', await js('art()'));
-  await foto(gname + '-' + modus + '-salto');
-  await js('bisLandung()');
-  await js('bild(2)');
+  sag(wo + 'Gehaltenes wirkt auf der Rampe weiter, loest nichts aus', e.gas === gas && e.links === lenken && !await js('Rennen.Eingabe.kunst.length'), JSON.stringify(e));
+  await foto(gname + '-' + modus + '-2-rampe');
+  sag(wo + 'Absprung', await js('biszumAbsprung()'));
+  await js('bild(20)');
   e = await eingabe();
-  sag(wo + 'danach Meldung Salto, Feld gibt Gas', /Salto! \+1/.test(await meldung()) && e.gas === gas, await meldung() + ' ' + JSON.stringify(e));
+  sag(wo + 'in der Luft: Knoepfe, Gehaltenes wirkt weiter, kein Kunststueck', await sichtbar() === neu && await js('art()') === null && e.gas === gas && e.links === lenken, JSON.stringify(e));
+  await foto(gname + '-' + modus + '-3-luft');
+  await lande();
+  e = await eingabe();
+  sag(wo + 'Landung: normale Felder, Gas sofort, links erst neu', await istNormal() && e.gas === gas && !e.links, JSON.stringify(e));
+  await foto(gname + '-' + modus + '-4-gelandet');
   await alleHoch();
+  sag(wo + 'nichts haengt', await nichts());
 
-  // Salto rueckwaerts (nur Tasten) und zwei verschiedene
+  // Druck auf der Rampe (Schraube), dann in der Luft (Salto), Salto-Finger bleibt bei der Landung liegen
+  await js('anSprung(1)'); await js('bisRampe()');
+  await tippe(3, ...P.links);
+  e = await eingabe();
+  sag(wo + 'Druck auf der Rampe lenkt und bremst nicht', !e.links && !e.bremse && !e.gas, JSON.stringify(e));
+  sag(wo + 'Schraube wartet bis zum Absprung', await js('art()') === null);
+  sag(wo + 'Knopf sieht gedrueckt aus', await js(`document.getElementById('sprung-schraube').classList.contains('an')`));
+  await foto(gname + '-' + modus + '-gedrueckt');
+  await js('biszumAbsprung()'); await js('bild(3)');
+  sag(wo + 'beim Absprung beginnt die Schraube (Richtung der letzten Lenkung, sonst rechts)', await js('art()') === (lenken ? 'schraube-links' : 'schraube-rechts'), await js('art()'));
+  await hebe(3);
+  await tippe(4, ...P.bremse.map((v, i) => i === 0 && modus !== 'tasten' ? w * 0.6 : v));
+  if (modus === 'tasten') { await hebe(4); await tippe(4, ...P.gas); }
+  e = await eingabe();
+  sag(wo + 'Druck in der Luft gibt kein Gas, keine Bremse', !e.gas && !e.bremse && !e.rechts, JSON.stringify(e));
+  await js('bild(2)');
+  sag(wo + 'Salto vorgemerkt', await js('Rennen.Zustand.kunst.vorgemerkt') === 'salto-vor');
+  await lande();
+  e = await eingabe();
+  sag(wo + 'Meldung Schraube + Salto', await meldung() === 'Schraube + Salto! +3', await meldung());
+  sag(wo + 'Meldung verdeckt weder Tempo noch Anzeige noch Fahrbahnmitte', await freiVonTempo());
+  sag(wo + 'Finger liegt bei der Landung noch auf: gibt Gas (Lenkrad: rechte Haelfte)', e.gas === gas && !e.bremse && !e.rechts, JSON.stringify(e));
+  await alleHoch();
+  sag(wo + 'nichts haengt', await nichts() && await istNormal());
+
+  // Salto-Knopf links angefasst (dort liegt sonst die Bremse): nach der Landung Gas
   if (modus === 'tasten') {
-    await js('anSprung(1)'); await js('biszumAbsprung()');
-    await tippe(4, ...P.bremse); await js('bild(3)');
-    await tippe(5, ...P.rechts); await js('bild(3)');
-    sag(wo + 'Bremse = Salto rueckwaerts, zweiter Druck vorgemerkt', await js('art()') === 'salto-rueck' && await js('Rennen.Zustand.kunst.vorgemerkt') === 'schraube-rechts');
-    await js('bisLandung()'); await js('bild(2)');
+    await js('anSprung(1)'); await js('bisRampe()');
+    await tippe(5, ...P.bremse); await js('biszumAbsprung()'); await lande();
     e = await eingabe();
-    sag(wo + 'Salto + Schraube! +3, Bremse und Lenken wirken nicht nach', await meldung() === 'Salto + Schraube! +3' && !e.bremse && !e.rechts, await meldung() + ' ' + JSON.stringify(e));
+    sag(wo + 'Finger links auf "Salto" (ueber der Bremse): Gas statt Bremse', e.gas && !e.bremse, JSON.stringify(e));
+    await alleHoch();
+    await tippe(5, ...P.bremse);
+    sag(wo + 'neu gedrueckt bremst die Bremse wieder', (await eingabe()).bremse);
     await alleHoch();
   }
+
+  // zu langsam ueber die Rampe
+  await js('anSprung(0.27)');
+  let gezeigt = await js('(()=>{let z=false;for(let i=0;i<900;i++){bild(1);z=z||Rennen.Eingabe.sprung}return z})()');
+  sag(wo + 'zu langsam: normale Felder bleiben', !gezeigt && await istNormal() && !await js('Rennen.Zustand.flug'));
+  await js('anSprung(1)'); await js('bisRampe()');
+  await tippe(6, ...P.links);
+  await js('Rennen.Zustand.tempo=Rennen.Technik.hoechstTempo*0.2'); await js('bild(2)');
+  e = await eingabe();
+  sag(wo + 'auf der Rampe zu langsam geworden: sofort normale Felder, Druck verfaellt', await istNormal() && !await js('Rennen.Eingabe.kunst.length') && !e.links && !e.bremse, JSON.stringify(e));
+  await alleHoch();
+  sag(wo + 'nichts haengt', await nichts());
+
+  // seitlich von der Rampe
+  await js('anSprung(1)');
+  if (gas) await tippe(1, ...P.gas);
+  await js('bisRampe()');
+  await tippe(6, ...P.links);
+  await js('Rennen.Zustand.x+=Rennen.Zustand.x>0?-0.8:0.8'); await js('bild(2)');
+  e = await eingabe();
+  sag(wo + 'seitlich herunter: sofort normale Felder, Gas wie gehalten', await istNormal() && !await js('Rennen.Zustand.flug') && e.gas === gas && !e.links, JSON.stringify(e));
+  await alleHoch();
+  sag(wo + 'nichts haengt', await nichts());
 
   // Wackler
   await js('anSprung(1)'); await js('biszumAbsprung()'); await js('bild(48)');
   const vorher = await js('Rennen.Zustand.tempo');
   await tippe(6, ...P.gas); await js('bisLandung()'); await js('bild(1)');
   sag(wo + 'Wackler', await meldung() === 'Wackler!' && await js('Rennen.Zustand.wackler') > 0.4 && await js('Rennen.Zustand.tempo') < vorher * 0.85, await meldung());
-  await js('bild(5)'); await foto(gname + '-' + modus + '-wackler');
   await alleHoch();
 
-  // Zurueck mitten im Flug
+  // App verlassen und Geraet drehen mitten im Sprung
+  await js('anSprung(1)'); await js('biszumAbsprung()'); await tippe(7, ...P.links);
+  await js(`window.dispatchEvent(new Event('blur'))`);
+  sag(wo + 'App verlassen im Sprung: normale Felder', await istNormal());
+  await alleHoch();
+  await js(`window.dispatchEvent(new Event('pagehide'))`);
+  await lande();
+  sag(wo + '... nach der Landung nichts gedrueckt', await istNormal() && await nichts());
+  await js('anSprung(1)'); await js('biszumAbsprung()');
+  await cdp('Emulation.setDeviceMetricsOverride', { width: h, height: w, deviceScaleFactor: 1, mobile: false });
+  await warte(300); await js('bild(3)');
+  sag(wo + 'Drehen im Sprung: keine Sprung-Knoepfe im Hochformat', !(await sichtbar()).includes('sprung') || await js(`getComputedStyle(document.getElementById('drehen')).display!=='none'`), await sichtbar());
+  await cdp('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false });
+  await warte(300); await js('bild(3)'); await lande();
+  sag(wo + '... zurueck gedreht und gelandet: normale Felder', await istNormal() && await nichts(), await sichtbar());
+
+  // Zurueck mitten im Sprung, dann das naechste Rennen
   await js('anSprung(1)'); await js('biszumAbsprung()'); await js('bild(5)');
   const z = await mitte('zurueck');
   await tippe(7, ...z); await hebe(7); await warte(200);
   sag(wo + '"Zurueck" im Flug geht zum Startbild, keine Drehung ausgeloest',
-    await js(`document.getElementById('startschirm').style.display!=='none' && !document.getElementById('spiel').classList.contains('flug') && !Rennen.Eingabe.kunst.length`));
+    await js(`document.getElementById('startschirm').style.display!=='none' && !document.getElementById('spiel').classList.contains('sprung') && !Rennen.Eingabe.kunst.length`));
+  await js(`document.querySelector('.welt[data-land=sommerwald]').click()`);
+  await bis('Rennen.Lauf.phase==="zaehlen"', 'naechstes Rennen');
+  await js(`Rennen.Eingabe.setzeModus('${modus}')`); await js('bild(232)');
+  sag(wo + 'naechstes Rennen: normale Felder', await istNormal() && !await js('Rennen.Eingabe.sprung'), await sichtbar());
 }
 
 // Bildfolgen: je Fahrzeug eine Zeile, je Kunststueck ein Blatt
@@ -241,12 +307,13 @@ async function lauf() {
     await cdp('Network.enable'); await cdp('Network.setCacheDisabled', { cacheDisabled: true });
     await cdp('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
     await cdp('Page.addScriptToEvaluateOnNewDocument', { source: VOR });
-    for (const [gname, w, h] of [['ipad', 1180, 820], ['handy', 844, 390]]) {
+    for (const [gname, w, h] of [['ipad', 1180, 820], ['handy', 844, 390], ['klein', 667, 331]]) {
       for (const modus of ['tasten', 'lenkrad', 'kippen']) await steuerung(basis, w, h, gname, modus);
-      await bildfolgen(basis, w, h, gname);
-      await fahrer(basis, w, h, gname);
     }
-    for (const [welt, form, name] of FAHRZEUGE) if (form === 'flitzer' || welt === 'korallenriff') await uebergang(basis, welt, name);
+    if (process.env.ALLES) {   // Bilder der Fahrzeuge (nach Aenderungen an Fahrzeugen oder Kunststuecken)
+      for (const [gname, w, h] of [['ipad', 1180, 820], ['handy', 844, 390]]) { await bildfolgen(basis, w, h, gname); await fahrer(basis, w, h, gname); }
+      for (const [welt, form, name] of FAHRZEUGE) if (form === 'flitzer' || welt === 'korallenriff') await uebergang(basis, welt, name);
+    }
     sag('keine Fehlermeldungen', !konsole.length, konsole.slice(0, 3).join('; '));
   } finally {
     chrome.kill();
