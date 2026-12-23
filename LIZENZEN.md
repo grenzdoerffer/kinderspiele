@@ -10,7 +10,7 @@
 
 ## Bilder im Pferdesport (spiele/pferdesport/bilder/)
 
-- Selbst mit KI erzeugt, Dezember 2026. Pferdevorlage mit Google Gemini, Bewegungen mit Wan 2.2 (Apache 2.0) und Umgebung mit Z-Image-Turbo (Apache 2.0) auf dem eigenen PC.
+- Selbst mit KI erzeugt, Dezember 2026. Pferd und Galopp mit Google Gemini, übrige Bewegungen mit Wan 2.2 (Apache 2.0) und Umgebung mit Z-Image-Turbo (Apache 2.0) auf dem eigenen PC.
 
 ## Liedtexte (spiele/rhythmus/lieder.js, Feld text)
 

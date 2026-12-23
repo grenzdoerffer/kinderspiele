@@ -2,11 +2,11 @@
 // freigegeben. Während eines Ritts wird nichts nachgeladen.
 (function (wurzel) {
   'use strict';
-  const M = wurzel.Masse, V = '?v=2.0';
+  const M = wurzel.Masse, V = '?v=3.0';
   const URL = function (name) { return 'bilder/' + name + '.webp' + V; };
   const UMGEBUNG = ['hintergrund', 'sand', 'staender-rot', 'staender-blau', 'mauer', 'hecke', 'blumen'];
   const fest = {};            // Umgebung, bleibt geladen
-  let paar = null;            // { schluessel, k, boegen: { galopp, sprung, stopp } }
+  let paar = null;            // { schluessel, k, boegen: { galopp, sprung, landung, stopp } }
   let warten = null;
 
   function laden(name) {
@@ -63,7 +63,7 @@
     // Nacheinander, damit nie alle großen Bilder gleichzeitig entpackt im Speicher liegen.
     const boegen = {};
     let kette = umgebung;
-    ['galopp', 'sprung', 'stopp'].forEach(function (mo) {
+    ['galopp', 'sprung', 'landung', 'stopp'].forEach(function (mo) {
       kette = kette.then(function () {
         return Promise.all([laden('pferd-' + pferd + '-' + mo), reiterin === 'rot' ? null : laden('reiterin-' + reiterin + '-' + mo)]);
       }).then(function (b) {
