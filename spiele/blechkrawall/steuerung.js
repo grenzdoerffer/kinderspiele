@@ -63,8 +63,8 @@
       const t = ev.touches[i];
       finger[t.identifier] = { x: t.clientX, y: t.clientY };
     }
-    // Der Zurück-Knopf behält sein normales Antippen
-    if (ev.cancelable && !(ev.target.closest && ev.target.closest('#ende-knopf'))) ev.preventDefault();
+    // Zurück und Überspringen behalten ihr normales Antippen
+    if (ev.cancelable && !(ev.target.closest && ev.target.closest('.tipp'))) ev.preventDefault();
     neu();
   }
 
@@ -72,7 +72,7 @@
     feld = wurzelElement;
     for (const n of NAMEN) knoepfe[n] = feld.querySelector('[data-knopf="' + n + '"]');
     for (const t of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) feld.addEventListener(t, beruehrung, { passive: false });
-    feld.addEventListener('mousedown', e => { if (an && !e.target.closest('#ende-knopf') && e.button === 0) { maus = { x: e.clientX, y: e.clientY }; neu(); } });
+    feld.addEventListener('mousedown', e => { if (an && !e.target.closest('.tipp') && e.button === 0) { maus = { x: e.clientX, y: e.clientY }; neu(); } });
     wurzel.addEventListener('mousemove', e => { if (an && maus) { maus = { x: e.clientX, y: e.clientY }; neu(); } });
     wurzel.addEventListener('mouseup', () => { if (an && maus) { maus = null; neu(); } });
     wurzel.addEventListener('keydown', e => {

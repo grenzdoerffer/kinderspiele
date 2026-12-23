@@ -4,24 +4,26 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Blechkrawall</title>
-<link rel="manifest" href="../../manifest.json?v=1.1">
+<link rel="manifest" href="../../manifest.json?v=2.0">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Blechkrawall">
-<link rel="apple-touch-icon" href="../../icon-180.png?v=1.1">
+<link rel="apple-touch-icon" href="../../icon-180.png?v=2.0">
 <meta name="theme-color" content="#0d2a33">
-<link rel="stylesheet" href="stil.css?v=1.1">
+<link rel="stylesheet" href="stil.css?v=2.0">
 </head>
 <body>
 <div id="kampf" hidden>
   <div id="feld">
     <canvas id="buehne"></canvas>
     <div id="leiste">
-      <button id="ende-knopf" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4 L6 12 L15 20"/></svg>Zurück</button>
-      <div class="akku links"><span id="name0"></span><i><b id="akku0"></b></i></div>
-      <div class="akku rechts"><span id="name1"></span><i><b id="akku1"></b></i></div>
+      <button id="ende-knopf" type="button" class="tipp"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4 L6 12 L15 20"/></svg>Zurück</button>
+      <div class="akku links"><span><em id="name0"></em><s id="punkte0"></s></span><i><b id="akku0"></b></i></div>
+      <div id="uhr"></div>
+      <div class="akku rechts"><span><s id="punkte1"></s><em id="name1"></em></span><i><b id="akku1"></b></i></div>
     </div>
+    <div id="ansage" aria-live="polite"></div>
   </div>
   <div id="streifen">
     <div id="pfeile">
@@ -29,6 +31,10 @@
       <div class="knopf" data-knopf="links" aria-label="Links"><svg viewBox="0 0 48 48"><path d="M31 9 L13 24 L31 39 Z"/></svg></div>
       <div class="knopf" data-knopf="runter" aria-label="Ducken"><svg viewBox="0 0 48 48"><path d="M9 17 L24 35 L39 17 Z"/></svg></div>
       <div class="knopf" data-knopf="rechts" aria-label="Rechts"><svg viewBox="0 0 48 48"><path d="M17 9 L35 24 L17 39 Z"/></svg></div>
+    </div>
+    <div id="hinweis" hidden>
+      <p id="hinweis-text"></p>
+      <button id="weiter-knopf" type="button" class="tipp">Überspringen</button>
     </div>
     <div id="angriffe">
       <div class="knopf" data-knopf="schlag">Schlag</div>
@@ -42,21 +48,37 @@
   <h1>Blechkrawall</h1>
   <h2>Wer kämpft?</h2>
   <div id="roboter-wahl" class="wahlreihe"></div>
-  <h2>Übungsgegner</h2>
-  <div id="gegner-wahl" class="wahlreihe"></div>
-  <button id="start-knopf" type="button">Start</button>
+  <h2>Stufe</h2>
+  <div id="stufen-wahl" class="wahlreihe"></div>
+  <div class="startreihe">
+    <button id="start-knopf" type="button">Start</button>
+    <button id="uebung-knopf" type="button">Übung</button>
+  </div>
   <p class="pc">Am PC: Pfeiltasten, A = Schlag, S = Tritt, Esc = Zurück</p>
-  <div class="version">Version 1.1</div>
+  <div class="version">Version 2.0</div>
+</div>
+
+<div id="ergebnis" hidden>
+  <div class="tafel">
+    <h2 id="ergebnis-titel"></h2>
+    <p id="ergebnis-stand"></p>
+    <div class="startreihe">
+      <button id="nochmal-knopf" type="button">Nochmal</button>
+      <button id="fertig-knopf" type="button" class="zurueck"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4 L6 12 L15 20"/></svg>Zurück</button>
+    </div>
+  </div>
 </div>
 
 <div id="quer-hinweis" hidden>Bitte das Gerät quer halten.</div>
 
-<script src="daten.js?v=1.1"></script>
-<script src="posen.js?v=1.1"></script>
-<script src="logik.js?v=1.1"></script>
-<script src="bild.js?v=1.1"></script>
-<script src="ton.js?v=1.1"></script>
-<script src="steuerung.js?v=1.1"></script>
-<script src="spiel.js?v=1.1"></script>
+<script src="daten.js?v=2.0"></script>
+<script src="posen.js?v=2.0"></script>
+<script src="logik.js?v=2.0"></script>
+<script src="ki.js?v=2.0"></script>
+<script src="kamera.js?v=2.0"></script>
+<script src="bild.js?v=2.0"></script>
+<script src="ton.js?v=2.0"></script>
+<script src="steuerung.js?v=2.0"></script>
+<script src="spiel.js?v=2.0"></script>
 </body>
 </html>

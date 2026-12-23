@@ -59,7 +59,10 @@
         zisch(300 * h, 150 * h, 0.08, 0.3, 'lowpass');
         break;
       case 'daneben': zisch(900 * h, 250 * h, 0.14, 0.09); break;
-      case 'schritt': ton(130 * h, 80 * h, 0.06, 0.12, 'triangle'); zisch(700 * h, 300 * h, 0.04, 0.06); break;
+      case 'schritt':
+        if (h < 1) { ton(90, 40, 0.14, 0.42); zisch(380, 120, 0.09, 0.22, 'lowpass'); }   // Stampfen
+        else { ton(130 * h, 80 * h, 0.05, 0.08, 'triangle'); zisch(900 * h, 400 * h, 0.03, 0.05); }
+        break;
       case 'sprung': ton(180 * h, 420 * h, 0.14, 0.1, 'triangle'); break;
       case 'landung': ton(120 * h, 50 * h, 0.14, 0.3); zisch(500 * h, 150 * h, 0.1, 0.18, 'lowpass'); break;
       case 'leer':                          // Hinsetzen: absinkender Ton und Plumps
@@ -67,6 +70,10 @@
         ton(100 * h, 45 * h, 0.25, 0.4, 'sine', 0.45);
         break;
       case 'weiter': ton(300 * h, 600 * h, 0.2, 0.14, 'triangle'); ton(600 * h, 900 * h, 0.2, 0.14, 'triangle', 0.16); break;
+      case 'zaehl': ton(520, 520, 0.14, 0.18, 'triangle'); break;
+      case 'los': ton(780, 780, 0.3, 0.22, 'triangle'); ton(1040, 1040, 0.3, 0.12, 'triangle'); break;
+      case 'richtig': ton(660, 660, 0.12, 0.18, 'triangle'); ton(990, 990, 0.2, 0.18, 'triangle', 0.1); break;
+      case 'jubel': [523, 659, 784, 1047].forEach((f, i) => ton(f, f, 0.22, 0.16, 'triangle', i * 0.12)); break;
     }
   }
 

@@ -44,7 +44,7 @@
     let u = phase % 1; if (u < 0) u += 1;
     if (u < 0.5) return P(mitte + S * 0.5 - S * (u / 0.5), R.fuss * 0.5);
     const v = (u - 0.5) / 0.5;
-    return P(mitte - S * 0.5 + S * weich(v), R.fuss * 0.5 + Math.sin(Math.PI * v) * S * 0.32);
+    return P(mitte - S * 0.5 + S * weich(v), R.fuss * 0.5 + Math.sin(Math.PI * v) * S * (0.32 + 0.14 * R.wucht));
   }
 
   function angriffPose(R, f, p, ziel) {
@@ -56,8 +56,9 @@
     const vor = raus * (1 - zurueck), aus = holen * (1 - raus);
     const s0 = schulter(R, p);
     if (a === 'schlag') {
-      const holX = s0.x - R.oberarm * 0.55, holY = s0.y - R.oberarm * 0.1;
-      p.neigung += -0.22 * aus + 0.24 * vor;
+      // Wucht (Kralle): deutlich sichtbar ausholen, Arm hoch hinter den Kopf, Oberkörper zurück
+      const holX = s0.x - R.oberarm * (0.55 + 0.2 * R.wucht), holY = s0.y - R.oberarm * 0.1 + R.oberarm * 0.75 * R.wucht;
+      p.neigung += -(0.22 + 0.16 * R.wucht) * aus + 0.24 * vor;
       p.hx += -R.fuss * 0.4 * aus + R.fuss * 0.8 * vor;
       const s = schulter(R, p);
       const zielX = ziel.x - R.hand, zielY = ziel.y;
@@ -67,12 +68,12 @@
       p.kopfKipp += 0.12 * vor;
     } else {
       const boden = R.fuss * 0.5;
-      p.neigung += 0.08 * aus - 0.34 * vor;
+      p.neigung += (0.08 + 0.14 * R.wucht) * aus - 0.34 * vor;
       p.hx += -R.fuss * 0.6 * aus + R.fuss * 0.9 * vor;
-      const holX = -R.beinAbstand * 0.4, holY = boden + (R.oberschenkel) * 0.55;
+      const holX = -R.beinAbstand * (0.4 + 0.8 * R.wucht), holY = boden + R.oberschenkel * (0.55 + 0.35 * R.wucht);
       const zielX = ziel.x - R.fuss, zielY = ziel.y;
       const x = misch(misch(p.vF.x, holX, holen), zielX, raus), y = misch(misch(p.vF.y, holY, holen), zielY, raus);
-      const hinX = R.beinAbstand, hinY = boden + f.y * 0;
+      const hinX = R.beinAbstand, hinY = boden;
       p.vF = P(misch(x, hinX, zurueck), misch(y, hinY, zurueck));
       const s = schulter(R, p);
       p.vH = P(misch(p.vH.x, s.x + R.oberarm * 0.5, vor), misch(p.vH.y, s.y - R.oberarm * 0.2, vor));
@@ -98,6 +99,18 @@
       return p;
     }
 
+    if (f.aktion === 'jubel') {
+      // beide Arme hoch, federnd
+      const h = Math.abs(Math.sin(f.t * 6.5));
+      p.hy = R.hueft * (0.93 + 0.08 * h); p.neigung = -0.04; p.kopfKipp = -0.15;
+      const s = schulter(R, p), arm = R.oberarm + R.unterarm;
+      // kurze Arme (Bo) ganz durchstrecken und weit auseinander, sonst sieht man den Jubel nicht
+      const hoch = R.wucht ? 0.5 : 1.15, weit = R.wucht ? 0.42 : 0.85;
+      p.vH = P(s.x + arm * weit, s.y + arm * (hoch + 0.12 * h));
+      p.hH = P(s.x - arm * weit * R.hinterArm, s.y + arm * (hoch + 0.12 * h) * R.hinterArm);
+      return p;
+    }
+
     if (luft) {
       const hoch = klemm(f.vy / R.sprung, -1, 1);
       p.vF = P(R.beinAbstand * 1.6, R.fuss * 0.5 + R.unterschenkel * (0.55 + 0.25 * hoch));
@@ -118,8 +131,10 @@
       const vF = schrittFuss(R, f.phase, R.beinAbstand * 0.3), hF = schrittFuss(R, f.phase + 0.5, -R.beinAbstand * 0.3);
       p.vF = P(misch(p.vF.x, vF.x, l), misch(p.vF.y, vF.y, l));
       p.hF = P(misch(p.hF.x, hF.x, l), misch(p.hF.y, hF.y, l));
-      const wipp = Math.abs(Math.sin(f.phase * Math.PI * 2)) * R.hueft * 0.035 * l;
-      p.hy += wipp - R.hueft * 0.035 * l;
+      // Wucht: schwerer Gang, sackt bei jedem Aufsetzen tief ein und hebt den Fuß höher
+      const tief = R.hueft * (0.035 + 0.04 * R.wucht);
+      const wipp = Math.abs(Math.sin(f.phase * Math.PI * 2)) * tief * l;
+      p.hy += wipp - tief * l;
       p.vH.x += Math.sin(f.phase * Math.PI * 2) * R.oberarm * -0.12 * l; p.hH.x += Math.sin(f.phase * Math.PI * 2) * R.oberarm * 0.2 * l;
       p.vH.y += wipp; p.hH.y += wipp;
     } else if (f.landT > 0) {
@@ -131,15 +146,15 @@
       const s = schulter(R, p);
       p.neigung -= 0.07;      // nur wenig: die Deckung darf nicht wie Ausweichen wirken
       p.kopfKipp = 0.25;
-      // beide Fäuste hoch vor das Gesicht
-      p.vH = P(s.x + R.oberarm * 0.85 + R.hand * 0.5, s.y + R.kopfAbstand * 0.95);
-      p.hH = P(s.x + R.oberarm * 0.85, s.y + R.kopfAbstand * 0.1);
+      // beide Arme hoch vor den Körper, wie eine Wand
+      p.vH = P(s.x + R.oberarm * 0.95 + R.hand * 0.8, s.y + R.kopfAbstand * 1.25);
+      p.hH = P(s.x + R.oberarm * 0.8 + R.hand * 0.6, s.y - R.oberarm * 0.55);
     }
 
     if (f.aktion === 'schlag' || f.aktion === 'tritt') angriffPose(R, f, p, ziel);
 
     if (f.aktion === 'getroffen') {
-      const k = 1 - weich(klemm(f.t / W.benommen, 0, 1)) * 0.7;
+      const k = 1 - weich(klemm(f.t / (f.benommen || 0.26), 0, 1)) * 0.7;
       p.neigung -= 0.42 * k; p.kopfKipp = -0.45 * k; p.hx -= R.fuss * 0.8 * k;
       const s = schulter(R, p);
       p.vH = P(s.x + R.oberarm * 0.5, s.y + R.oberarm * 0.5 * k);
@@ -207,6 +222,26 @@
     return { p: sk.vBein.ende, r: R.fuss };
   }
 
-  BK.Posen = { zielPose: zielPose, skelett: skelett, koerper: koerper, schlagPunkt: schlagPunkt, mischPose: mischPose, grundPose: grundPose, klemm: klemm };
+  // Kasten um alles, was bild.js von diesem Kämpfer zeichnet (Weltkoordinaten), ohne Schatten.
+  function umriss(R, f) {
+    const sk = skelett(R, f.pose);
+    const o = { l: 1e9, r: -1e9, u: 0, o: -1e9 };
+    const dazu = (p, r) => {
+      const x = f.x + p.x * f.richtung, y = f.y + p.y;
+      o.l = Math.min(o.l, x - r); o.r = Math.max(o.r, x + r); o.o = Math.max(o.o, y + r); o.u = Math.min(o.u, y - r);
+    };
+    const kran = R.bild === 'kran';
+    for (const a of [sk.vArm, sk.hArm]) { dazu(a.start, 10); dazu(a.knick, 10); dazu(a.ende, R.hand * 1.5); }
+    for (const b of [sk.vBein, sk.hBein]) { dazu(b.start, 10); dazu(b.knick, 10); dazu(b.ende, R.fuss * 1.5); }
+    dazu(sk.huefte, kran ? 24 : 12); dazu(sk.schulter, kran ? 18 : 12);
+    if (!kran) dazu(P((sk.huefte.x + sk.schulter.x) / 2, (sk.huefte.y + sk.schulter.y) / 2 + 3), R.rumpfR * (1 + (1 - Math.min(1, sk.stauchen + 0.06)) * 0.45) + 4);
+    dazu(sk.kopf, R.kopfR * 1.55);
+    // Lampe über dem Kopf
+    dazu(P(sk.kopf.x + Math.sin(sk.kopfKipp) * R.kopfR * 1.2, sk.kopf.y + Math.cos(sk.kopfKipp) * R.kopfR * 1.2), R.kopfR * (kran ? 0.35 : 1.15));
+    if (f.aktion === 'getroffen') { o.l -= 4; o.r += 4; }     // bild.js lässt ihn kurz zittern
+    return o;
+  }
+
+  BK.Posen = { umriss: umriss, zielPose: zielPose, skelett: skelett, koerper: koerper, schlagPunkt: schlagPunkt, mischPose: mischPose, grundPose: grundPose, klemm: klemm };
   if (typeof module !== 'undefined') module.exports = BK;
 })(typeof window !== 'undefined' ? window : globalThis);

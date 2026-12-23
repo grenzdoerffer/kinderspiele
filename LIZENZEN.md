@@ -124,5 +124,7 @@ SOFTWARE.
 
 ## Bilder der Kacheln auf der Startseite (spiele/*/kachel.webp, liederheft/kachel.webp)
 
+- Blechkrawall: selbst erzeugt mit Z-Image-Turbo (lokale KI, KI-generiert), Dezember 2026. Die Figuren, Geräusche und der Hintergrund im Spiel werden im Code erzeugt.
+
 - Rennen, Seifenblasen und Dächerkatze: mit dem KI-Bildgenerator von Canva erzeugt (keine fertigen Canva-Grafiken), Dezember 2026.
 - Rhythmus, Würfel, Sudoku, Orca-Sprung, Pferdesport, Modenschau, Liederheft und Frechdachse: mit der Bild-KI Z-Image-Turbo auf dem eigenen PC erzeugt, Dezember 2026. Lizenz des Modells: Apache 2.0, angegeben auf der Modellseite https://huggingface.co/Tongyi-MAI/Z-Image-Turbo (geprüft am 23.12.2026).
