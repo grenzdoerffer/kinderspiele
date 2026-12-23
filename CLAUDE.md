@@ -29,7 +29,17 @@ Einfache Browser-Spiele (nur HTML, CSS, JavaScript, keine externen Bibliotheken)
 - Node ist auf diesem PC installiert (`node --version`: v26.15.1), nur für Prüfungen; die Spiele brauchen es nicht.
 - Offline-Fähigkeit gibt es vorerst nicht, sie kommt später bei Bedarf. Die Datei `sw.js` meldet alte Service Worker ab, bleibt vorerst liegen und kann später gelöscht werden.
 - Einfache Aufgaben erledigt teilweise ein lokales Modell (qwen3-coder über Ollama) auf einem eigenen Zweig. Das normale Claude Code prüft diese Änderungen vor der Übernahme.
-- Laufmappe: Am Ende jeder Aufgabe den Abschlussbericht zusätzlich als Datei in `C:\SPIELE-LAUFMAPPE\berichte\` ablegen (eigenes, privates Repository). Dateiname `JJJJ-MM-TT_HHMM_kurzer-titel.md`. Ablegen nur mit `python C:\SPIELE-LAUFMAPPE\bericht-ablegen.py berichte\DATEI.md`: Es committet ausschließlich diesen einen Bericht (nie `git add -A` oder `commit -a` dort), holt den Stand und pusht, bei Ablehnung durch eine gleichzeitige Sitzung wiederholt es das. Der Bericht enthält: Aufgabe, was gemacht wurde, was geprüft wurde, offene Fragen, Testanleitung. Am Anfang steht, wer berichtet: "Claude Code" oder "lokale KI". Keine persönlichen Daten im Bericht.
+- Laufmappe: Am Ende jeder Aufgabe den Abschlussbericht zusätzlich als Datei in `C:\SPIELE-LAUFMAPPE\berichte\` ablegen (eigenes, privates Repository). Dateiname `JJJJ-MM-TT_HHMM_kurzer-titel.md`. Ablegen nur mit `python C:\SPIELE-LAUFMAPPE\bericht-ablegen.py berichte\DATEI.md`: Es committet ausschließlich diesen einen Bericht und die Statusdateien (nie `git add -A` oder `commit -a` dort), holt den Stand und pusht, bei Ablehnung durch eine gleichzeitige Sitzung wiederholt es das. Der Bericht enthält: Aufgabe, was gemacht wurde, was geprüft wurde, offene Fragen, Testanleitung. Am Anfang steht, wer berichtet: "Claude Code" oder "lokale KI". Keine persönlichen Daten im Bericht.
+
+## Status jedes Auftrags
+Jede Sitzung (auch die lokale KI) hält für jeden Auftrag mit Änderungen eine Statusdatei in `C:\SPIELE-LAUFMAPPE\status\` aktuell, damit der Planungs-Chat sieht, was läuft. Reine Fragen ohne Änderung brauchen keinen Eintrag.
+- Gleich zu Beginn, vor allem anderen: `python C:\SPIELE-LAUFMAPPE\status.py neu <spiel> "Kurzer deutscher Titel"` (setzt "laeuft"; `<spiel>` wie bei den Versionen, für Gemeinsames `start`). Die ausgegebene Kennung für den Auftrag merken.
+- Danach: `python C:\SPIELE-LAUFMAPPE\status.py setzen <kennung> <status> --hinweis "Ein Satz."`, optional `--version X.Y` und `--bericht berichte\DATEI.md`, sobald bekannt.
+- Genau vier Status: `laeuft`, `wartet-auf-andre`, `fertig`, `abgebrochen`. `wartet-auf-andre` vor jeder Rückfrage und jeder Freigabe setzen, nach der Antwort wieder `laeuft`, am Ende `fertig` oder `abgebrochen`. `fertig` bzw. `abgebrochen` und `--bericht` vor dem Ablegen des Berichts setzen, dann kommt der Endstand mit ins Repository.
+- Dauert ein Auftrag lange, zwischendurch erneut `laeuft` setzen: nach 3 Stunden ohne Änderung erscheint er als "unklar".
+- Übersicht aller nicht fertigen Aufträge: `python C:\SPIELE-LAUFMAPPE\status.py`.
+- Meldet das Werkzeug einen Fehler oder fehlt es: kurz melden und weiterarbeiten, nie deswegen anhalten.
+- In Titel und Hinweis keine Namen oder persönlichen Daten. Für den Status selbst ist kein Commit nötig; die Dateien kommen mit dem nächsten Bericht ins Repository.
 
 ## Arbeitsordner je Spiel
 Mehrere Sitzungen arbeiten gleichzeitig, jede in ihrem Ordner, alle auf `main`, ein Repository, eine Webseite:
