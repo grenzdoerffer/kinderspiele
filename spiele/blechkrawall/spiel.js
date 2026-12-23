@@ -10,6 +10,7 @@
 
   let roboter = lies('roboter', BK.ROBOTER, 'bo');
   let stufe = lies('stufe', BK.STUFEN, 'leicht');
+  let arena = lies('arena', BK.ARENEN, 'dock');
   let spiel = null, rahmen = 0, zuletzt = 0, gequert = false;
   let dannKampf = false, ansageBis = 0, ansageUhr = 0, freiAb = 0;
 
@@ -32,18 +33,21 @@
       const n = siege(roboter, id);
       return '<b>' + s.name + '</b><small>' + (n === 1 ? '1 Sieg' : n + ' Siege') + ' mit ' + BK.ROBOTER[roboter].name + '</small>';
     }, id => { stufe = id; merke('stufe', id); });
+    wahlKnoepfe($('arena-wahl'), BK.ARENEN, arena, a => '<b>' + a.name + '</b><small>' + a.beschreibung + '</small>',
+      id => { arena = id; merke('arena', id); BK.Bild.laden(id).catch(() => {}); });
   }
 
   function hochkant() { return window.innerHeight > window.innerWidth; }
 
   // Bildgröße: oben frei für die Leisten; reicht der Zurück-Knopf tiefer, bleibt auch seitlich Platz
+  const ort = () => spiel && spiel.gefahr ? spiel.gefahr.arena : 'dock';
   function passeAn() {
     if (!spiel) return;
     const oben = $('feld').getBoundingClientRect().top;
     const leisten = Math.max(...[...document.querySelectorAll('.akku')].map(a => a.getBoundingClientRect().bottom), $('uhr').getBoundingClientRect().bottom) - oben;
     const knopf = $('ende-knopf').getBoundingClientRect();
     const frei = Math.ceil(leisten) + 6;
-    BK.Bild.groesse($('buehne'), frei, knopf.bottom - oben > frei ? Math.ceil(knopf.right) + 4 : 8, spiel.kaempfer.map(f => f.art));
+    BK.Bild.groesse($('buehne'), frei, knopf.bottom - oben > frei ? Math.ceil(knopf.right) + 4 : 8, spiel.kaempfer.map(f => f.art), ort());
   }
 
   function pruefeLage() {
@@ -67,11 +71,12 @@
   function oeffne(neuesSpiel) {
     BK.Ton.wecken();
     if (laedt) return;
-    if (BK.Bild.bereit()) { zeigeKampf(neuesSpiel); return; }
+    const wo = neuesSpiel.gefahr ? neuesSpiel.gefahr.arena : 'dock';
+    if (BK.Bild.bereit(wo)) { zeigeKampf(neuesSpiel); return; }
     laedt = true;
     const k = $('start-knopf'), w = setTimeout(() => { k.textContent = 'Lädt ...'; }, 150);
     const fertig = () => { clearTimeout(w); k.textContent = 'Start'; laedt = false; };
-    BK.Bild.laden().then(() => { fertig(); zeigeKampf(neuesSpiel); }, () => { fertig(); k.textContent = 'Nochmal versuchen'; });
+    BK.Bild.laden(wo).then(() => { fertig(); zeigeKampf(neuesSpiel); }, () => { fertig(); k.textContent = 'Nochmal versuchen'; });
   }
 
   function zeigeKampf(neuesSpiel) {
@@ -97,7 +102,7 @@
   }
 
   const saat = () => (Date.now() % 100000) + 1;
-  function starteKampf() { oeffne(BK.Logik.neuKampf(roboter, stufe, saat())); }
+  function starteKampf() { oeffne(BK.Logik.neuKampf(roboter, stufe, saat(), null, arena)); }
   function starteUebung(danach) { dannKampf = danach; oeffne(BK.Logik.neuUebung(roboter, saat())); }
   // Vor dem allerersten Kampf kommt die Übung
   function starte() { if (hole('uebung') === 'fertig') starteKampf(); else starteUebung(true); }
@@ -169,8 +174,9 @@
   function reagiere(e) {
     BK.Bild.ereignis(e, spiel.kaempfer);
     // Treffer und Gedeckt klingen nach dem, der trifft; alles andere nach dem eigenen Roboter
-    BK.Ton.spiele(e.typ, BK.ROBOTER[e.art].ton);
-    if (e.typ === 'zaehl') ansage(String(e.zahl));
+    BK.Ton.spiele(e.art2 ? e.typ + '-' + e.art2 : e.typ, BK.ROBOTER[e.art].ton);
+    if (e.typ === 'warnung') ansage(BK.GEFAHREN[e.art2].ruf, 1.3);
+    else if (e.typ === 'zaehl') ansage(String(e.zahl));
     else if (e.typ === 'los') ansage('Los!', 0.7);
     else if (e.typ === 'runde') ansage('');
     else if (e.typ === 'rundenende') {
@@ -217,7 +223,7 @@
   $('uebung-knopf').addEventListener('click', () => starteUebung(false));
   $('nochmal-knopf').addEventListener('click', () => { if (Date.now() >= freiAb) starteKampf(); });
   $('fertig-knopf').addEventListener('click', () => { if (Date.now() >= freiAb) beende(); });
-  $('menue-knopf').addEventListener('click', () => { location.href = '../../index.html?v=3.1'; });
+  $('menue-knopf').addEventListener('click', () => { location.href = '../../index.html?v=4.0'; });
   tipp($('ende-knopf'), () => { if (spiel) beende(); });
   tipp($('weiter-knopf'), () => { if (spiel && spiel.modus === 'uebung') uebungVorbei(); });
   window.addEventListener('keydown', e => {
@@ -234,6 +240,6 @@
   pruefeLage();
 
   // Für die Prüfungen
-  BK.Bild.laden().catch(() => {});
+  BK.Bild.laden(arena).catch(() => {});
   window.BlechkrawallTest = { spiel: () => spiel, starte: starteKampf, uebung: starteUebung, beende: beende };
 })();

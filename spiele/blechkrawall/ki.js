@@ -18,6 +18,7 @@
   // Alles vergessen (neue Runde)
   function zurueck(k) {
     k.ruhe = 0.5; k.denk = 0; k.gehen = 0; k.folge = 0; k.art = 'schlag'; k.gesehen = -1; k.bestraft = -1;
+    k.gefahrNr = -1; k.meidet = false;
     k.abwehr = null; k.abwehrBis = 0; k.weg = 0; k.ducken = 0; k.sprungRichtung = 0;
   }
 
@@ -50,6 +51,19 @@
     const frei = f.aktion === 'frei';
     const boden = f.y <= 0;
     k.ruhe -= dt; k.denk -= dt; k.weg -= dt; k.ducken -= dt;
+
+    // Gefahr der Arena: erst nach der Reaktionszeit bemerkt, dann einmal entschieden, ob er sie beachtet
+    const ge = s.gefahr;
+    if (ge && ge.phase !== 'ruhe' && (ge.phase === 'aktiv' || ge.t >= p.reaktion)) {
+      if (k.gefahrNr !== ge.nr) { k.gefahrNr = ge.nr; k.meidet = zufall(s) < (p.gefahr >= 0 ? p.gefahr : 0.6); }
+      const r = k.meidet ? BK.Gefahr.rat(s, f) : null;
+      if (r) {
+        k.folge = 0; k.abwehr = null;
+        if (r.lauf) e[r.lauf > 0 ? 'rechts' : 'links'] = true;
+        if (r.sprung && boden && frei) { e.drueck.push('sprung'); k.sprungRichtung = 0; }
+        return e;
+      }
+    }
 
     const angreift = g.aktion === 'schlag' || g.aktion === 'tritt';
     const droht = angreift && !g.getroffen && g.t < g.tHit + BK.WERTE.aktiv;

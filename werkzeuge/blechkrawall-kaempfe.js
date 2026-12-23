@@ -7,7 +7,7 @@ const dir = pfad.join(__dirname, '..', 'spiele', 'blechkrawall');
 
 function lade() {
   const BK = require(pfad.join(dir, 'daten.js'));
-  for (const d of ['posen.js', 'logik.js', 'ki.js']) require(pfad.join(dir, d));
+  for (const d of ['posen.js', 'gefahr.js', 'logik.js', 'ki.js']) require(pfad.join(dir, d));
   return BK;
 }
 
@@ -25,22 +25,26 @@ const SPIELERINNEN = {
 function gleichGut(BK) { BK.STUFEN.gleich = Object.assign({ name: 'Gleich gut', autoDeckung: false }, SPIELERINNEN.ausgeglichen); }
 
 // Ein Kampf. Spielerin "profil" (Name oder Werte) mit Roboter "art" gegen die Stufe.
-function kampf(BK, art, stufe, profil, saat) {
+function kampf(BK, art, stufe, profil, saat, arena) {
   const P = typeof profil === 'string' ? SPIELERINNEN[profil] || BK.STUFEN[profil] : profil;
-  const s = BK.Logik.neuKampf(art, stufe, saat, P);
+  const s = BK.Logik.neuKampf(art, stufe, saat, P, arena);
+  const zahl = { gefahren: 0, nass: [0, 0] };
   const n = 900 / BK.WERTE.schritt;
-  for (let i = 0; i < n && s.phase !== 'fertig'; i++) { BK.Logik.schritt(s, null); s.ereignisse.length = 0; }
-  return { sieg: s.sieger === 0, fertig: s.phase === 'fertig', dauer: s.zeit, runden: s.runde };
+  for (let i = 0; i < n && s.phase !== 'fertig'; i++) { BK.Logik.schritt(s, null);
+    for (const e of s.ereignisse) { if (e.typ === 'gefahr') zahl.gefahren++; else if (e.typ === 'nass' || e.typ === 'gepackt') zahl.nass[e.wer]++; }
+    s.ereignisse.length = 0; }
+  return { sieg: s.sieger === 0, fertig: s.phase === 'fertig', dauer: s.zeit, runden: s.runde, zahl: zahl };
 }
 
 function reihe(BK, f) {
   gleichGut(BK);
-  let siege = 0, dauer = 0, offen = 0;
+  let siege = 0, dauer = 0, offen = 0, gefahren = 0, nass = [0, 0];
   for (let k = 0; k < f.n; k++) {
-    const r = kampf(BK, f.art, f.stufe, f.profil, ((k + 1) * 2654435761 + (f.versatz || 0)) >>> 0);
+    const r = kampf(BK, f.art, f.stufe, f.profil, ((k + 1) * 2654435761 + (f.versatz || 0)) >>> 0, f.arena);
+    gefahren += r.zahl.gefahren; nass[0] += r.zahl.nass[0]; nass[1] += r.zahl.nass[1];
     if (r.sieg) siege++; if (!r.fertig) offen++; dauer += r.dauer;
   }
-  return Object.assign({ siege: siege, quote: siege / f.n * 100, dauer: dauer / f.n, offen: offen }, f);
+  return Object.assign({ siege: siege, quote: siege / f.n * 100, dauer: dauer / f.n, offen: offen, gefahren: gefahren, nass: nass }, f);
 }
 
 // Viele Fälle gleichzeitig. "stell" überschreibt Werte aus daten.js (nur zum Abstimmen).
