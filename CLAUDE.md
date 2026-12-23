@@ -49,8 +49,11 @@ Mehrere Sitzungen arbeiten gleichzeitig, jede in ihrem Ordner, alle auf `main`, 
 - Neues Spiel: `python werkzeuge/neuer-arbeitsordner.py <name>` legt `C:\SPIELE-<NAME>` als frische Kopie auf main an. Das Spiel braucht `spiele/<name>/` mit `version.txt` und eine Kachel auf der Startseite (diese Tabelle ergänzen).
 - Bei ungespeicherten oder nicht gepushten Änderungen in einem Ordner anhalten und melden. Nie force-push.
 
+## Bildschirme im Rhythmusspiel
+Das Startbild zeigt nur die Liedkacheln (alle ohne Scrollen, ausgelegt für bis zu 10) sowie "Einstellungen" und "Zurück". Ein Tipp auf ein Lied startet es; werden die Klaviertöne noch geladen, erscheint "Lädt ..." und das Lied startet von selbst. Alles Wählbare (Stufe, Strophen, Text, Begleiter) und die Versionszeile mit der Klavier-Nennung stehen auf der Seite "Einstellungen"; dort gehört auch Neues hin, nicht auf das Startbild. "Zurück" aus den Einstellungen führt zu den Liedern.
+
 ## Begleiter im Rhythmusspiel
-Der Begleiter neben den Spuren ist auf dem Startbildschirm wählbar (Wahl lokal gespeichert, Schlüssel `kinderspiele.rhythmus.begleiter`). Neuen Begleiter ergänzen:
+Der Begleiter neben den Spuren ist in den Einstellungen wählbar oder mit "Keiner" abwählbar; dann nutzt das Spielfeld die Breite (Wahl lokal gespeichert, Schlüssel `kinderspiele.rhythmus.begleiter`, `keiner` = abgewählt). Neuen Begleiter ergänzen:
 1. Ordner `bilder/begleiter/<ordner>/` (Kleinbuchstaben, ohne Umlaute) mit genau diesen sechs Bildern, je PNG (bevorzugt) oder SVG, quadratisch: `normal`, `froh`, `sehr-gluecklich`, `traurig`, `sehr-traurig`, `streicheln` (die Hand, die über den Kopf streicht).
 2. In `spiele/rhythmus/begleiter.js` eine Zeile `{ name: 'Anzeigename', ordner: '<ordner>' }` anfügen.
 3. `python version-setzen.py X.Y`, danach ohne Nummer prüfen. Verhalten und Code bleiben für alle Begleiter gleich. Keine Begleiter nach bekannten Figuren.
@@ -58,7 +61,7 @@ Anleitung für die Zeichnungen: `C:\SPIELE-LAUFMAPPE\grafik\begleiter-anleitung.
 
 ## Stufen und Spuren im Rhythmusspiel
 - Stufen stehen in `spiele/rhythmus/lieder.js` (`STUFEN`): Das Rhythmusspiel hat zwei Stufen, Leicht (interner Name `leicht`, 5 Tasten) und Klavier (`klavier`). Vorausgewählt ist Leicht; eine unbekannte gespeicherte Stufe gilt als Leicht. Die Wahl ist lokal gespeichert (Schlüssel `kinderspiele.rhythmus.stufe`). Interne Namen nie ändern: Rekorde hängen daran (`kinderspiele.rhythmus.rekord.<lied>.<stufe>`).
-- Stufe Klavier (`klavier`, `klaviatur: true`): echte Klaviertastatur, Bereich je Lied aus der Melodie (je eine weiße Taste Rand, mindestens 8), weiße Tasten mindestens 44 px, sonst ist sie für dieses Lied nicht wählbar. Die Melodie spielt nicht von allein. Keine `zuordnung`, `@`-Angaben und die 45-%-Spurregel gelten hier nicht; der Automat muss alle Noten mit "super" treffen.
+- Stufe Klavier (`klavier`, `klaviatur: true`): echte Klaviertastatur, Bereich je Lied aus der Melodie (je eine weiße Taste Rand, mindestens 8), weiße Tasten mindestens 44 px, sonst läuft dieses Lied in Leicht (Hinweis beim Einzählen, die gespeicherte Wahl bleibt). Die Melodie spielt nicht von allein. Keine `zuordnung`, `@`-Angaben und die 45-%-Spurregel gelten hier nicht; der Automat muss alle Noten mit "super" treffen.
 - Jedes Lied braucht `zuordnung` für jede vorhandene Tastenzahl (derzeit `5: {...}`), 0 = ganz links.
 - Eigene Spur einer einzelnen Note: `Ton:Länge@5=2` (Spur 2 bei 5 Tasten); ohne Angabe gilt die Zuordnung nach Tonhöhe. Ein einfaches `@1` ohne Tastenzahl ist nicht erlaubt; das Prüfwerkzeug meldet es als Fehler.
 - Das Prüfwerkzeug prüft jedes Lied in allen Stufen (Zuordnung, `@`-Angaben, Spielbarkeit, Automat); `GESAMT: OK` gilt nur, wenn alle Stufen bestehen.

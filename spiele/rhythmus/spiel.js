@@ -3,7 +3,7 @@
 (function () {
   'use strict';
 
-  const MENUE = '../../index.html?v=6.2';
+  const MENUE = '../../index.html?v=6.3';
   const SPURFARBEN = ['#EE6C4D', '#F4B942', '#5BBF8A', '#6CB4EE', '#9B5DE5']; // orange, gelb, grün, blau, violett
   // Tasten am PC (nur zum Testen) stehen je Stufe in lieder.js (stufe.tasten).
   const PUNKTE = { super: 2, gut: 1, daneben: 0 };   // je Note, kein Serienbonus
@@ -313,11 +313,14 @@
     q.stop(start + halten + 1.3);
     return dp;
   }
+  // Die Lieder sind sofort antippbar. Wer tippt, bevor die Töne da sind, bekommt das Lied gemerkt.
+  let klavierFertig = false;
+  let wartet = false;           // ein Lied ist angetippt und startet, sobald alles geladen ist
   function klavierLaden() {
-    const knopf = $('start-knopf');
-    knopf.disabled = true;
-    knopf.textContent = 'Lädt ...';
-    const fertig = function () { knopf.disabled = false; knopf.textContent = 'Start'; };
+    const fertig = function () {
+      klavierFertig = true;
+      if (wartet) { wartet = false; $('laedt').hidden = true; abspielen(durchlauf); }
+    };
     try {
       audio = new (window.AudioContext || window.webkitAudioContext)();
     } catch (e) { fertig(); return; }
@@ -362,55 +365,34 @@
   }
 
   // ---------- Ablauf ----------
-  // ---------- Gemeinsam starten (ohne Netz, nur über die Geräteuhr) ----------
-  let gemeinsamMs = 0;       // vereinbarte Startzeit; 0 = normaler Start
-  let warteUhr = null, warteAnzeige = null;
-  const VORLAUF_LOS = 2500;  // so früh vor dem Start wird alles eingeplant
-  function warteAbbrechen() {
-    clearTimeout(warteUhr); clearInterval(warteAnzeige); warteUhr = warteAnzeige = null;
-    $('warte-schirm').hidden = true;
-  }
-  function gemeinsamStarten() {
-    if ($('start-knopf').disabled) return;
-    if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)();
-    const nr = ++durchlauf;
-    const p = audio.resume();   // Erst nach dem Tipp freischalten (iOS)
-    gemeinsamMs = Gemeinsam.naechsterStart(Date.now());
-    const ms = gemeinsamMs;
-    $('warte-zeit').textContent = Gemeinsam.uhrzeit(ms);
-    $('start-schirm').hidden = true;
-    $('ergebnis-schirm').hidden = true;
-    $('warte-schirm').hidden = false;
-    Gemeinsam.wachhalten();
-    einpassen();
-    const zeige = function () {
-      const rest = ms - Date.now();
-      $('warte-rest').textContent = rest > 0 ? 'noch ' + Math.ceil(rest / 1000) + ' s' : 'Los!';
-      if (rest <= 0) { clearInterval(warteAnzeige); warteAnzeige = null; $('warte-schirm').hidden = true; }
-    };
-    clearInterval(warteAnzeige);
-    warteAnzeige = setInterval(zeige, 100); zeige();
-    const weiter = function () { Hintergruende.bereit(function () { if (nr === durchlauf) los(); }); };
-    clearTimeout(warteUhr);
-    warteUhr = setTimeout(function () {
-      warteUhr = null;
-      if (nr !== durchlauf) return;
-      if (p && p.then) p.then(weiter, weiter); else weiter();
-    }, Math.max(0, ms - Date.now() - VORLAUF_LOS));
-  }
+  let tonBereit = null;      // Zusage von audio.resume() aus dem letzten Tipp
+  let startTipp = -1e9;      // wann zuletzt gestartet wurde (gegen Doppeltipps)
 
+  // Ein Tipp auf ein Lied oder auf "Nochmal". Es läuft immer nur ein Start.
   function starten() {
-    gemeinsamMs = 0;
-    warteAbbrechen();
+    if (wartet) return;
     if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)();
-    if ($('start-knopf').disabled) return;
-    // Erst nach dem Tipp freischalten (iOS) und warten, bis die Uhr wirklich läuft.
     const nr = ++durchlauf;
-    const weiter = function () { Hintergruende.bereit(function () { if (nr === durchlauf) los(); }); };
-    const p = audio.resume();
-    if (p && p.then) p.then(weiter, weiter); else weiter();
+    startTipp = performance.now();
+    tonBereit = audio.resume();   // Erst nach dem Tipp freischalten (iOS), auch wenn noch geladen wird
+    stufeAnwenden();
+    if (!klavierFertig) { wartet = true; $('laedt').hidden = false; return; }
+    abspielen(nr);
+  }
+  // Warten, bis die Uhr wirklich läuft und der Hintergrund da ist.
+  function abspielen(nr) {
+    if (nr !== durchlauf) return;
+    stufeAnwenden();
     $('start-schirm').hidden = true;
     $('ergebnis-schirm').hidden = true;
+    const weiter = function () { Hintergruende.bereit(function () { if (nr === durchlauf) los(); }); };
+    if (tonBereit && tonBereit.then) tonBereit.then(weiter, weiter); else weiter();
+  }
+  // Ein gemerktes Lied wieder vergessen (z. B. wenn man inzwischen die Einstellungen öffnet).
+  function wartenBeenden() {
+    if (!wartet) return;
+    wartet = false; durchlauf++;
+    $('laedt').hidden = true;
   }
 
   // Pro Durchlauf neue Lautstärke-Stufen: Melodie vorn, Begleitung leiser, beide mit etwas Hall.
@@ -465,15 +447,7 @@
     feedback.zeit = -99; ringe = [];
     Hund.neueRunde();
 
-    if (gemeinsamMs) {
-      // Gemeinsamer Start: Die erste Note klingt zur vereinbarten Uhrzeit (Geräteuhr) – Tonverzögerung wie in spielzeit().
-      const lat = audio.outputLatency || audio.baseLatency || 0;
-      const bisErsteNote = (gemeinsamMs + lied.einzaehlen * sek * 1000 - Date.now()) / 1000;
-      t0 = audio.currentTime + bisErsteNote - lat - AUSGLEICH;
-      if (t0 < audio.currentTime + 0.1) t0 = audio.currentTime + 0.1;   // zu spät dran: so früh wie möglich
-    } else {
-      t0 = audio.currentTime + 0.4 + lied.einzaehlen * sek;
-    }
+    t0 = audio.currentTime + 0.4 + lied.einzaehlen * sek;
     for (let k = 1; k <= lied.einzaehlen; k++) klick(t0 - k * sek);
     noten.forEach(function (n) {
       n.zeit = t0 + n.schlag * sek;
@@ -518,7 +492,8 @@
   // Ein abgebrochenes Lied wird nicht gewertet.
   function zumStartbild() {
     durchlauf++;
-    warteAbbrechen(); gemeinsamMs = 0; Gemeinsam.freigeben();
+    wartenBeenden();
+    $('klavier-hinweis').hidden = true;
     phase = 'start';
     cancelAnimationFrame(bild);
     dimmen(false);
@@ -535,14 +510,14 @@
     allesLoslassen();
     Array.prototype.forEach.call($('hund-box').querySelectorAll('.hund-herz'), function (h) { h.remove(); });
     Hund.ruhe();
-    sterneAktualisieren();
+    stufeAnwenden();
     $('ergebnis-schirm').hidden = true;
     $('start-schirm').hidden = false;
   }
 
   function ende() {
     phase = 'ende';
-    Gemeinsam.freigeben();
+    $('klavier-hinweis').hidden = true;
     allesLoslassen();
     dimmen(false);
     planerStoppen();
@@ -796,14 +771,20 @@
     }
 
     // Einzählen
+    // Anzeige rechnet ab Liedbeginn (t0 = erste Note), nicht ab dem Öffnen des Tons.
+    // Die Zahl erscheint mit ihrem Klick; davor bleibt es leer.
+    const seit = sz - t0;
     let z = '';
-    if (sz < 0) z = String(Math.min(lied.einzaehlen, Math.ceil(-sz / sek)));
-    else if (sz < 0.5) z = 'Los!';
+    if (seit >= -lied.einzaehlen * sek && seit < 0) z = String(Math.ceil(-seit / sek));
+    else if (seit >= 0 && seit < 0.5) z = 'Los!';
     if (z !== anzeigeZaehler) { $('zaehler').textContent = z; anzeigeZaehler = z; }
+    // Die Wahl war Klavier, es passt hier aber nicht: beim Einzählen kurz sagen.
+    const hinweis = klavierErsetzt && seit < 0;
+    if ($('klavier-hinweis').hidden === hinweis) $('klavier-hinweis').hidden = !hinweis;
 
     let s = '';
     if (strophen > 1) {
-      const nr = Math.floor(sz / (strophenSchlaege * sek));
+      const nr = Math.floor(seit / (strophenSchlaege * sek));
       s = 'Strophe ' + (Math.max(0, Math.min(strophen - 1, nr)) + 1) + ' von ' + strophen;
     }
     if (s !== $('strophe').textContent) $('strophe').textContent = s;
@@ -815,14 +796,23 @@
   }
 
   // ---------- Knöpfe ----------
-  $('start-knopf').addEventListener('click', starten);
   $('nochmal-knopf').addEventListener('click', starten);
   $('menue-knopf').addEventListener('click', function () { window.location.href = MENUE; });
-  $('gemeinsam-knopf').addEventListener('click', gemeinsamStarten);
-  $('warte-zurueck').addEventListener('click', zumStartbild);
-  $('mitsingen-knopf').addEventListener('click', function () { window.location.href = 'mitsingen.html?v=6.2'; });
+  $('einstell-knopf').addEventListener('click', function () {
+    wartenBeenden();
+    $('start-schirm').hidden = true;
+    $('einstell-schirm').hidden = false;
+    einpassen();
+  });
+  $('einstell-zurueck').addEventListener('click', function () {
+    $('einstell-schirm').hidden = true;
+    $('start-schirm').hidden = false;
+    stufeAnwenden();
+    einpassen();
+  });
   $('zurueck-knopf').addEventListener('click', zumStartbild);
-  $('ende-knopf').addEventListener('click', zumStartbild);
+  // Liegt "Zurück" unter der angetippten Kachel, darf ein Doppeltipp das Lied nicht gleich abbrechen.
+  $('ende-knopf').addEventListener('click', function () { if (performance.now() - startTipp > 600) zumStartbild(); });
 
   // ---------- Lied wählen (Wahl bleibt auf dem Gerät) ----------
   const LIED_KEY = 'kinderspiele.rhythmus.lied';
@@ -832,16 +822,12 @@
     try { localStorage.setItem(LIED_KEY, lied.id); } catch (e) { /* ignorieren */ }
     Hintergruende.waehle(lied.hintergrund, lied.id);
     stufeAnwenden();
-    textGruppeZeigen();
-    Array.prototype.forEach.call($('lied-wahl').children, function (b) {
-      b.classList.toggle('gewaehlt', b.dataset.id === lied.id);
-    });
   }
   // Auf den Lied-Knöpfen: beste Sterne oder Krone der gewählten Stufe.
   function sterneAktualisieren() {
     Array.prototype.forEach.call($('lied-wahl').children, function (b) {
       const l = LIEDER.filter(function (x) { return x.id === b.dataset.id; })[0];
-      Wertung.kleinZeigen(b.querySelector('.lied-sterne'), l, STUFE_ID, strophen);
+      Wertung.kleinZeigen(b.querySelector('.lied-sterne'), l, stufeFuer(l), strophen);
     });
   }
   function liedAufbauen() {
@@ -864,7 +850,11 @@
       klein.className = 'lied-sterne';
       text.appendChild(name); text.appendChild(klein);
       knopf.appendChild(kachel); knopf.appendChild(text);
-      knopf.addEventListener('click', function () { liedWaehlen(l.id); });
+      knopf.addEventListener('click', function () {
+        if (wartet || $('start-schirm').hidden) return; // nur ein Start, auch bei schnellem Tippen
+        liedWaehlen(l.id);
+        starten();
+      });
       wahl.appendChild(knopf);
     });
     Hintergruende.vorladen(LIEDER.map(function (l) { return l.id; }));
@@ -881,21 +871,24 @@
     try { localStorage.setItem(STUFE_KEY, wunschStufe); } catch (e) { /* ignorieren */ }
     stufeAnwenden();
   }
-  // Passt das Klavier beim gewählten Lied nicht auf den Bildschirm, gilt vorübergehend Leicht.
+  // Passt das Klavier bei einem Lied nicht auf den Bildschirm, gilt für dieses Lied Leicht.
   // Die gespeicherte Wahl bleibt, beim nächsten passenden Lied ist wieder Klavier dran.
+  let klavierErsetzt = false;
+  function stufeFuer(l) {
+    if (wunschStufe === null) return STUFE_ID; // beim Aufbau: die Wahl ist noch nicht gelesen
+    return STUFEN[wunschStufe].klaviatur && !klavierPasst(l) ? 'leicht' : wunschStufe;
+  }
   function stufeAnwenden() {
     if (wunschStufe === null) return;
-    const passt = klavierPasst(lied);
-    const id = STUFEN[wunschStufe].klaviatur && !passt ? 'leicht' : wunschStufe;
+    const id = stufeFuer(lied);
+    klavierErsetzt = id !== wunschStufe;
     STUFE_ID = id; stufe = STUFEN[id]; N = stufe.spuren; F = stufe.fenster;
     sek = 60 / (lied.tempo * stufe.tempoFaktor);
     if (!stufe.klaviatur) tastenAufbauen();
     tastenFeld.classList.toggle('klaviatur', !!stufe.klaviatur);
     Array.prototype.forEach.call($('stufe-wahl').children, function (b) {
-      b.classList.toggle('gewaehlt', b.dataset.id === id);
-      b.disabled = !!STUFEN[b.dataset.id].klaviatur && !passt;
+      b.classList.toggle('gewaehlt', b.dataset.id === wunschStufe);
     });
-    $('klavier-hinweis').hidden = passt;
     sterneAktualisieren();
   }
   function stufeAufbauen() {
@@ -964,10 +957,6 @@
     try { gespeichert = localStorage.getItem(TEXT_KEY); } catch (e) { /* ignorieren */ }
     textWaehlen(gespeichert !== 'aus');
   }
-  function textGruppeZeigen() {
-    $('text-gruppe').hidden = !(lied.text && lied.text.length);
-    einpassen();
-  }
 
   // ---------- Begleiter wählen (Wahl bleibt auf dem Gerät) ----------
   const BG_KEY = 'kinderspiele.rhythmus.begleiter';
@@ -975,16 +964,20 @@
   function begleiterGespeichert() {
     try { return localStorage.getItem(BG_KEY); } catch (e) { return null; }
   }
+  const KEINER = 'keiner';   // abgewählt: kein Begleiter, das Spielfeld wird breiter
   function begleiterWaehlen(ordner) {
-    Hund.wechseln(ordner);
+    Hund.wechseln(ordner === KEINER ? null : ordner);
+    $('spiel').classList.toggle('ohne-begleiter', ordner === KEINER);
     try { localStorage.setItem(BG_KEY, ordner); } catch (e) { /* ignorieren */ }
     Array.prototype.forEach.call($('begleiter-wahl').children, function (b) {
       b.classList.toggle('gewaehlt', b.dataset.ordner === ordner);
     });
   }
+  // Zeichen für "Keiner": durchgestrichener Kreis (selbst gezeichnet, ohne Netz).
+  const KEINER_BILD = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none" stroke="#8A9AB8" stroke-width="9" stroke-linecap="round"><circle cx="50" cy="50" r="36"/><path d="M25 25L75 75"/></svg>');
   function begleiterAufbauen() {
     const wahl = $('begleiter-wahl');
-    BEGLEITER.forEach(function (b) {
+    BEGLEITER.concat([{ name: 'Keiner', ordner: KEINER }]).forEach(function (b) {
       const knopf = document.createElement('button');
       knopf.className = 'begleiter-knopf';
       knopf.dataset.ordner = b.ordner;
@@ -992,7 +985,8 @@
       img.alt = ''; img.draggable = false;
       let versuch = 0;
       img.onerror = function () { if (versuch++ === 0) img.src = '../../bilder/begleiter/' + b.ordner + '/normal.svg' + BG_V; };
-      img.src = '../../bilder/begleiter/' + b.ordner + '/normal.png' + BG_V;
+      if (b.ordner === KEINER) img.src = KEINER_BILD;
+      else img.src = '../../bilder/begleiter/' + b.ordner + '/normal.png' + BG_V;
       const text = document.createElement('span');
       text.textContent = b.name;
       knopf.appendChild(img); knopf.appendChild(text);
@@ -1000,8 +994,8 @@
       wahl.appendChild(knopf);
     });
     const g = begleiterGespeichert();
-    const ordner = BEGLEITER.some(function (b) { return b.ordner === g; }) ? g : BEGLEITER[0].ordner;
-    Hund.init(ordner);
+    const ordner = g === KEINER || BEGLEITER.some(function (b) { return b.ordner === g; }) ? g : BEGLEITER[0].ordner;
+    Hund.init(ordner === KEINER ? null : ordner);
     begleiterWaehlen(ordner);
   }
   Hintergruende.start($('grund'));

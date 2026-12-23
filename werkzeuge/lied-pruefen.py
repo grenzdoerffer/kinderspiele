@@ -72,13 +72,13 @@ async function lauf() {
   document.body.appendChild(f);
   await new Promise(function (r) { f.onload = r; });
   const w = f.contentWindow, d = f.contentDocument;
-  let t = 0;
-  while (d.getElementById('start-knopf').disabled && t++ < 300) await warte(100);
-  if (d.getElementById('start-knopf').disabled) return senden({fehler: 'Start-Knopf wurde nie frei'});
   const T = w.__rhythmusTest;
-  d.getElementById('start-knopf').click();
-  t = 0;
-  while (T.phase() !== 'spiel' && t++ < 100) await warte(50);
+  // Ein Tipp auf die Liedkachel startet; sind die Töne noch nicht geladen, startet das Spiel danach selbst.
+  const kachel = d.querySelector('.lied-knopf[data-id="' + q.get('id') + '"]');
+  if (!kachel) return senden({fehler: 'Liedkachel fehlt'});
+  kachel.click();
+  let t = 0;
+  while (T.phase() !== 'spiel' && t++ < 700) await warte(50);
   if (T.phase() !== 'spiel') return senden({fehler: 'Spiel startete nicht'});
   const noten = T.noten();
   const klavier = q.get('klavier') === '1';

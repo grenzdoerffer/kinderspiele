@@ -62,7 +62,7 @@ const STUFEN = {
 //   "Sil-"  Bindestrich am Ende: das Wort geht weiter
 //   "_"     die vorige Silbe wird gehalten, auf dieser Note steht nichts
 //   "a~b"   zwei Silben auf einer Note, angezeigt mit Leerzeichen ("a b")
-//   "|"     neue Zeile; zählt nicht als Note (für eine spätere Mitsing-Ansicht)
+//   "|"     neue Zeile; zählt nicht als Note
 // Je Strophe müssen genau so viele Blöcke da sein wie Noten (prüft werkzeuge/lied-pruefen.py).
 const LIEDER = [
   {
