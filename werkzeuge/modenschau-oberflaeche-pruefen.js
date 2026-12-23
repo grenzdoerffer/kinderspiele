@@ -120,7 +120,7 @@ window.waechter = () => {
     }
     const r = h.getBoundingClientRect(), bw = bild.offsetWidth, bh = bild.offsetHeight, s = r.width / h.offsetWidth;
     const links = r.left + bild.offsetLeft * s;
-    const k = [...document.querySelectorAll('.takt, #lauf .leiste .knopf')].map(e => e.getBoundingClientRect());
+    const k = [...document.querySelectorAll('.takt, #lauf .leiste .zurueck-knopf')].map(e => e.getBoundingClientRect());
     let raus = false, drauf = false;
     for (const [u, v] of punkte) {
       const x = links + u * bw * s, y = r.top + v * bh * s;
@@ -231,7 +231,7 @@ async function lauf() {
         await groesse(w, h); await warte(500);
         const r = await js(`(() => { const f = document.getElementById('lauf-huelle').getBoundingClientRect();
           const k = [...document.querySelectorAll('.takt')].map(e => e.getBoundingClientRect());
-          return { frei: k.every(b => b.right <= f.left + 2 || b.left >= f.right - 2), drin: !ausserhalb('.takt, #lauf .leiste .knopf').length, kopf: f.top, h: f.height }; })()`);
+          return { frei: k.every(b => b.right <= f.left + 2 || b.left >= f.right - 2), drin: !ausserhalb('.takt, #lauf .leiste .zurueck-knopf').length, kopf: f.top, h: f.height }; })()`);
         sag(n + ' ' + id + ': Knöpfe neben der Figur, alles im Bild', r.frei && r.drin && r.kopf >= 0 && r.h > h * 0.55, Math.round(r.h / h * 100) + ' % Höhe');
         await foto(n + '-' + id);
       }

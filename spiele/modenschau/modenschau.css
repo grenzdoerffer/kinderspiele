@@ -288,3 +288,13 @@ button { font-family: var(--ohne); color: inherit; cursor: pointer; }
   .jury-rechts { gap: 5px; }
   #jury .leiste { padding-top: 3px; padding-bottom: 3px; }
 }
+/* oben links steht "Zurück": Die Kopfzeilen halten die Ecke frei */
+.zurueck-knopf { --zk-grund: rgba(255,253,249,.95); --zk-farbe: var(--tinte); --zk-rand: 1px solid var(--gold); --zk-schatten: 0 3px 8px rgba(30,16,30,.3); }
+.leiste { min-height: 66px; padding-left: var(--zk-breite); }
+#lauf .leiste { z-index: 11; pointer-events: none; }   /* bleibt auch bei "Pause" bedienbar */
+@media (max-width: 700px) {
+  #gestalten .leiste { gap: 4px; padding-right: 4px; }
+  #gestalten .leiste .rechts { gap: 4px; }
+  #gestalten .leiste .knopf { padding: 0 7px; font-size: .8rem; }
+  #gestalten .umschalter button { padding: 0 6px; font-size: .8rem; }
+}
