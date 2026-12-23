@@ -61,7 +61,7 @@
         try { if (name !== 'dorf') masken[name] = maskeMachen(b); bilder[name] = b; ok(); } catch (e) { fehler(e); }
       };
       b.onerror = () => { clearTimeout(uhr); fehler(new Error('fehlt ' + name)); };
-      b.src = 'bilder/' + name + '.webp?v=1.1';
+      b.src = 'bilder/' + name + '.webp?v=1.2';
     });
   }
   // Laedt alles Fehlende. fortschritt(fertig, alle) nach jedem Bild.

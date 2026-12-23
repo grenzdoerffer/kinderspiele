@@ -8,7 +8,6 @@ button, .gross { font-family: inherit; font-weight: 700; cursor: pointer; touch-
 
 #anzeige { position: absolute; top: calc(var(--st) + 6px); left: calc(var(--sl) + 8px); right: calc(var(--sr) + 8px); display: flex; align-items: center; justify-content: center; pointer-events: none; }
 #anzeige > * { margin: 0 6px; }
-#ende-knopf { pointer-events: auto; position: absolute; left: 0; margin: 0; min-width: 96px; height: 48px; border-radius: 14px; border: 2px solid rgba(255,255,255,0.55); background: rgba(20,28,62,0.75); color: #fff; font-size: 1.1rem; }
 .tafel { height: 48px; min-width: 92px; padding: 2px 12px; border-radius: 14px; background: rgba(14,20,48,0.72); border: 1px solid rgba(255,255,255,0.25); display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .tafel span { font-size: 0.7rem; opacity: 0.75; line-height: 1; }
 .tafel b { font-size: 1.5rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
@@ -39,7 +38,7 @@ button, .gross { font-family: inherit; font-weight: 700; cursor: pointer; touch-
 .knoepfe { display: flex; flex-wrap: wrap; justify-content: center; margin-top: 1.2vh; }
 .gross { display: flex; align-items: center; justify-content: center; margin: 4px 12px; min-width: 180px; min-height: 64px; padding: 0 24px; border-radius: 18px; border: 2px solid transparent; font-size: 1.65rem; background: #c8453a; color: #fff; text-decoration: none; }
 .gross.leise { background: rgba(14,20,48,0.5); border-color: rgba(255,255,255,0.6); }
-.gross:active, #ende-knopf:active, .stufe:active { transform: translateY(2px); }
+.gross:active, .stufe:active { transform: translateY(2px); }
 .version { position: absolute; bottom: calc(var(--sb) + 2px); left: 0; right: 0; font-size: 0.72rem; opacity: 0.55; }
 #e-krone svg { width: clamp(56px, 14vh, 100px); fill: #ffcc47; stroke: #8a5a10; stroke-width: 2; }
 #e-sterne { font-size: clamp(2.6rem, 14vh, 5rem); line-height: 1; letter-spacing: 0.08em; color: rgba(255,255,255,0.25); }
@@ -51,3 +50,6 @@ button, .gross { font-family: inherit; font-weight: 700; cursor: pointer; touch-
 #pause-schirm { z-index: 5; background: rgba(12,18,44,0.85); cursor: pointer; }
 #quer-hinweis { z-index: 9; display: flex; align-items: center; justify-content: center; text-align: center; padding: 2rem; background: #16203f; font-size: 1.7rem; font-weight: 700; }
 @media (max-height: 480px) { .gross { min-height: 52px; min-width: 150px; font-size: 1.35rem; } .stufe { min-height: 58px; font-size: 1.2rem; } }
+.zurueck-knopf { --zk-grund: rgba(20,28,62,0.85); --zk-farbe: #fff; --zk-rand: 2px solid rgba(255,255,255,0.55); }
+#spiel:has(#pause-schirm:not([hidden])) #ende-knopf { visibility: hidden; }
+@media (max-width: 760px) { #anzeige { justify-content: flex-end; } }
