@@ -26,11 +26,8 @@ button { border: none; font-family: inherit; font-size: inherit; font-weight: 70
 #kopf {
   display: flex; align-items: center; gap: 1.5rem;
   padding: calc(var(--st) + 0.5rem) max(1rem, var(--sr)) 0.5rem max(1rem, var(--sl));
-  min-height: 3.5rem;
-}
-#ende-knopf {
-  min-width: 56px; min-height: 44px; padding: 0.4rem 1.1rem;
-  border-radius: 0.6rem; background: #fff; color: #3D5A80; font-size: 1.05rem;
+  min-height: calc(var(--st) + 66px);
+  padding-left: calc(var(--sl) + var(--zk-breite));   /* oben links steht "Zurück" */
 }
 #punkte { font-size: 1.6rem; font-weight: 700; }
 #serie { font-size: 1.2rem; opacity: 0.9; }
@@ -226,7 +223,7 @@ button:disabled { opacity: 0.6; }
 /* ---------- Handy quer (sehr niedrig) ---------- */
 @media (max-height: 560px) {
   :root { --hund-breite: clamp(110px, 18vw, 170px); }
-  #kopf { min-height: 0; padding-top: calc(var(--st) + 0.25rem); padding-bottom: 0.25rem; }
+  #kopf { min-height: calc(var(--st) + 66px); padding-top: calc(var(--st) + 0.25rem); padding-bottom: 0.25rem; }
   .schirm { padding: calc(var(--st) + 0.25rem) 0.4rem calc(var(--sb) + 1.2rem); }
   .inhalt { gap: 0.3rem; }
   .schirm h1 { font-size: 1.35rem; line-height: 1.15; }
@@ -304,3 +301,10 @@ button:disabled { opacity: 0.6; }
 #spiel.ohne-begleiter { --hund-breite: 0px; }
 #spiel.ohne-begleiter #hund { display: none; }
 #spiel.klavier.ohne-begleiter { --klavier-kopf: 56px; }
+.zurueck-knopf { --zk-farbe: #3D5A80; }
+/* Niedrige Fenster: Die Lieder beginnen unter "Zurück", dafür ohne Überschrift */
+@media (max-height: 560px) {
+  #start-schirm { padding-top: calc(var(--st) + 66px); }
+  #start-schirm h1 { display: none; }
+}
+.schirm > .zurueck-knopf { z-index: 2; }   /* der Inhaltskasten (beim Verkleinern mit transform) darf ihn nicht verdecken */
