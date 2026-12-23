@@ -48,6 +48,8 @@ const STUFEN = {
 //             C D E F G A H B (B = B-Dur wie im Deutschen), dazu # oder b, m für Moll, 7.
 //             Beispiel: "C:4 Am:2 G7:2". Die Summe der Schläge sollte zur Melodie passen.
 //   takt    = Schläge pro Takt (Standard 4)
+//   auftakt = Schläge vor dem ersten vollen Takt, 0 bis takt - 1 (Standard 0). Die Akkorde
+//             zählen den Auftakt mit, der Taktanfang der Begleitung rückt entsprechend.
 //
 // Notennamen in Melodie und Zuordnung sind deutsch: C D E F G A H, dazu die Oktave (C4 = mittleres C).
 // H ist das Dur-H (der Ton unter dem C). B ist ein Halbton tiefer als H, also meist ein Fehler:
@@ -252,5 +254,22 @@ const LIEDER = [
       akkorde: 'C:2 F:2 C:4 C:2 F:2 C:4 C:2 G:2 D:4 G:2 D:2 G:4 G:4 G7:4 C:4 C:4 C:2 F:2 C:3 G:1 C:8'
     },
     melodie: 'G4:2 A4:2 G4:1.5 F4:0.5 E4:1 F4:1 G4:2 A4:2 G4:1.5 F4:0.5 E4:1 F4:1 G4:2 G4:2 A4:2 H4:1 C5:1 H4:2 A4:2 G4:4 D4:1.5 E4:0.5 D4:1 E4:1 F4:1.5 G4:0.5 F4:2 E4:1.5 F4:0.5 E4:1 F4:1 G4:1.5 A4:0.5 G4:2 C5:1 H4:1 A4:1 G4:1 C5:1 A4:1 G4:1 F4:1 E4:2 D4:2 C4:4'
+  },
+  {
+    id: 'maria-dornwald',
+    name: 'Maria durch ein Dornwald ging',
+    hintergrund: 'winter',
+    tempo: 90,
+    einzaehlen: 3,
+    zuordnung: {
+      5: { E4: 0, A4: 0, H4: 1, C5: 2, D5: 3, E5: 4, F5: 4 }
+    },
+    begleitung: {
+      stil: 'feierlich',
+      takt: 4,
+      auftakt: 1,
+      akkorde: 'Am:1 Am:4 Am:2 E:2 Am:2 G:2 C:4 C:4 G:4 Am:4 E:4 Am:2 F:1 C:1 E:1 Am:2'
+    },
+    melodie: 'E4:1 A4:1.5 H4:0.5 C5:1 E5:1 C5:1 H4:0.5 A4:0.5 H4:2 C5:1 C5:0.5 C5:0.5 D5:2 E5:3 C5:0.5 D5:0.5 E5:1.5 D5:0.5 E5:1 F5:0.5 E5:0.5 D5:1.5 C5:0.5 D5:1 E5:0.5 D5:0.5 C5:1.5 H4:0.5 C5:0.5 C5:0.5 D5:0.5 C5:0.5 H4:1.5 A4:0.5 H4:1 H4:1 A4:1.5 H4:0.5 C5:1 E5:1 C5:0.5 H4:0.5 A4:2'
   }
 ];
