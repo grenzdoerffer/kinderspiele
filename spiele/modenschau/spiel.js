@@ -1,6 +1,6 @@
 (function () {
   'use strict';
-  var ANHANG = '?v=1.2';
+  var ANHANG = '?v=1.3';
   var SPEICHER = 'kinderspiele.modenschau.looks';
   var HOECHSTENS = 30;
   var GRUPPEN = [['frisur', 'Frisur'], ['oberteil', 'Oberteil'], ['unterteil', 'Unterteil'], ['kleid', 'Kleid'], ['schuhe', 'Schuhe']];
@@ -37,7 +37,19 @@
       lippen: { farbe: null, staerke: 1 }, lid: { farbe: null, staerke: 1 }, rouge: { farbe: null, staerke: 1 } };
   }
   function kopie(z) { return JSON.parse(JSON.stringify(z)); }
-  function gibtTeil(gruppe, datei) { return TEILE.some(function (t) { return t[0] === gruppe && t[2] === datei; }); }
+
+  // ---------- Farben ----------
+  // Ein Look speichert je Gruppe die Datei der Ausführung. basis: Datei → Datei des Teils in teile.js.
+  var basis = {}, farbName = {}, wahl = {}; // wahl: Teil → zuletzt gewählte Ausführung
+  TEILE.forEach(function (t) {
+    basis[t[2]] = t[2];
+    (FARBEN[t[2]] || []).forEach(function (f) { basis[f[2]] = t[2]; farbName[f[2]] = f[0]; });
+  });
+  function inFarbe(teil, name) {
+    var f = (FARBEN[teil] || []).filter(function (x) { return x[0] === name; })[0];
+    return f ? f[2] : null;
+  }
+  function gibtTeil(gruppe, datei) { return TEILE.some(function (t) { return t[0] === gruppe && t[2] === basis[datei]; }); }
   // Gespeichertes prüfen: Unbekanntes wird zu "ohne".
   function pruefen(roh) {
     var z = leer();
@@ -223,31 +235,35 @@
 
   var tafelStand = '';
   function tafelBauen() {
-    var box = $('auswahl'), st = $('staerken');
+    var box = $('auswahl'), st = $('staerken'), reihe = $('farbreihe');
     var stand = bereich + (bereich === 'anziehen' ? gruppe : art);
     var rollen = stand === tafelStand ? box.scrollTop : 0;
     tafelStand = stand;
-    box.textContent = ''; st.textContent = '';
+    box.textContent = ''; st.textContent = ''; reihe.textContent = ''; reihe.hidden = true;
     if (bereich === 'anziehen') {
       reiterBauen(GRUPPEN, gruppe, function (g) { gruppe = g; });
       box.className = 'auswahl teile g-' + gruppe;
       TEILE.forEach(function (t) {
         if (t[0] !== gruppe) return;
         var k = neu('button', 'teil');
-        k.setAttribute('aria-pressed', look[gruppe] === t[2]);
-        k.appendChild(vorschau(gruppe, t[2]));
+        k.setAttribute('aria-pressed', basis[look[gruppe]] === t[2]);
+        k.appendChild(vorschau(gruppe, wahl[t[2]] || t[2]));
         k.appendChild(neu('span', '', t[1]));
         k.onclick = function () {
           var g = t[0];
           aendern(function (z) {
-            z[g] = z[g] === t[2] ? null : t[2];
-            if (!z[g]) return;
+            var vorher = z[g];
+            if (basis[vorher] === t[2]) { z[g] = null; return; }
+            // Beim Frisurwechsel bleibt die Haarfarbe, wenn es sie dort gibt.
+            z[g] = (g === 'frisur' && vorher && inFarbe(t[2], farbName[vorher])) || wahl[t[2]] || t[2];
             if (g === 'kleid') z.oberteil = z.unterteil = null;
             if (g === 'oberteil' || g === 'unterteil') z.kleid = null;
           });
+          kachelZeigen();
         };
         box.appendChild(k);
       });
+      farbreiheBauen(reihe);
     } else {
       reiterBauen(ARTEN.map(function (a) { return [a, SCHMINKE.ARTEN[a].name]; }), art, function (a) { art = a; });
       box.className = 'auswahl farben';
@@ -276,7 +292,34 @@
     box.scrollTop = rollen;
   }
 
+  // Farbpunkte des angezogenen Teils der offenen Gruppe
+  function farbreiheBauen(reihe) {
+    var liste = FARBEN[basis[look[gruppe]]];
+    if (!liste || liste.length < 2) return;
+    var g = gruppe;
+    liste.forEach(function (f) {
+      var k = neu('button', 'farbe'), punkt = neu('i');
+      punkt.style.backgroundColor = f[1];
+      k.setAttribute('aria-pressed', look[g] === f[2]);
+      k.appendChild(punkt);
+      k.appendChild(neu('span', '', f[0]));
+      k.onclick = function () { aendern(function (z) { z[g] = f[2]; }); };
+      reihe.appendChild(k);
+    });
+    reihe.hidden = false;
+  }
+
+  // Verdeckt die Farbreihe die gerade gewählte Kachel, wird sie ins Bild gerollt.
+  function kachelZeigen() {
+    var box = $('auswahl'), k = box.querySelector('[aria-pressed="true"]');
+    if (!k) return;
+    var b = box.getBoundingClientRect(), r = k.getBoundingClientRect();
+    if (r.bottom > b.bottom) box.scrollTop += Math.min(r.bottom - b.bottom + 2, r.top - b.top);
+  }
+
   function zeigen() {
+    // Die Kacheln zeigen jedes Teil in der zuletzt getragenen Farbe.
+    GRUPPEN.forEach(function (g) { var d = look[g[0]]; if (d) wahl[basis[d]] = d; });
     alle('[data-bereich]').forEach(function (k) { k.setAttribute('aria-pressed', k.getAttribute('data-bereich') === bereich); });
     $('spiegel').hidden = bereich !== 'schminken';
     $('figur').style.display = bereich === 'anziehen' ? '' : 'none';
@@ -287,23 +330,72 @@
   }
 
   function zufallsWahl(liste) { return liste[Math.floor(Math.random() * liste.length)]; }
-  function zufallsTeil(g, ohneAnteil) {
-    var l = TEILE.filter(function (t) { return t[0] === g; });
+
+  // Farbfamilien für den Zufall: höchstens KRAEFTIG_HOECHSTENS je Look. Was hier fehlt (Schwarz, Weiß,
+  // Creme, Gold, Silber und unauffällige Schminke), passt immer. Neuer Farbname: hier einordnen.
+  var KRAEFTIG_HOECHSTENS = 3;
+  var FAMILIEN = {
+    rot: ['Rot', 'Weinrot', 'Bordeaux', 'kirschrot', 'klassikrot'],
+    rosa: ['Rosa', 'Pink', 'Altrosa', 'Roségold', 'rose', 'pink', 'himbeere'],
+    orange: ['Koralle', 'Kupfer', 'koralle', 'kupfer', 'pfirsich', 'apricot', 'terrakotta'],
+    gelb: ['Gelb', 'Senfgelb', 'Sonnengelb'],
+    gruen: ['Grün', 'Dunkelgrün', 'Smaragd', 'Tannengrün', 'Mint', 'smaragd'],
+    blau: ['Blau', 'Dunkelblau', 'Hellblau', 'Himmelblau', 'Marine', 'Nachtblau', 'Saphir', 'Petrol', 'Türkis', 'nachtblau'],
+    lila: ['Violett', 'Flieder', 'Lavendel', 'Lila', 'pflaume', 'beere'],
+    braun: ['Braun', 'Beige', 'Champagner', 'bronze', 'zimt']
+  };
+  var familie = {};
+  Object.keys(FAMILIEN).forEach(function (f) { FAMILIEN[f].forEach(function (n) { familie[n] = f; }); });
+  // Diese Haarfarben sind natürlich: häufiger, und sie zählen nicht als kräftige Farbe.
+  var NATUR_HAAR = ['Braun', 'Schwarz', 'Blond', 'Kupfer'], BUNT_ANTEIL = 0.2;
+
+  function passt(name, benutzt) {
+    var f = familie[name];
+    return !f || benutzt.indexOf(f) >= 0 || benutzt.length < KRAEFTIG_HOECHSTENS;
+  }
+  function merken(name, benutzt) {
+    var f = familie[name];
+    if (f && benutzt.indexOf(f) < 0) benutzt.push(f);
+  }
+  function teileVon(g) { return TEILE.filter(function (t) { return t[0] === g; }); }
+  function ausfuehrungen(t) { return FARBEN[t[2]] || [['', '', t[2]]]; }
+  // Erst ein Teil, das in einer passenden Farbe zu haben ist, dann eine dieser Farben.
+  function zufallsTeil(g, ohneAnteil, benutzt) {
+    var l = teileVon(g).filter(function (t) { return ausfuehrungen(t).some(function (f) { return passt(f[0], benutzt); }); });
     if (!l.length || Math.random() < ohneAnteil) return null;
-    return zufallsWahl(l)[2];
+    var f = zufallsWahl(ausfuehrungen(zufallsWahl(l)).filter(function (f) { return passt(f[0], benutzt); }));
+    merken(f[0], benutzt);
+    return f[2];
+  }
+  function zufallsFrisur(benutzt) {
+    var l = teileVon('frisur');
+    if (!l.length || Math.random() < 0.1) return null;
+    var alleFarben = ausfuehrungen(zufallsWahl(l));
+    var natur = alleFarben.filter(function (f) { return NATUR_HAAR.indexOf(f[0]) >= 0; });
+    var bunt = alleFarben.filter(function (f) { return NATUR_HAAR.indexOf(f[0]) < 0 && passt(f[0], benutzt); });
+    if (bunt.length && (!natur.length || Math.random() < BUNT_ANTEIL)) {
+      var b = zufallsWahl(bunt);
+      merken(b[0], benutzt);
+      return b[2];
+    }
+    return zufallsWahl(natur.length ? natur : alleFarben)[2];
   }
   function zufall() {
     var vorher = JSON.stringify(look);
     aendern(function (z) {
       var versuche = 0;
       do {
-        z.frisur = zufallsTeil('frisur', 0.1);
-        z.schuhe = zufallsTeil('schuhe', 0.1);
-        z.kleid = zufallsTeil('kleid', 0.75);
-        z.oberteil = z.kleid ? null : zufallsTeil('oberteil', 0);
-        z.unterteil = z.kleid ? null : zufallsTeil('unterteil', 0);
+        var benutzt = [];
+        z.kleid = zufallsTeil('kleid', 0.75, benutzt);
+        z.oberteil = z.kleid ? null : zufallsTeil('oberteil', 0, benutzt);
+        z.unterteil = z.kleid ? null : zufallsTeil('unterteil', 0, benutzt);
+        z.schuhe = zufallsTeil('schuhe', 0.1, benutzt);
+        // Ohne gewählte Schuhe zum Kleid trägt die Figur die goldenen Sandalen: passt immer.
+        z.frisur = zufallsFrisur(benutzt);
         ARTEN.forEach(function (a) {
-          z[a].farbe = Math.random() < (a === 'lippen' ? 0.05 : 0.2) ? null : zufallsWahl(SCHMINKE.ARTEN[a].farben)[0];
+          var l = SCHMINKE.ARTEN[a].farben.filter(function (f) { return passt(f[0], benutzt); });
+          z[a].farbe = !l.length || Math.random() < (a === 'lippen' ? 0.05 : 0.2) ? null : zufallsWahl(l)[0];
+          if (z[a].farbe) merken(z[a].farbe, benutzt);
           z[a].staerke = Math.floor(Math.random() * 3);
         });
       } while (JSON.stringify(z) === vorher && ++versuche < 20);
@@ -425,7 +517,7 @@
       lippen: { farbe: 'klassikrot', staerke: 1 }, rouge: { farbe: 'rose', staerke: 0 } }));
   }
 
-  ladenKlein(['koerper.webp', GRUND.oberteil, GRUND.unterteil, GRUND.schuhe].concat(TEILE.map(function (t) { return t[2]; })), function () {
+  ladenKlein(['koerper.webp', GRUND.oberteil, GRUND.unterteil, GRUND.schuhe].concat(Object.keys(basis)), function () {
     // Körper und Gesicht gleich groß laden, damit das Gestalten sofort da ist
     var offen = FEST.length;
     FEST.forEach(function (n) { holen(n, function (ok) { if (!ok) ladefehler(); else if (--offen === 0) start(); }); });

@@ -2,12 +2,14 @@
 // deckungsgleich mit koerper.webp) und unter demselben Namen klein nach bilder/klein/ (432 x 576),
 // dann hier EINE Zeile anfügen: [Gruppe, Name, Datei].
 // Gruppen: frisur, oberteil, unterteil, kleid, schuhe. Dateinamen nie ändern (gespeicherte Looks).
+// Weitere Farben eines Teils stehen in farben.js.
 var TEILE = [
   ['frisur',    'Bob',            'frisur-bob-braun.webp'],
   ['frisur',    'Wellen',         'frisur-wellen-braun.webp'],
   ['frisur',    'Locken',         'frisur-locken-rot.webp'],
   ['frisur',    'Lang und glatt', 'frisur-glatt-blond.webp'],
   ['frisur',    'Hochgesteckt',   'frisur-hochgesteckt-schwarz.webp'],
+  ['frisur',    'Streng',         'frisur-streng-braun.webp'],
   ['oberteil',  'Seidenbluse',    'oberteil-bluse-smaragd.webp'],
   ['oberteil',  'Lederjacke',     'oberteil-lederjacke.webp'],
   ['oberteil',  'Samtjacke',      'oberteil-samtjacke-weinrot.webp'],
