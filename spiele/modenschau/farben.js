@@ -188,5 +188,206 @@ var FARBEN = {
   ],
   'schuhe-sandalen-gold.webp': [
     ['Gold', '#c49071', 'schuhe-sandalen-gold.webp']
+  ],
+  'oberteil-kapuzenpulli-violett.webp': [
+    ['Violett', '#846298', 'oberteil-kapuzenpulli-violett.webp'],
+    ['Pink', '#e0659c', 'oberteil-kapuzenpulli-violett--pink.webp'],
+    ['Türkis', '#2ba3a8', 'oberteil-kapuzenpulli-violett--tuerkis.webp'],
+    ['Rot', '#bf2a35', 'oberteil-kapuzenpulli-violett--rot.webp'],
+    ['Schwarz', '#302e36', 'oberteil-kapuzenpulli-violett--schwarz.webp']
+  ],
+  'oberteil-fransenjacke-jeans.webp': [
+    ['Jeansblau', '#4e697e', 'oberteil-fransenjacke-jeans.webp'],
+    ['Hellblau', '#9dbddb', 'oberteil-fransenjacke-jeans--hellblau.webp'],
+    ['Schwarz', '#34353c', 'oberteil-fransenjacke-jeans--schwarz.webp'],
+    ['Rosa', '#e3a3b8', 'oberteil-fransenjacke-jeans--rosa.webp'],
+    ['Braun', '#8a5a35', 'oberteil-fransenjacke-jeans--braun.webp']
+  ],
+  'oberteil-zirkusjacke-rot.webp': [
+    ['Rot', '#af211f', 'oberteil-zirkusjacke-rot.webp'],
+    ['Blau', '#27479e', 'oberteil-zirkusjacke-rot--blau.webp'],
+    ['Violett', '#6a2c92', 'oberteil-zirkusjacke-rot--violett.webp'],
+    ['Tannengrün', '#186049', 'oberteil-zirkusjacke-rot--tannengruen.webp'],
+    ['Schwarz', '#2d2930', 'oberteil-zirkusjacke-rot--schwarz.webp']
+  ],
+  'oberteil-winterjacke-hellblau.webp': [
+    ['Hellblau', '#aac5d2', 'oberteil-winterjacke-hellblau.webp'],
+    ['Rot', '#c02b38', 'oberteil-winterjacke-hellblau--rot.webp'],
+    ['Rosa', '#f0a9c0', 'oberteil-winterjacke-hellblau--rosa.webp'],
+    ['Senfgelb', '#dda838', 'oberteil-winterjacke-hellblau--senfgelb.webp'],
+    ['Violett', '#7c56ab', 'oberteil-winterjacke-hellblau--violett.webp']
+  ],
+  'schuhe-plateau-bunt.webp': [
+    ['Pink-Gelb', '#ce6872', 'schuhe-plateau-bunt.webp'],
+    ['Türkis', '#5bb8cd', 'schuhe-plateau-bunt--tuerkis.webp'],
+    ['Violett', '#af6bbe', 'schuhe-plateau-bunt--violett.webp'],
+    ['Blau', '#6878ce', 'schuhe-plateau-bunt--blau.webp']
+  ],
+  'schuhe-cowboystiefel-braun.webp': [
+    ['Braun', '#82492c', 'schuhe-cowboystiefel-braun.webp'],
+    ['Schwarz', '#302c2e', 'schuhe-cowboystiefel-braun--schwarz.webp'],
+    ['Rot', '#a8242c', 'schuhe-cowboystiefel-braun--rot.webp'],
+    ['Weiß', '#e5ddd1', 'schuhe-cowboystiefel-braun--weiss.webp'],
+    ['Rosa', '#e293ad', 'schuhe-cowboystiefel-braun--rosa.webp']
+  ],
+  'schuhe-lackstiefel-schwarz.webp': [
+    ['Schwarz', '#232322', 'schuhe-lackstiefel-schwarz.webp'],
+    ['Rot', '#ae1d2a', 'schuhe-lackstiefel-schwarz--rot.webp'],
+    ['Weinrot', '#6d192f', 'schuhe-lackstiefel-schwarz--weinrot.webp'],
+    ['Violett', '#5e3290', 'schuhe-lackstiefel-schwarz--violett.webp']
+  ],
+  'schuhe-winterstiefel-weiss.webp': [
+    ['Weiß', '#d5ccbf', 'schuhe-winterstiefel-weiss.webp'],
+    ['Rosa', '#f0afc3', 'schuhe-winterstiefel-weiss--rosa.webp'],
+    ['Himmelblau', '#a6cae6', 'schuhe-winterstiefel-weiss--himmelblau.webp'],
+    ['Braun', '#a06f48', 'schuhe-winterstiefel-weiss--braun.webp'],
+    ['Schwarz', '#3b3940', 'schuhe-winterstiefel-weiss--schwarz.webp']
+  ],
+  'unterteil-stufenrock-bunt.webp': [
+    ['Bunt', '#c06771', 'unterteil-stufenrock-bunt.webp'],
+    ['Beeren', '#874276', 'unterteil-stufenrock-bunt--beeren.webp'],
+    ['Meer', '#486e9e', 'unterteil-stufenrock-bunt--meer.webp'],
+    ['Pastell', '#cbbfbb', 'unterteil-stufenrock-bunt--pastell.webp']
+  ],
+  'unterteil-sternenhose-blau.webp': [
+    ['Nachtblau', '#212d46', 'unterteil-sternenhose-blau.webp'],
+    ['Schwarz', '#27262d', 'unterteil-sternenhose-blau--schwarz.webp'],
+    ['Violett', '#512a7e', 'unterteil-sternenhose-blau--violett.webp'],
+    ['Weinrot', '#7a1b32', 'unterteil-sternenhose-blau--weinrot.webp'],
+    ['Türkis', '#157a82', 'unterteil-sternenhose-blau--tuerkis.webp']
+  ],
+  'unterteil-tutu-rosa.webp': [
+    ['Rosa', '#e9b0b3', 'unterteil-tutu-rosa.webp'],
+    ['Weiß', '#f0edf0', 'unterteil-tutu-rosa--weiss.webp'],
+    ['Himmelblau', '#a5cbe9', 'unterteil-tutu-rosa--himmelblau.webp'],
+    ['Flieder', '#bda3dd', 'unterteil-tutu-rosa--flieder.webp'],
+    ['Schwarz', '#35323b', 'unterteil-tutu-rosa--schwarz.webp'],
+    ['Pink', '#ea5f9d', 'unterteil-tutu-rosa--pink.webp']
+  ],
+  'kleid-weltraum-blau.webp': [
+    ['Blau', '#2b5589', 'kleid-weltraum-blau.webp'],
+    ['Rot', '#b92f3c', 'kleid-weltraum-blau--rot.webp'],
+    ['Violett', '#6e3da4', 'kleid-weltraum-blau--violett.webp'],
+    ['Pink', '#d45699', 'kleid-weltraum-blau--pink.webp'],
+    ['Schwarz', '#2f3039', 'kleid-weltraum-blau--schwarz.webp']
+  ],
+  'kleid-prinzessin-rosa.webp': [
+    ['Rosa', '#e2a3a3', 'kleid-prinzessin-rosa.webp'],
+    ['Himmelblau', '#95bee2', 'kleid-prinzessin-rosa--himmelblau.webp'],
+    ['Flieder', '#b698d7', 'kleid-prinzessin-rosa--flieder.webp'],
+    ['Mint', '#95d1b7', 'kleid-prinzessin-rosa--mint.webp'],
+    ['Weiß', '#eee7e7', 'kleid-prinzessin-rosa--weiss.webp'],
+    ['Rot', '#b52c3b', 'kleid-prinzessin-rosa--rot.webp']
+  ],
+  'frisur-flechtzoepfe-braun.webp': [
+    ['Braun', '#3d2a1d', 'frisur-flechtzoepfe-braun.webp'],
+    ['Schwarz', '#29262a', 'frisur-flechtzoepfe-braun--schwarz.webp'],
+    ['Blond', '#c9a373', 'frisur-flechtzoepfe-braun--blond.webp'],
+    ['Kupfer', '#a4471e', 'frisur-flechtzoepfe-braun--kupfer.webp'],
+    ['Rosa', '#ed8eb3', 'frisur-flechtzoepfe-braun--rosa.webp'],
+    ['Türkis', '#34a8af', 'frisur-flechtzoepfe-braun--tuerkis.webp'],
+    ['Violett', '#7c4aaf', 'frisur-flechtzoepfe-braun--violett.webp']
+  ],
+  'frisur-pferdeschwanz-braun.webp': [
+    ['Braun', '#482e20', 'frisur-pferdeschwanz-braun.webp'],
+    ['Schwarz', '#2a272b', 'frisur-pferdeschwanz-braun--schwarz.webp'],
+    ['Blond', '#c7a273', 'frisur-pferdeschwanz-braun--blond.webp'],
+    ['Kupfer', '#a4471f', 'frisur-pferdeschwanz-braun--kupfer.webp'],
+    ['Rosa', '#ea8eb1', 'frisur-pferdeschwanz-braun--rosa.webp'],
+    ['Türkis', '#35a7ad', 'frisur-pferdeschwanz-braun--tuerkis.webp'],
+    ['Violett', '#7c4aad', 'frisur-pferdeschwanz-braun--violett.webp']
+  ],
+  'frisur-flechtkranz-blond.webp': [
+    ['Blond', '#976c46', 'frisur-flechtkranz-blond.webp'],
+    ['Braun', '#5a3a28', 'frisur-flechtkranz-blond--braun.webp'],
+    ['Schwarz', '#2a272b', 'frisur-flechtkranz-blond--schwarz.webp'],
+    ['Kupfer', '#a4481f', 'frisur-flechtkranz-blond--kupfer.webp'],
+    ['Rosa', '#ed8eb3', 'frisur-flechtkranz-blond--rosa.webp'],
+    ['Türkis', '#35a8af', 'frisur-flechtkranz-blond--tuerkis.webp'],
+    ['Violett', '#7d4baf', 'frisur-flechtkranz-blond--violett.webp']
+  ],
+  'kopf-strickmuetze-gelb.webp': [
+    ['Gelb', '#d9a63e', 'kopf-strickmuetze-gelb.webp'],
+    ['Rot', '#c02b36', 'kopf-strickmuetze-gelb--rot.webp'],
+    ['Pink', '#e2679f', 'kopf-strickmuetze-gelb--pink.webp'],
+    ['Petrol', '#217f86', 'kopf-strickmuetze-gelb--petrol.webp'],
+    ['Schwarz', '#35333b', 'kopf-strickmuetze-gelb--schwarz.webp'],
+    ['Weiß', '#eeeae2', 'kopf-strickmuetze-gelb--weiss.webp']
+  ],
+  'kopf-bommelmuetze-rot.webp': [
+    ['Rot', '#a12e2d', 'kopf-bommelmuetze-rot.webp'],
+    ['Blau', '#31549e', 'kopf-bommelmuetze-rot--blau.webp'],
+    ['Tannengrün', '#25684c', 'kopf-bommelmuetze-rot--tannengruen.webp'],
+    ['Rosa', '#de8ba6', 'kopf-bommelmuetze-rot--rosa.webp'],
+    ['Violett', '#6e3f96', 'kopf-bommelmuetze-rot--violett.webp']
+  ],
+  'kopf-baskenmuetze-rot.webp': [
+    ['Rot', '#9e2627', 'kopf-baskenmuetze-rot.webp'],
+    ['Schwarz', '#2f2d33', 'kopf-baskenmuetze-rot--schwarz.webp'],
+    ['Blau', '#2d4f9e', 'kopf-baskenmuetze-rot--blau.webp'],
+    ['Rosa', '#e79ab4', 'kopf-baskenmuetze-rot--rosa.webp'],
+    ['Senfgelb', '#d8a232', 'kopf-baskenmuetze-rot--senfgelb.webp'],
+    ['Creme', '#e8dcc4', 'kopf-baskenmuetze-rot--creme.webp']
+  ],
+  'kopf-zylinder-schwarz.webp': [
+    ['Schwarz', '#252422', 'kopf-zylinder-schwarz.webp'],
+    ['Violett', '#562f88', 'kopf-zylinder-schwarz--violett.webp'],
+    ['Blau', '#27458d', 'kopf-zylinder-schwarz--blau.webp'],
+    ['Weiß', '#e6e2de', 'kopf-zylinder-schwarz--weiss.webp']
+  ],
+  'kopf-sternenreif-gold.webp': [
+    ['Gold', '#ddaf5f', 'kopf-sternenreif-gold.webp']
+  ],
+  'kopf-diadem-gold.webp': [
+    ['Gold', '#b9865e', 'kopf-diadem-gold.webp']
+  ],
+  'kopf-strohhut-natur.webp': [
+    ['Rot', '#c33b36', 'kopf-strohhut-natur.webp'],
+    ['Blau', '#3a5aa7', 'kopf-strohhut-natur--blau.webp'],
+    ['Schwarz', '#3b2f33', 'kopf-strohhut-natur--schwarz.webp'],
+    ['Rosa', '#e87fa7', 'kopf-strohhut-natur--rosa.webp'],
+    ['Türkis', '#38a2a5', 'kopf-strohhut-natur--tuerkis.webp']
+  ],
+  'kopf-cowboyhut-braun.webp': [
+    ['Braun', '#b18c62', 'kopf-cowboyhut-braun.webp'],
+    ['Schwarz', '#35312f', 'kopf-cowboyhut-braun--schwarz.webp'],
+    ['Weiß', '#ece4d6', 'kopf-cowboyhut-braun--weiss.webp'],
+    ['Rosa', '#e79db5', 'kopf-cowboyhut-braun--rosa.webp'],
+    ['Rot', '#a9272f', 'kopf-cowboyhut-braun--rot.webp']
+  ],
+  'acc-sonnenbrille-pink.webp': [
+    ['Pink', '#b13d62', 'acc-sonnenbrille-pink.webp'],
+    ['Schwarz', '#332c32', 'acc-sonnenbrille-pink--schwarz.webp'],
+    ['Blau', '#3761b8', 'acc-sonnenbrille-pink--blau.webp'],
+    ['Rot', '#c22734', 'acc-sonnenbrille-pink--rot.webp'],
+    ['Weiß', '#ebe2e3', 'acc-sonnenbrille-pink--weiss.webp'],
+    ['Gold', '#ce9f41', 'acc-sonnenbrille-pink--gold.webp']
+  ],
+  'acc-brille-gold.webp': [
+    ['Gold', '#a17455', 'acc-brille-gold.webp']
+  ],
+  'acc-kette-stern.webp': [
+    ['Gold', '#b7925d', 'acc-kette-stern.webp']
+  ],
+  'acc-perlenkette.webp': [
+    ['Perlweiß', '#c7b299', 'acc-perlenkette.webp']
+  ],
+  'acc-handtasche-rot.webp': [
+    ['Rot', '#932a29', 'acc-handtasche-rot.webp'],
+    ['Schwarz', '#342f35', 'acc-handtasche-rot--schwarz.webp'],
+    ['Blau', '#3257a3', 'acc-handtasche-rot--blau.webp'],
+    ['Rosa', '#e491ab', 'acc-handtasche-rot--rosa.webp'],
+    ['Senfgelb', '#d59f38', 'acc-handtasche-rot--senfgelb.webp'],
+    ['Violett', '#6f429b', 'acc-handtasche-rot--violett.webp']
+  ],
+  'acc-strandtasche-bunt.webp': [
+    ['Bunt', '#b68064', 'acc-strandtasche-bunt.webp']
+  ],
+  'acc-abendtasche-gold.webp': [
+    ['Gold', '#bc9963', 'acc-abendtasche-gold.webp'],
+    ['Silber', '#b4b9c2', 'acc-abendtasche-gold--silber.webp'],
+    ['Schwarz', '#34323a', 'acc-abendtasche-gold--schwarz.webp'],
+    ['Roségold', '#dc9d91', 'acc-abendtasche-gold--rosegold.webp'],
+    ['Saphir', '#2f58b0', 'acc-abendtasche-gold--saphir.webp']
   ]
 };

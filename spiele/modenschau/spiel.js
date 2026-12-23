@@ -1,23 +1,30 @@
 (function () {
   'use strict';
-  var ANHANG = '?v=1.3';
+  var ANHANG = '?v=1.4';
   var SPEICHER = 'kinderspiele.modenschau.looks';
   var HOECHSTENS = 30;
-  var GRUPPEN = [['frisur', 'Frisur'], ['oberteil', 'Oberteil'], ['unterteil', 'Unterteil'], ['kleid', 'Kleid'], ['schuhe', 'Schuhe']];
+  var REITER = [['frisur', 'Frisur'], ['kopfschmuck', 'Kopf'], ['oberteil', 'Oberteil'], ['unterteil', 'Unterteil'], ['kleid', 'Kleid'],
+    ['schuhe', 'Schuhe'], ['extras', 'Extras']];
+  // Im Reiter "Extras" darf aus jeder dieser Gruppen ein Teil gleichzeitig getragen werden.
+  var EXTRAS = [['brille', 'Brille'], ['kette', 'Kette'], ['tasche', 'Tasche']];
+  var GRUPPEN = ['frisur', 'kopfschmuck', 'oberteil', 'unterteil', 'kleid', 'schuhe', 'brille', 'kette', 'tasche'];
   // Alle Maße in Bildpunkten der großen Bilder (1296 x 1728). Die Bilder in klein/ sind genau ein Drittel
   // davon, deshalb müssen alle Zahlen hier durch 3 teilbar bleiben.
   var BREITE = 1296, HOEHE = 1728, KLEIN_TEILER = 3;
-  // Ausschnitt der ganzen Figur (oben mit Platz für die Hochsteckfrisur) und des Gesichts
-  var FIGUR = [90, 84, 1116, 1608];
+  // Ausschnitt der ganzen Figur (oben mit Platz für hohe Hüte und den Sternenreif) und des Gesichts
+  var FIGUR = [90, 42, 1116, 1650];
   var GESICHT = [228, 120];
   // Ausschnitt der Vorschaubilder je Gruppe: x, y, Breite, Höhe
   var AUSSCHNITT = {
-    frisur: [471, 84, 354, 555], oberteil: [264, 321, 768, 615], unterteil: [360, 690, 576, 855],
-    kleid: [105, 354, 1086, 1284], schuhe: [501, 1476, 294, 195]
+    frisur: [444, 84, 408, 555], oberteil: [255, 309, 786, 639], unterteil: [312, 690, 672, 855],
+    kleid: [105, 354, 1086, 1284], schuhe: [501, 1392, 294, 279], kopfschmuck: [468, 51, 360, 360],
+    brille: [540, 171, 216, 165], kette: [540, 318, 216, 222], tasche: [150, 882, 240, 462]
   };
+  // Bei diesen Gruppen liegt in der Vorschau der Körper darunter (bis zu dieser Höhe).
+  var UNTERLAGE = { frisur: 540, kopfschmuck: 411, brille: 336, kette: 540 };
   // So viele große Bilder bleiben höchstens im Speicher (ein Bild belegt etwa 9 MB).
-  var HOECHSTENS_GROSS = 12;
-  var FEST = ['koerper.webp', 'gesicht.webp'];
+  var HOECHSTENS_GROSS = 14;
+  var FEST = ['koerper.webp', 'gesicht.webp', 'hand-links.webp'];
   var STAERKEN = ['zart', 'mittel', 'kräftig'];
   var ARTEN = ['lippen', 'lid', 'rouge'];
 
@@ -34,6 +41,7 @@
   // ---------- Zustand ----------
   function leer() {
     return { frisur: null, oberteil: null, unterteil: null, kleid: null, schuhe: null,
+      kopfschmuck: null, brille: null, kette: null, tasche: null,
       lippen: { farbe: null, staerke: 1 }, lid: { farbe: null, staerke: 1 }, rouge: { farbe: null, staerke: 1 } };
   }
   function kopie(z) { return JSON.parse(JSON.stringify(z)); }
@@ -41,7 +49,9 @@
   // ---------- Farben ----------
   // Ein Look speichert je Gruppe die Datei der Ausführung. basis: Datei → Datei des Teils in teile.js.
   var basis = {}, farbName = {}, wahl = {}; // wahl: Teil → zuletzt gewählte Ausführung
+  var besonders = {}; // Datei des Teils → Besonderheiten aus teile.js
   TEILE.forEach(function (t) {
+    besonders[t[2]] = t[3] || {};
     basis[t[2]] = t[2];
     (FARBEN[t[2]] || []).forEach(function (f) { basis[f[2]] = t[2]; farbName[f[2]] = f[0]; });
   });
@@ -54,7 +64,7 @@
   function pruefen(roh) {
     var z = leer();
     if (!roh) return z;
-    GRUPPEN.forEach(function (g) { if (gibtTeil(g[0], roh[g[0]])) z[g[0]] = roh[g[0]]; });
+    GRUPPEN.forEach(function (g) { if (gibtTeil(g, roh[g])) z[g] = roh[g]; });
     if (z.kleid) z.oberteil = z.unterteil = null;
     ARTEN.forEach(function (a) {
       var w = roh[a];
@@ -66,7 +76,7 @@
   }
 
   var look = leer(), verlauf = [];
-  var bereich = 'schminken', gruppe = 'frisur', art = 'lippen';
+  var bereich = 'schminken', gruppe = 'frisur', art = 'lippen', extra = 'brille';
 
   function aendern(tun) {
     var vorher = JSON.stringify(look);
@@ -78,19 +88,38 @@
   }
 
   // ---------- Bilder ----------
-  // Kleine Bilder (klein/) werden alle zu Beginn geladen: für Vorschau und Lookbook.
-  // Große Bilder kommen erst, wenn ein Teil getragen wird; nur die zuletzt benutzten bleiben.
+  // Kleine Bilder (klein/, für Vorschau und Lookbook): beim Start nur die Grundfarben, Farbvarianten erst
+  // bei Bedarf. Große Bilder kommen erst, wenn ein Teil getragen wird; nur die zuletzt benutzten bleiben.
   var klein = {}, gross = {}, uhr = 0;
 
-  function ladenKlein(namen, fertig) {
-    var offen = namen.length, fehler = false;
+  function kleinDa(n) { return !!klein[n] && klein[n].da; }
+  function kleinHolen(namen, fertig, fehler) {
+    var offen = namen.length + 1, kaputt = false;
+    function einsDa(ok) {
+      if (kaputt) return;
+      if (!ok) { kaputt = true; if (fehler) fehler(); return; }
+      if (--offen === 0 && fertig) fertig();
+    }
     namen.forEach(function (n) {
-      var b = new Image();
-      b.onload = function () { if (--offen === 0 && !fehler) fertig(); };
-      b.onerror = function () { fehler = true; ladefehler(); };
-      b.src = 'bilder/klein/' + n + ANHANG;
-      klein[n] = b;
+      var e = klein[n];
+      if (!e) {
+        var b = new Image();
+        e = klein[n] = { bild: b, da: false, warten: [] };
+        var melden = function (ok) {
+          var w = e.warten;
+          e.warten = [];
+          e.da = ok;
+          if (!ok) delete klein[n];
+          w.forEach(function (f) { f(ok); });
+        };
+        b.onload = function () { melden(true); };
+        b.onerror = function () { melden(false); };
+        b.src = 'bilder/klein/' + n + ANHANG;
+      }
+      if (e.da) einsDa(true);
+      else e.warten.push(einsDa);
     });
+    einsDa(true);
   }
   function ladefehler() { $('zu-gestalten').textContent = 'Bitte neu laden'; }
 
@@ -154,14 +183,31 @@
   }
   function leeren(c) { c.getContext('2d').clearRect(0, 0, c.width, c.height); }
 
-  // Die Ebenen eines Looks von unten nach oben (ohne Schminke)
+  function hintenName(datei) { return datei.replace(/(--[^.]*)?\.webp$/, '-hinten$&'); }
+  function eigen(datei) { return (datei && besonders[basis[datei]]) || {}; }
+
+  // Die Ebenen eines Looks von unten nach oben (ohne Schminke). ab: erst ab dieser Bildzeile zeichnen.
   function ebenen(z) {
-    var l = ['koerper.webp', z.schuhe || (z.kleid ? GRUND.schuheZumKleid : GRUND.schuhe)];
-    if (z.kleid) l.push(z.kleid);
-    else l.push(z.unterteil || GRUND.unterteil, z.oberteil || GRUND.oberteil);
-    if (z.frisur) l.push(z.frisur);
+    var l = [];
+    function dazu(n, ab) { if (n) l.push({ n: n, ab: ab || 0 }); }
+    var schuhe = z.schuhe || (z.kleid ? GRUND.schuheZumKleid : GRUND.schuhe);
+    var eng = z.kleid ? eigen(z.kleid).eng : (!z.unterteil || eigen(z.unterteil).eng);
+    var stiefelDrueber = eng && eigen(z.schuhe).hoherSchaft;
+    if (eigen(z.kopfschmuck).hinten) dazu(hintenName(z.kopfschmuck));
+    dazu('koerper.webp');
+    if (!z.tasche) dazu('hand-links.webp'); // das Taschenbild bringt seine eigene Hand mit
+    if (!stiefelDrueber) dazu(schuhe);
+    dazu(z.kleid || z.unterteil || GRUND.unterteil);
+    if (stiefelDrueber) dazu(schuhe);
+    if (!z.kleid) dazu(z.oberteil || GRUND.oberteil);
+    dazu(z.kette);
+    dazu(z.frisur, eigen(z.kopfschmuck).haareAbY);
+    dazu(z.brille);
+    dazu(z.kopfschmuck);
+    dazu(z.tasche);
     return l;
   }
+  function namenVon(z) { return ebenen(z).map(function (e) { return e.n; }); }
 
   function hilfsblatt(teiler) {
     var c = document.createElement('canvas');
@@ -174,9 +220,11 @@
   function zusammensetzen(blatt, z, bild, lage) {
     var g = blatt.getContext('2d');
     g.clearRect(0, 0, blatt.width, blatt.height);
-    ebenen(z).forEach(function (n, i) {
-      g.drawImage(bild(n), 0, 0);
-      if (i === 0) SCHMINKE.malen(g, z, lage);
+    ebenen(z).forEach(function (e) {
+      var b = bild(e.n), ab = Math.round(e.ab / (BREITE / blatt.width));
+      if (ab) g.drawImage(b, 0, ab, blatt.width, blatt.height - ab, 0, ab, blatt.width, blatt.height - ab);
+      else g.drawImage(b, 0, 0);
+      if (e.n === 'koerper.webp') SCHMINKE.malen(g, z, lage);
     });
     return blatt;
   }
@@ -187,13 +235,15 @@
   }
   function figurMalen(c, z) {
     z = kopie(z); // der Look darf sich während des Ladens weiter ändern
-    wennDa(c, ebenen(z), function () {
+    wennDa(c, namenVon(z), function () {
       ausschneiden(c, zusammensetzen(blattGross, z, function (n) { return gross[n].bild; }, SCHMINKE.KLEIN), 1);
     });
   }
   // Lookbook-Kachel: nur aus den kleinen Bildern
   function kachelMalen(c, z) {
-    ausschneiden(c, zusammensetzen(blattKlein, z, function (n) { return klein[n]; }, SCHMINKE.KACHEL), KLEIN_TEILER);
+    kleinHolen(namenVon(z), function () {
+      ausschneiden(c, zusammensetzen(blattKlein, z, function (n) { return klein[n].bild; }, SCHMINKE.KACHEL), KLEIN_TEILER);
+    });
   }
   function gesichtMalen(c, z) {
     z = kopie(z);
@@ -213,12 +263,21 @@
     var a = AUSSCHNITT[g].map(function (v) { return v / KLEIN_TEILER; }), c = neu('canvas');
     c.width = a[2]; c.height = a[3];
     var x = c.getContext('2d');
-    // Vom Körper nur Kopf und Hals (bis Höhe 540), sonst ragen unten die Arme ins Bild.
-    if (g === 'frisur') {
-      var h = 540 / KLEIN_TEILER - a[1];
-      x.drawImage(klein['koerper.webp'], a[0], a[1], a[2], h, 0, 0, a[2], h);
+    function teileFuer(d) { return eigen(d).hinten ? [hintenName(d), d] : [d]; }
+    function malen(d) {
+      x.clearRect(0, 0, c.width, c.height);
+      var l = teileFuer(d);
+      if (l.length > 1) x.drawImage(klein[l[0]].bild, a[0], a[1], a[2], a[3], 0, 0, a[2], a[3]);
+      // Vom Körper nur so viel wie nötig, sonst ragen unten die Arme ins Bild.
+      if (UNTERLAGE[g]) {
+        var h = Math.min(a[3], UNTERLAGE[g] / KLEIN_TEILER - a[1]);
+        x.drawImage(klein['koerper.webp'].bild, a[0], a[1], a[2], h, 0, 0, a[2], h);
+      }
+      x.drawImage(klein[d].bild, a[0], a[1], a[2], a[3], 0, 0, a[2], a[3]);
     }
-    x.drawImage(klein[datei], a[0], a[1], a[2], a[3], 0, 0, a[2], a[3]);
+    // Ist die Farbe noch nicht geladen, steht so lange die Grundfarbe da.
+    if (teileFuer(datei).every(kleinDa)) malen(datei);
+    else { malen(basis[datei]); kleinHolen(teileFuer(datei), function () { malen(datei); }); }
     return c;
   }
 
@@ -241,28 +300,14 @@
     tafelStand = stand;
     box.textContent = ''; st.textContent = ''; reihe.textContent = ''; reihe.hidden = true;
     if (bereich === 'anziehen') {
-      reiterBauen(GRUPPEN, gruppe, function (g) { gruppe = g; });
+      reiterBauen(REITER, gruppe, function (g) { gruppe = g; });
       box.className = 'auswahl teile g-' + gruppe;
-      TEILE.forEach(function (t) {
-        if (t[0] !== gruppe) return;
-        var k = neu('button', 'teil');
-        k.setAttribute('aria-pressed', basis[look[gruppe]] === t[2]);
-        k.appendChild(vorschau(gruppe, wahl[t[2]] || t[2]));
-        k.appendChild(neu('span', '', t[1]));
-        k.onclick = function () {
-          var g = t[0];
-          aendern(function (z) {
-            var vorher = z[g];
-            if (basis[vorher] === t[2]) { z[g] = null; return; }
-            // Beim Frisurwechsel bleibt die Haarfarbe, wenn es sie dort gibt.
-            z[g] = (g === 'frisur' && vorher && inFarbe(t[2], farbName[vorher])) || wahl[t[2]] || t[2];
-            if (g === 'kleid') z.oberteil = z.unterteil = null;
-            if (g === 'oberteil' || g === 'unterteil') z.kleid = null;
-          });
-          kachelZeigen();
-        };
-        box.appendChild(k);
-      });
+      if (gruppe === 'extras') {
+        EXTRAS.forEach(function (e) {
+          box.appendChild(neu('h3', 'gruppenkopf', e[1]));
+          kachelnBauen(box, e[0]);
+        });
+      } else kachelnBauen(box, gruppe);
       farbreiheBauen(reihe);
     } else {
       reiterBauen(ARTEN.map(function (a) { return [a, SCHMINKE.ARTEN[a].name]; }), art, function (a) { art = a; });
@@ -292,11 +337,41 @@
     box.scrollTop = rollen;
   }
 
-  // Farbpunkte des angezogenen Teils der offenen Gruppe
+  function kachelnBauen(box, g) {
+    TEILE.forEach(function (t) {
+      if (t[0] !== g) return;
+      var k = neu('button', 'teil');
+      k.setAttribute('data-gruppe', g);
+      k.setAttribute('aria-pressed', basis[look[g]] === t[2]);
+      k.appendChild(vorschau(g, wahl[t[2]] || t[2]));
+      k.appendChild(neu('span', '', t[1]));
+      k.onclick = function () {
+        if (gruppe === 'extras') extra = g;
+        aendern(function (z) {
+          var vorher = z[g];
+          if (basis[vorher] === t[2]) { z[g] = null; return; }
+          // Beim Frisurwechsel bleibt die Haarfarbe, wenn es sie dort gibt.
+          z[g] = (g === 'frisur' && vorher && inFarbe(t[2], farbName[vorher])) || wahl[t[2]] || t[2];
+          if (g === 'kleid') z.oberteil = z.unterteil = null;
+          if (g === 'oberteil' || g === 'unterteil') z.kleid = null;
+        });
+        kachelZeigen(g);
+      };
+      box.appendChild(k);
+    });
+  }
+
+  function farbenVon(g) {
+    var liste = FARBEN[basis[look[g]]];
+    return liste && liste.length > 1 ? liste : null;
+  }
+  // Farbpunkte des angezogenen Teils der offenen Gruppe. Bei den Extras: des zuletzt angetippten,
+  // sonst des ersten getragenen Teils mit mehreren Farben.
   function farbreiheBauen(reihe) {
-    var liste = FARBEN[basis[look[gruppe]]];
-    if (!liste || liste.length < 2) return;
     var g = gruppe;
+    if (g === 'extras') g = [extra].concat(EXTRAS.map(function (e) { return e[0]; })).filter(farbenVon)[0];
+    var liste = g && farbenVon(g);
+    if (!liste) return;
     liste.forEach(function (f) {
       var k = neu('button', 'farbe'), punkt = neu('i');
       punkt.style.backgroundColor = f[1];
@@ -310,8 +385,8 @@
   }
 
   // Verdeckt die Farbreihe die gerade gewählte Kachel, wird sie ins Bild gerollt.
-  function kachelZeigen() {
-    var box = $('auswahl'), k = box.querySelector('[aria-pressed="true"]');
+  function kachelZeigen(g) {
+    var box = $('auswahl'), k = box.querySelector('[data-gruppe="' + g + '"][aria-pressed="true"]');
     if (!k) return;
     var b = box.getBoundingClientRect(), r = k.getBoundingClientRect();
     if (r.bottom > b.bottom) box.scrollTop += Math.min(r.bottom - b.bottom + 2, r.top - b.top);
@@ -319,29 +394,31 @@
 
   function zeigen() {
     // Die Kacheln zeigen jedes Teil in der zuletzt getragenen Farbe.
-    GRUPPEN.forEach(function (g) { var d = look[g[0]]; if (d) wahl[basis[d]] = d; });
+    GRUPPEN.forEach(function (g) { var d = look[g]; if (d) wahl[basis[d]] = d; });
     alle('[data-bereich]').forEach(function (k) { k.setAttribute('aria-pressed', k.getAttribute('data-bereich') === bereich); });
     $('spiegel').hidden = bereich !== 'schminken';
     $('figur').style.display = bereich === 'anziehen' ? '' : 'none';
     if (bereich === 'schminken') gesichtMalen($('gesicht'), look);
     else figurMalen($('figur'), look);
     $('rueckgaengig').disabled = !verlauf.length;
+    kleinHolen(namenVon(look));
     tafelBauen();
   }
 
   function zufallsWahl(liste) { return liste[Math.floor(Math.random() * liste.length)]; }
 
   // Farbfamilien für den Zufall: höchstens KRAEFTIG_HOECHSTENS je Look. Was hier fehlt (Schwarz, Weiß,
-  // Creme, Gold, Silber und unauffällige Schminke), passt immer. Neuer Farbname: hier einordnen.
+  // Creme, Perlweiß, Pastell, Gold, Silber und unauffällige Schminke), passt immer. Neuer Farbname: hier einordnen.
   var KRAEFTIG_HOECHSTENS = 3;
   var FAMILIEN = {
+    bunt: ['Bunt'],
     rot: ['Rot', 'Weinrot', 'Bordeaux', 'kirschrot', 'klassikrot'],
-    rosa: ['Rosa', 'Pink', 'Altrosa', 'Roségold', 'rose', 'pink', 'himbeere'],
+    rosa: ['Rosa', 'Pink', 'Pink-Gelb', 'Altrosa', 'Roségold', 'rose', 'pink', 'himbeere'],
     orange: ['Koralle', 'Kupfer', 'koralle', 'kupfer', 'pfirsich', 'apricot', 'terrakotta'],
     gelb: ['Gelb', 'Senfgelb', 'Sonnengelb'],
     gruen: ['Grün', 'Dunkelgrün', 'Smaragd', 'Tannengrün', 'Mint', 'smaragd'],
-    blau: ['Blau', 'Dunkelblau', 'Hellblau', 'Himmelblau', 'Marine', 'Nachtblau', 'Saphir', 'Petrol', 'Türkis', 'nachtblau'],
-    lila: ['Violett', 'Flieder', 'Lavendel', 'Lila', 'pflaume', 'beere'],
+    blau: ['Blau', 'Dunkelblau', 'Hellblau', 'Himmelblau', 'Marine', 'Nachtblau', 'Saphir', 'Petrol', 'Türkis', 'nachtblau', 'Jeansblau', 'Meer'],
+    lila: ['Violett', 'Beeren', 'Flieder', 'Lavendel', 'Lila', 'pflaume', 'beere'],
     braun: ['Braun', 'Beige', 'Champagner', 'bronze', 'zimt']
   };
   var familie = {};
@@ -392,6 +469,11 @@
         z.schuhe = zufallsTeil('schuhe', 0.1, benutzt);
         // Ohne gewählte Schuhe zum Kleid trägt die Figur die goldenen Sandalen: passt immer.
         z.frisur = zufallsFrisur(benutzt);
+        // Nicht jedes Mal: Kopfschmuck in 40 %, Brille 20 %, Kette 35 %, Tasche 35 % der Fälle.
+        z.kopfschmuck = zufallsTeil('kopfschmuck', 0.6, benutzt);
+        z.brille = zufallsTeil('brille', 0.8, benutzt);
+        z.kette = zufallsTeil('kette', 0.65, benutzt);
+        z.tasche = zufallsTeil('tasche', 0.65, benutzt);
         ARTEN.forEach(function (a) {
           var l = SCHMINKE.ARTEN[a].farben.filter(function (f) { return passt(f[0], benutzt); });
           z[a].farbe = !l.length || Math.random() < (a === 'lippen' ? 0.05 : 0.2) ? null : zufallsWahl(l)[0];
@@ -517,9 +599,14 @@
       lippen: { farbe: 'klassikrot', staerke: 1 }, rouge: { farbe: 'rose', staerke: 0 } }));
   }
 
-  ladenKlein(['koerper.webp', GRUND.oberteil, GRUND.unterteil, GRUND.schuhe].concat(Object.keys(basis)), function () {
-    // Körper und Gesicht gleich groß laden, damit das Gestalten sofort da ist
+  var amStart = ['koerper.webp', 'hand-links.webp', GRUND.oberteil, GRUND.unterteil, GRUND.schuhe];
+  TEILE.forEach(function (t) {
+    amStart.push(t[2]);
+    if (eigen(t[2]).hinten) amStart.push(hintenName(t[2]));
+  });
+  kleinHolen(amStart, function () {
+    // Körper, Hand und Gesicht gleich groß laden, damit das Gestalten sofort da ist
     var offen = FEST.length;
     FEST.forEach(function (n) { holen(n, function (ok) { if (!ok) ladefehler(); else if (--offen === 0) start(); }); });
-  });
+  }, ladefehler);
 })();

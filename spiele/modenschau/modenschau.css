@@ -27,7 +27,7 @@ button { font-family: var(--ohne); color: inherit; cursor: pointer; }
 
 /* Startbild */
 .start-mitte { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; gap: 6vw; padding: 0 16px 16px; }
-.start-figur { height: 100%; aspect-ratio: 1116 / 1608; max-width: 45%; }
+.start-figur { height: 100%; aspect-ratio: 1116 / 1650; max-width: 45%; }
 .start-figur canvas, .figur { width: 100%; height: 100%; object-fit: contain; min-height: 0; }
 .start-text { display: flex; flex-direction: column; align-items: center; gap: 14px; }
 .start-text h1 { margin: 0; font: 400 clamp(2.6rem, 8vmin, 5.6rem)/1.05 var(--serif); letter-spacing: .04em; }
@@ -59,6 +59,8 @@ button { font-family: var(--ohne); color: inherit; cursor: pointer; }
 .teil canvas { width: 100%; height: clamp(110px, 25vh, 230px); object-fit: contain; }
 .g-schuhe .teil canvas { height: clamp(80px, 15vh, 130px); }
 .teil span { font: 400 1rem var(--serif); }
+.gruppenkopf { grid-column: 1 / -1; margin: 4px 0 -4px; font: 400 1.05rem var(--serif); color: var(--gold); letter-spacing: .08em; }
+.g-extras .teil canvas { height: clamp(90px, 17vh, 160px); }
 .teil[aria-pressed="true"] { border-color: var(--wein); box-shadow: 0 0 0 2px var(--wein) inset; background: #f6e9ee; }
 .farben { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); }
 .farbe { display: flex; flex-direction: column; align-items: center; gap: 4px; border: 0; background: transparent; padding: 4px 0; }
@@ -87,7 +89,7 @@ button { font-family: var(--ohne); color: inherit; cursor: pointer; }
 .licht { top: 0; bottom: 8%; width: min(90vh, 100vw); background: radial-gradient(ellipse 40% 55% at 50% 48%, rgba(255,250,235,.55), rgba(255,250,235,0) 70%); }
 .steg { bottom: 0; height: 15%; width: 100%; background: linear-gradient(#caa56b 0, #caa56b 2px, #4a2b42 3px, #1d1220 100%); }
 .schau-mitte { flex: 1; min-height: 0; position: relative; display: flex; justify-content: center; align-items: stretch; padding: 0 12px 2.5vh; }
-.schau-mitte .figur { flex: 0 1 auto; width: auto; max-width: 56%; aspect-ratio: 1116 / 1608; }
+.schau-mitte .figur { flex: 0 1 auto; width: auto; max-width: 56%; aspect-ratio: 1116 / 1650; }
 .portraet, .schau-knoepfe { flex: 1 1 0; min-width: 0; align-self: center; display: flex; flex-direction: column; align-items: center; }
 .portraet canvas { width: min(100%, 250px); aspect-ratio: 1; object-fit: cover; object-position: 50% 45%; border-radius: 50%;
   border: 3px solid #d8b878; background: linear-gradient(#e9ddd6, #cdb9bd); box-shadow: 0 10px 30px rgba(0,0,0,.35); }
@@ -123,7 +125,7 @@ button { font-family: var(--ohne); color: inherit; cursor: pointer; }
   .teil span { font-size: .85rem; }
   .teile { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 6px; }
   .teil canvas, .g-schuhe .teil canvas { height: 28vh; }
-  .g-schuhe .teil canvas { height: 20vh; }
+  .g-schuhe .teil canvas, .g-extras .teil canvas { height: 20vh; }
   .farben { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 2px; }
   .farbe i { width: 44px; height: 44px; }
   .farbe span { font-size: .7rem; }
