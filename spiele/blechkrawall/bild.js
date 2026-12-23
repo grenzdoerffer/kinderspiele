@@ -9,6 +9,7 @@
   let cv = null, g = null, himmel = null, welt = null, dpr = 1, breite = 0, hoehe = 0, m = 1, mx = 0, boden = 0;
   let funken = [], schrauben = [], rauch = [], ringe = [], schilde = [], rufe = [], deckte = [false, false];
   let ruck = 0, uhr = 0, kam = null, mass = null, hoch = 300;
+  let hell = -1;                           // Blendlicht: ein einziges weiches Aufhellen (Sekunden seit Beginn)
   let gleich = false, getoent = false;     // gleich gegen gleich: der Gegner bekommt eine andere Farbe
   // So weit reicht der vorgezeichnete Hintergrund (Welteinheiten)
   const WELT = { l: -900, r: 900, u: -60, o: 420 };
@@ -34,7 +35,7 @@
   const X = x => mx + x * m;
   const Y = y => boden - y * m;
 
-  function leeren() { funken = []; schrauben = []; rauch = []; ringe = []; schilde = []; rufe = []; deckte = [false, false]; ruck = 0; }
+  function leeren() { funken = []; schrauben = []; rauch = []; ringe = []; schilde = []; rufe = []; deckte = [false, false]; ruck = 0; hell = -1; }
 
   // ---- Hintergrund: Trockendock am Abend (einmal gezeichnet, dann nur verschoben und vergrößert) ----
   function malWelt(scharf) {
@@ -149,7 +150,7 @@
     g.restore();
   }
   const winkel = (a, b) => Math.atan2(b.y - a.y, b.x - a.x);
-  const benommen = f => f.aktion === 'sitzen' || (f.aktion === 'getroffen' && f.t < 0.18);
+  const benommen = f => f.aktion === 'sitzen' || f.aktion === 'umgeworfen' || f.blind > 0 || (f.aktion === 'getroffen' && f.t < 0.18);
   function zugekniffen(x, y, r, dick, farbe) {
     g.strokeStyle = farbe; g.lineWidth = dick; g.lineCap = 'round'; g.lineJoin = 'round';
     g.beginPath(); g.moveTo(x - r * 0.6, y - r * 0.6); g.lineTo(x + r * 0.5, y); g.lineTo(x - r * 0.6, y + r * 0.6); g.stroke();
@@ -262,7 +263,23 @@
 
   function ereignis(e, kaempfer) {
     const R = BK.ROBOTER[e.art];
-    if (e.typ === 'treffer') {
+    if (e.typ === 'spezial') {
+      rufe = rufe.filter(s => s.wer !== e.wer);
+      rufe.push({ wer: e.wer, t: 0, text: R.spezial.name + '!', farbe: 'rgb(' + FARBE[e.art] + ')', dauer: 1.2, gross: 1.5 });
+    } else if (e.typ === 'spezialLos') {
+      if (e.art2 === 'lux') hell = 0;
+      if (e.art2 === 'kuppel' || e.art2 === 'nebelhorn') ruck = 7;
+      if (e.art2 === 'bo') spritz(e.x, 50, 18, 260, 0);
+    } else if (e.typ === 'spezialTreffer') {
+      for (let i = 0; i < 24; i++) {
+        const w = zufall(0, TAU), v = zufall(0.4, 1) * 320;
+        funken.push({ x: e.x, y: e.y, vx: Math.cos(w) * v, vy: Math.sin(w) * v, t: 0, d: zufall(0.2, 0.45), dick: 3.5, farbe: i % 3 ? 'rgb(' + FARBE[e.art2] + ')' : '#ffffff' });
+      }
+      for (let i = 0; i < 6; i++) schrauben.push({ x: e.x, y: e.y, vx: zufall(-220, 220), vy: zufall(180, 440), w: zufall(0, 6), dw: zufall(-14, 14), t: 0, gross: 1.1 });
+      ringe.push({ x: e.x, y: e.y, t: 0, farbe: FARBE[e.art2], r: 90 });
+      if (e.art2 === 'bo') spritz(e.x, 70, 26, 300, 0);
+      ruck = 9;
+    } else if (e.typ === 'treffer') {
       // Bo: kleine helle Funken, wenig Schrauben. Kralle: große Funken, viele Schrauben, das Bild wackelt.
       const schwer = !!R.wucht;
       for (let i = 0; i < R.funken + (e.stark ? 4 : 0); i++) {
@@ -333,9 +350,10 @@
     for (const p of ringe) p.t += dt;
     for (const p of schilde) p.t += dt;
     for (const p of rufe) p.t += dt;
+    if (hell >= 0) { hell += dt; if (hell > 0.9) hell = -1; }
     funken = funken.filter(p => p.t < p.d); schrauben = schrauben.filter(p => p.t < 1.1);
     rauch = rauch.filter(p => p.t < p.d); ringe = ringe.filter(p => p.t < 0.18);
-    schilde = schilde.filter(p => p.t < 0.5); rufe = rufe.filter(p => p.t < 0.8);
+    schilde = schilde.filter(p => p.t < 0.5); rufe = rufe.filter(p => p.t < (p.dauer || 0.8));
   }
 
   // Schild: ein Bogen vor dem Roboter, so hoch wie er selbst
@@ -350,6 +368,96 @@
     }
     g.fillStyle = 'rgba(90,185,255,' + (staerke * 0.16).toFixed(3) + ')';
     g.beginPath(); g.ellipse(x, y, rx, ry, 0, von, bis); g.closePath(); g.fill();
+  }
+
+  // ---- Spezialangriffe: alles wird aus dem Zustand der Regeln gezeichnet (nichts flackert) ----
+  const FARBE = { bo: '120,215,255', kralle: '255,160,60', bimmel: '255,226,90', kuppel: '95,224,210', lux: '255,240,190', nebelhorn: '255,190,110' };
+  const rgba = (f, a) => 'rgba(' + FARBE[f.art] + ',' + Math.max(0, Math.min(1, a)).toFixed(3) + ')';
+  const brust = R => R.hueft + R.rumpf * 0.5;
+
+  // Ankündigung: Schein um den Roboter, Funken sammeln sich, am Boden ist zu sehen, wie weit es reicht
+  function spezialHinten(f) {
+    if (f.aktion !== 'spezial' || f.los) return;
+    const R = BK.ROBOTER[f.art], D = R.spezial, k = Math.min(1, f.t / f.tHit), an = Math.min(1, f.t / 0.15);
+    const H = BK.WERTE.arenaBreite / 2, ende = Math.max(-H, Math.min(H, f.x + f.richtung * D.weite));
+    const von = D.art === 'front' && D.wirkung === 'umwerfen' ? Math.max(-H, f.x - D.weite) : f.x;
+    g.fillStyle = rgba(f, 0.34 * an);
+    g.fillRect(Math.min(X(von), X(ende)), Y(-3), Math.abs(X(ende) - X(von)), 11 * m);
+    g.fillStyle = rgba(f, 0.8 * an);
+    g.fillRect(Math.min(X(von), X(f.x + (ende - f.x) * k)), Y(-6), Math.abs(X(f.x + (ende - f.x) * k) - X(von)), 4 * m);
+    const hoch2 = R.hueft + R.rumpf + R.kopfAbstand, x = X(f.x), y = Y(f.y + brust(R));
+    const v = g.createRadialGradient(x, y, 4, x, y, hoch2 * 0.8 * m);
+    v.addColorStop(0, rgba(f, 0.55 * k)); v.addColorStop(1, rgba(f, 0));
+    g.fillStyle = v; g.beginPath(); g.arc(x, y, hoch2 * 0.8 * m, 0, TAU); g.fill();
+    for (let i = 0; i < 10; i++) {
+      const w = i * TAU / 10 + f.t * 1.5, r = hoch2 * (0.95 - ((f.t * 1.6 + i * 0.13) % 1) * 0.7);
+      kreis(x + Math.cos(w) * r * m, y + Math.sin(w) * r * m * 0.8, (2.5 + 2.5 * k) * m, rgba(f, 0.9 * an));
+    }
+  }
+
+  function spezialVorn(f, ziel) {
+    if (f.aktion !== 'spezial' || !f.los) return;
+    const R = BK.ROBOTER[f.art], D = R.spezial, dt = f.t - f.tHit, dir = f.richtung;
+    const staerke = f.getroffen ? Math.max(0, Math.min(1, (f.tEnde - f.t) / D.nach)) : 1;
+    const weit = Math.min(D.weite, R.breite + (D.tempo || 0) * dt), x = f.x + dir * weit;
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    if (f.art === 'bo') {                    // drehende Wassersäule
+      for (let i = 0; i < 6; i++) {
+        const y = 6 + i * 13, rx = 14 + i * 5, w = uhr * 16 + i * 1.1;
+        g.strokeStyle = rgba(f, 0.9 * staerke); g.lineWidth = 7 * m;
+        g.beginPath(); g.ellipse(X(x + Math.sin(w) * 5), Y(y), rx * m, 7 * m, 0, w, w + 4.4); g.stroke();
+        g.strokeStyle = 'rgba(255,255,255,' + (0.8 * staerke).toFixed(3) + ')'; g.lineWidth = 2 * m;
+        g.beginPath(); g.ellipse(X(x + Math.sin(w) * 5), Y(y), rx * m, 7 * m, 0, w + 0.6, w + 2.2); g.stroke();
+      }
+    } else if (f.art === 'kralle') {         // Greifer am Seil, holt sich den Gegner
+      const nah = f.getroffen ? Math.abs(ziel.x - f.x) - BK.ROBOTER[ziel.art].breite * 0.5 : weit;
+      const spitze = f.x + dir * Math.max(R.breite, Math.min(weit, nah)), y = brust(R) * 0.85;
+      g.globalAlpha = staerke;
+      g.strokeStyle = '#2a2622'; g.lineWidth = 9 * m; g.beginPath(); g.moveTo(X(f.x + dir * 40), Y(y + 6)); g.lineTo(X(spitze), Y(y)); g.stroke();
+      g.strokeStyle = rgba(f, 1); g.lineWidth = 5 * m; g.stroke();
+      for (const o of [1, -1]) {
+        g.strokeStyle = '#2a2622'; g.lineWidth = 12 * m;
+        g.beginPath(); g.moveTo(X(spitze), Y(y)); g.quadraticCurveTo(X(spitze + dir * 16), Y(y + o * 34), X(spitze + dir * 34), Y(y + o * 14)); g.stroke();
+        g.strokeStyle = rgba(f, 1); g.lineWidth = 7 * m; g.stroke();
+      }
+      g.globalAlpha = 1;
+    } else if (f.art === 'bimmel') {         // Fahrtwind und Funken an den Füßen
+      for (let i = 0; i < 6; i++) {
+        const y = 14 + i * 24, k = (uhr * 4 + i * 0.29) % 1, a = f.x - dir * (R.breite + 6 + k * 40);
+        g.strokeStyle = rgba(f, 0.85 * staerke); g.lineWidth = 4 * m;
+        g.beginPath(); g.moveTo(X(a), Y(y)); g.lineTo(X(a - dir * (46 - 24 * k)), Y(y)); g.stroke();
+      }
+      if (!f.getroffen) for (let i = 0; i < 4; i++) kreis(X(f.x - dir * zufall(0, 40)), Y(zufall(0, 14)), zufall(1.5, 3.5) * m, '#fff1b0');
+    } else if (f.art === 'kuppel') {         // Ring am Boden nach beiden Seiten
+      for (const [dick, a] of [[20, 0.3], [9, 0.85], [3, 1]]) {
+        g.strokeStyle = dick === 3 ? 'rgba(240,255,252,' + staerke.toFixed(3) + ')' : rgba(f, a * staerke); g.lineWidth = dick * m;
+        g.beginPath(); g.ellipse(X(f.x), Y(6), weit * m, Math.min(46, 8 + weit * 0.18) * m, 0, 0, TAU); g.stroke();
+      }
+    } else if (f.art === 'nebelhorn') {      // Schallbögen
+      for (let i = 0; i < 4; i++) {
+        const a = weit - i * 34;
+        if (a < R.breite) continue;
+        g.strokeStyle = rgba(f, (0.95 - i * 0.2) * staerke); g.lineWidth = (12 - i * 2) * m;
+        const mitte = X(f.x + dir * (a - 60)), von = dir > 0 ? -0.95 : Math.PI - 0.95;
+        g.beginPath(); g.ellipse(mitte, Y(68), 60 * m, 72 * m, 0, von, von + 1.9); g.stroke();
+      }
+    } else {                                 // Lux: weicher Lichtkegel
+      const y = R.hueft + R.rumpf + R.kopfAbstand, a = f.x + dir * D.weite;
+      const v = g.createLinearGradient(X(f.x), 0, X(a), 0);
+      v.addColorStop(0, rgba(f, 0.6 * staerke)); v.addColorStop(1, rgba(f, 0.08 * staerke));
+      g.fillStyle = v; g.beginPath(); g.moveTo(X(f.x + dir * 14), Y(y + 10)); g.lineTo(X(a), Y(y + 80)); g.lineTo(X(a), Y(-10)); g.lineTo(X(f.x + dir * 14), Y(y - 10)); g.closePath(); g.fill();
+    }
+  }
+
+  // Geblendet: kleine Sterne kreisen über dem Kopf
+  function sterne(f) {
+    if (!(f.blind > 0)) return;
+    const R = BK.ROBOTER[f.art], y = BK.Posen.umriss(R, f).o + 8;
+    for (let i = 0; i < 4; i++) {
+      const w = uhr * 4 + i * TAU / 4, x = X(f.x + Math.cos(w) * 26), yy = Math.max(mass.oben + 8, Y(y + Math.sin(w) * 7));
+      g.strokeStyle = '#ffe98a'; g.lineWidth = 2.5 * m; g.beginPath();
+      g.moveTo(x - 6 * m, yy); g.lineTo(x + 6 * m, yy); g.moveTo(x, yy - 6 * m); g.lineTo(x, yy + 6 * m); g.stroke();
+    }
   }
 
   // ---- Gefahren der Arenen (Regeln in gefahr.js) ----
@@ -454,9 +562,11 @@
     g.drawImage(welt, X(WELT.l), Y(WELT.o), (WELT.r - WELT.l) * m, (WELT.o - WELT.u) * m);
     gefahrHinten(spiel.gefahr, spiel.kaempfer);
     // Wer gerade angreift, liegt vorne
-    const vorn = spiel.kaempfer[1].aktion === 'schlag' || spiel.kaempfer[1].aktion === 'tritt' ? 1 : 0;
+    const vorn = ['schlag', 'tritt', 'spezial'].includes(spiel.kaempfer[1].aktion) ? 1 : 0;
+    for (const f of spiel.kaempfer) spezialHinten(f);
     zeichneRoboter(spiel.kaempfer[1 - vorn], 1 - vorn);
     zeichneRoboter(spiel.kaempfer[vorn], vorn);
+    for (let i = 0; i < 2; i++) { spezialVorn(spiel.kaempfer[i], spiel.kaempfer[1 - i]); sterne(spiel.kaempfer[i]); }
     gefahrVorn(spiel.gefahr);
     for (const s of schilde) schild(spiel.kaempfer[s.wer], 1 - s.t / 0.5);
     for (const p of rauch) kreis(X(p.x), Y(p.y), p.r * m, 'rgba(' + p.farbe + ',' + (0.45 * (1 - p.t / p.d)).toFixed(3) + ')');
@@ -478,15 +588,21 @@
     }
     for (const p of rufe) {
       const f = spiel.kaempfer[p.wer], R = BK.ROBOTER[f.art], b = BK.Posen.umriss(R, f);
-      const groesse = Math.max(15, 17 * m), y = Math.max(mass.oben + groesse * 0.6, Y(b.o) - groesse * 0.5);
+      const groesse = Math.max(15, 17 * m) * (p.gross || 1), y = Math.max(mass.oben + groesse * 0.6, Y(b.o) - groesse * 0.5);
       g.font = '800 ' + groesse.toFixed(0) + 'px ui-rounded, system-ui, sans-serif';
       g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-      g.globalAlpha = Math.min(1, (0.8 - p.t) * 4);
-      g.strokeStyle = '#0a2533'; g.lineWidth = 5; g.strokeText(p.text || 'Gedeckt!', X(f.x), y);
-      g.fillStyle = p.farbe || '#9fdcff'; g.fillText(p.text || 'Gedeckt!', X(f.x), y);
+      g.globalAlpha = Math.max(0, Math.min(1, ((p.dauer || 0.8) - p.t) * 4));
+      const text = p.text || 'Gedeckt!', halb = g.measureText(text).width / 2 + 4, tx = Math.max(halb, Math.min(breite - halb, X(f.x)));
+      g.strokeStyle = '#0a2533'; g.lineWidth = 5; g.strokeText(text, tx, y);
+      g.fillStyle = p.farbe || '#9fdcff'; g.fillText(text, tx, y);
       g.globalAlpha = 1;
     }
     g.restore();
+    // Blendlicht: höchstens ein weiches Aufhellen (in 0,3 s heller, dann langsam zurück)
+    if (hell >= 0) {
+      const a = 0.38 * (hell < 0.3 ? hell / 0.3 : 1 - (hell - 0.3) / 0.6);
+      g.fillStyle = 'rgba(255,248,220,' + Math.max(0, a).toFixed(3) + ')'; g.fillRect(0, 0, breite, hoehe);
+    }
   }
 
   // Für die Prüfung: nur diesen Roboter auf eine leere Fläche zeichnen (misst, ob der Umriss stimmt)

@@ -20,7 +20,12 @@ button { font-family: inherit; font-weight: 700; cursor: pointer; border: none; 
 .akku s { display: flex; gap: 5px; text-decoration: none; }
 .akku s i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid #fff; background: rgba(0,0,0,0.5); }
 .akku s i.gewonnen { background: #ffd58a; }
-.akku > i { display: block; height: 18px; margin-top: 2px; border-radius: 10px; background: rgba(0,0,0,0.5); border: 2px solid #fff; overflow: hidden; }
+.akku p { display: block; margin: 0; }
+.akku i { display: block; height: 18px; margin-top: 2px; border-radius: 10px; background: rgba(0,0,0,0.5); border: 2px solid #fff; overflow: hidden; }
+/* Funkenleiste unter dem Akku */
+.akku u { display: block; height: 9px; margin-top: 2px; border-radius: 6px; background: rgba(0,0,0,0.5); border: 1.5px solid #ffe9a8; overflow: hidden; text-decoration: none; }
+.akku u b { width: 0; background: #ffb020; }
+.akku u b.voll { background: #fff3a0; }
 .akku b { display: block; height: 100%; width: 100%; transition: width 0.12s; }
 .akku.rechts b { margin-left: auto; }
 .akku b.voll { background: #5ddc6e; }
@@ -48,6 +53,11 @@ button { font-family: inherit; font-weight: 700; cursor: pointer; border: none; 
 #angriffe .knopf { width: var(--k); height: var(--k); border-radius: 50%; font-size: calc(var(--k) * 0.23); }
 [data-knopf="schlag"] { background: #b3452f; margin-bottom: calc(var(--k) * 0.45); }
 [data-knopf="tritt"] { background: #a8791c; }
+/* Spezial: gedämpft, bis die Funkenleiste voll ist, dann leuchtet er ruhig */
+[data-knopf="spezial"] { background: #6a4aa8; margin-bottom: calc(var(--k) * 0.45); opacity: 0.45; filter: saturate(0.35); }
+[data-knopf="spezial"].bereit { opacity: 1; filter: none; border-color: #ffe98a; animation: leuchten 1.8s ease-in-out infinite; }
+[data-knopf="spezial"].an { background: #ee6c4d; }
+@keyframes leuchten { 0%, 100% { box-shadow: 0 0 8px 3px rgba(255,225,120,0.6); } 50% { box-shadow: 0 0 22px 9px rgba(255,225,120,0.9); } }
 
 /* Handy quer: kleinere Knöpfe, schmalerer Streifen */
 @media (max-height: 560px) {
@@ -59,7 +69,9 @@ button { font-family: inherit; font-weight: 700; cursor: pointer; border: none; 
   .akku.rechts { flex-direction: row-reverse; }
   .akku span { gap: 5px; flex: none; }
   .akku s i { width: 11px; height: 11px; }
-  .akku > i { flex: 1 1 0; height: 14px; margin: 0; }
+  .akku p { flex: 1 1 0; min-width: 0; }
+  .akku i { height: 14px; margin: 0; }
+  .akku u { height: 7px; margin-top: 1px; }
   #uhr { font-size: 1.3rem; line-height: 1.2; }
   #hinweis { margin: 0 10px; gap: 4px; }
   #hinweis p { font-size: 0.95rem; line-height: 1.2; }

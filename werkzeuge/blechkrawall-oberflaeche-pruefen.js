@@ -99,11 +99,11 @@ async function uebungSpielen(k, name) {
       if (name) await foto(name + '-schritt' + (letzter + 1));
       continue;
     }
-    if (s.schritt < 2) {
+    if (s.schritt !== 2) {
       const p = await puls();
       if (p === 'rechts' && !rechts) { await auf(1, k.rechts); rechts = true; }
       else if (p !== 'rechts' && rechts) { await ab(1); rechts = false; }
-      if ((p === 'schlag' || p === 'tritt') && s.ich === 'frei') { await auf(2, k[p]); await ab(2); await warte(250); }
+      if ((p === 'schlag' || p === 'tritt' || p === 'spezial') && s.ich === 'frei') { await auf(2, k[p]); await ab(2); await warte(250); }
     } else {
       // warten, bis er ausholt, dann weg
       if (!links && (await puls()) === 'links') { await auf(3, k.links); links = true; await warte(700); if (name) await foto(name + '-ausholen'); }
@@ -169,12 +169,13 @@ async function messeRand(w, h) {
 async function messeUmriss() {
   await alleLaden();
   const r = await js(`(()=>{const c=document.createElement('canvas');c.width=900;c.height=700;let schlimm=0,wo='',tief=0,wt='';
-    for(const art of Object.keys(BK.ROBOTER))for(const richtung of [1,-1])for(const fall of ['frei','lauf','duck','sprung','schlag','tritt','decken','getroffen','sitzen','jubel','haengt']){
+    for(const art of Object.keys(BK.ROBOTER))for(const richtung of [1,-1])for(const fall of ['frei','lauf','duck','sprung','schlag','tritt','decken','getroffen','sitzen','jubel','haengt','spezial','umgeworfen']){
       const s=BK.Logik.neu(art,'still'),f=s.kaempfer[0],R=BK.ROBOTER[art];s.kaempfer[1].x=400;f.x=0;f.richtung=richtung;
       for(let t=0;t<1.2;t+=0.05){
-        f.uhr=t;f.t=t;f.aktion=['schlag','tritt','getroffen','sitzen','jubel','haengt'].includes(fall)?fall:'frei';f.duckt=fall==='duck';f.decken=fall==='decken';
+        f.uhr=t;f.t=t;f.aktion=['schlag','tritt','getroffen','sitzen','jubel','haengt','spezial','umgeworfen'].includes(fall)?fall:'frei';f.duckt=fall==='duck';f.decken=fall==='decken';
         f.lauf=fall==='lauf'?1:0;f.phase=t*2;f.y=fall==='sprung'?40:fall==='haengt'?30:0;f.vy=fall==='sprung'?R.sprung*(1-2*t):0;
         const d=R[fall==='tritt'?'tritt':'schlag'];f.tHit=d.tHit;f.tEnde=d.tEnde;if((fall==='schlag'||fall==='tritt')&&t>d.tEnde)break;
+        if(fall==='spezial')f.tHit=R.spezial.tHit;
         f.pose=BK.Posen.zielPose(R,f,(fall==='schlag'||fall==='tritt')?{x:d.reichweite,y:fall==='tritt'?d.hoehe:R.hueft+R.rumpf}:null);
         BK.Bild.figurAuf(c,f,1,450,600);
         const p=c.getContext('2d').getImageData(0,0,900,700).data,o=BK.Posen.umriss(R,f);
@@ -187,20 +188,21 @@ async function messeUmriss() {
           if(u-600>tief){tief=u-600;wt=art+' '+fall+' '+t.toFixed(2);}}
       }}
     return {schlimm,wo,tief,wt}})()`);
-  sag('Kein Fuß und keine Hand im Boden (alle Haltungen)', r.tief <= (r.wt.startsWith('kralle sitzen') ? 10 : 6), r.tief + ' Punkte unter der Bodenlinie ' + r.wt);
+  sag('Kein Fuß und keine Hand im Boden (alle Haltungen)', r.tief <= (/^kralle (sitzen|umgeworfen)/.test(r.wt) ? 10 : 6), r.tief + ' Punkte unter der Bodenlinie ' + r.wt);
   sag('Umriss umschließt jedes gezeichnete Teil (alle Haltungen)', r.schlimm <= 2, r.schlimm.toFixed(1) + ' Punkte über den Rand ' + r.wo);
 }
 
 async function bildtafel() {
   await alleLaden();
-  const url = await js(`(()=>{const faelle=['frei','lauf','schlag','tritt','decken','duck','sprung','getroffen','sitzen','jubel','haengt'],B=250,H=390;
+  const url = await js(`(()=>{const faelle=['frei','lauf','schlag','tritt','decken','duck','sprung','getroffen','sitzen','jubel','haengt','spezial'],B=250,H=390;
     const gross=document.createElement('canvas');gross.width=B*faelle.length;gross.height=H*6;const z=gross.getContext('2d');z.fillStyle='#3d6570';z.fillRect(0,0,gross.width,gross.height);
     const c=document.createElement('canvas');c.width=B;c.height=H;
     Object.keys(BK.ROBOTER).forEach((art,i)=>faelle.forEach((fall,j)=>{
       const s=BK.Logik.neu(art,'still'),f=s.kaempfer[0],R=BK.ROBOTER[art];f.x=0;
       const an=fall==='schlag'||fall==='tritt',d=R[fall==='tritt'?'tritt':'schlag'];
-      f.aktion=['schlag','tritt','getroffen','sitzen','jubel','haengt'].includes(fall)?fall:'frei';f.duckt=fall==='duck';f.decken=fall==='decken';
+      f.aktion=['schlag','tritt','getroffen','sitzen','jubel','haengt','spezial'].includes(fall)?fall:'frei';f.duckt=fall==='duck';f.decken=fall==='decken';
       f.lauf=fall==='lauf'?1:0;f.phase=0.62;f.y=fall==='sprung'||fall==='haengt'?30:0;f.tHit=d.tHit;f.tEnde=d.tEnde;f.t=an?d.tHit+0.02:fall==='getroffen'?0.05:0.6;f.uhr=0.4;
+      if(fall==='spezial'){f.tHit=R.spezial.tHit;f.t=R.spezial.tHit+0.1;}
       f.pose=BK.Posen.zielPose(R,f,an?{x:d.reichweite,y:fall==='tritt'?d.hoehe:Math.max(R.zielMin||0,R.hueft+R.rumpf-10)}:null);
       BK.Bild.figurAuf(c,f,1,B*0.42,H-30);
       z.drawImage(c,j*B,i*H);z.fillStyle='rgba(0,0,0,0.4)';z.fillRect(j*B,i*H+H-30,B-10,2);z.fillStyle='#fff';z.font='16px sans-serif';z.fillText(art+' '+fall,j*B+6,i*H+H-8);
@@ -260,9 +262,9 @@ async function pruefen(basis) {
   sag('Zurück aus der Übung führt zu Bild 2', await sichtbar('gegner-schirm'));
   await tippe('#start-knopf');
   sag('Abgebrochene Übung kommt beim nächsten Start wieder', (await S()).modus === 'uebung');
-  for (const n of ['links', 'rechts', 'hoch', 'runter', 'schlag', 'tritt']) k[n] = await kn(n);
+  for (const n of ['links', 'rechts', 'hoch', 'runter', 'schlag', 'tritt', 'spezial']) k[n] = await kn(n);
   const gesehen = await uebungSpielen(k, 'uebung');
-  sag('Übung: drei Schritte nacheinander', gesehen.map(g => g.schritt).join() === '0,1,2', JSON.stringify(gesehen.map(g => g.schritt + ':' + g.puls)));
+  sag('Übung: vier Schritte nacheinander, der vierte mit Spezial', gesehen.map(g => g.schritt).join() === '0,1,2,3' && /4 von 4/.test(gesehen[3] && gesehen[3].text), JSON.stringify(gesehen.map(g => g.schritt + ':' + g.puls)));
   sag('Übung: Satz zum Decken steht da', !!gesehen[2] && /Lauf weg, wenn er zuschlägt\. Dann deckst du dich\./.test(gesehen[2].text));
   const danach = await S();
   sag('Nach der Übung beginnt der Kampf von selbst', !!danach && danach.modus === 'kampf' && await js(`localStorage.getItem('kinderspiele.blechkrawall.uebung')==='fertig'`));
@@ -305,7 +307,7 @@ async function pruefen(basis) {
   await groesse(1180, 820, true);
   await laden(URL);
   await starte('bo', 'still');
-  for (const n of ['links', 'rechts', 'hoch', 'runter', 'schlag', 'tritt']) k[n] = await kn(n);
+  for (const n of ['links', 'rechts', 'hoch', 'runter', 'schlag', 'tritt', 'spezial']) k[n] = await kn(n);
   const feld = await mitte('#feld'), streifen = await mitte('#streifen');
   sag('iPad: Knöpfe etwa 104 px', Object.values(k).every(r => r.w >= 100 && r.h >= 100), Object.values(k).map(r => r.w.toFixed(0)).join(','));
   sag('Knöpfe liegen unter dem Kampfbild, nichts verdeckt', Object.values(k).every(r => r.t >= feld.b - 0.5) && streifen.t >= feld.b - 0.5);
@@ -382,6 +384,9 @@ async function pruefen(basis) {
   await taste('keyup', 'ArrowRight', 'ArrowRight'); await taste('keyup', 'KeyS', 's'); await warte(800);
   await taste('keydown', 'KeyA', 'a'); await warte(80); b = await F(); await taste('keyup', 'KeyA', 'a');
   sag('PC: A schlägt', b.aktion === 'schlag', b.aktion);
+  await warte(1200); await js(`BlechkrawallTest.spiel().kaempfer[0].funken=BK.WERTE.funkenVoll`); await taste('keydown', 'KeyD', 'd'); await warte(80); b = await F(); await taste('keyup', 'KeyD', 'd');
+  sag('PC: D löst den Spezialangriff aus', b.aktion === 'spezial', b.aktion);
+  await warte(1800);
   await taste('keydown', 'ArrowUp', 'ArrowUp'); await warte(150); b = await F(); await taste('keyup', 'ArrowUp', 'ArrowUp');
   await foto('kampf-pc-1366x768');
   await taste('keydown', 'Escape', 'Escape'); await warte(200);
@@ -406,7 +411,7 @@ async function pruefen(basis) {
     } else sag(w + 'x' + h + ': Startbild passt ganz', true);
     await starte('bo', 'still');
     const ks = [];
-    for (const n of ['links', 'rechts', 'hoch', 'runter', 'schlag', 'tritt']) ks.push(await kn(n));
+    for (const n of ['links', 'rechts', 'hoch', 'runter', 'schlag', 'tritt', 'spezial']) ks.push(await kn(n));
     const fe = await mitte('#feld'), en = await mitte('#ende-knopf');
     sag(w + 'x' + h + ': Knöpfe mindestens 60 px, ganz im Bild, unter dem Kampfbild', ks.every(r => r.w >= 60 && r.h >= 60 && r.l >= 0 && r.r <= w && r.b <= h && r.t >= fe.b - 0.5), Math.min(...ks.map(r => r.w)).toFixed(0) + ' px, Kampfbild ' + fe.h.toFixed(0) + ' px hoch');
     let frei = true; for (let i = 0; i < ks.length; i++) for (let j = i + 1; j < ks.length; j++) { const p = ks[i], q = ks[j]; if (p.l < q.r && q.l < p.r && p.t < q.b && q.t < p.b) frei = false; }
@@ -416,7 +421,7 @@ async function pruefen(basis) {
     await messeRand(w, h);
     await js(`BlechkrawallTest.uebung(false)`); await warte(600);
     const hin = await mitte('#hinweis'), wk = await mitte('#weiter-knopf');
-    const neben = await Promise.all(['links', 'rechts', 'hoch', 'runter', 'schlag', 'tritt'].map(kn));
+    const neben = await Promise.all(['links', 'rechts', 'hoch', 'runter', 'schlag', 'tritt', 'spezial'].map(kn));
     sag(w + 'x' + h + ': Übungstext zwischen den Knöpfen, ganz im Bild', hin.b <= h + 1 && wk.b <= h && neben.every(r => r.r <= wk.l - 14 || r.l >= wk.r + 14));
     await foto('uebung-' + w + 'x' + h);
   }
@@ -447,6 +452,53 @@ async function pruefen(basis) {
     for (let i = 0; i < 10; i++) { await warte(120); gut = gut && await imBild() && await unterLeisten(); }
     const n = await js(`[document.getElementById('name0').textContent,document.getElementById('name1').textContent].join()`);
     sag(a + ' gegen ' + b + ': im Bild, Namen richtig', gut && (a !== b || / 2$/.test(n)), n);
+  }
+
+  // ---- Spezialangriffe: jeder mit dem Finger ausgelöst, dazu vom Gegner ----
+  for (const [w, h] of [[1180, 820], [667, 331]]) {
+    await groesse(w, h, true);
+    await laden(URL);
+    for (const [i, a] of ARTEN.entries()) {
+      const b = ARTEN[(i + 2) % 6];
+      await starte(a, 'still', b);
+      await js(`(()=>{const s=BlechkrawallTest.spiel();s.kaempfer[0].x=-110;s.kaempfer[1].x=90;})()`);
+      const knopf = await kn('spezial');
+      const matt = await js(`(()=>{const k=document.getElementById('spezial-knopf');return !k.classList.contains('bereit') && +getComputedStyle(k).opacity<0.6})()`);
+      await auf(2, knopf); await ab(2); await warte(100);
+      const zuFrueh = (await F()).aktion === 'frei';
+      await js(`BlechkrawallTest.spiel().kaempfer[0].funken=BK.WERTE.funkenVoll`); await warte(150);
+      const hell = await js(`(()=>{const k=document.getElementById('spezial-knopf');return k.classList.contains('bereit') && getComputedStyle(k).opacity==='1' && document.getElementById('funken0').style.width==='100%'})()`);
+      await auf(2, knopf); await ab(2); await warte(380);
+      const an = await F();
+      await foto('spezial-' + a + '-ankuendigung-' + w + 'x' + h);
+      await bis('(()=>{const f=BlechkrawallTest.spiel().kaempfer[0];return f.los||f.aktion!=="spezial"})()', 'los ' + a, 4000);
+      await warte(a === 'kralle' || a === 'bimmel' ? 60 : 170);
+      await foto('spezial-' + a + '-los-' + w + 'x' + h);
+      let gut = true;
+      for (let n = 0; n < 6; n++) { await warte(120); gut = gut && await imBild() && await unterLeisten(); }
+      const s = await S();
+      sag(w + 'x' + h + ' ' + a + ' gegen ' + b + ': Spezial gedämpft, leuchtet wenn voll, trifft per Finger', matt && zuFrueh && hell && an.aktion === 'spezial' && s.akku[1] < 100 && gut,
+        JSON.stringify([matt, zuFrueh, hell, an.aktion, s.akku[1], gut]) + ' ' + await js('window.__raus||""'));
+    }
+  }
+  await groesse(1180, 820, true);
+  await laden(URL);
+  for (const a of ['kralle', 'nebelhorn', 'lux']) {
+    await starte('bo', 'still', a);
+    await js(`(()=>{const s=BlechkrawallTest.spiel();s.kaempfer[0].x=-120;s.kaempfer[1].x=110;BK.Spezial.starte(s,1,(sp,t,wer,x)=>sp.ereignisse.push(Object.assign({typ:t,wer:wer,art:sp.kaempfer[wer].art},x||{})));})()`);
+    await warte(450); await foto('spezial-gegner-' + a);
+  }
+  sag('Spezialangriff vom Gegner: Ankündigung fotografiert', true);
+  // Der Hinweis kommt genau beim ersten Mal
+  {
+    const hinweis = async () => {
+      await starte('bo', 'still');
+      await js(`(()=>{const s=BlechkrawallTest.spiel();s.ereignisse.push({typ:'spezialBereit',wer:0,art:'bo'});})()`); await warte(150);
+      return await text('ansage');
+    };
+    await js(`localStorage.removeItem('kinderspiele.blechkrawall.spezialhinweis')`);
+    const eins = await hinweis(); await foto('hinweis-spezial'); const zwei = await hinweis();
+    sag('"Spezial ist bereit!" nur beim ersten Mal', eins === 'Spezial ist bereit!' && zwei === '', eins + ' / ' + zwei);
   }
 
   // ---- Startseite: zwölfte Kachel ----

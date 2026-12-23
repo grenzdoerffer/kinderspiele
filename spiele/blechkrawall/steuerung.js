@@ -4,8 +4,8 @@
 (function (wurzel) {
   'use strict';
   const BK = wurzel.BK = wurzel.BK || {};
-  const NAMEN = ['links', 'rechts', 'hoch', 'runter', 'schlag', 'tritt'];
-  const TASTEN = { ArrowLeft: 'links', ArrowRight: 'rechts', ArrowUp: 'hoch', ArrowDown: 'runter', KeyA: 'schlag', KeyS: 'tritt' };
+  const NAMEN = ['links', 'rechts', 'hoch', 'runter', 'schlag', 'tritt', 'spezial'];
+  const TASTEN = { ArrowLeft: 'links', ArrowRight: 'rechts', ArrowUp: 'hoch', ArrowDown: 'runter', KeyA: 'schlag', KeyS: 'tritt', KeyD: 'spezial' };
 
   const gehalten = { links: false, rechts: false, hoch: false, runter: false };
   const taste = {}, finger = {}, knoepfe = {};
@@ -40,7 +40,7 @@
     for (const k in taste) if (taste[k]) jetzt[TASTEN[k]] = true;
     for (const n of NAMEN) {
       if (jetzt[n] && !aktivSeit[n]) {
-        if (n === 'schlag' || n === 'tritt') drueck.push(n);
+        if (n === 'schlag' || n === 'tritt' || n === 'spezial') drueck.push(n);
         if (n === 'hoch') drueck.push('sprung');
       }
       aktivSeit[n] = !!jetzt[n];

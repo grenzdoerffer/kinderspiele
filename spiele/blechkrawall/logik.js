@@ -17,7 +17,7 @@
       aktion: 'frei', t: 0, tHit: 0, tEnde: 0, getroffen: false, verfehltGemeldet: false,
       duckt: false, decken: false, lauf: 0, phase: 0, uhr: x > 0 ? 1.3 : 0, landT: 0,
       puffer: null, folge: 0, folgeAlter: 99, schutz: 0, schub: 0, nr: 0, benommen: 0, klemme: 0,
-      ueber: 0, vonPose: null, pose: null, zustandsName: 'frei'
+      ueber: 0, vonPose: null, pose: null, zustandsName: 'frei', funken: 0, blind: 0, los: false, weit: 0
     };
     f.pose = Po().grundPose(R, 0);
     return f;
@@ -43,6 +43,7 @@
     s.modus = 'kampf'; s.stufe = BK.STUFEN[stufe] ? stufe : 'leicht';
     s.ki = [spielerProfil ? BK.KI.neu(spielerProfil, s.kaempfer[0].art) : null, BK.KI.neu(P, s.kaempfer[1].art)];
     s.autoDeckung = P.autoDeckung;
+    s.spezialPlus = P.spezialPlus || 0;
     s.runde = 1; s.punkte = [0, 0]; s.wdh = 0; s.treffer = [0, 0]; s.zeitRest = BK.WERTE.rundenZeit;
     s.sieger = -1; s.rundenSieger = -1;
     s.gefahr = BK.Gefahr ? BK.Gefahr.neu(arena) : null;       // ohne Arena keine Gefahr
@@ -82,7 +83,8 @@
     if (f.aktion === 'getroffen') return f.benommen - f.t;
     if (f.aktion === 'deckstarre') return W.deckStarre - f.t;
     if (f.aktion === 'aufstehen') return W.aufstehen - f.t;
-    if (f.aktion === 'haengt') return 9;
+    if (f.aktion === 'haengt' || f.aktion === 'umgeworfen') return 9;
+    if (f.aktion === 'spezial') return f.tEnde - f.t;
     if (f.y > 0) return (f.vy + Math.sqrt(f.vy * f.vy + 2 * W.schwerkraft * f.y)) / W.schwerkraft;
     return 0;
   }
@@ -149,6 +151,7 @@
 
   // Reicht der Angriff von f bis (fast) an g heran? Dann kann g decken.
   function bedroht(f, g) {
+    if (BK.Spezial.laeuft(f)) return Math.abs(g.x - f.x) <= rob(f).spezial.weite + rob(g).breite + BK.WERTE.deckWeite;
     if (!angriff(f) || f.getroffen || f.t > f.tHit + BK.WERTE.aktiv) return false;
     return Math.abs(g.x - f.x) <= rob(f)[f.aktion].reichweite + rob(g).breite + BK.WERTE.deckWeite;
   }
@@ -159,7 +162,14 @@
     f.getroffen = true;
     const Q = rob(g), an = f.schwung ? R.anlauf : null;
     const schaden = d.schaden * (an ? an.schaden : 1) * (Q.panzer || 1), stoss = R.rueckstoss * (an ? an.rueckstoss : 1);
-    if (g.decken || g.aktion === 'deckstarre') {
+    if (BK.Spezial.laeuft(g)) {
+      // wer einen Spezialangriff ankündigt, lässt sich nicht unterbrechen
+      g.akku = Math.max(0, g.akku - schaden);
+      if (s.treffer) s.treffer[i]++;
+      BK.Spezial.funke(s, i, melde);
+      melde(s, 'treffer', i, { x: wo.x, y: wo.y, stark: false, anlauf: false });
+    } else if (g.decken || g.aktion === 'deckstarre') {
+      BK.Spezial.funke(s, 1 - i, melde);
       g.akku = Math.max(0, g.akku - schaden * (Q.deck || W.deckAnteil));
       wechsel(g, 'deckstarre');
       g.schub = stoss * W.rueckstossAnteil * weg;
@@ -169,7 +179,8 @@
       g.akku = Math.max(0, g.akku - schaden);
       g.folge = g.folgeAlter <= R.folgeZeit ? g.folge + 1 : 1;
       g.folgeAlter = 0;
-      f.folge = 0;
+      f.folge = 0; g.blind = 0;
+      BK.Spezial.funke(s, i, melde);
       wechsel(g, 'getroffen');
       g.benommen = R.benommen;
       if (s.treffer) s.treffer[i]++;
@@ -195,15 +206,19 @@
       }
     }
     if (s.modus === 'uebung') g.akku = W.akku;     // in der Übung wird kein Akku leer
-    if (g.akku <= 0) {
-      g.akku = 0; setzeHin(g);
-      s.koEr = 1 - i; s.koUhr = 0;
-      melde(s, 'leer', 1 - i);
-    }
+    if (g.akku <= 0) leer(s, 1 - i);
   }
 
+  function leer(s, j) {
+    const g = s.kaempfer[j];
+    g.akku = 0; setzeHin(g);
+    s.koEr = j; s.koUhr = 0;
+    melde(s, 'leer', j);
+  }
+  const HILFE = { melde: melde, leer: leer, funke: (s, i) => BK.Spezial.funke(s, i, melde) };
+
   function setzeHin(f) {
-    wechsel(f, 'sitzen'); f.decken = false; f.duckt = false; f.puffer = null; f.lauf = 0; f.schutz = 0; f.folge = 0; f.vx = 0;
+    wechsel(f, 'sitzen'); f.decken = false; f.duckt = false; f.puffer = null; f.lauf = 0; f.schutz = 0; f.folge = 0; f.vx = 0; f.blind = 0;
   }
 
   // Prüfstand-Gegner: wartet und schlägt dann (ohne zu laufen).
@@ -216,6 +231,10 @@
     starteAngriff(s, 1, zufall(s) < 0.6 ? 'schlag' : 'tritt', art.ausholen);
   }
 
+  function tue(s, i, k) {
+    if (k === 'sprung') springe(s, i); else if (k === 'spezial') BK.Spezial.starte(s, i, melde); else starteAngriff(s, i, k);
+  }
+
   function steuere(s, i, ein, dt) {
     const W = BK.WERTE, f = s.kaempfer[i], g = s.kaempfer[1 - i], R = rob(f);
     const h = ein || {};
@@ -224,17 +243,17 @@
 
     // neu gedrückte Knöpfe
     for (const k of h.drueck || []) {
-      if (f.aktion === 'sitzen') continue;
-      if (frei(f) && (f.y <= 0 || k !== 'sprung')) {
-        if (k === 'sprung') springe(s, i); else starteAngriff(s, i, k);
-      } else if (restZeit(f) <= W.puffer + 1e-9) {
-        f.puffer = k;
+      if (f.aktion === 'sitzen' || (k === 'spezial' && !BK.Spezial.bereit(f))) continue;
+      if (frei(f) && (f.y <= 0 || k === 'schlag' || k === 'tritt')) {
+        tue(s, i, k);
+      } else if (restZeit(f) <= W.puffer + 1e-9 || (k === 'spezial' && (frei(f) || angriff(f)))) {
+        f.puffer = k;       // Spezial wird auch während eines Schlags gemerkt, damit der Tipp nicht verloren geht
       }
     }
     // gepufferten Knopf ausführen
-    if (f.puffer && frei(f) && (f.y <= 0 || f.puffer !== 'sprung')) {
+    if (f.puffer && frei(f) && (f.y <= 0 || f.puffer === 'schlag' || f.puffer === 'tritt')) {
       const k = f.puffer; f.puffer = null;
-      if (k === 'sprung') springe(s, i); else starteAngriff(s, i, k);
+      if (k !== 'spezial' || BK.Spezial.bereit(f)) tue(s, i, k);
     }
 
     const amBoden = f.y <= 0;
@@ -268,6 +287,7 @@
     if (f.schutz > 0) f.schutz = Math.max(0, f.schutz - dt);
     if (f.landT > 0) f.landT = Math.max(0, f.landT - dt);
     f.x += f.vx * dt + f.schub * dt;
+    if (f.blind > 0) f.blind = Math.max(0, f.blind - dt);
     f.schub *= Math.exp(-W.reibung * dt);
     if (Math.abs(f.schub) < 2) f.schub = 0;
     if (f.y > 0 && f.aktion !== 'haengt') {
@@ -282,6 +302,8 @@
     else if (f.aktion === 'getroffen' && f.t >= f.benommen - 1e-9) wechsel(f, 'frei');
     else if (f.aktion === 'deckstarre' && f.t >= W.deckStarre - 1e-9) wechsel(f, 'frei');
     else if (f.aktion === 'aufstehen' && f.t >= W.aufstehen - 1e-9) wechsel(f, 'frei');
+    else if (f.aktion === 'spezial' && f.getroffen && f.t >= f.tEnde - 1e-9) wechsel(f, 'frei');
+    else if (f.aktion === 'umgeworfen' && f.t >= f.benommen - 1e-9) wechsel(f, 'aufstehen');
   }
 
   // niemand verlässt die Arena oder läuft durch den anderen
@@ -317,10 +339,10 @@
   // Pose nachführen, mit weichem Übergang beim Wechsel der Bewegung
   function pose(s, i, dt) {
     const W = BK.WERTE, f = s.kaempfer[i], g = s.kaempfer[1 - i], P = Po();
-    const name = f.aktion + (f.y > 0 ? 'L' : '') + (f.duckt ? 'D' : '') + (f.decken ? 'K' : '') + (f.aktion === 'frei' && f.lauf > 0 ? 'G' : '');
+    const name = f.aktion + (f.aktion === 'spezial' && f.los ? 'X' : '') + (f.y > 0 ? 'L' : '') + (f.duckt ? 'D' : '') + (f.decken ? 'K' : '') + (f.aktion === 'frei' && f.lauf > 0 ? 'G' : '');
     if (name !== f.zustandsName) { f.zustandsName = name; f.vonPose = f.pose; f.ueber = 0; }
     const ziel = P.zielPose(rob(f), f, angriff(f) ? zielPunkt(f, g, f.aktion) : null);
-    const dauer = f.aktion === 'sitzen' ? 0.45 : f.aktion === 'jubel' ? 0.3 : f.aktion === 'aufstehen' ? W.aufstehen : W.ueberblenden;
+    const dauer = f.aktion === 'sitzen' ? 0.45 : f.aktion === 'umgeworfen' ? 0.2 : f.aktion === 'spezial' ? 0.12 : f.aktion === 'jubel' ? 0.3 : f.aktion === 'aufstehen' ? W.aufstehen : W.ueberblenden;
     if (f.vonPose) {
       f.ueber += dt;
       const k = Math.min(1, f.ueber / dauer);
@@ -351,6 +373,7 @@
     steuere(s, 1, e1, dt);
     bewege(s, 0, dt); bewege(s, 1, dt);
     if (s.gefahr) BK.Gefahr.schritt(s, dt, zufall, melde);
+    BK.Spezial.schritt(s, dt, HILFE);
     abstand(s);
     for (let i = 0; i < 2; i++) laufen(s, i, s.kaempfer[i].x - vorher[i], dt);
     pose(s, 0, dt); pose(s, 1, dt);
@@ -364,7 +387,7 @@
         if (!f.verfehltGemeldet) { f.verfehltGemeldet = true; melde(s, 'daneben', i); }
         continue;
       }
-      if (g.aktion === 'sitzen' || g.aktion === 'aufstehen' || g.aktion === 'haengt' || g.schutz > 0) continue;
+      if (BK.Spezial.unberuehrbar(g)) continue;
       const wo = beruehrt(f, g);
       if (wo) funde.push([i, wo, f.aktion]);
     }
@@ -402,7 +425,7 @@
     if (!s.ki[0] && !s.ki[1]) return;
     for (let i = 0; i < 2; i++) {
       const f = s.kaempfer[i], v = s.verlauf[i];
-      v.push({ x: f.x, y: f.y, aktion: f.aktion, t: f.t, tHit: f.tHit, getroffen: f.getroffen, nr: f.nr, schutz: f.schutz > 0 || f.aktion === 'haengt' });
+      v.push({ x: f.x, y: f.y, aktion: f.aktion, t: f.t, tHit: f.tHit, getroffen: f.getroffen, nr: f.nr, schutz: f.schutz > 0 || f.aktion === 'haengt' || f.aktion === 'umgeworfen' });
       if (v.length > 130) v.shift();
     }
   }
@@ -418,7 +441,10 @@
     }
     if (w >= 0) { s.punkte[w]++; s.wdh = 0; }
     s.rundenSieger = w; s.phase = 'rundenende'; s.phaseUhr = 0; s.still = 0;
-    for (const f of s.kaempfer) { f.puffer = null; f.decken = false; f.duckt = false; f.vx = 0; f.schutz = 0; }
+    for (const f of s.kaempfer) {
+      f.puffer = null; f.decken = false; f.duckt = false; f.vx = 0; f.schutz = 0; f.blind = 0;
+      if (f.aktion === 'spezial') { BK.Spezial.unterbrochen(f); wechsel(f, 'frei'); }
+    }
     if (s.gefahr) BK.Gefahr.ende(s);
     melde(s, 'rundenende', w < 0 ? 0 : w, { sieger: w });
   }
@@ -451,7 +477,11 @@
         melde(s, 'ende', w);
       } else {
         if (w >= 0) s.runde++;
-        for (let i = 0; i < 2; i++) s.kaempfer[i] = neuerKaempfer(s.kaempfer[i].art, (i ? 1 : -1) * W.startAbstand / 2, i ? -1 : 1);
+        for (let i = 0; i < 2; i++) {
+          const funken = s.kaempfer[i].funken;      // die Funkenleiste bleibt zwischen den Runden
+          s.kaempfer[i] = neuerKaempfer(s.kaempfer[i].art, (i ? 1 : -1) * W.startAbstand / 2, i ? -1 : 1);
+          s.kaempfer[i].funken = funken;
+        }
         for (const k of s.ki) if (k) BK.KI.zurueck(k);
         s.rundenSieger = -1; s.koEr = -1;
         bereit(s);
@@ -460,7 +490,7 @@
     }
   }
 
-  // ---- Übung: schlagen, treten, decken ----
+  // ---- Übung: schlagen, treten, decken, Spezial ----
   function uebungsGegner(s, dt) {
     const u = s.uebung, f = s.kaempfer[1], g = s.kaempfer[0], R = rob(f);
     if (u.fertig || u.schritt !== 2 || u.erledigt >= 0 || !frei(f) || f.y > 0) return null;
@@ -481,7 +511,8 @@
       u.erledigt += dt;
       if (u.erledigt >= 1.3) {
         u.erledigt = -1; u.warte = 1.0;
-        if (u.schritt >= 2) { u.fertig = true; melde(s, 'uebungFertig', 0); } else { u.schritt++; melde(s, 'uebungSchritt', 0); }
+        if (u.schritt >= 3) { u.fertig = true; melde(s, 'uebungFertig', 0); } else { u.schritt++; melde(s, 'uebungSchritt', 0); }
+        if (u.schritt === 3) s.kaempfer[0].funken = BK.WERTE.funkenVoll;
       }
       return;
     }
@@ -490,9 +521,12 @@
       e.neu = false;
       const richtig = u.schritt === 0 ? e.typ === 'treffer' && e.wer === 0 && s.kaempfer[0].aktion === 'schlag'
         : u.schritt === 1 ? e.typ === 'treffer' && e.wer === 0 && s.kaempfer[0].aktion === 'tritt'
-        : e.typ === 'gedeckt' && e.wer === 1;
+        : u.schritt === 2 ? e.typ === 'gedeckt' && e.wer === 1
+        : e.typ === 'spezialTreffer' && e.wer === 0;
       if (richtig) { u.erledigt = 0; melde(s, 'richtig', 0); break; }
       if (u.schritt === 2 && e.wer === 1 && (e.typ === 'treffer' || e.typ === 'daneben')) melde(s, 'nochmal', 0);
+      // daneben gegangen: die Leiste ist gleich wieder voll
+      if (u.schritt === 3 && e.wer === 0 && e.typ === 'spezialDaneben') s.kaempfer[0].funken = BK.WERTE.funkenVoll;
     }
   }
 

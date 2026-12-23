@@ -6,6 +6,7 @@ const BK = require(pfad.join(dir, 'daten.js'));
 require(pfad.join(dir, 'teile.js'));
 require(pfad.join(dir, 'posen.js'));
 require(pfad.join(dir, 'gefahr.js'));
+require(pfad.join(dir, 'spezial.js'));
 require(pfad.join(dir, 'logik.js'));
 require(pfad.join(dir, 'ki.js'));
 require(pfad.join(dir, 'kamera.js'));
@@ -377,11 +378,11 @@ for (const name in ANSICHTEN) {
       L.schritt(s, null);
       for (const e of s.ereignisse) {
         if (e.typ === 'treffer') { folge[e.wer]++; folge[1 - e.wer] = 0; maxFolge[e.art] = Math.max(maxFolge[e.art], folge[e.wer]); }
-        if (e.typ === 'weg' || e.typ === 'runde') folge[0] = folge[1] = 0;
+        if (e.typ === 'weg' || e.typ === 'runde' || e.typ === 'spezial' || e.typ === 'spezialTreffer') folge[0] = folge[1] = 0;
       }
       s.ereignisse.length = 0;
       // Eine Folge endet auch, wenn zu lange nichts kommt
-      for (let i = 0; i < 2; i++) if (s.kaempfer[1 - i].folgeAlter > rob(s.kaempfer[i].art).folgeZeit) folge[i] = 0;
+      for (let i = 0; i < 2; i++) if (s.kaempfer[1 - i].folgeAlter > rob(s.kaempfer[i].art).folgeZeit - 1.01 * dt) folge[i] = 0;    // die Regeln zählen erst den nächsten Schritt dazu
       if (n % 2) continue;
       const boxen = s.kaempfer.map(f => BK.Posen.umriss(rob(f.art), f));
       BK.Kamera.schritt(kam, 2 * dt, boxen, mass, hoch);
@@ -417,12 +418,13 @@ for (const art of ARTEN) {
   let ausholen = 0;
   for (let n = 0; n < 60 / dt && !s.uebung.fertig; n++) {
     const a = s.kaempfer[0], b = s.kaempfer[1], u = s.uebung, ein = { drueck: [] };
-    if (u.schritt < 2) { if (b.x - a.x > Math.max(100, rob(art).breite + rob(b.art).breite + 14)) ein.rechts = true; else if (n % 120 === 0) ein.drueck.push(u.schritt ? 'tritt' : 'schlag'); }
+    if (u.schritt === 3) { if (a.funken >= W.funkenVoll && a.aktion === 'frei' && n % 60 === 0) ein.drueck.push('spezial'); }
+    else if (u.schritt < 2) { if (b.x - a.x > Math.max(100, rob(art).breite + rob(b.art).breite + 14)) ein.rechts = true; else if (n % 120 === 0) ein.drueck.push(u.schritt ? 'tritt' : 'schlag'); }
     else if (b.aktion === 'schlag') { ein.links = true; ausholen = Math.max(ausholen, b.tHit); }
     L.schritt(s, ein);
     if (gesehen[gesehen.length - 1] !== u.schritt) gesehen.push(u.schritt);
   }
-  sag(rob(art).name + ': Übung in drei Schritten (schlagen, treten, decken), Gegner holt langsam aus', s.uebung.fertig && gesehen.join() === '0,1,2' && ausholen >= 1.5 && s.kaempfer[1].akku === 100, gesehen.join() + ', Ausholen ' + ausholen + ' s');
+  sag(rob(art).name + ': Übung in vier Schritten (schlagen, treten, decken, Spezial), Gegner holt langsam aus', s.uebung.fertig && gesehen.join() === '0,1,2,3' && ausholen >= 1.5 && s.kaempfer[1].akku === 100, gesehen.join() + ', Ausholen ' + ausholen + ' s');
 }
 {
   const s = L.neuUebung('bo'); s.uebung.schritt = 2; let nochmal = 0;
@@ -512,6 +514,169 @@ for (const arena of ARENEN) for (const art of ARTEN) {
   const hing = s.kaempfer.some(f => f.aktion === 'haengt'); s.zeitRest = 0.01; s.kaempfer[1].akku = 50; lauf(s, 1.5);
   sag('Rundenende am Magneten: alle kommen herunter', hing && s.kaempfer.every(f => f.y === 0 && f.aktion !== 'haengt'), s.kaempfer.map(f => f.aktion).join());
 }
+
+// ---- 17c. Spezialangriffe ----
+const V = W.funkenVoll, SP = BK.Spezial;
+// Spiel, in dem Kämpfer i die volle Leiste hat
+function spezialSpiel(a, b, abstand, x, i) { const s = aufbau(a, b, abstand, x); s.kaempfer[i || 0].funken = V; return s; }
+// Löst den Spezialangriff von Kämpfer 0 aus und lässt "wie" den Gegner reagieren. wie(s, restZeitBisDa)
+function spezial(a, b, abstand, wie, x) {
+  const s = spezialSpiel(a, b, abstand, x), v = s.kaempfer[1], akku = v.akku;
+  L.schritt(s, { drueck: ['spezial'] });
+  let tMax = v.x, t = 0, da = null;
+  while (t < 4) {
+    if (wie) wie(s, t);
+    L.schritt(s, null); t += dt;
+    const e = s.ereignisse.find(q => /spezialTreffer|spezialDaneben|gedeckt/.test(q.typ));
+    if (e && !da) da = { typ: e.typ, t: t };
+    if (da && s.kaempfer[0].aktion === 'frei' && v.aktion === 'frei') break;
+  }
+  lauf(s, 0.4);
+  return { s: s, schaden: akku - v.akku, da: da, v: v, f: s.kaempfer[0], dauer: t };
+}
+const drin = s => s.kaempfer.every(f => f.x >= -450 + rob(f.art).breite - 0.01 && f.x <= 450 - rob(f.art).breite + 0.01) && s.kaempfer[1].x - s.kaempfer[0].x >= rob(s.kaempfer[0].art).breite + rob(s.kaempfer[1].art).breite - 0.01;
+sag('Jeder Roboter hat seinen eigenen Spezialangriff', ARTEN.map(a => rob(a).spezial.name).join() === 'Wasserwirbel,Greifer,Sturmfahrt,Druckwelle,Blendlicht,Hornstoß');
+sag('Jeder kündigt sich mindestens 0,5 s an', ARTEN.every(a => rob(a).spezial.tHit >= 0.5));
+for (const a of ARTEN) {
+  const R = rob(a), D = R.spezial, N = R.name + ' (' + D.name + ')';
+  const nah = Math.min(200, D.weite - 40);
+  {
+    let ok = true, mehr = [];
+    for (const b of ARTEN) {
+      const r = spezial(a, b, nah);
+      const soll = D.schaden * (rob(b).panzer || 1);
+      ok = ok && r.da && r.da.typ === 'spezialTreffer' && Math.abs(r.schaden - soll) < 1e-6 && r.da.t >= 0.5 && r.schaden < 50 && r.f.funken === 0 && drin(r.s) && r.v.aktion === 'frei' && r.f.aktion === 'frei' && r.v.y === 0;
+      mehr.push((r.da ? r.da.typ : 'nichts') + ' ' + r.schaden.toFixed(1) + ' ' + r.v.aktion);
+    }
+    sag(N + ': trifft jeden der sechs, unter halbem Akku, Leiste danach leer, beide wieder frei', ok, mehr.join(', '));
+  }
+  {
+    let ok = true, mehr = [];
+    for (const b of ARTEN) {
+      // Gegner (rechts) deckt: seine Eingabe ist "weg vom Angreifer"
+      const s = spezialSpiel(b, a, nah, 0, 1); const akku = s.kaempfer[0].akku;
+      L.starteAngriff; SP.starte(s, 1, () => {});
+      for (let t = 0; t < 2.6; t += dt) L.schritt(s, { links: s.kaempfer[1].aktion === 'spezial' && !s.kaempfer[1].getroffen });
+      const weg = akku - s.kaempfer[0].akku, gut = s.ereignisse.some(e => e.typ === 'gedeckt') && weg > 0 && weg <= D.schaden * (rob(b).panzer || 1) * 0.2 && s.kaempfer[0].blind === 0 && drin(s);
+      ok = ok && gut; mehr.push(weg.toFixed(1));
+    }
+    sag(N + ': wer deckt, verliert höchstens ein Fünftel', ok, mehr.join(', '));
+  }
+  // Ausweichen: so lange im Voraus darf man tippen (oder ducken)
+  for (const b of ARTEN) {
+    if (D.duckbar) {
+      const s = spezialSpiel(b, a, nah, 0, 1); SP.starte(s, 1, () => {});
+      for (let t = 0; t < 2.6; t += dt) L.schritt(s, { runter: true });
+      sag(N + ': ' + rob(b).name + ' duckt sich darunter weg', s.kaempfer[0].akku === 100 && s.ereignisse.some(e => e.typ === 'spezialDaneben'));
+    }
+    if (D.hoehe) {
+      // Treffzeitpunkt ohne Ausweichen messen, dann Absprünge davor probieren
+      const lauf3 = vorher => {
+        const s = spezialSpiel(b, a, nah, 0, 1); SP.starte(s, 1, () => {});
+        let t = 0, da = null;
+        for (let n = 0; n < 2.6 / dt; n++) {
+          const ein = { drueck: vorher !== null && Math.abs(t - vorher) < dt / 2 ? ['sprung'] : [] };
+          L.schritt(s, ein); t = (n + 1) * dt;
+          if (da === null && s.ereignisse.some(e => /spezialTreffer|spezialDaneben/.test(e.typ))) da = t;
+        }
+        return { akku: s.kaempfer[0].akku, da: da, drin: drin(s) };
+      };
+      const da = lauf3(null).da;
+      let fenster = 0, ok = true;
+      for (let v = 0.02; v < 0.7 && da - v > 0; v += 0.02) { const r = lauf3(Math.round((da - v) / dt) * dt); if (r.akku === 100) fenster += 0.02; ok = ok && r.drin; }
+      sag(N + ': ' + rob(b).name + ' kann drüberspringen (mindestens 0,2 s Spielraum)', fenster >= 0.2 && ok, fenster.toFixed(2) + ' s');
+    }
+  }
+  if (D.weite < 500) {
+    const r = spezial(a, 'bo', D.weite + 90);
+    sag(N + ': außer Reichweite verpufft er', r.schaden === 0 && r.da && r.da.typ === 'spezialDaneben');
+  }
+  // Arenarand: beide Seiten, niemand landet draußen
+  {
+    let ok = true;
+    for (const b of ARTEN) for (const seite of [1, -1]) {
+      const d = rob(a).breite + rob(b).breite + 20, x = seite > 0 ? 450 - rob(b).breite - d / 2 : -450 + rob(a).breite + d / 2;
+      const s = spezialSpiel(a, b, d, x); L.schritt(s, { drueck: ['spezial'] });
+      for (let t = 0; t < 4; t += dt) { L.schritt(s, null); ok = ok && drin(s); }
+      ok = ok && s.kaempfer.every(f => f.aktion === 'frei' && f.y === 0);
+    }
+    sag(N + ': am Rand bleibt alles in der Arena, niemand bleibt festgehalten', ok);
+  }
+  // Treffer während der Ankündigung unterbrechen nicht
+  {
+    const s = spezialSpiel(a, 'bo', rob(a).breite + rob('bo').breite + 20); L.schritt(s, { drueck: ['spezial'] }); L.starteAngriff(s, 1, 'schlag', 0); lauf(s, 0.3);
+    sag(N + ': ein Schlag dazwischen kostet Akku, unterbricht aber nicht', s.kaempfer[0].akku < 100 && s.kaempfer[0].aktion === 'spezial');
+  }
+  // Rundenende mitten im Angriff
+  for (const wann of [0.2, D.tHit + 0.03]) {
+    const s = L.neuKampf(a, 'mittel', 3, null, null, 'kralle'); s.ki = [null, null]; lauf(s, W.zaehlen + 0.05);
+    s.kaempfer[0].x = -150; s.kaempfer[1].x = 150; s.kaempfer[0].funken = V;
+    L.schritt(s, { drueck: ['spezial'] }); lauf(s, wann); s.zeitRest = dt; s.kaempfer[1].akku = 60; L.schritt(s, null);
+    const akku = s.kaempfer[1].akku; lauf(s, W.rundenPause - 0.1);
+    const nichtsMehr = s.kaempfer[1].akku === akku && s.kaempfer[0].aktion === 'jubel' && s.kaempfer[1].aktion === 'sitzen';
+    lauf(s, 0.3);
+    sag(N + ': Rundenende ' + (wann < D.tHit ? 'beim Ankündigen (Leiste bleibt voll)' : 'im Angriff') + ' geht sauber weiter', nichtsMehr && s.phase === 'bereit' && s.kaempfer[0].funken === (wann < D.tHit ? V : 0), 'Funken ' + s.kaempfer[0].funken + ', ' + s.phase);
+  }
+  // gleichzeitig mit jeder Arena-Gefahr
+  for (const arena of Object.keys(BK.ARENEN)) {
+    let ok = true, mehr = '';
+    for (let v = -0.4; v <= 1.2; v += 0.2) for (const wer of [0, 1]) {
+      const s = L.neuKampf(wer ? 'bo' : a, 'mittel', 5, null, arena, wer ? a : 'bo'); s.ki = [null, null]; s.phase = 'kampf'; s.gefahr.warte = 0;
+      s.kaempfer[0].x = -360; s.kaempfer[1].x = -180; lauf(s, 0.05); if (arena === 'schrott') s.gefahr.x = s.kaempfer[wer].x;
+      lauf(s, Math.max(0, BK.GEFAHREN[BK.ARENEN[arena].gefahr].warnung + v - 0.05));
+      for (const f of s.kaempfer) if (f.aktion !== 'frei') f.aktion = 'frei';
+      s.kaempfer[wer].funken = V; SP.starte(s, wer, () => {});
+      for (let t = 0; t < 6; t += dt) { L.schritt(s, null); ok = ok && s.kaempfer.every(f => Number.isFinite(f.x) && f.x >= -450 && f.x <= 450); }
+      const haengt = s.kaempfer.filter(f => f.aktion !== 'frei' || f.y !== 0);
+      if (haengt.length) { ok = false; mehr = v.toFixed(1) + ' ' + haengt.map(f => f.aktion).join(); }
+    }
+    sag(N + ' zugleich mit ' + BK.ARENEN[arena].name + ': niemand bleibt hängen oder draußen', ok, mehr);
+  }
+  sag(N + ': Funkenleiste nach einer Arena-Gefahr in der Ankündigung', (() => {
+    const s = L.neuKampf(a, 'mittel', 5, null, 'dock', 'bo'); s.ki = [null, null]; s.phase = 'kampf'; s.gefahr.warte = 0;
+    s.kaempfer[0].x = 0; s.kaempfer[1].x = 400; lauf(s, 0.05); s.gefahr.dir = 1; lauf(s, BK.GEFAHREN.welle.warnung + 450 / BK.GEFAHREN.welle.tempo);
+    s.kaempfer[0].funken = V; SP.starte(s, 0, () => {}); lauf(s, 1.5);
+    return s.kaempfer[0].funken === V;
+  })(), 'bleibt voll');
+  // Aufrufen geht nur mit voller Leiste, und nur am Boden (in der Luft wird gemerkt)
+  {
+    const s = aufbau(a, 'bo', 200); s.kaempfer[0].funken = V - 1; L.schritt(s, { drueck: ['spezial'] });
+    const nicht = s.kaempfer[0].aktion === 'frei';
+    s.kaempfer[0].funken = V; L.schritt(s, { drueck: ['sprung'] }); lauf(s, 0.1); L.schritt(s, { drueck: ['spezial'] });
+    const luft = s.kaempfer[0].aktion === 'frei'; lauf(s, 1.2);
+    sag(N + ': nur mit voller Leiste, aus der Luft erst nach der Landung', nicht && luft && s.kaempfer[0].funken === 0);
+  }
+}
+// Die Funkenleiste
+{
+  const s = aufbau('bo', 'kralle', 110); let n = 0;
+  while (s.kaempfer[0].funken < V && n < 30) { s.kaempfer[0].x = -55; s.kaempfer[1].x = 55; for (const f of s.kaempfer) { f.schutz = 0; f.folge = 0; } if (angriff(s, 0, 'schlag').schaden > 0) n++; lauf(s, 0.7); }
+  sag('Leiste ist nach ' + V + ' eigenen Treffern voll (6 bis 8)', V >= 6 && V <= 8 && n === V && s.ereignisse.filter(e => e.typ === 'spezialBereit').length === 1);
+  const d = aufbau('bo', 'kralle', 110); L.starteAngriff(d, 1, 'schlag', 0); for (let t = 0; t < 0.8; t += dt) L.schritt(d, { links: true });
+  sag('Gutes Decken füllt die Leiste des Deckenden', d.kaempfer[0].funken === 1 && d.kaempfer[1].funken === 0);
+}
+// Der Gegner nutzt ihn: auf Leicht selten, auf Mittel und Schwer öfter
+(() => {
+  const n = {};
+  for (const stufe of ['leicht', 'mittel', 'schwer']) {
+    let nutzt = 0, minuten = 0, frueh = 0;
+    for (const art of ARTEN) {
+      const s = L.neuKampf('bo', stufe, 17, null, null, art); s.ki = [null, s.ki[1]]; lauf(s, W.zaehlen + 0.05);
+      let voll = 0;
+      for (let i = 0; i < 60 / dt; i++) {
+        const f = s.kaempfer[1];
+        if (s.phase !== 'kampf') break;
+        if (f.aktion !== 'spezial' && f.funken < V) { f.funken = V; voll = s.zeit; }
+        s.kaempfer[0].akku = 100; L.schritt(s, null); minuten += dt / 60;
+        for (const e of s.ereignisse.splice(0)) if (e.typ === 'spezial' && e.wer === 1) { nutzt++; if (stufe === 'leicht' && s.zeit - voll < 4.9) frueh++; }
+      }
+    }
+    n[stufe] = nutzt / minuten;
+    if (stufe === 'leicht') sag('Leicht: Gegner wartet mindestens 5 s und kündigt länger an', frueh === 0 && s0Plus() >= 0.3);
+  }
+  function s0Plus() { return BK.STUFEN.leicht.spezialPlus || 0; }
+  sag('Gegner nutzt den Spezialangriff: Leicht selten, Mittel und Schwer öfter', n.leicht > 0 && n.mittel > n.leicht * 1.4 && n.schwer > n.leicht * 1.4, Object.entries(n).map(([k, v]) => k + ' ' + v.toFixed(1) + '/min').join(', '));
+})();
 
 // ---- 18. Unterschied der Roboter in Zahlen ----
 console.log('\n' + 'Unterschied der Roboter'.padEnd(32) + ARTEN.map(a => rob(a).name.padEnd(11)).join(''));

@@ -61,6 +61,21 @@
         ton(110 * h, 60 * h, 0.14, 0.45);
         zisch(300 * h, 150 * h, 0.08, 0.3, 'lowpass');
         break;
+      // Spezialangriffe: jeder kündigt sich mit seinem eigenen, ansteigenden Klang an
+      case 'spezial-bo': [392, 494, 587, 784].forEach((f, i) => ton(f, f * 1.06, 0.16, 0.14, 'sine', i * 0.13)); zisch(300, 1400, 0.55, 0.12); break;
+      case 'spezial-kralle': [0, 0.2, 0.4].forEach((w, i) => ton(150 + i * 55, 170 + i * 55, 0.14, 0.2, 'square', w)); ton(70, 160, 0.6, 0.16, 'sawtooth'); break;
+      case 'spezial-bimmel': [0, 0.2, 0.4].forEach(w => { ton(1175, 1150, 0.18, 0.16, 'triangle', w); ton(1760, 1730, 0.14, 0.07, 'sine', w); }); break;
+      case 'spezial-kuppel': ton(90, 260, 0.7, 0.3, 'sine'); [0.1, 0.3, 0.5].forEach((w, i) => ton(300 + i * 90, 620 + i * 90, 0.1, 0.1, 'sine', w)); break;
+      case 'spezial-lux': ton(523, 1047, 0.7, 0.14, 'sine'); ton(659, 1319, 0.7, 0.09, 'sine'); break;
+      case 'spezial-nebelhorn': ton(98, 101, 0.95, 0.3, 'sawtooth'); ton(147, 150, 0.95, 0.14, 'sawtooth'); break;
+      case 'spezialLos-bo': zisch(600, 1900, 0.5, 0.35); break;
+      case 'spezialLos-kralle': zisch(400, 1800, 0.25, 0.25); ton(220, 180, 0.25, 0.18, 'square'); break;
+      case 'spezialLos-bimmel': zisch(250, 900, 0.7, 0.35, 'lowpass'); ton(1568, 1500, 0.2, 0.14, 'triangle'); break;
+      case 'spezialLos-kuppel': ton(140, 38, 0.6, 0.55); zisch(900, 120, 0.45, 0.35, 'lowpass'); break;
+      case 'spezialLos-lux': ton(1319, 1568, 0.5, 0.12, 'sine'); ton(1976, 2093, 0.5, 0.06, 'sine', 0.05); break;
+      case 'spezialLos-nebelhorn': ton(73, 70, 1.1, 0.5, 'sawtooth'); ton(110, 107, 1.1, 0.22, 'sawtooth'); zisch(700, 200, 0.8, 0.2, 'lowpass'); break;
+      case 'spezialBereit': [659, 880, 1319].forEach((f, i) => ton(f, f, 0.18, 0.14, 'triangle', i * 0.09)); break;
+      case 'spezialDaneben': zisch(900, 250, 0.2, 0.1); break;
       // Gefahren: jede hat ihre eigene Vorwarnung
       case 'warnung-welle': [0, 0.45, 0.9].forEach(w => ton(440, 415, 0.3, 0.2, 'square', w)); break;             // Schleusenhupe
       case 'warnung-magnet': ton(55, 130, 1.8, 0.34, 'sawtooth'); ton(110, 262, 1.8, 0.12, 'square'); break;       // Brummen, das steigt

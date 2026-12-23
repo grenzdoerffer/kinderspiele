@@ -82,6 +82,35 @@
     return p;
   }
 
+  // Spezialangriff: erst Schwung holen (tiefer, Arme zurück, zittern), dann nach vorn.
+  function spezialPose(R, f, p) {
+    const art = f.art, holen = weich(klemm(f.t / 0.3, 0, 1)), raus = f.t >= f.tHit ? weich(klemm((f.t - f.tHit) / 0.08, 0, 1)) : 0;
+    const arm = R.oberarm + R.unterarm, zittern = Math.sin(f.t * 34) * 0.025 * holen * (1 - raus);
+    const tief = (art === 'kuppel' ? 0.3 : art === 'lux' ? 0.04 : 0.14) * R.hueft;
+    p.hy -= tief * holen * (1 - raus * 0.8);
+    p.vF = P(R.beinAbstand * (1 + 0.6 * holen), R.fuss * 0.5); p.hF = P(-R.beinAbstand * (1 + 0.6 * holen), R.fuss * 0.5);
+    const vor = art === 'bimmel' ? 0.34 : art === 'lux' ? -0.1 : -0.2;
+    p.neigung += vor * holen * (1 - raus) + zittern + (art === 'bimmel' ? 0.36 : art === 'lux' || art === 'kuppel' ? 0 : 0.2) * raus;
+    const s = schulter(R, p);
+    let v, h;
+    if (art === 'kuppel') {          // Arme anziehen, dann weit auseinander
+      v = P(misch(s.x + arm * 0.35, s.x + arm * 0.9, raus), misch(s.y - arm * 0.5, s.y - arm * 0.05, raus));
+      h = P(misch(s.x - arm * 0.2, s.x - arm * 0.9, raus), misch(s.y - arm * 0.5, s.y - arm * 0.05, raus));
+    } else if (art === 'lux') {      // Arme zur Seite, Licht an
+      v = P(s.x + arm * 0.75, s.y - arm * 0.5); h = P(s.x - arm * 0.6, s.y - arm * 0.5);
+    } else if (art === 'kralle') {   // Greifarm weit zurück, dann ganz nach vorn
+      v = P(misch(s.x - arm * 0.3, s.x + arm * 1.05, raus), misch(s.y + arm * 0.55, s.y - arm * 0.05, raus));
+      h = P(s.x - arm * 0.35, s.y - arm * 0.25);
+    } else if (art === 'bimmel') {   // Schultern voran
+      v = P(s.x + arm * 0.45, s.y - arm * 0.45); h = P(s.x - arm * 0.75, s.y - arm * 0.15);
+    } else {                         // Bo und Nebelhorn: ausholen und nach vorn stoßen
+      v = P(misch(s.x - arm * 0.45, s.x + arm * 0.95, raus), misch(s.y - arm * 0.1, s.y - arm * 0.05, raus));
+      h = P(misch(s.x - arm * 0.7, s.x + arm * 0.55, raus), misch(s.y - arm * 0.05, s.y - arm * 0.3, raus));
+    }
+    p.vH = P(misch(p.vH.x, v.x, holen), Math.max(R.hand + 2, misch(p.vH.y, v.y, holen)));
+    p.hH = P(misch(p.hH.x, h.x, holen), Math.max(R.hand + 2, misch(p.hH.y, h.y, holen)));
+  }
+
   // Ziel-Pose eines Kämpfers. "ziel" = wohin Faust oder Fuß im Treffermoment sollen (lokal).
   function zielPose(R, f, ziel) {
     const W = BK.WERTE;
@@ -89,7 +118,7 @@
     let p = grundPose(R, atem);
     const luft = f.y > 0;
 
-    if (f.aktion === 'sitzen') {
+    if (f.aktion === 'sitzen' || f.aktion === 'umgeworfen') {
       const hy = R.bild === 'boje' ? R.rumpfR - R.rumpf * 0.5 - 2 : R.fuss + R.rumpfR * 0.55, bein = R.oberschenkel + R.unterschenkel;
       p.hx = -R.fuss; p.hy = hy; p.neigung = -0.28; p.kopfKipp = 0.5;
       p.vF = P(bein * 0.92, R.fuss * 0.5); p.hF = P(bein * 0.72, R.fuss * 0.5);
@@ -162,6 +191,7 @@
     }
 
     if (f.aktion === 'schlag' || f.aktion === 'tritt') angriffPose(R, f, p, ziel);
+    if (f.aktion === 'spezial') spezialPose(R, f, p);
 
     if (f.aktion === 'getroffen') {
       const k = 1 - weich(klemm(f.t / (f.benommen || 0.26), 0, 1)) * 0.7;

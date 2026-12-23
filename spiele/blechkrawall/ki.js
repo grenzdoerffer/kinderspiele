@@ -18,7 +18,7 @@
   // Alles vergessen (neue Runde)
   function zurueck(k) {
     k.ruhe = 0.5; k.denk = 0; k.gehen = 0; k.folge = 0; k.art = 'schlag'; k.gesehen = -1; k.bestraft = -1;
-    k.gefahrNr = -1; k.meidet = false;
+    k.gefahrNr = -1; k.meidet = false; k.spezial = null; k.gesehenSp = -1; k.deckeSp = false;
     k.abwehr = null; k.abwehrBis = 0; k.weg = 0; k.ducken = 0; k.sprungRichtung = 0;
   }
 
@@ -64,6 +64,25 @@
         return e;
       }
     }
+
+    // Spezialangriff des Gegenübers gesehen: einmal entscheiden, ob er deckt
+    if (g.aktion === 'spezial' && !g.getroffen) {
+      if (g.nr !== k.gesehenSp) { k.gesehenSp = g.nr; k.deckeSp = zufall(s) < (p.spezial ? p.spezial.abwehr : 0.3); }
+      if (k.deckeSp) { k.folge = 0; k.abwehr = null; e[her] = true; return e; }
+    }
+    // Eigene Leiste voll: nach einer Weile den Spezialangriff auslösen
+    if (BK.Spezial.bereit(f)) {
+      const sp = p.spezial || { warte: [1, 3] };
+      if (k.spezial === null) k.spezial = zwischen(s, sp.warte);
+      k.spezial -= dt;
+      if (k.spezial <= 0 && frei && boden) {
+        const passt = abstand < R.spezial.weite * 0.9;
+        // "klug": nur wenn das Gegenüber am Boden steht und getroffen werden kann (lange gewartet: dann doch)
+        const gut = !sp.klug || k.spezial < -5 || (!g.schutz && g.y <= 0 && g.aktion !== 'spezial' && g.aktion !== 'aufstehen' && g.aktion !== 'sitzen');
+        if (passt && gut) { e.drueck.push('spezial'); k.spezial = null; k.folge = 0; return e; }
+        if (!passt) { e[hin] = true; if (k.spezial < -1.5) return e; }
+      }
+    } else k.spezial = null;
 
     const angreift = g.aktion === 'schlag' || g.aktion === 'tritt';
     const droht = angreift && !g.getroffen && g.t < g.tHit + BK.WERTE.aktiv;
@@ -134,7 +153,7 @@
       }
     }
     if (p.steht && k.ruhe > 0.2 && abstand < weite(R, Q, 'schlag') + 10) return e;   // Prüf-Automat: steht in den Pausen
-    let richtung = k.weg > 0 ? -1 : k.gehen;
+    let richtung = e[hin] ? 1 : k.weg > 0 ? -1 : k.gehen;
     // in der Ecke nicht weiter zurück, sondern über das Gegenüber hinweg geht nicht: stehen bleiben
     if (richtung < 0 && anDerWand) richtung = 0;
     if (richtung > 0) e[hin] = true; else if (richtung < 0) e[her] = true;

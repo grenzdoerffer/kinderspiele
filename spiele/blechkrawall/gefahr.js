@@ -22,13 +22,13 @@
     return Math.max(18, BK.GEFAHREN.magnet.unten - (R.hueft + R.rumpf + R.kopfAbstand + R.kopfR * 2.2));
   }
 
-  function loslassen(f, benommen) { f.aktion = 'getroffen'; f.t = 0; f.benommen = benommen; f.vy = 0; f.folge = 0; }
+  function loslassen(f, benommen) { BK.Spezial.unterbrochen(f); f.blind = 0; f.aktion = 'getroffen'; f.t = 0; f.benommen = benommen; f.vy = 0; f.folge = 0; }
 
   function kosten(f, menge) { f.akku = Math.min(f.akku, Math.max(1, f.akku - menge)); }
 
   function stoss(s, i, ge, G, dir, melde) {
     const f = s.kaempfer[i];
-    if (f.aktion === 'sitzen' || f.aktion === 'aufstehen') return;
+    if (f.aktion === 'sitzen' || f.aktion === 'aufstehen' || f.aktion === 'umgeworfen') return;
     kosten(f, G.schaden);
     loslassen(f, G.benommen);
     f.decken = false; f.duckt = false; f.puffer = null; f.lauf = 0;
@@ -83,8 +83,9 @@
           f.vx = 0; f.vy = 0; f.schub = 0;
           f.y += (hoehe(f) - f.y) * (1 - Math.exp(-9 * dt));
           if (ge.t >= G.halten) { loslassen(f, G.benommen); kosten(f, G.schaden); melde(s, 'faellt', i); }
-        } else if (ge.t <= G.greifen && !ge.erwischt[i] && f.aktion !== 'sitzen' && f.aktion !== 'aufstehen' && Math.abs(f.x - ge.x) < G.breite) {
+        } else if (ge.t <= G.greifen && !ge.erwischt[i] && f.aktion !== 'sitzen' && f.aktion !== 'aufstehen' && f.aktion !== 'umgeworfen' && Math.abs(f.x - ge.x) < G.breite) {
           ge.erwischt[i] = true;
+          BK.Spezial.unterbrochen(f); f.blind = 0;
           f.aktion = 'haengt'; f.t = 0; f.y = Math.max(f.y, 0.01); f.vx = 0; f.vy = 0; f.schub = 0; f.folge = 0;
           f.decken = false; f.duckt = false; f.puffer = null; f.lauf = 0;
           melde(s, 'gepackt', i);

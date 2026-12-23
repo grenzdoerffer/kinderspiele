@@ -100,9 +100,10 @@
     const uebung = spiel.modus === 'uebung';
     $('hinweis').hidden = !uebung;
     $('uhr').style.visibility = uebung ? 'hidden' : '';
+    $('spezial-knopf').classList.remove('bereit');
     for (let i = 0; i < 2; i++) {
       $('name' + i).textContent = nameVon(i);
-      $('akku' + i).dataset.wert = '';
+      $('akku' + i).dataset.wert = ''; $('funken' + i).dataset.wert = '';
       $('punkte' + i).hidden = uebung;
     }
     ansage(''); puls(null);
@@ -144,7 +145,7 @@
     zeige('gegner-schirm');
   }
 
-  const TEXTE = ['1 von 3: Tipp auf „Schlag“!', '2 von 3: Jetzt „Tritt“!', '3 von 3: Lauf weg, wenn er zuschlägt. Dann deckst du dich.'];
+  const TEXTE = ['1 von 4: Tipp auf „Schlag“!', '2 von 4: Jetzt „Tritt“!', '3 von 4: Lauf weg, wenn er zuschlägt. Dann deckst du dich.', '4 von 4: Deine Leiste ist voll. Tipp auf „Spezial“!'];
   function uebungsText(text) { $('hinweis-text').textContent = text || TEXTE[spiel.uebung.schritt]; }
 
   // Welcher Knopf soll in der Übung pulsieren?
@@ -152,8 +153,8 @@
     const u = spiel.uebung, a = spiel.kaempfer[0], b = spiel.kaempfer[1];
     if (u.erledigt >= 0 || u.fertig) return puls(null);
     if (u.schritt === 2) return puls((b.aktion === 'schlag' || b.aktion === 'tritt') && !b.getroffen ? 'links' : null);
-    const art = u.schritt === 0 ? 'schlag' : 'tritt';
-    const weit = BK.ROBOTER[a.art][art].reichweite + BK.ROBOTER[b.art].breite * 0.55 - 8;
+    const art = u.schritt === 0 ? 'schlag' : u.schritt === 1 ? 'tritt' : 'spezial';
+    const weit = art === 'spezial' ? BK.ROBOTER[a.art].spezial.weite * 0.9 : BK.ROBOTER[a.art][art].reichweite + BK.ROBOTER[b.art].breite * 0.55 - 8;
     puls(b.x - a.x > weit ? 'rechts' : art);
   }
 
@@ -177,7 +178,10 @@
         el.className = p > 50 ? 'voll' : p > 25 ? 'halb' : 'knapp';
       }
       punkte(i);
+      const fu = $('funken' + i), teil = Math.min(1, spiel.kaempfer[i].funken / BK.WERTE.funkenVoll), ft = (teil * 100).toFixed(1);
+      if (fu.dataset.wert !== ft) { fu.dataset.wert = ft; fu.style.width = ft + '%'; fu.className = teil >= 1 ? 'voll' : ''; }
     }
+    $('spezial-knopf').classList.toggle('bereit', BK.Spezial.bereit(spiel.kaempfer[0]));
     const zeit = spiel.modus === 'kampf' ? String(Math.ceil(spiel.zeitRest - 1e-6)) : '';
     if ($('uhr').textContent !== zeit) $('uhr').textContent = zeit;
   }
@@ -196,7 +200,9 @@
   function reagiere(e) {
     BK.Bild.ereignis(e, spiel.kaempfer);
     // Treffer und Gedeckt klingen nach dem, der trifft; alles andere nach dem eigenen Roboter
-    BK.Ton.spiele(e.art2 ? e.typ + '-' + e.art2 : e.typ, BK.ROBOTER[e.art].ton);
+    BK.Ton.spiele(e.art2 && e.typ !== 'spezialTreffer' && e.typ !== 'spezialDaneben' ? e.typ + '-' + e.art2 : e.typ === 'spezialTreffer' ? 'treffer' : e.typ, BK.ROBOTER[e.art].ton);
+    // Beim allerersten Mal mit voller Leiste: einmal erklären
+    if (e.typ === 'spezialBereit' && e.wer === 0 && hole('spezialhinweis') !== 'gezeigt') { merke('spezialhinweis', 'gezeigt'); ansage('Spezial ist bereit!', 2); }
     if (e.anlauf) BK.Ton.spiele('anlauf', 1);
     if (e.typ === 'warnung') ansage(BK.GEFAHREN[e.art2].ruf, 1.3);
     else if (e.typ === 'zaehl') ansage(String(e.zahl));
@@ -247,7 +253,7 @@
   $('nochmal-knopf').addEventListener('click', () => { if (Date.now() >= freiAb) starteKampf(); });
   $('fertig-knopf').addEventListener('click', () => { if (Date.now() >= freiAb) beende(); });
   $('gegner-zurueck').addEventListener('click', () => zeige('start-schirm'));
-  $('menue-knopf').addEventListener('click', () => { location.href = '../../index.html?v=5.0'; });
+  $('menue-knopf').addEventListener('click', () => { location.href = '../../index.html?v=6.0'; });
   tipp($('ende-knopf'), () => { if (spiel) beende(); });
   tipp($('weiter-knopf'), () => { if (spiel && spiel.modus === 'uebung') uebungVorbei(); });
   window.addEventListener('keydown', e => {
