@@ -4,14 +4,14 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Dächerkatze</title>
-<link rel="manifest" href="../../manifest.json?v=1.0">
+<link rel="manifest" href="../../manifest.json?v=3.0">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Dächerkatze">
-<link rel="apple-touch-icon" href="../../icon-180.png?v=1.0">
+<link rel="apple-touch-icon" href="../../icon-180.png?v=3.0">
 <meta name="theme-color" content="#0b1230">
-<link rel="stylesheet" href="katze.css?v=1.0">
+<link rel="stylesheet" href="katze.css?v=3.0">
 </head>
 <body>
 <div id="spiel">
@@ -26,33 +26,47 @@
     <div id="k-sprung" class="knopf" role="button" aria-label="Springen"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 7 L39 23 H30 V39 H18 V23 H9 Z"/></svg></div>
   </div>
 
-  <div id="start-schirm" class="schirm">
-    <h1>Dächerkatze</h1>
-    <p>Lauf über die Dächer bis zum Uhrturm.</p>
-    <p>Kurz drücken: kleiner Sprung. Lang drücken: hoher Sprung.<br>In der Luft noch einmal drücken: Doppelsprung.</p>
-    <p class="pc-hinweis">Tasten: Pfeile und Leertaste</p>
-    <div class="knoepfe">
-      <button id="los-knopf" class="gross">Los</button>
-      <a id="menue-knopf" class="gross leise" href="../../index.html?v=1.0">Zurück</a>
-    </div>
-    <div class="version">Version 1.0</div>
+  <div id="anzeige" hidden>
+    <span><i class="wurm"></i><b id="a-licht">0/30</b></span>
+    <span id="a-leben-feld">Leben <b id="a-leben"></b></span>
   </div>
 
-  <div id="ziel-schirm" class="schirm" hidden>
+  <div id="start-schirm" class="schirm">
+    <h1>Dächerkatze</h1>
+    <p>Lauf über die Dächer zum Uhrturm.<br>In der Luft noch einmal drücken: Doppelsprung!</p>
+    <div id="strecken"></div>
+    <p class="klein">★ Ziel · ★ alle Glühwürmchen · ★ kein Absturz</p>
+    <p class="pc-hinweis">Tasten: Pfeile und Leertaste</p>
+    <div class="knoepfe"><a id="menue-knopf" class="gross leise" href="../../index.html?v=3.0">Zurück</a></div>
+    <div class="version">Version 3.0</div>
+  </div>
+
+  <div id="ziel-schirm" class="schirm ergebnis" hidden>
     <h1>Geschafft!</h1>
-    <p class="zeit">Deine Zeit: <b id="e-zeit"></b></p>
+    <div id="e-sterne" class="gross-sterne">☆☆☆</div>
+    <p><span id="e-stufe"></span> · Glühwürmchen <b id="e-licht"></b> · Abstürze <b id="e-stuerze"></b><br>Zeit <b id="e-zeit"></b> · Bestzeit <b id="e-best"></b></p>
     <div class="knoepfe">
       <button id="nochmal-knopf" class="gross">Nochmal</button>
+      <button id="weiter-knopf" class="gross weiter" hidden></button>
       <button id="zurueck-knopf" class="gross leise">Zurück</button>
+    </div>
+  </div>
+
+  <div id="aus-schirm" class="schirm" hidden>
+    <h1>Leider abgestürzt</h1>
+    <p>Die Katze ruht sich kurz aus. Gleich noch einmal?</p>
+    <div class="knoepfe">
+      <button id="wieder-knopf" class="gross">Nochmal</button>
+      <button id="zurueck2-knopf" class="gross leise">Zurück</button>
     </div>
   </div>
 
   <div id="quer-hinweis" hidden>Bitte das Gerät quer halten.</div>
 </div>
 
-<script src="logik.js?v=1.0"></script>
-<script src="strecke.js?v=1.0"></script>
-<script src="bild.js?v=1.0"></script>
-<script src="spiel.js?v=1.0"></script>
+<script src="logik.js?v=3.0"></script>
+<script src="strecke.js?v=3.0"></script>
+<script src="bild.js?v=3.0"></script>
+<script src="spiel.js?v=3.0"></script>
 </body>
 </html>

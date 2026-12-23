@@ -13,8 +13,8 @@
     LUFT_BREMSEN: 1500,
     SCHWERKRAFT: 1900,
     SPRUNG: 760,               // Absprungtempo -> langer Druck etwa 152 hoch
-    DOPPELSPRUNG: 640,         // etwa 108 hoch, von dort aus
-    LOSLASSEN: 260,            // Steigtempo wird beim Loslassen darauf gekappt
+    DOPPELSPRUNG: 700,         // etwa 129 hoch, immer voll (Loslassen kappt ihn nicht)
+    LOSLASSEN: 260,            // Steigtempo des ersten Sprungs wird beim Loslassen darauf gekappt
     MIN_HALTEN: 0.07,          // so lange steigt auch der kürzeste Sprung voll
     FALLTEMPO: 900,            // höchstes Falltempo
     KANTEN_GNADE: 0.1,         // Sprung noch nach dem Verlassen der Kante
@@ -23,62 +23,97 @@
     FEDER: 940,                // Absprungtempo von der Markise
     KATZE_B: 44,
     KATZE_H: 38,
-    ABSTURZ: 170               // so tief unter den Dächern ringsum geht es zurück
+    ABSTURZ: 170,              // so tief unter den Dächern ringsum geht es zurück
+    WACKELN: 0.7,              // so lange wackelt ein Ziegel, bevor er fällt
+    FANG: 14                   // Fangweite für Glühwürmchen
   };
   const E = 1e-6;
+  const STUFEN = { leicht: { nr: 0, leben: 0 }, mittel: { nr: 1, leben: 3 }, schwer: { nr: 2, leben: 2 } };   // leben 0 = unbegrenzt
+  const EIMER = 500;
 
-  // Aus den Streckendaten werden Dachblöcke und Markisen mit festen Lagen.
-  function bauen(daten) {
-    const daecher = [], markisen = [];
-    let x = 0;
-    // Hohe Mauer links vom Start, damit man dort nicht hinunterfällt
-    daecher.push({ x: -700, b: 700, y: -420, art: 'mauer' });
+  // Aus den Streckendaten werden für eine Stufe feste Lagen. Werte dürfen [leicht, mittel, schwer] sein.
+  function bauen(daten, stufe) {
+    stufe = STUFEN[stufe] ? stufe : 'leicht';
+    const nr = STUFEN[stufe].nr, w = v => Array.isArray(v) ? v[nr] : v;
+    const daecher = [], stege = [], gluehwuerm = [], laternen = [];
+    let x = 0, y = 0, turmY = 0;
+    daecher.push({ x: -700, b: 700, y: -420, art: 'mauer' });    // hohe Mauer links vom Start
     daten.teile.forEach(t => {
-      const luecke = t.luecke || 0;
-      if (t.markise) markisen.push({ x: x + t.markise.ab, b: t.markise.breite, y: -t.markise.hoehe });
+      const luecke = w(t.l) || 0, b = w(t.b), vorY = y;
+      y = vorY - (w(t.dh) || 0);
+      if (t.markise) stege.push({ art: 'markise', x: x + w(t.markise.ab), b: w(t.markise.b), y: vorY + 140 });
+      const korb = t.korb && w(t.korb);
+      if (korb) stege.push({ art: 'korb', x: x + korb.ab, b: korb.b, y: vorY, achse: korb.achse, weg: korb.weg, periode: korb.periode, phase: korb.phase || 0 });
+      (t.lg || []).forEach(g => gluehwuerm.push({ x: x + g[0] * luecke, y: vorY - g[1] }));
       x += luecke;
-      daecher.push({ x: x, b: t.breite, y: -t.hoehe, art: t.art || 'dach', name: t.name });
-      x += t.breite;
+      const bruch = w(t.broeckel);
+      const teil = { x: x, b: b, y: y, art: bruch ? 'broeckel' : 'dach', name: t.name };
+      (bruch ? stege : daecher).push(teil);
+      (t.gw || []).forEach(g => gluehwuerm.push({ x: x + g[0] * b, y: y - g[1] }));
+      if (t.laterne !== undefined) laternen.push({ x: x + t.laterne * b, y: y });
+      if (t.name === 'turm') turmY = y;
+      x += b;
     });
     const letztes = daecher[daecher.length - 1];
-    return {
-      name: daten.name, daecher: daecher, markisen: markisen,
-      startX: 160, startY: daecher[1].y,
-      zielX: letztes.x + daten.zielAb, ende: letztes.x + letztes.b
+    const s = {
+      name: daten.name, stufe: stufe, leben: STUFEN[stufe].leben,
+      daecher: daecher, stege: stege, gluehwuerm: gluehwuerm, laternen: laternen,
+      startX: 160, startY: daecher[1].y, turmY: turmY,
+      zielX: letztes.x + daten.zielAb, ende: letztes.x + letztes.b, raum: {}
     };
+    // nach Abschnitten sortiert, damit jeder Rechenschritt nur die Nachbarschaft ansieht
+    for (let k = -3; k <= Math.ceil(s.ende / EIMER) + 2; k++) {
+      const von = k * EIMER - 500, bis = (k + 1) * EIMER + 500, drin = f => f.x < bis && f.x + (f.b || 0) + (f.weg || 0) > von - (f.weg || 0);
+      const n = s.raum[k] = { d: daecher.filter(drin), st: [], g: [] };
+      stege.forEach((f, i) => { if (drin(f)) n.st.push(i); });
+      gluehwuerm.forEach((f, i) => { if (drin(f)) n.g.push(i); });
+      let tief = -1e9;
+      n.d.forEach(f => { if (f.art !== 'mauer' && f.y > tief) tief = f.y; });
+      n.st.forEach(i => { const f = stege[i], u = f.y + (f.achse === 'y' ? f.weg : 0); if (u > tief) tief = u; });
+      n.linie = tief + WERTE.ABSTURZ;
+    }
+    return s;
   }
+
+  const nah = (s, x) => s.raum[Math.floor(x / EIMER)] || s.raum[0];
+
+  // Wo ein Steg zur Zeit t ist
+  function lage(m, t) {
+    if (!m.achse) return m;
+    const v = m.weg * Math.sin(2 * Math.PI * (t / m.periode + m.phase));
+    return m.achse === 'x' ? { x: m.x + v, y: m.y, b: m.b } : { x: m.x, y: m.y + v, b: m.b };
+  }
+  const da = (z, i) => z.bruch[i] === undefined || z.zeit - z.bruch[i] < WERTE.WACKELN;
 
   function neuerZustand(s) {
     return {
       x: s.startX, y: s.startY, vx: 0, vy: 0, boden: true, richtung: 1,
       gnade: WERTE.KANTEN_GNADE, puffer: 0, luftsprung: true, steigt: false, seitSprung: 0,
-      zeit: 0, rest: 0, fertig: false, stuerze: 0, lauf: 0,
-      sicher: { x: s.startX, y: s.startY }, ereignisse: []
+      zeit: 0, rest: 0, fertig: false, verloren: false, stuerze: 0, leben: s.leben, lauf: 0,
+      laterne: -1, auf: -1, bruch: {}, gesammelt: s.gluehwuerm.map(() => false), anzahl: 0, ereignisse: []
     };
+  }
+  function klon(z) {
+    const c = Object.assign({}, z);
+    c.bruch = Object.assign({}, z.bruch); c.gesammelt = z.gesammelt.slice(); c.ereignisse = [];
+    return c;
   }
 
   const ueber = (x, f) => x + WERTE.KATZE_B / 2 > f.x + E && x - WERTE.KATZE_B / 2 < f.x + f.b - E;
-
-  function absturzLinie(s, x) {
-    let tief = -1e9;
-    for (const liste of [s.daecher, s.markisen]) {
-      for (const f of liste) if (f.x < x + 450 && f.x + f.b > x - 450 && f.y > tief) tief = f.y;
-    }
-    return tief + WERTE.ABSTURZ;
-  }
 
   // Würde die Katze innerhalb der Pufferzeit ohnehin landen?
   function landetGleich(z, s) {
     if (z.vy <= 0) return false;
     const t = WERTE.SPRUNG_PUFFER;
     const weg = z.vy * t + 0.5 * WERTE.SCHWERKRAFT * t * t;
-    const x = z.x + z.vx * t / 2;
-    return [s.daecher, s.markisen].some(l => l.some(f => ueber(x, f) && f.y >= z.y - E && f.y - z.y <= weg));
+    const x = z.x + z.vx * t / 2, n = nah(s, x);
+    const trifft = f => ueber(x, f) && f.y >= z.y - E && f.y - z.y <= weg;
+    return n.d.some(trifft) || n.st.some(i => da(z, i) && trifft(lage(s.stege[i], z.zeit)));
   }
 
   function springe(z, tempo, art) {
-    z.vy = -tempo; z.boden = false; z.gnade = 0; z.puffer = 0;
-    z.steigt = true; z.seitSprung = 0;
+    z.vy = -tempo; z.boden = false; z.gnade = 0; z.puffer = 0; z.auf = -1;
+    z.steigt = art === 'sprung'; z.seitSprung = 0;
     z.ereignisse.push(art);
   }
 
@@ -86,12 +121,37 @@
     return wert < soll ? Math.min(soll, wert + stufe) : Math.max(soll, wert - stufe);
   }
 
+  // Worauf steht die Katze? -1 = nichts, -2 = festes Dach, sonst Nummer des Stegs
+  function traeger(z, s) {
+    const n = nah(s, z.x);
+    for (const d of n.d) if (Math.abs(d.y - z.y) < 0.01 && ueber(z.x, d)) return -2;
+    for (const i of n.st) {
+      if (s.stege[i].art === 'markise' || !da(z, i)) continue;
+      const p = lage(s.stege[i], z.zeit);
+      if (Math.abs(p.y - z.y) < 0.01 && ueber(z.x, p)) return i;
+    }
+    return -1;
+  }
+
+  function zurueck(z, s) {
+    const l = z.laterne >= 0 ? s.laternen[z.laterne] : { x: s.startX, y: s.startY };
+    z.x = l.x; z.y = l.y; z.vx = 0; z.vy = 0;
+    z.boden = true; z.steigt = false; z.luftsprung = true; z.puffer = 0;
+    z.gnade = WERTE.KANTEN_GNADE; z.richtung = 1; z.auf = -1; z.bruch = {};
+  }
+
   // Ein Rechenschritt. eingabe: { links, rechts, sprung (gehalten), druck (neu gedrückt) }
   function schritt(z, eingabe, s) {
-    if (z.fertig) return;
+    if (z.fertig || z.verloren) return;
     const W = WERTE, dt = W.SCHRITT;
     z.zeit += dt;
     if (eingabe.druck) z.puffer = W.SPRUNG_PUFFER;
+
+    // Bewegte Plattformen tragen die Katze mit
+    if (z.auf >= 0 && s.stege[z.auf].achse) {
+      const p0 = lage(s.stege[z.auf], z.zeit - dt), p1 = lage(s.stege[z.auf], z.zeit);
+      z.x += p1.x - p0.x; z.y = p1.y;
+    }
 
     const dir = (eingabe.rechts ? 1 : 0) - (eingabe.links ? 1 : 0);
     if (dir) {
@@ -115,11 +175,12 @@
     }
     z.seitSprung += dt;
 
-    // waagerecht
+    // waagerecht (nur feste Häuser haben Wände)
     let nx = z.x + z.vx * dt;
-    for (const d of s.daecher) {
-      if (!ueber(nx, d) || z.y <= d.y + E) continue;
-      if (z.y - d.y <= W.KANTENHILFE && z.vy >= 0) { z.y = d.y; z.vy = 0; z.boden = true; continue; }
+    const n = nah(s, nx);
+    for (const d of n.d) {
+      if (z.y <= d.y + E || !ueber(nx, d)) continue;
+      if (z.y - d.y <= W.KANTENHILFE && z.vy >= 0) { z.y = d.y; z.vy = 0; z.boden = true; z.auf = -1; continue; }
       nx = z.x < d.x + d.b / 2 ? d.x - W.KATZE_B / 2 : d.x + d.b + W.KATZE_B / 2;
       z.vx = 0;
     }
@@ -127,8 +188,9 @@
     z.x = nx;
 
     // senkrecht
-    if (z.boden && !s.daecher.some(d => ueber(z.x, d) && Math.abs(d.y - z.y) < 0.01)) {
-      z.boden = false; z.vy = 0;
+    if (z.boden) {
+      const t = traeger(z, s);
+      if (t === -1) { z.boden = false; z.vy = 0; z.auf = -1; } else z.auf = t >= 0 ? t : -1;
     }
     if (z.boden) {
       z.gnade = W.KANTEN_GNADE; z.luftsprung = true;
@@ -137,34 +199,48 @@
       const alt = z.vy;
       z.vy = Math.min(W.FALLTEMPO, z.vy + W.SCHWERKRAFT * dt);
       const ny = z.y + (alt + z.vy) / 2 * dt;
-      let auf = null, feder = null;
+      let auf = null, steg = -1, feder = null;
       if (z.vy >= 0) {
-        for (const d of s.daecher) if (ueber(z.x, d) && z.y <= d.y + E && ny >= d.y && (!auf || d.y < auf.y)) auf = d;
-        for (const m of s.markisen) if (ueber(z.x, m) && z.y <= m.y + E && ny >= m.y) feder = m;
+        for (const d of n.d) if (z.y <= d.y + E && ny >= d.y && ueber(z.x, d) && (auf === null || d.y < auf)) auf = d.y;
+        for (const i of n.st) {
+          const m = s.stege[i];
+          if (!da(z, i)) continue;
+          const vor = m.achse ? lage(m, z.zeit - dt) : m, p = m.achse ? lage(m, z.zeit) : m;
+          if (z.y <= vor.y + E && ny >= p.y && ueber(z.x, p)) {
+            if (m.art === 'markise') feder = p.y; else if (auf === null || p.y < auf) { auf = p.y; steg = i; }
+          }
+        }
       }
-      if (auf) {
-        z.y = auf.y; z.vy = 0; z.boden = true; z.steigt = false; z.luftsprung = true;
-        z.gnade = W.KANTEN_GNADE;
+      if (auf !== null) {
+        z.y = auf; z.vy = 0; z.boden = true; z.steigt = false; z.luftsprung = true;
+        z.gnade = W.KANTEN_GNADE; z.auf = steg;
         z.ereignisse.push('landung');
-      } else if (feder) {
-        z.y = feder.y; z.vy = -W.FEDER; z.steigt = false; z.luftsprung = true; z.gnade = 0;
+      } else if (feder !== null) {
+        z.y = feder; z.vy = -W.FEDER; z.steigt = false; z.luftsprung = true; z.gnade = 0;
         z.ereignisse.push('feder');
       } else {
         z.y = ny;
       }
     }
+    if (z.boden && z.auf >= 0 && s.stege[z.auf].art === 'broeckel' && z.bruch[z.auf] === undefined) {
+      z.bruch[z.auf] = z.zeit; z.ereignisse.push('wackeln');
+    }
 
-    if (z.boden) {
-      const d = s.daecher.find(f => ueber(z.x, f) && Math.abs(f.y - z.y) < 0.01 && f.art !== 'mauer');
-      if (d) {
-        const von = d.x + 30, bis = Math.max(von, d.x + d.b - 160);
-        z.sicher = { x: Math.min(bis, Math.max(von, z.x)), y: d.y };
+    // Glühwürmchen und Laternen
+    for (const i of n.g) {
+      if (z.gesammelt[i]) continue;
+      const g = s.gluehwuerm[i];
+      if (Math.abs(g.x - z.x) < W.KATZE_B / 2 + W.FANG && g.y > z.y - W.KATZE_H - W.FANG && g.y < z.y + W.FANG) {
+        z.gesammelt[i] = true; z.anzahl++; z.ereignisse.push('licht');
       }
-    } else if (z.y > absturzLinie(s, z.x)) {
+    }
+    while (z.laterne + 1 < s.laternen.length && z.x >= s.laternen[z.laterne + 1].x) { z.laterne++; z.ereignisse.push('laterne'); }
+
+    if (!z.boden && z.y > nah(s, z.x).linie) {
       z.stuerze++;
-      z.x = z.sicher.x; z.y = z.sicher.y; z.vx = 0; z.vy = 0;
-      z.boden = true; z.steigt = false; z.luftsprung = true; z.puffer = 0; z.gnade = W.KANTEN_GNADE; z.richtung = 1;
       z.ereignisse.push('absturz');
+      if (s.leben && --z.leben <= 0) { z.verloren = true; return; }
+      zurueck(z, s);
     }
 
     if (z.x >= s.zielX) { z.fertig = true; z.ereignisse.push('ziel'); }
@@ -183,6 +259,6 @@
     return n;
   }
 
-  const api = { WERTE: WERTE, bauen: bauen, neuerZustand: neuerZustand, schritt: schritt, vorlaufen: vorlaufen, absturzLinie: absturzLinie };
+  const api = { WERTE: WERTE, STUFEN: STUFEN, bauen: bauen, neuerZustand: neuerZustand, klon: klon, schritt: schritt, vorlaufen: vorlaufen, lage: lage, da: da, traeger: traeger };
   if (typeof module !== 'undefined') module.exports = api; else ziel.Katze = api;
 })(typeof window !== 'undefined' ? window : globalThis);

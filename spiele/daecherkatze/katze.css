@@ -31,3 +31,24 @@ button, .gross, .knopf { font-family: inherit; font-weight: 700; cursor: pointer
 #quer-hinweis { z-index: 9; display: flex; align-items: center; justify-content: center; text-align: center; padding: 2rem; background: #1b2a57; font-size: 1.7rem; font-weight: 700; }
 @media (pointer: coarse) { .schirm .pc-hinweis { display: none; } }
 @media (max-height: 480px) { .gross { min-height: 54px; min-width: 150px; font-size: 1.35rem; } }
+
+#anzeige { position: absolute; top: calc(var(--st) + 10px); left: 0; right: 0; display: flex; justify-content: center; pointer-events: none; }
+#anzeige span { display: flex; align-items: center; margin: 0 6px; padding: 4px 12px; border-radius: 12px; background: rgba(20,28,62,0.7); font-size: 1.05rem; }
+#anzeige b { margin-left: 6px; }
+.wurm { width: 10px; height: 10px; border-radius: 50%; background: #e9ff9c; box-shadow: 0 0 8px 3px rgba(200,255,100,0.7); }
+.stufe { margin: 6px 10px; min-width: 190px; min-height: 92px; padding: 6px 16px; border-radius: 20px; border: 2px solid rgba(255,255,255,0.4); background: #d4343c; color: #fff; font-size: 1.7rem; }
+.stufe.leicht { background: #2f7d5c; }
+.stufe.mittel { background: #b9771f; }
+.reihe { display: flex; align-items: center; justify-content: center; }
+.reihe-name { width: 6.2em; text-align: right; margin-right: 6px; font-size: 1.25rem; font-weight: 700; color: #f3e3ae; }
+.reihe .stufe { margin: 5px 7px; }
+.gross.weiter { background: #2f7d5c; }
+.stufe small { display: block; font-size: 1.4rem; letter-spacing: 3px; color: #ffe9a6; }
+.stufe:active { transform: translateY(2px); }
+.schirm .klein { font-size: 0.95rem; opacity: 0.8; }
+.ergebnis { background: rgba(10,16,42,0.45); }
+.ergebnis p, .ergebnis h1 { text-shadow: 0 2px 6px #000; }
+.gross-sterne { font-size: clamp(2.6rem, 14vh, 4.6rem); line-height: 1.1; color: #ffd95e; letter-spacing: 10px; text-shadow: 0 0 18px rgba(255,200,60,0.6); margin-bottom: 1vh; }
+@media (max-height: 480px) { .stufe { min-height: 58px; min-width: 150px; font-size: 1.25rem; line-height: 1.15; } .reihe .stufe { margin: 3px 6px; } #start-schirm { padding-top: 4px; padding-bottom: 6px; } #start-schirm .pc-hinweis { display: none; } #start-schirm .knoepfe { margin-top: 2px; } #start-schirm h1 { font-size: 2rem; } .stufe small { font-size: 1.1rem; } .schirm h1 { margin-bottom: 1vh; } .schirm p { margin-bottom: 1vh; } .version { display: none; } }
+@media (max-height: 520px) { .version { display: none; } }
+@media (max-width: 640px) { #anzeige { justify-content: flex-end; right: 8px; } }
