@@ -223,7 +223,7 @@
   $('uebung-knopf').addEventListener('click', () => starteUebung(false));
   $('nochmal-knopf').addEventListener('click', () => { if (Date.now() >= freiAb) starteKampf(); });
   $('fertig-knopf').addEventListener('click', () => { if (Date.now() >= freiAb) beende(); });
-  $('menue-knopf').addEventListener('click', () => { location.href = '../../index.html?v=4.0'; });
+  $('menue-knopf').addEventListener('click', () => { location.href = '../../index.html?v=4.1'; });
   tipp($('ende-knopf'), () => { if (spiel) beende(); });
   tipp($('weiter-knopf'), () => { if (spiel && spiel.modus === 'uebung') uebungVorbei(); });
   window.addEventListener('keydown', e => {
