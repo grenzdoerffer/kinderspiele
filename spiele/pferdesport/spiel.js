@@ -3,7 +3,7 @@
   'use strict';
   const R = window.Regeln, D = window.Daten, Bild = window.Bild, Ton = window.Ton, Bilder = window.Bilder;
   const $ = function (id) { return document.getElementById(id); };
-  const MENUE = '../../index.html?v=2.0';
+  const MENUE = '../../index.html?v=3.0';
   const VOR = 'kinderspiele.pferdesport.';
   const DISZIPLIN = 'springen', STUFE = 'leicht';
   const REKORD_KEY = VOR + 'rekord2.' + DISZIPLIN + '.' + STUFE;
@@ -126,11 +126,11 @@
 
   // Hufschläge passend zu den Beinen: ein Schlag, sobald ein Huf im Bild aufsetzt.
   function hufschlaege(P) {
-    if (st.modus === 'sprung' || st.modus === 'stopp') { hufPhase = P.phase; return; }
-    const weg = st.modus === 'zurueck' ? (hufPhase - P.phase + 1) % 1 : (P.phase - hufPhase + 1) % 1;
+    if (st.modus === 'sprung' || st.modus === 'stopp' || st.modus === 'zurueck' || P.landung || P.landete) { hufPhase = P.phase; return; }
+    const weg = (P.phase - hufPhase + 1) % 1;
     if (weg > 0 && weg < 0.5) window.Masse.aufsetzen.forEach(function (a, i) {
-      const bis = st.modus === 'zurueck' ? (hufPhase - a + 1) % 1 : (a - hufPhase + 1) % 1;
-      if (bis > 0 && bis <= weg) Ton.huf(i, st.modus === 'zurueck');
+      const bis = (a - hufPhase + 1) % 1;
+      if (bis > 0 && bis <= weg) Ton.huf(i);
     });
     hufPhase = P.phase;
   }

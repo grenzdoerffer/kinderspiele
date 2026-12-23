@@ -9,43 +9,32 @@
   const M = typeof module !== 'undefined' && module.exports ? require('./bildmasse.js') : wurzel.Masse;
   const TIEFE_X = 0.9, TIEFE_Y = 0.66;
   const WEIT = 0.6;                     // ab dieser Tiefe stehen zwei Ständerpaare
-  const SENKEN_MAX = 0.3, HEBEN_MAX = 0.45;   // bei einem Abwurf: Pferd kurz tiefer, Stange kurz höher
-  const WINKEL = 11 * Math.PI / 180;
+  const SENKEN_MAX = 0.5, HEBEN_MAX = 0.45;   // bei einem Abwurf: Pferd kurz tiefer, Stange kurz höher
 
   // Wo stehen die hinteren Ständer (= hinteres Ende der Stangen)?
   function paare(h) {
     return h.w < WEIT ? [h.x + h.w / 2] : [h.x - h.w / 2 + 0.12, h.x + h.w / 2];
   }
 
-  // Welches Bild des Sprungbogens, und wie weit ist der Körper gedreht? q = Anteil der Flugzeit.
+  // Welches Bild des Sprungbogens? q = Anteil der Flugzeit. u = dasselbe stufenlos, für die Höhe.
   function sprungBild(q) {
     const n = M.bewegungen.sprung.bilder;
     q = Math.max(0, Math.min(1, q));
-    // Ganz am Anfang und Ende ungedreht, damit die Bilder nahtlos in den Galopp übergehen.
-    const weich = Math.min(1, q / 0.15, (1 - q) / 0.15);
-    return { bild: Math.min(n - 1, Math.floor(M.sprungStart + q * (n - 1 - M.sprungStart) + 1e-9)), winkel: -WINKEL * Math.cos(Math.PI * q) * weich };
+    return { bild: Math.min(n - 1, Math.floor(q * n + 1e-9)), u: Math.max(0, Math.min(n - 1, q * n - 0.5)) };
   }
 
-  // Lage eines Bildes: gedreht um einen Punkt im Sattel. Zurück kommen die Bezugspunkte in Zellenpixeln:
-  // ankerX liegt auf der Pferdemitte, ankerY ist die Zeile, die auf die Höhe der Hufe kommt.
-  function lage(mo, i, winkel) {
-    const cw = M.zelle[0], ch = M.zelle[1], px = cw * 0.45, py = ch * 0.5;
-    const c = Math.cos(winkel || 0), s = Math.sin(winkel || 0);
-    const drehX = function (x, y) { return px + c * (x - px) - s * (y - py); };
-    const drehY = function (x, y) { return py + s * (x - px) + c * (y - py); };
-    const unten = M.bewegungen[mo].unterkante[i];
-    const l = { px: px, py: py, winkel: winkel || 0, ankerX: M.mitteX, ankerY: mo === 'galopp' ? M.boden : unten, punkte: null };
-    if (mo === 'sprung') {
-      const h = M.sprungHuelle[i], punkte = [];
-      let tief = -1e9;
-      for (let k = 0; k < h.length; k += 2) {
-        const x = drehX(h[k], h[k + 1]), y = drehY(h[k], h[k + 1]);
-        punkte.push(x, y);
-        if (y > tief) tief = y;
-      }
-      l.ankerX = drehX(M.mitteX, py); l.ankerY = tief; l.punkte = punkte;
-    }
-    return l;
+  // Wert einer Liste an der Stelle u, zwischen zwei Bildern gleitend.
+  function zwischen(liste, u) {
+    const i = Math.max(0, Math.min(liste.length - 1, Math.floor(u))), j = Math.min(liste.length - 1, i + 1);
+    return liste[i] + (liste[j] - liste[i]) * Math.max(0, Math.min(1, u - i));
+  }
+
+  // Lage eines Bildes (nichts wird gedreht). Zurück kommen die Bezugspunkte in Zellenpixeln: ankerX liegt auf der
+  // Pferdemitte, ankerY ist die Zeile, die auf die Höhe der Hufe kommt. Galopp und Landung: fester Boden.
+  function lage(mo, i, u) {
+    const fest = mo === 'galopp' || mo === 'landung';
+    return { ankerX: M.mitteX, ankerY: fest ? M.boden : zwischen(M.bewegungen[mo].glatt, u === undefined ? i : u),
+      punkte: mo === 'sprung' ? M.sprungHuelle[i] : null };
   }
 
   // Wie hoch muss ein Punkt an der Stelle X mindestens sein, damit er im Bild über der Stange bleibt?
@@ -59,12 +48,24 @@
     return n;
   }
 
+  // Wo darf eine Berührung gezeigt werden? Nur dort, wo das Pferd die Stange wirklich kreuzt (am hinteren Ende, auf
+  // seiner Linie). Weiter vorn läge die Stange näher beim Betrachter, da sähe eine Überschneidung nicht nach Treffer aus.
+  const TREFF = 0.25;
+  function treffHoehe(h, X) {
+    let n = 0;
+    paare(h).forEach(function (xb) {
+      const d = X - xb;
+      if (d <= 0.05 && d >= -TREFF) n = Math.max(n, h.h + Math.min(0, d) * TIEFE_Y / TIEFE_X);
+    });
+    return n;
+  }
+
   // Der Pferde-Umriss im Sprungbild gegen die Stange: d > 0 = so weit drin, d < 0 = so viel Luft; X = wo.
-  function naehe(h, mitte, y, l) {
+  function naehe(h, mitte, y, l, hoeheAn) {
     let d = -9, wo = mitte;
-    const p = l.punkte;
+    const p = l.punkte, an = hoeheAn || noetigeHoehe;
     for (let k = 0; k < p.length; k += 2) {
-      const X = mitte + (p[k] - l.ankerX) / M.pixelJeMeter, n = noetigeHoehe(h, X);
+      const X = mitte + (p[k] - l.ankerX) / M.pixelJeMeter, n = an(h, X);
       if (n > 0) { const a = n - (y + (l.ankerY - p[k + 1]) / M.pixelJeMeter); if (a > d) { d = a; wo = X; } }
     }
     return { d: d, X: wo };
@@ -83,7 +84,7 @@
     if (tc === null) return null;
     const stellen = [];
     for (let t = 0; t <= b.T + 1e-9; t += 1 / 60) {
-      const s = sprungBild(t / b.T), n = naehe(h, x0 + v * t, R.hoehe(b, t), lage('sprung', s.bild, s.winkel));
+      const s = sprungBild(t / b.T), n = naehe(h, x0 + v * t, R.hoehe(b, t), lage('sprung', s.bild, s.u), treffHoehe);
       if (n.d > -9) stellen.push({ t: t, d: n.d, X: n.X });
     }
     if (!stellen.length) return null;

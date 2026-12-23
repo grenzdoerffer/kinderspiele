@@ -86,7 +86,7 @@ await start('nochmal-knopf'); for(let i=0;i<14000&&T().phase()!=='ende';i++) bil
 sag('Ohne Eingabe endet der Ritt auch', T().phase()==='ende'&&$('e-fehler').textContent==='96');
 $('zurueck-knopf').click(); sag('Zurück aus dem Ergebnis zum Startbild', T().phase()==='start'&&$('rekord').textContent.startsWith('Rekord: 0'));
 const bp=Bilder.paar();
-sag('nur das gewählte Paar ist geladen', bp&&bp.schluessel==='rappe/blau'&&Object.keys(bp.boegen).length===3, bp&&bp.schluessel+' k='+bp.k);
+sag('nur das gewählte Paar ist geladen', bp&&bp.schluessel==='rappe/blau'&&Object.keys(bp.boegen).length===4, bp&&bp.schluessel+' k='+bp.k);
 const altCv=bp.boegen.galopp.cv; figur('pferd','fuchs').click(); figur('reiterin','rot').click(); await start();
 sag('Wechsel gibt die alten Bilder frei', altCv.width===0&&Bilder.paar().schluessel==='brauner/rot', 'Bildspeicher '+Math.round(Bilder.speicher()/1e6)+' MB');
 sag('gespeicherte Wahl "fuchs" heißt Brauner', T().paar().pferd==='fuchs'&&figur('pferd','fuchs').textContent==='Brauner');

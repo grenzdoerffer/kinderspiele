@@ -110,6 +110,7 @@ Zurzeit Springreiten, Stufe Leicht (Mittel und Schwer folgen als weitere Einträ
 - Ab `w` 0,6 m stehen zwei Ständerpaare.
 - "Schneller" (links, halten) erhöht das Tempo; schneller = flacher. Ein hoher Sprung kostet Tempo. Kein Zufall, keine Verzögerung beim Absprung. Die Bodenmarkierung zeigt, wo ein voll gehaltener Sprung beim aktuellen Tempo fehlerfrei ist.
 - Nach Änderungen `node werkzeuge/pferdesport-pruefen.js` und `python werkzeuge/pferdesport-oberflaeche-pruefen.py` (Chrome); beide müssen "GESAMT: OK" melden.
+- Bilder in `bilder/` (Bildbögen für galopp, sprung, landung, stopp; Maße in `pferde.json`). Nach einem Bildertausch `python werkzeuge/pferdesport-bildmasse.py` (erzeugt `bildmasse.js`). Galopp und Landung stehen auf fester Bodenzeile, Sprung und Stopp auf der über 5 Bilder geglätteten Unterkante; nichts wird gedreht. Beim Wechsel der Bewegung gleicht `angleichen` (bild.js) die Körperlage aus, damit das Pferd nicht springt. Bei Abwurf sinkt das Pferd im Bild kurz (höchstens 0,5 m), damit die Berührung am hinteren Stangenende sichtbar ist.
 - Speicher: `kinderspiele.pferdesport.pferd`, `.reiterin`, `.rekord2.<disziplin>.<stufe>` (`rekord.` stammt von Version 1.0 und zählt nicht mehr); Stufen-, Pferde- und Reiterinnen-Kennungen nie ändern (`fuchs` heißt im Spiel "Brauner"). Die Wahl ändert nur das Aussehen.
 
 ## Orca-Sprung
