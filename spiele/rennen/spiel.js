@@ -131,15 +131,14 @@
       weltBilder[weltListe[k]] = c;
     }
   })();
-  // Vorschauen mit dem gewaehlten Auto neu zeichnen
+  // Vorschauen mit der gewaehlten Farbe neu zeichnen
   function weltenMalen() {
-    var p = Rennen.Garage.platz(platzNr), k, c = document.getElementById('pille-auto-bild').getContext('2d');
+    var p = Rennen.Garage.platz(platzNr), k;
     for (k = 0; k < weltListe.length; k++) {
       if (weltListe[k] === 'zufall') Rennen.Vorschau.zufall(weltBilder.zufall);
-      else Rennen.Vorschau.welt(weltBilder[weltListe[k]], Rennen.Landschaften[weltListe[k]], p.form, p.farbe);
+      else Rennen.Vorschau.welt(weltBilder[weltListe[k]], Rennen.Landschaften[weltListe[k]], p.farbe);
     }
-    c.clearRect(0, 0, 128, 105);
-    c.drawImage(Rennen.Objekte.autoBild(Rennen.Autos.FARBEN[p.farbe], false, p.form), 0, 0, 128, 105);
+    kartMalen(document.getElementById('pille-auto-bild'), p.farbe);
   }
   var STEUER_NAMEN = { tasten: 'Tasten', lenkrad: 'Lenkrad', kippen: 'Lenkrad + Kippen' };
 
@@ -170,14 +169,14 @@
     punkte.push(p);
   }
 
-  // Neues Rennen mit dem Auto und dem Niveau des gewaehlten Stellplatzes. Das Niveau aendert sich nur
+  // Neues Rennen mit dem Auto und dem Niveau der gewaehlten Garage. Das Niveau aendert sich nur
   // zwischen den Rennen (nach dem Ziel), nie waehrend der Fahrt.
   function neuesRennen() {
     rennNummer++;
     var platz = Rennen.Garage.platz(platzNr);
     regeln = Rennen.Niveau.vorbereiten(strecke, daten, platz.niveau);
     Rennen.Regeln = regeln;
-    lauf = Rennen.Rennlauf.neu(strecke, regeln, 1000 + rennNummer * 17, { form: platz.form, farbe: platz.farbe });
+    lauf = Rennen.Rennlauf.neu(strecke, regeln, 1000 + rennNummer * 17, { form: Rennen.Autos.ERSATZ_FORM, farbe: platz.farbe });
     zeichner.saltoVorbereiten(platz.farbe);     // Salto-Bilder in der Wagenfarbe, vor dem Countdown
     Rennen.Lauf = lauf;
     Rennen.Zustand = lauf.spieler;
@@ -357,26 +356,22 @@
     sensorPruefen(jetzt);
   }
 
-  // --- Garage und "Auto ändern" -----------------------------------------------------------
+  // --- Garagen und Farben ----------------------------------------------------------------
   var elGarage = document.getElementById('garage');
-  var elAutoSchirm = document.getElementById('autoschirm');
-  var elVorschau = document.getElementById('auto-vorschau');
-  var elFormen = document.getElementById('formen');
   var elFarben = document.getElementById('farben');
   var elRueckfrage = document.getElementById('rueckfrage');
   var elRueckOk = document.getElementById('rueck-ok');
   var elRueckKnopf = document.getElementById('gegner-zurueck');
   var A = Rennen.Autos;
 
-  function autoMalen(leinwand, form, farbe) {
-    var c = leinwand.getContext('2d');
-    c.clearRect(0, 0, leinwand.width, leinwand.height);
-    c.drawImage(Rennen.Objekte.autoBild(A.FARBEN[farbe], false, form), 0, 0);
-  }
-  function kleineLeinwand() {
-    var c = document.createElement('canvas');
-    c.width = 256; c.height = 210;
-    return c;
+  // Das Kart aus dem Sommerwald in der Farbe. Fehlt sein Bild, das gezeichnete Auto (immer dieselbe Form).
+  function kartMalen(leinwand, farbe) {
+    var c = leinwand.getContext('2d'), B = leinwand.width, H = leinwand.height;
+    var bild = Rennen.Fahrzeuge.mobil(Rennen.Landschaften.sommerwald, farbe, false, true) ||
+      Rennen.Objekte.autoBild(A.FARBEN[farbe], false, A.ERSATZ_FORM);
+    var k = Math.min(B / bild.width, H / bild.height), w = bild.width * k, h = bild.height * k;
+    c.clearRect(0, 0, B, H);
+    c.drawImage(bild, (B - w) / 2, (H - h) / 2, w, h);
   }
 
   function garageZeigen() {
@@ -388,44 +383,30 @@
       knopf.type = 'button';
       knopf.className = 'platz' + (k === platzNr ? ' gewaehlt' : '');
       knopf.setAttribute('data-platz', String(k));
-      c = kleineLeinwand();
-      autoMalen(c, p.form, p.farbe);
+      knopf.setAttribute('aria-pressed', String(k === platzNr));
+      c = document.createElement('canvas');
+      c.width = 256; c.height = 180;
+      kartMalen(c, p.farbe);
       t = document.createElement('span');
-      t.textContent = 'Platz ' + (k + 1);
+      t.textContent = 'Garage ' + (k + 1);
       knopf.appendChild(c);
       knopf.appendChild(t);
       knopf.addEventListener('click', function () {
+        if (!garageTipp()) return;
         platzNr = parseInt(this.getAttribute('data-platz'), 10);
         Rennen.Garage.waehle(platzNr);
+        rueckfrageAus();
         garageZeigen();
         neuesRennen();
       });
       elGarage.appendChild(knopf);
     }
+    farbenZeigen();
   }
 
-  function aendernZeigen() {
-    var p = Rennen.Garage.platz(platzNr), k, knopf, c, t;
-    autoMalen(elVorschau, p.form, p.farbe);
-    elFormen.innerHTML = '';
-    for (k = 0; k < A.FORMEN.length; k++) {
-      knopf = document.createElement('button');
-      knopf.type = 'button';
-      knopf.className = 'form-knopf' + (A.FORMEN[k].id === p.form ? ' gewaehlt' : '');
-      knopf.setAttribute('data-form', A.FORMEN[k].id);
-      c = kleineLeinwand();
-      autoMalen(c, A.FORMEN[k].id, p.farbe);
-      t = document.createElement('span');
-      t.textContent = A.FORMEN[k].name;
-      knopf.appendChild(c);
-      knopf.appendChild(t);
-      knopf.addEventListener('click', function () {
-        var q = Rennen.Garage.platz(platzNr);
-        Rennen.Garage.aussehenAendern(platzNr, this.getAttribute('data-form'), q.farbe);
-        aendernZeigen();
-      });
-      elFormen.appendChild(knopf);
-    }
+  // Ein Tipp auf eine Farbe gilt sofort fuer die gewaehlte Garage
+  function farbenZeigen() {
+    var p = Rennen.Garage.platz(platzNr), k, knopf;
     elFarben.innerHTML = '';
     for (k = 0; k < A.WAHL_FARBEN; k++) {
       knopf = document.createElement('button');
@@ -433,33 +414,49 @@
       knopf.className = 'farb-knopf' + (k === p.farbe ? ' gewaehlt' : '');
       knopf.setAttribute('data-farbe', String(k));
       knopf.setAttribute('aria-label', A.FARBEN[k].name);
+      knopf.setAttribute('aria-pressed', String(k === p.farbe));
       knopf.style.background = 'linear-gradient(' + A.FARBEN[k].oben + ',' + A.FARBEN[k].unten + ')';
       knopf.addEventListener('click', function () {
-        var q = Rennen.Garage.platz(platzNr);
-        Rennen.Garage.aussehenAendern(platzNr, q.form, parseInt(this.getAttribute('data-farbe'), 10));
-        aendernZeigen();
+        if (!farbenTipp()) return;
+        Rennen.Garage.farbeAendern(platzNr, parseInt(this.getAttribute('data-farbe'), 10));
+        garageZeigen();
+        neuesRennen();
       });
       elFarben.appendChild(knopf);
     }
   }
 
+  // Nur ein kurzes Antippen zaehlt: Wer den Finger bewegt (Wischen) oder lange liegen laesst, loest nichts aus.
+  // Liefert eine Funktion, die beim Klick sagt, ob es ein Antippen war.
+  function tippSchutz(element) {
+    var finger = null, gewischt = false;
+    element.addEventListener('touchstart', function (ev) {
+      var t = ev.touches[0];
+      finger = { x: t.clientX, y: t.clientY, seit: performance.now() };
+      gewischt = ev.touches.length > 1;
+    }, { passive: true });
+    element.addEventListener('touchend', function (ev) {
+      var t = ev.changedTouches[0];
+      if (finger && (Math.abs(t.clientX - finger.x) > 12 || Math.abs(t.clientY - finger.y) > 12 || performance.now() - finger.seit > 800)) gewischt = true;
+    }, { passive: true });
+    return function () {
+      var nein = gewischt;
+      gewischt = false;
+      return !nein;
+    };
+  }
+  var garageTipp = tippSchutz(elGarage), farbenTipp = tippSchutz(elFarben);
+
   function rueckfrageZu() {
     elRueckfrage.className = '';
     elRueckKnopf.style.display = '';
   }
-
-  document.getElementById('auto-aendern').addEventListener('click', function () {
+  function rueckfrageAus() {
     rueckfrageZu();
     elRueckOk.className = '';
-    aendernZeigen();
-    elAutoSchirm.style.display = 'flex';
-  });
-  document.getElementById('auto-fertig').addEventListener('click', function () {
-    elAutoSchirm.style.display = 'none';
-    garageZeigen();
-    neuesRennen();
-  });
+  }
   elRueckKnopf.addEventListener('click', function () {
+    elRueckOk.className = '';
     elRueckKnopf.style.display = 'none';
     elRueckfrage.className = 'sichtbar';
   });
@@ -588,26 +585,14 @@
   }
   (function () {
     var knoepfe = elWelten.querySelectorAll('.welt'), k;
-    // Nur ein kurzes Antippen startet: Wer den Finger bewegt (Wischen) oder lange liegen laesst, loest nichts aus.
-    var finger = null, gewischt = false;
-    elWelten.addEventListener('touchstart', function (ev) {
-      var t = ev.touches[0];
-      finger = { x: t.clientX, y: t.clientY, seit: performance.now() };
-      gewischt = ev.touches.length > 1;
-    }, { passive: true });
-    elWelten.addEventListener('touchend', function (ev) {
-      var t = ev.changedTouches[0];
-      if (finger && (Math.abs(t.clientX - finger.x) > 12 || Math.abs(t.clientY - finger.y) > 12 || performance.now() - finger.seit > 800)) gewischt = true;
-    }, { passive: true });
+    var weltTipp = tippSchutz(elWelten);
     for (k = 0; k < knoepfe.length; k++) knoepfe[k].addEventListener('click', function () {
-      var nein = gewischt;
-      gewischt = false;
-      if (!nein) weltTippen(this.getAttribute('data-land'));
+      if (weltTipp()) weltTippen(this.getAttribute('data-land'));
     });
   })();
 
   // Weicher Verlauf am unteren Rand, solange in einem Menue unten noch etwas kommt (sichtbar nur auf dem Handy, siehe rennen.css)
-  var wischMenues = [elStart, elWelten, document.getElementById('einstellfenster'), document.getElementById('autoschirm')];
+  var wischMenues = [elStart, elWelten, document.getElementById('einstellfenster')];
   function mehrZeigen() {
     var k, m;
     for (k = 0; k < wischMenues.length; k++) {
@@ -621,12 +606,12 @@
   window.addEventListener('resize', mehrSpaeter);
   mehrSpaeter();
 
-  // Fenster "Auto und Steuerung"
+  // Fenster "Farbe und Steuerung"
   var elEin = document.getElementById('einstellfenster');
   function einZeigen(an) {
     elEin.style.display = an ? 'flex' : 'none';
-    if (an) { garageZeigen(); wahlZeigen(); }
-    else weltenMalen();
+    if (an) { rueckfrageAus(); garageZeigen(); wahlZeigen(); }
+    else { weltenMalen(); neuesRennen(); }
   }
   document.getElementById('pille-auto').addEventListener('click', function () { einZeigen(true); });
   document.getElementById('pille-steuer').addEventListener('click', function () { einZeigen(true); });
@@ -661,7 +646,7 @@
     Rennen.Rennlauf.starten(lauf);
   });
 
-  // Neue Strecke: würfelt eine neue Nummer und startet sofort das Rennen (gleiche Garage, gleicher Platz, gleiches Niveau, kein Startbild)
+  // Neue Strecke: würfelt eine neue Nummer und startet sofort das Rennen (gleiche Garage, gleiche Farbe, gleiches Niveau, kein Startbild)
   document.getElementById('neue-strecke').addEventListener('click', function () {
     if (startet) return;
     startet = true;
@@ -710,6 +695,7 @@
   // Nur die Bilder fuer die Kacheln vorladen; danach neu malen. Die Welten laden ihre Bilder erst beim Start (weltLaden).
   Rennen.Bilder.laden(Rennen.Bilder.vorschauPfade(Rennen.Landschaften), null, function () {
     weltenMalen();
+    garageZeigen();
     if (!laeuft) zeichner.neuAufbauen();
   });
   Rennen.Eingabe.start();

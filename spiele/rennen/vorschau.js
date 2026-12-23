@@ -124,16 +124,16 @@ Rennen.Vorschau = {
   },
 
   // Auto des Spielers in der Mitte
-  auto: function (c, B, H, form, farbe, L) {
+  auto: function (c, B, H, farbe, L) {
     var F = L && L.fahrzeuge;
     var bild = F && F.kachel && Rennen.Fahrzeuge.mobil(L, farbe, false, true) ||
-      Rennen.Objekte.autoBild(Rennen.Autos.FARBEN[farbe], false, form), w = B * 0.30, h = w * bild.height / bild.width;
+      Rennen.Objekte.autoBild(Rennen.Autos.FARBEN[farbe], false, Rennen.Autos.ERSATZ_FORM), w = B * 0.30, h = w * bild.height / bild.width;
     if (F && F.kachel && F.weicherSchatten) Rennen.Fahrzeuge.schatten(c, B / 2, H - H * 0.02 - w * 0.04, w * 0.44, w * 0.07);
     c.drawImage(bild, (B - w) / 2, H - h - H * 0.02, w, h);
   },
 
-  // Eine Welt auf die Leinwand zeichnen. form/farbe: das gewaehlte Auto.
-  welt: function (leinwand, L, form, farbe) {
+  // Eine Welt auf die Leinwand zeichnen. farbe: die gewaehlte Farbe.
+  welt: function (leinwand, L, farbe) {
     var B = leinwand.width, H = leinwand.height, c = leinwand.getContext('2d'), hz = Math.round(H * 0.48);
     c.clearRect(0, 0, B, H);
     var foto = Rennen.Bilder && Rennen.Bilder.holen(L.vorschaubild);
@@ -146,7 +146,7 @@ Rennen.Vorschau = {
     }
     if (L.hochstrasse) this.hochstrasse(c, L, B, H, hz);
     else { this.boden(c, L, B, H, hz); this.rand(c, L, B, H, hz); }
-    this.auto(c, B, H, form, farbe, L);
+    this.auto(c, B, H, farbe, L);
   },
 
   // Hochstrasse: Blick in die Tiefe, Tuerme an beiden Seiten, Fahrbahn mit Leitplanken
