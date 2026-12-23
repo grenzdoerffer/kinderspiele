@@ -12,6 +12,10 @@
 
 - Selbst mit KI erzeugt, Dezember 2026. Pferd und Galopp mit Google Gemini, übrige Bewegungen mit Wan 2.2 (Apache 2.0) und Umgebung mit Z-Image-Turbo (Apache 2.0) auf dem eigenen PC.
 
+## Fahrzeuge mit Fahrer und Salto-Bilder im Rennspiel (spiele/rennen/bilder/)
+
+- Gokarts, Traktoren, Schneemobile, Buggys (mit Fahrer) und die Salto-Bilder (salto-*.webp): selbst erzeugt mit Z-Image-Turbo und Wan 2.2 (beide Apache 2.0), Dezember 2026.
+
 ## Liedtexte (spiele/rhythmus/lieder.js, Feld text)
 
 - Stille Nacht: Text von Joseph Mohr, 1816, gemeinfrei.

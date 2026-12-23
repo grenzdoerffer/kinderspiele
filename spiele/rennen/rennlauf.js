@@ -76,6 +76,8 @@ Rennen.Rennlauf = {
     if (r.verkehr.length) Rennen.Verkehr.setze(r, r.zeit);
     Rennen.Fahren.schritt(sp, eingabe, dt);
     if (sp.gelandet) { sp.gelandet = false; r.ereignisse.push('landung'); }
+    if (eingabe.setzeSprung) eingabe.setzeSprung(Rennen.Rampen.bereit(sp), !!sp.flug);      // Felder umschalten (steuerung.js)
+    if (sp.kunstErgebnis) RL.kunstLandung(r, sp);
     for (i = 0; i < r.gegner.length; i++) Rennen.Gegner.schritt(r.gegner[i], r, dt);
     // Nach einer Landung auf oder dicht an einem Auto bleibt der Schutz, bis man wieder frei ist
     if (sp.schutz > 0 && RL.beruehrtEines(r, sp)) sp.schutz = Math.max(sp.schutz, 0.15);
@@ -185,7 +187,7 @@ Rennen.Rennlauf = {
 
   // Sterne einsammeln (nur der Spieler)
   sterne: function (r, sp) {
-    var S = r.strecke, N = S.teile.length, L = S.segLaenge, T = r.regeln.turbo;
+    var S = r.strecke, N = S.teile.length, L = S.segLaenge;
     var z = Rennen.Rennlauf.weltZ(r, sp), s = Math.floor(z / L), k, i, t, st, dz;
     for (k = -1; k <= 2; k++) {
       t = S.teile[((s + k) % N + N) % N];
@@ -198,16 +200,31 @@ Rennen.Rennlauf = {
         if (dz > S.laenge / 2) dz -= S.laenge; else if (dz < -S.laenge / 2) dz += S.laenge;
         if (Math.abs(dz) >= 300 || Math.abs(st.x - sp.x) >= st.treffer) continue;
         sp.sterneGeholt[st.id] = 1;
-        sp.sterne++;
-        sp.sterneGesamt++;
-        r.ereignisse.push('stern');
-        if (sp.sterne >= T.sterne) {
-          sp.sterne = 0;
-          sp.turbo = T.zeit;
-          r.ereignisse.push('turbo');
-        }
+        Rennen.Rennlauf.sternZaehlen(r, sp);
       }
     }
+  },
+
+  // Ein Stern mehr (eingesammelt oder fuer ein Kunststueck); genug Sterne geben Turbo.
+  sternZaehlen: function (r, sp) {
+    var T = r.regeln.turbo;
+    sp.sterne++;
+    sp.sterneGesamt++;
+    r.ereignisse.push('stern');
+    if (sp.sterne >= T.sterne) {
+      sp.sterne = 0;
+      sp.turbo = T.zeit;
+      r.ereignisse.push('turbo');
+    }
+  },
+
+  // Nach der Landung mit Kunststuecken: Sterne gutschreiben und melden
+  kunstLandung: function (r, sp) {
+    var e = sp.kunstErgebnis, i;
+    sp.kunstErgebnis = null;
+    r.kunstMeldung = e;
+    r.ereignisse.push('kunst');
+    for (i = 0; i < e.sterne; i++) Rennen.Rennlauf.sternZaehlen(r, sp);
   },
 
   // Zwei Autos beruehren sich: Auffahren bremst das hintere, seitlich werden beide weggeschoben.

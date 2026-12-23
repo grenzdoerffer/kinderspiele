@@ -4,21 +4,21 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Rennen</title>
-<link rel="manifest" href="../../manifest.json?v=6.7">
+<link rel="manifest" href="../../manifest.json?v=6.9">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Rennen">
-<link rel="apple-touch-icon" href="../../icon-180.png?v=6.7">
+<link rel="apple-touch-icon" href="../../icon-180.png?v=6.9">
 <meta name="theme-color" content="#3D5A80">
-<link rel="stylesheet" href="rennen.css?v=6.7">
+<link rel="stylesheet" href="rennen.css?v=6.9">
 <script>if (navigator.standalone) document.documentElement.className = "web-app";</script>
 </head>
 <body>
 <div id="spiel">
   <canvas id="buehne"></canvas>
 
-  <a id="zurueck" href="../../index.html?v=6.7">Zurück</a>
+  <a id="zurueck" href="../../index.html?v=6.9">Zurück</a>
 
   <div id="anzeige">
     <div id="platz"></div>
@@ -44,6 +44,7 @@
   <div id="landschaft-name"></div>
   <div id="haltetext">Halte das Gerät bequem</div>
   <div id="meldung"></div>
+  <div id="kunst-meldung"></div>
 
   <div id="lenkpad">
     <div id="knopf-links" class="knopf"><i class="pfeil links"></i></div>
@@ -54,9 +55,19 @@
     <div id="knopf-gas" class="knopf"><span>Gas</span></div>
   </div>
 
+  <!-- Im Sprung statt der vier Felder -->
+  <div id="sprung-schraube" class="sprungknopf">
+    <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 5a19 19 0 1 1-18 13" fill="none" stroke="#1d2a3a" stroke-width="4.5" stroke-linecap="round"/><path d="M1 22l4-13 10 9z" fill="#1d2a3a"/><path d="M15 31v-7l4-7h10l4 7v7z" fill="#1d2a3a"/><rect x="15" y="30" width="5" height="5" rx="1.5" fill="#1d2a3a"/><rect x="28" y="30" width="5" height="5" rx="1.5" fill="#1d2a3a"/></svg>
+    <span>Schraube</span>
+  </div>
+  <div id="sprung-salto" class="sprungknopf">
+    <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M5 43C3 -5 45 -5 43 31" fill="none" stroke="#1d2a3a" stroke-width="4.5" stroke-linecap="round"/><path d="M35 29h16l-8 13z" fill="#1d2a3a"/><g transform="rotate(180 23 27)"><path d="M11 30v-6h6l4-6h8l4 6h2v6z" fill="#1d2a3a"/><circle cx="17" cy="31" r="4" fill="#1d2a3a"/><circle cx="29" cy="31" r="4" fill="#1d2a3a"/></g></svg>
+    <span>Salto</span>
+  </div>
+
   <div id="startschirm" class="schirm">
     <div id="start-kopf">
-      <a id="start-zurueck" href="../../index.html?v=6.7" aria-label="Zurück"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4l-8 8 8 8" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+      <a id="start-zurueck" href="../../index.html?v=6.9" aria-label="Zurück"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4l-8 8 8 8" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
       <div id="start-titel">
         <h1>Wohin soll es gehen?</h1>
         <p>Tippe auf eine Welt, dann geht es sofort los. 8 Autos, 2 Runden. 10 Sterne geben Turbo!</p>
@@ -166,7 +177,7 @@
     <div class="knoepfe">
       <button id="nochmal" class="gross">Nochmal</button>
       <button id="neue-strecke" class="gross">Neue Strecke</button>
-      <a id="ziel-zurueck" class="gross" href="../../index.html?v=6.7">Zurück</a>
+      <a id="ziel-zurueck" class="gross" href="../../index.html?v=6.9">Zurück</a>
     </div>
   </div>
 
@@ -183,39 +194,41 @@
   </div>
 </div>
 
-<script src="werkzeug.js?v=6.7"></script>
-<script src="schwierigkeit.js?v=6.7"></script>
-<script src="autos.js?v=6.7"></script>
-<script src="neigung-werte.js?v=6.7"></script>
-<script src="neigung.js?v=6.7"></script>
-<script src="strecke-daten.js?v=6.7"></script>
-<script src="landschaft-sommerwald.js?v=6.7"></script>
-<script src="landschaft-winterberge.js?v=6.7"></script>
-<script src="landschaft-wueste.js?v=6.7"></script>
-<script src="landschaft-unterwasser.js?v=6.7"></script>
-<script src="landschaft-planet.js?v=6.7"></script>
-<script src="landschaft-versunkene-stadt.js?v=6.7"></script>
-<script src="landschaft-korallenriff.js?v=6.7"></script>
-<script src="landschaft-hochstadt.js?v=6.7"></script>
-<script src="bilder.js?v=6.7"></script>
-<script src="schilder.js?v=6.7"></script>
-<script src="strecke.js?v=6.7"></script>
-<script src="fahren.js?v=6.7"></script>
-<script src="inhalte.js?v=6.7"></script>
-<script src="tunnel.js?v=6.7"></script>
-<script src="rampen.js?v=6.7"></script>
-<script src="verkehr.js?v=6.7"></script>
-<script src="objekte.js?v=6.7"></script>
-<script src="vorschau.js?v=6.7"></script>
-<script src="strecke-zufall.js?v=6.7"></script>
-<script src="landschaften.js?v=6.7"></script>
-<script src="niveau.js?v=6.7"></script>
-<script src="gegner.js?v=6.7"></script>
-<script src="rennlauf.js?v=6.7"></script>
-<script src="fahrzeuge.js?v=6.7"></script>
-<script src="zeichnen.js?v=6.7"></script>
-<script src="garage.js?v=6.7"></script>
-<script src="steuerung.js?v=6.7"></script>
-<script src="spiel.js?v=6.7"></script>
+<script src="werkzeug.js?v=6.9"></script>
+<script src="schwierigkeit.js?v=6.9"></script>
+<script src="autos.js?v=6.9"></script>
+<script src="neigung-werte.js?v=6.9"></script>
+<script src="neigung.js?v=6.9"></script>
+<script src="strecke-daten.js?v=6.9"></script>
+<script src="landschaft-sommerwald.js?v=6.9"></script>
+<script src="landschaft-winterberge.js?v=6.9"></script>
+<script src="landschaft-wueste.js?v=6.9"></script>
+<script src="landschaft-unterwasser.js?v=6.9"></script>
+<script src="landschaft-planet.js?v=6.9"></script>
+<script src="landschaft-versunkene-stadt.js?v=6.9"></script>
+<script src="landschaft-korallenriff.js?v=6.9"></script>
+<script src="landschaft-hochstadt.js?v=6.9"></script>
+<script src="bilder.js?v=6.9"></script>
+<script src="schilder.js?v=6.9"></script>
+<script src="strecke.js?v=6.9"></script>
+<script src="fahren.js?v=6.9"></script>
+<script src="inhalte.js?v=6.9"></script>
+<script src="tunnel.js?v=6.9"></script>
+<script src="kunststuecke.js?v=6.9"></script>
+<script src="rampen.js?v=6.9"></script>
+<script src="kunstbild.js?v=6.9"></script>
+<script src="verkehr.js?v=6.9"></script>
+<script src="objekte.js?v=6.9"></script>
+<script src="vorschau.js?v=6.9"></script>
+<script src="strecke-zufall.js?v=6.9"></script>
+<script src="landschaften.js?v=6.9"></script>
+<script src="niveau.js?v=6.9"></script>
+<script src="gegner.js?v=6.9"></script>
+<script src="rennlauf.js?v=6.9"></script>
+<script src="fahrzeuge.js?v=6.9"></script>
+<script src="zeichnen.js?v=6.9"></script>
+<script src="garage.js?v=6.9"></script>
+<script src="steuerung.js?v=6.9"></script>
+<script src="spiel.js?v=6.9"></script>
 </body>
 </html>

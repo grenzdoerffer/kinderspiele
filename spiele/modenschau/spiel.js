@@ -1,6 +1,6 @@
 (function () {
   'use strict';
-  var ANHANG = '?v=1.7';
+  var ANHANG = '?v=1.8';
   var SPEICHER = 'kinderspiele.modenschau.looks';
   var HOECHSTENS = 30;
   var REITER = [['frisur', 'Frisur'], ['kopfschmuck', 'Kopf'], ['oberteil', 'Oberteil'], ['unterteil', 'Unterteil'], ['kleid', 'Kleid'],
@@ -193,25 +193,58 @@
   // Die Ebenen eines Looks von unten nach oben (ohne Schminke). ab: erst ab dieser Bildzeile zeichnen.
   function ebenen(z) {
     var l = [];
-    function dazu(n, ab) { if (n) l.push({ n: n, ab: ab || 0 }); }
+    function dazu(n, ab, g) { if (n) l.push({ n: n, ab: ab || 0, g: g }); }
     var schuhe = z.schuhe || (z.kleid ? GRUND.schuheZumKleid : GRUND.schuhe);
     var eng = z.kleid ? eigen(z.kleid).eng : (!z.unterteil || eigen(z.unterteil).eng);
     var stiefelDrueber = eng && eigen(z.schuhe).hoherSchaft;
-    if (eigen(z.kopfschmuck).hinten) dazu(hintenName(z.kopfschmuck));
-    dazu('koerper.webp');
-    if (!z.tasche) dazu('hand-links.webp'); // das Taschenbild bringt seine eigene Hand mit
-    if (!stiefelDrueber) dazu(schuhe);
-    dazu(z.kleid || z.unterteil || GRUND.unterteil);
-    if (stiefelDrueber) dazu(schuhe);
-    if (!z.kleid) dazu(z.oberteil || GRUND.oberteil);
-    dazu(z.kette);
-    dazu(z.frisur, eigen(z.kopfschmuck).haareAbY);
-    dazu(z.brille);
-    dazu(z.kopfschmuck);
-    dazu(z.tasche);
+    if (eigen(z.kopfschmuck).hinten) dazu(hintenName(z.kopfschmuck), 0, 'hinten');
+    dazu('koerper.webp', 0, 'koerper');
+    if (!z.tasche) dazu('hand-links.webp', 0, 'hand'); // das Taschenbild bringt seine eigene Hand mit
+    if (!stiefelDrueber) dazu(schuhe, 0, 'schuhe');
+    dazu(z.kleid || z.unterteil || GRUND.unterteil, 0, z.kleid ? 'kleid' : 'unterteil');
+    if (stiefelDrueber) dazu(schuhe, 0, 'schuhe');
+    if (!z.kleid) dazu(z.oberteil || GRUND.oberteil, 0, 'oberteil');
+    dazu(z.kette, 0, 'kette');
+    dazu(z.frisur, eigen(z.kopfschmuck).haareAbY, 'frisur');
+    dazu(z.brille, 0, 'brille');
+    dazu(z.kopfschmuck, 0, 'kopfschmuck');
+    dazu(z.tasche, 0, 'tasche');
     return l;
   }
   function namenVon(z) { return ebenen(z).map(function (e) { return e.n; }); }
+
+  // Die Ebenen für die gehende Figur auf dem Laufsteg (gang.js). Nur aufrufen, wenn die Bilder geladen
+  // sind (in "fertig" von figurMalen). Körper, Schminke und linke Hand sind ein Bild: keine Naht am Handgelenk.
+  function lagen(z) {
+    var l = ebenen(z), aus = [];
+    function blatt() { return hilfsblatt(1); }
+    l.forEach(function (e) {
+      var bild = gross[e.n].bild, art = e.g, teil = L.teilVon[e.n];
+      if (e.g === 'hand') return;
+      if (e.g === 'koerper') {
+        var k = blatt(), g = k.getContext('2d');
+        g.drawImage(bild, 0, 0);
+        SCHMINKE.malen(g, z, SCHMINKE.KLEIN);
+        g.globalCompositeOperation = 'lighter'; // die Zeile am Handgelenk ist auf beide Bilder verteilt
+        if (!z.tasche) g.drawImage(gross['hand-links.webp'].bild, 0, 0);
+        else g.drawImage(gross[z.tasche].bild, 0, 899, BREITE, 4, 0, 899, BREITE, 4);
+        aus.push({ bild: k, art: 'koerper' });
+        return;
+      }
+      if (e.ab) {
+        var h = blatt();
+        h.getContext('2d').drawImage(bild, 0, e.ab, BREITE, HOEHE - e.ab, 0, e.ab, BREITE, HOEHE - e.ab);
+        bild = h;
+      }
+      if (e.g === 'unterteil') art = teil && teil.art === 'rock' ? 'rock' : 'hose';
+      else if (e.g === 'kleid') art = eigen(e.n).eng ? 'anzug' : 'kleid';
+      else if (e.g === 'oberteil') art = 'oben';
+      else if (e.g === 'frisur') art = 'haar';
+      else if (e.g === 'brille' || e.g === 'kopfschmuck' || e.g === 'hinten') art = 'kopf';
+      aus.push({ bild: bild, art: art, hinten: e.g === 'hinten' });
+    });
+    return aus;
+  }
 
   function hilfsblatt(teiler) {
     var c = document.createElement('canvas');
@@ -604,7 +637,7 @@
       zumLookbook();
     };
     window.ATELIER = {
-      L: L, $: $, neu: neu, ANHANG: ANHANG, bild: bild, figurMalen: figurMalen, zumStart: zumStart, lookSpeichern: lookSpeichern,
+      L: L, $: $, neu: neu, ANHANG: ANHANG, bild: bild, figurMalen: figurMalen, lagen: lagen, zumStart: zumStart, lookSpeichern: lookSpeichern,
       neueRunde: neueRunde, look: function () { return kopie(look); },
       gestaltenSpiel: function (r) { runde = r; zumGestalten(); }
     };

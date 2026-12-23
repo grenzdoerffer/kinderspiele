@@ -92,33 +92,69 @@ window.spielen = () => { const erledigt = new Set(); const tick = () => {
 window.ausserhalb = wo => [...document.querySelectorAll(wo)].filter(e => { const r = e.getBoundingClientRect(); return r.width && (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1); }).map(e => e.id || e.className || e.tagName);
 // Springt im Lauf an die Stelle t (Sekunden)
 window.springen = t => { const l = SCHAU.test().lauf; l.t0 -= t - SCHAU.test().zeit; };
-// Schaut bei jedem Bild auf die Figur: Form, Lage zum Bildschirm und zu den Knöpfen (nach den sichtbaren Bildpunkten)
+// Schaut bei jedem Bild auf die Figur: Form (auch jeder Knochen der Gelenke), Lage zum Bildschirm und zu den
+// Knöpfen (nach den sichtbaren Bildpunkten) und ob der aufgesetzte Fuß beim Gehen stehen bleibt
 window.waechter = () => {
-  const w = window.wache = { bilder: 0, form: 0, rand: 0, knopf: 0, neigung: 0, nah: 0, links: 0, rechts: 0, licht: false, glitzer: 0, dunkel: 0 };
-  let punkte = null;
+  const w = window.wache = { bilder: 0, gang: 0, form: 0, rand: 0, knopf: 0, neigung: 0, knochen: 0, nah: 0, links: 0, rechts: 0, hand: 0, bein: 0, huefte: 0,
+    rutsch: 0, fussbilder: 0, schritte: 0, ueber: [0, 0, 0, 0], licht: false, glitzer: 0, dunkel: 0 };
+  const klein = document.createElement('canvas'); klein.width = 162; klein.height = 206;
+  const kg = klein.getContext('2d', { willReadFrequently: true });
+  let fest = null, punkte = null, anker = {};
   const tick = () => {
     const t = SCHAU.test(); if (window.wache !== w || !t.lauf) return;
     requestAnimationFrame(tick);
-    const h = document.getElementById('lauf-huelle'), c = document.getElementById('lauf-figur');
-    if (!t.lauf.plan || h.style.visibility === 'hidden' || !h.style.transform) return;
-    if (!punkte) { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; punkte = [];
-      for (let y = 0; y < c.height; y += 5) { let a = -1, b = -1; for (let x = 0; x < c.width; x += 3) if (d[(y * c.width + x) * 4 + 3] > 40) { if (a < 0) a = x; b = x; }
-        if (a >= 0) punkte.push([a / c.width, y / c.height], [b / c.width, y / c.height]); } }
-    const M = new DOMMatrix(getComputedStyle(c).transform), H = new DOMMatrix(getComputedStyle(h).transform);
-    w.bilder++;
+    const h = document.getElementById('lauf-huelle'), c = document.getElementById('lauf-figur'), gl = document.getElementById('lauf-gang');
+    const l = t.lauf;
+    if (!l.plan || h.style.visibility === 'hidden' || !h.style.transform) return;
+    const H = new DOMMatrix(getComputedStyle(h).transform), geht = !gl.hidden && !!l.knochen, bild = geht ? gl : c;
+    const M = new DOMMatrix(getComputedStyle(bild).transform);
+    w.bilder++; if (geht) w.gang++;
     if (Math.abs(M.a - M.d) > 1e-4 || Math.abs(M.b + M.c) > 1e-4 || Math.abs(M.a * M.a + M.b * M.b - 1) > 1e-3 || Math.abs(H.a - H.d) > 1e-4 || H.a <= 0 || H.b || H.c || !H.is2D || !M.is2D) w.form++;
     w.neigung = Math.max(w.neigung, Math.abs(Math.atan2(M.b, M.a) * 180 / Math.PI));
-    const r = h.getBoundingClientRect(), bw = h.offsetWidth, bh = h.offsetHeight, s = r.width / bw;
+    // Sichtbare Bildpunkte: links und rechts je Zeile (bei der gehenden Figur in jedem Bild neu)
+    if (geht || !punkte) {
+      kg.clearRect(0, 0, 162, 206); kg.drawImage(bild, 0, 0, 162, 206);
+      const d = kg.getImageData(0, 0, 162, 206).data; punkte = [];
+      for (let y = 0; y < 206; y++) { let a = -1, b = -1; for (let x = 0; x < 162; x++) if (d[(y * 162 + x) * 4 + 3] > 40) { if (a < 0) a = x; b = x; }
+        if (a >= 0) punkte.push([a / 162, y / 206], [(b + 1) / 162, y / 206]); }
+    }
+    const r = h.getBoundingClientRect(), bw = bild.offsetWidth, bh = bild.offsetHeight, s = r.width / h.offsetWidth;
+    const links = r.left + bild.offsetLeft * s;
     const k = [...document.querySelectorAll('.takt, #lauf .leiste .knopf')].map(e => e.getBoundingClientRect());
     let raus = false, drauf = false;
     for (const [u, v] of punkte) {
-      const px = u * bw - bw / 2, py = v * bh - bh;
-      const x = r.left + (bw / 2 + M.a * px + M.c * py) * s, y = r.top + (bh + M.b * px + M.d * py) * s;
+      const x = links + u * bw * s, y = r.top + v * bh * s;
       if (x < 0 || x > innerWidth || y < 0 || y > innerHeight) raus = true;
+      // um wie viel Punkte höchstens: links, oben, rechts, unten
+      w.ueber = [Math.max(w.ueber[0], -x), Math.max(w.ueber[1], -y), Math.max(w.ueber[2], x - innerWidth), Math.max(w.ueber[3], y - innerHeight)];
       if (k.some(q => x > q.left && x < q.right && y > q.top && y < q.bottom)) drauf = true;
     }
     if (raus) w.rand++; if (drauf) w.knopf++;
-    w.nah = Math.max(w.nah, t.lauf.blick.nah); w.links = Math.min(w.links, t.lauf.blick.x); w.rechts = Math.max(w.rechts, t.lauf.blick.x);
+    if (geht) {
+      // Kein Knochen spiegelt oder staucht: Rumpf und Kopf starr, Arme und Beine nur wenig gestreckt
+      l.knochen.forEach((m, i) => {
+        const det = m[0] * m[3] - m[1] * m[2], quer = Math.hypot(m[1], m[3]);
+        let ok = det > 0;
+        if (i < 3) ok = ok && Math.abs(det - 1) < 1e-6 && Math.abs(Math.atan2(m[2], m[0])) < 14 * Math.PI / 180;
+        else if (i === 11 || i === 14) ok = ok && m[0] === 1 && !m[1] && !m[2] && m[3] > 0.7 && m[3] < 1.3;
+        else if (i !== 5 && i !== 8 && i !== 15) ok = ok && det > 0.65 && det < 1.3 && quer < 1.3;
+        else ok = ok && Math.abs(det - 1) < 1e-6;
+        if (!ok) w.knochen++;
+      });
+      // Aufgesetzter Fuß: Sohlenpunkt unter dem Knöchel in Bildschirmpunkten, je Schritt verglichen.
+      // Anfang und Ende des Gangs (Anlaufen, Beisetzen) zählen nicht.
+      const b = l.stellung.ph + 3; // Schlag des gezeichneten Bildes, nicht die Uhr beim Messen
+      if (b >= 3.5 && b <= 10) {
+        const schritt = Math.min(6, Math.floor(b - 3)), seite = schritt % 2 ? 1 : -1, m = l.knochen[seite < 0 ? 11 : 14];
+        const X = 648 + seite * 50, Y = GANG.SOHLE;
+        const gx = links + (m[0] * X + m[1] * Y + m[4]) / GANG.BREITE * bw * s, gy = r.top + (m[2] * X + m[3] * Y + m[5] - GANG.OBEN) / GANG.HOCH * bh * s;
+        if (!anker[schritt]) { anker[schritt] = [gx, gy]; w.schritte++; }
+        else { w.rutsch = Math.max(w.rutsch, Math.hypot(gx - anker[schritt][0], gy - anker[schritt][1])); w.fussbilder++; }
+      }
+      w.links = Math.min(w.links, l.pose.s); w.rechts = Math.max(w.rechts, l.pose.s);
+      w.hand = Math.max(w.hand, Math.abs(l.pose.a)); w.bein = Math.max(w.bein, Math.abs(l.pose.v)); w.huefte = Math.max(w.huefte, Math.abs(l.pose.h));
+    }
+    w.nah = Math.max(w.nah, l.blick.nah);
     if (document.getElementById('scheinwerfer').classList.contains('an')) w.licht = true;
     w.glitzer = Math.max(w.glitzer, document.getElementById('glitzer').children.length);
     w.dunkel = Math.max(w.dunkel, +document.getElementById('dunkel').style.opacity);
@@ -126,8 +162,9 @@ window.waechter = () => {
 
 const GROESSEN = [['ipad', 1180, 820], ['handy', 844, 390], ['pc', 1920, 1080]];
 function wacheSag(name, w) {
-  sag(name + ': nie gedreht, gespiegelt oder gestaucht', w.bilder > 100 && !w.form && w.neigung <= 6, w.bilder + ' Bilder, Neigung höchstens ' + w.neigung.toFixed(1) + '°, falsch ' + w.form);
-  sag(name + ': Kopf und Füße immer im Bild, kein Knopf verdeckt', !w.rand && !w.knopf, 'außerhalb ' + w.rand + ', über Knopf ' + w.knopf);
+  sag(name + ': nie gedreht, gespiegelt oder gestaucht (Figur und Gelenke)', w.bilder > 100 && w.gang === w.bilder && !w.form && !w.knochen && w.neigung < 0.01,
+    w.bilder + ' Bilder mit Gelenken ' + w.gang + ', falsch ' + w.form + ', falsche Knochen ' + w.knochen);
+  sag(name + ': Kopf und Füße immer im Bild, kein Knopf verdeckt', !w.rand && !w.knopf, 'außerhalb ' + w.rand + ' (' + w.ueber.map(x => Math.round(x)).join('/') + '), über Knopf ' + w.knopf);
 }
 const zumLaufsteg = async () => { await klick('fertig'); await bis('!!(SCHAU.test().lauf && SCHAU.test().lauf.plan)', 'Lauf startet'); };
 const bilderDa = () => bis('[...document.images].every(i => !i.getAttribute("src") || (i.complete && i.naturalWidth))', 'Hintergrund');
@@ -229,7 +266,8 @@ async function lauf() {
       await js('springen(SCHAU.test().lauf.plan.dauer + 0.2)'); await warte(150); await foto(n + '-licht-aus');
       const wache = await js('wache');
       wacheSag(n + ' Posen', wache);
-      sag(n + ': Schritt nach beiden Seiten, näher, Scheinwerfer, Glitzer, Licht aus', wache.links < -0.7 && wache.rechts > 0.7 && wache.nah > 0.7 && wache.licht && wache.glitzer > 3 && wache.dunkel > 0.5, JSON.stringify(wache));
+      sag(n + ': vier Posen (Hüfte, Seitschritt links und rechts, Hand, Bein), näher, Scheinwerfer, Glitzer, Licht aus',
+        wache.links < -0.7 && wache.rechts > 0.7 && wache.huefte > 0.7 && wache.hand > 0.7 && wache.bein > 0.7 && wache.nah > 0.7 && wache.licht && wache.glitzer > 3 && wache.dunkel > 0.5, JSON.stringify(wache));
       await bis('!document.getElementById("jury").hidden', 'Jury');
       await js('document.querySelector("#jury .zum-start").click()');
     }
@@ -260,9 +298,13 @@ async function lauf() {
       for (const [n, w, h] of GROESSEN) { await groesse(w, h); await warte(400); await foto('gestalten-' + stufe + '-' + n); sag(n + ' ' + stufe + ': Gestalten passt', !(await js('ausserhalb("#gestalten .leiste button, #aufgabe span, .tafel")')).length); }
       await groesse(1180, 820);
       await zumLaufsteg(); await js('waechter()'); await js('spielen()');
-      await warte(12000); await foto('lauf-' + stufe);
+      await warte(2500); await foto('gang-' + stufe + '-hinten');
+      await warte(1500); await foto('gang-' + stufe + '-mitte');
+      await warte(8000); await foto('lauf-' + stufe);
       await bis('!document.getElementById("jury").hidden', 'Jury', 45000);
-      wacheSag(stufe + ' ganzer Lauf', await js('wache'));
+      const g = await js('wache');
+      wacheSag(stufe + ' ganzer Lauf', g);
+      sag(stufe + ': aufgesetzter Fuß rutscht nicht', g.schritte === 7 && g.fussbilder > 80 && g.rutsch < 1.5, g.schritte + ' Schritte, ' + g.fussbilder + ' Bilder, höchstens ' + g.rutsch.toFixed(2) + ' Punkte');
       await warte(5000);
       const e = await js('({ e: SCHAU.test().runde.ergebnis, s: SCHAU.test().runde.stand })');
       sag(stufe + ': perfekter Lauf gibt 30 von 30', e.e.summe === 30, JSON.stringify(e.e.punkte) + ' ' + JSON.stringify(e.s));
@@ -283,6 +325,18 @@ async function lauf() {
       await js('document.querySelector("#lauf .zum-start").click()');
       sag(stufe + ': Zurück aus dem Lauf -> Startbild', await js('!SCHAU.test().lauf && !document.getElementById("start").hidden'));
     }
+    // ---- Ohne WebGL läuft die Schau wie in 1.7 ----
+    await js('window.alteArt = HTMLCanvasElement.prototype.getContext');
+    await laden(seite + 'spiele/modenschau/index.html');
+    await js(ANZIEHEN);
+    await js('(() => { const a = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (n) { return n === "webgl" ? null : a.apply(this, arguments); }; })()');
+    await klick('zu-schau'); await js('document.querySelector("[data-stufe=leicht]").click()'); await js('document.querySelectorAll("#motto-liste button")[0].click()');
+    await js('anziehen(' + GROSS + ')'); await zumLaufsteg(); await js('springen(8)'); await warte(700); await foto('ohne-webgl');
+    sag('ohne WebGL: Figur wie in 1.7 sichtbar', await js('document.getElementById("lauf-gang").hidden && document.getElementById("lauf-figur").style.display !== "none" && !!document.getElementById("lauf-huelle").style.transform'));
+    await js('springen(SCHAU.test().lauf.plan.dauer + 1)'); await bis('!document.getElementById("jury").hidden', 'Applaus ohne WebGL');
+    await laden(seite + 'spiele/modenschau/index.html');
+    await js(ANZIEHEN);
+
     // Zufälliger Look ohne Treffer
     await klick('zu-schau'); await js('document.querySelector("[data-stufe=schwer]").click()'); await klick('motto-los');
     await zumLaufsteg(); await js('springen(SCHAU.test().lauf.plan.dauer + 1)'); await bis('!document.getElementById("jury").hidden', 'Jury'); await warte(4600);

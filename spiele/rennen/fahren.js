@@ -119,6 +119,12 @@ Rennen.Fahren = {
     var n;
     var inLuft = !!z.flug, wegVorher = z.weg;     // Sprung (rampen.js): in der Luft wenig lenken, Tempo bleibt
     if (Rennen.Rampen) Rennen.Rampen.zeit(z, dt);
+    // Frische Druecke fuer Kunststuecke (steuerung.js) wirken in der Luft; auf der Rampe warten sie (unten)
+    var kunstDruecken = function () {
+      if (z.kunst) for (n = 0; n < eingabe.kunst.length; n++) Rennen.Kunststuecke.druck(z.kunst, eingabe.kunst[n]);
+      eingabe.kunst.length = 0;
+    };
+    if (inLuft && eingabe.kunst && eingabe.kunst.length) kunstDruecken();
 
     // Zeitgeber
     if (z.turbo > 0) z.turbo = Math.max(0, z.turbo - dt);
@@ -190,7 +196,11 @@ Rennen.Fahren = {
     // Vorwaerts fahren
     var wegschritt = z.tempo * dt;
     z.weg += wegschritt;
-    if (Rennen.Rampen) Rennen.Rampen.nachFahrt(z, wegVorher);
+    if (Rennen.Rampen) Rennen.Rampen.nachFahrt(z, wegVorher, dt);
+    if (!inLuft && eingabe.kunst && eingabe.kunst.length) {
+      if (z.flug) kunstDruecken();                                        // Absprung: das Kunststueck beginnt jetzt
+      else if (!(Rennen.Rampen && Rennen.Rampen.bereit(z))) eingabe.kunst.length = 0;    // kein Sprung: verfaellt
+    }
     z.position = W.schleife(z.zielZ - T.autoZ, z.weg, strecke.laenge);
     var teile = wegschritt / T.segmentLaenge;
     z.gefahren += teile;

@@ -122,6 +122,28 @@ button { border: none; font-family: inherit; font-size: inherit; font-weight: 70
 .knopf.an .pfeil.links { border-right-color: #1d2a3a; }
 .knopf.an .pfeil.rechts { border-left-color: #1d2a3a; }
 
+/* Im Sprung (Klasse "sprung" an #spiel): die vier Felder sind weg, stattdessen "Schraube" und "Salto".
+   visibility statt display: gehaltene Finger zaehlen weiter nach der Lage der Felder (steuerung.js). */
+.sprung #lenkpad, .sprung #pedalpad { visibility: hidden; }
+.sprungknopf {
+  display: none; position: absolute; bottom: calc(env(safe-area-inset-bottom, 0px) + 22px); height: 25vmin;
+  flex-direction: column; align-items: center; justify-content: center; gap: 0.6vmin;
+  border-radius: 26px; border: 4px solid #1d2a3a; background: #ffd21f; color: #1d2a3a;
+  font-size: max(20px, 5vmin); font-weight: 900; line-height: 1.1;
+}
+.sprung .sprungknopf { display: flex; }
+.sprungknopf svg { width: 12vmin; height: 12vmin; }
+.sprungknopf.an { background: #ff7a00; border-color: #fff; box-shadow: inset 0 0 0 4px #1d2a3a; }
+#sprung-schraube { left: calc(env(safe-area-inset-left, 0px) + 18px); width: calc(42vmin + 14px); }
+#sprung-salto { right: calc(env(safe-area-inset-right, 0px) + 18px); width: calc(44vmin + 14px); }
+.modus-lenkrad .sprungknopf { height: 40vmin; }
+#kunst-meldung {
+  position: absolute; left: 0; right: 0; top: calc(24% + 9vmin);
+  text-align: center; color: #ffd84d; font-size: 6vmin; font-weight: 800;
+  text-shadow: 0 2px 8px rgba(0,0,0,0.7); opacity: 0; transition: opacity 0.25s ease; pointer-events: none;
+}
+#kunst-meldung.sichtbar { opacity: 1; }
+
 /* Start- und Drehen-Schirm */
 .schirm {
   position: absolute; top: 0; left: 0; right: 0; bottom: 0;

@@ -59,6 +59,26 @@
 
   // ---------- Laufsteg ----------
   var figur = $('lauf-figur'), huelle = $('lauf-huelle'), schatten = huelle.querySelector('.schatten');
+  var gangBild = $('lauf-gang'), gang;   // gang: null, wenn WebGL nicht geht (dann der Lauf wie in 1.7)
+
+  // Vor dem Lauf alles vorbereiten. Geht etwas schief, läuft die Figur wie in 1.7.
+  function gangBereit() {
+    try {
+      if (gang === undefined) gang = window.GANG ? window.GANG.start(gangBild) : null;
+      if (!gang || gang.verloren()) return null;
+      gang.ebenen(A.lagen(runde.look));
+      return gang;
+    } catch (e) {
+      if (window.console) console.warn('Gang:', e.message);
+      return null;
+    }
+  }
+  function gangZeigen(an) {
+    gangBild.hidden = !an;
+    figur.style.display = an ? 'none' : '';
+    huelle.classList.toggle('geht', an);
+    schatten.style.transform = schatten.style.opacity = '';
+  }
 
   function stopp() {
     if (lauf) { cancelAnimationFrame(lauf.bild); lauf.weg = true; lauf = null; }
@@ -66,6 +86,7 @@
     if (runde) runde.uhren = [];
     lichtAus();
     MUSIK.stoppen();
+    if (gang) gang.frei();
     $('pause').hidden = true;
   }
 
@@ -81,7 +102,9 @@
     var jetzt = lauf = { weg: false };
     A.figurMalen(figur, runde.look, function () {
       if (jetzt.weg) return;
-      lichtschein(figur);
+      jetzt.gang = gangBereit();
+      if (!jetzt.gang) lichtschein(figur);
+      gangZeigen(!!jetzt.gang);
       loslegen(jetzt, ctx);
     });
   }
@@ -95,6 +118,9 @@
     l.t0 = ctx ? ctx.currentTime + 0.5 : 0.5;
     l.blick = { kipp: 0, x: 0, nah: 0 };   // x: Schritt zur Seite (-1 links, 1 rechts), nah: etwas näher
     l.ziel = { kipp: 0, x: 0, nah: 0 };
+    // Posen der gehenden Figur: Hüfte, Schritt zur Seite, Hand nach außen, Bein vor (Vorzeichen = Seite)
+    l.pose = { h: 0, s: 0, a: 0, v: 0 }; l.poseZiel = { h: 0, s: 0, a: 0, v: 0 }; l.tempo = { h: 0, s: 0, a: 0, v: 0 };
+    l.wechsel = { h: -1, s: -1, a: -1, v: -1 };
     l.seite = -1; l.posen = 0; l.huepf = -9; l.letzte = null; l.glitzer = 0; l.blitzNr = 0;
     if (ctx) MUSIK.spielen(m.musik, l.plan.bpm, l.plan.schlaege, l.t0);
     l.knoepfe = knoepfeBauen(S.knoepfe);
@@ -161,6 +187,11 @@
     l.hoehe = breite * 1650 / 1116;
     huelle.style.width = breite + 'px';
     huelle.style.height = l.hoehe + 'px';
+    // Die gehende Figur hat rechts und links etwas Platz für die Hände
+    var ganz = breite * 1296 / 1116, px = Math.round(Math.min(1650, l.hoehe * Math.min(2, window.devicePixelRatio || 1)));
+    gangBild.style.width = ganz + 'px';
+    gangBild.style.left = (breite - ganz) / 2 + 'px';
+    if (l.gang && gangBild.height !== px) { gangBild.height = px; gangBild.width = Math.round(px * 1296 / 1650); }
     $('knoepfe').style.setProperty('--knopf', knopf + 'px');
     // Wie viel Luft neben der Figur bis zu den Knöpfen bleibt: so weit darf sie zur Seite und näher kommen.
     var kante = (W - breite) / 2, frei = [kante, kante];
@@ -190,16 +221,32 @@
       // Halte-Pose: in die Mitte, langsam näher, Scheinwerfer und Glitzer (siehe figurStellen)
       l.halte = p;
       l.ziel.kipp = 0; l.ziel.x = 0;
+      // Hüfte zur Seite, das freie Bein vor
+      var seite = l.wechsel.h = -l.wechsel.h;
+      posieren(l, { h: seite * 0.8, v: -seite });
     } else {
       // Vier ruhige Posen im Wechsel: neigen, Schritt zur Seite (abwechselnd), andersherum neigen, kleiner Hüpfer
-      var art = l.posen++ % 4;
+      var art = l.posen++ % 4, w = l.wechsel;
       l.ziel.x = 0;
+      if (art === 0) posieren(l, { h: w.h = -w.h });
+      else if (art === 1) posieren(l, { s: w.s = -w.s });
+      else if (art === 2) posieren(l, { a: runde.look.tasche ? 1 : (w.a = -w.a) }); // mit Tasche die freie Hand
+      else posieren(l, { v: w.v = -w.v });
       if (art === 0) l.ziel.kipp = 4;
       else if (art === 1) { l.seite = -l.seite; l.ziel.x = l.seite; l.ziel.kipp = 3 * l.seite; }
       else if (art === 2) l.ziel.kipp = -4;
       else { l.ziel.kipp = 0; l.huepf = t; }
     }
     blitze(wert === 'perfekt' ? 4 : 2);
+  }
+  function posieren(l, p) { ['h', 's', 'a', 'v'].forEach(function (n) { l.poseZiel[n] = p[n] || 0; }); }
+  // Weiche Übergänge wie eine Feder; die Hand darf leicht überschwingen
+  function federn(l, dt) {
+    for (var i = 0; i < 4; i++) ['h', 's', 'a', 'v'].forEach(function (n) {
+      var zeit = dt / 4, w = 11, z = n === 'a' ? 0.68 : 0.95;
+      l.tempo[n] += (w * w * (l.poseZiel[n] - l.pose[n]) - 2 * z * w * l.tempo[n]) * zeit;
+      l.pose[n] += l.tempo[n] * zeit;
+    });
   }
   function melden(l, liste) {
     liste.forEach(function (e) {
@@ -257,12 +304,56 @@
       l.schluss = true;
       l.halte = null; l.huepf = t;
       l.ziel.x = 0; l.ziel.kipp = -3; l.ziel.nah = 1;
+      // Schluss-Pose: Hand an die Hüfte, die andere nach außen (mit Tasche: die freie Hand)
+      var seite = runde.look.tasche ? -1 : 1;
+      posieren(l, { h: seite, a: -seite });
       wort('Bravo!', 'perfekt');
     }
     if (l.blitzNr < SCHLUSSBLITZE.length && t >= P.zurueck + SCHLUSSBLITZE[l.blitzNr] * P.sek) { l.blitzNr++; blitze(4); }
   }
 
-  // Stellung der Figur zur Zeit t. Sie kommt von hinten nach vorn und bleibt dort; nie gedreht oder gestaucht.
+  function licht(l, t) {
+    var haelt = !!(l.halte && l.halte.zustand === 'haelt'), P = l.plan;
+    $('scheinwerfer').classList.toggle('an', haelt || !!l.schluss);
+    if (haelt && t >= l.glitzer) { l.glitzer = t + 0.07; glitzern(l); }
+    // Das Licht geht mit dem Schlussakkord der Musik aus.
+    $('dunkel').style.opacity = (0.94 * glatt((t - (P.dauer - P.sek)) / (P.sek + 0.75))).toFixed(3);
+  }
+
+  // Die gehende Figur: drei Schläge hinten stehen, sieben Schritte nach vorn (einer je Schlag), dann bleiben.
+  // Die Größe wächst je Schlag im selben Verhältnis, passend zur Schrittweite: der aufgesetzte Fuß steht.
+  var GEH_AB = 3, SCHRITTE = 7, SOHLE_VORN = 0.962, HORIZONT = 0.53;
+  function gangStellen(l, t, dt) {
+    var G = window.GANG, b = t / l.plan.sek;
+    var haelt = !!(l.halte && l.halte.zustand === 'haelt');
+    var k = l.hoehe / G.HOCH, horizont = l.H * HORIZONT, weg = l.H * (SOHLE_VORN - HORIZONT);
+    var rand = (G.OBEN + G.HOCH - G.SOHLE) * k; // Abstand der Sohlen vom unteren Rand der Figur
+    var lam = G.lambda(k, weg), anteil = Math.max(0, Math.min(1, (b - GEH_AB) / SCHRITTE));
+    var s = Math.exp(-lam * SCHRITTE * (1 - anteil));
+    var ab = GEH_AB + SCHRITTE, halt = glatt((b - ab) / 0.7);
+    var st = glatt((b - GEH_AB + 0.5) / 0.8) * (1 - halt);
+    if (!l.schluss) l.ziel.nah = haelt ? 1 : 0;
+    l.blick.nah += (l.ziel.nah - l.blick.nah) * Math.min(1, dt * (haelt || l.schluss ? 2.2 : 3.5));
+    var nah = l.blick.nah;
+    federn(l, dt);
+    var sohle = horizont + s * weg; // näher kommen: um die Füße wachsen
+    var mass = s * (1 + l.naeher * nah);
+    huelle.style.transform = 'translate(-50%,0) translate(0px,' + (sohle + rand * mass - l.H).toFixed(2) + 'px) scale(' + mass.toFixed(5) + ')';
+    l.stellung = { ph: b - GEH_AB, phBein: SCHRITTE, st: st, setzen: 4 * halt * (1 - halt), ruhe: l.schluss ? 0.4 : 0.55, lam: lam,
+      pose: l.pose, schwung: Math.max(-1, Math.min(1, (l.tempo.h + l.tempo.s) * 0.18)) };
+    l.knochen = l.gang.zeichne(l.stellung);
+    if (!l.knochen) { // WebGL verloren: weiter wie in 1.7
+      l.gang = null; lichtschein(figur); gangZeigen(false);
+      return;
+    }
+    // Der Schatten folgt dem Gewicht und wird beim Schritt zur Seite breiter
+    var p = l.pose, breiter = 1 + 0.45 * Math.min(1, Math.abs(p.s)) + 0.1 * Math.min(1, Math.abs(p.h));
+    schatten.style.transform = 'translateX(' + ((42 * p.h + 90 * p.s - 22 * p.v) * k).toFixed(1) + 'px) scaleX(' + breiter.toFixed(3) + ')';
+    licht(l, t);
+  }
+
+  // Ohne WebGL, wie in 1.7: Stellung der Figur zur Zeit t. Sie kommt von hinten nach vorn und bleibt dort;
+  // nie gedreht oder gestaucht.
   function figurStellen(l, t, dt) {
     var P = l.plan, b = t / P.sek;
     var haelt = !!(l.halte && l.halte.zustand === 'haelt');
@@ -288,10 +379,7 @@
     schatten.style.transform = 'translateY(' + hoch.toFixed(1) + 'px) scale(' + (1 - 0.2 * fern).toFixed(3) + ')';
     schatten.style.opacity = (1 - 0.35 * fern).toFixed(2);
 
-    $('scheinwerfer').classList.toggle('an', haelt || !!l.schluss);
-    if (haelt && t >= l.glitzer) { l.glitzer = t + 0.07; glitzern(l); }
-    // Das Licht geht mit dem Schlussakkord der Musik aus.
-    $('dunkel').style.opacity = (0.94 * glatt((t - (P.dauer - P.sek)) / (P.sek + 0.75))).toFixed(3);
+    licht(l, t);
   }
 
   function zeichnen() {
@@ -302,7 +390,7 @@
     var S = L.STUFEN[runde.stufe];
     melden(l, l.wertung.ticken(t));
     if (t >= l.plan.zurueck) schluss(l, t);
-    figurStellen(l, Math.max(0, t), dt);
+    (l.gang ? gangStellen : figurStellen)(l, Math.max(0, t), dt);
     l.plan.posen.forEach(function (p, i) {
       var r = l.ringe[i], bis = p.zeit - t;
       var zu = p.zustand === 'haelt' || (p.zustand === 'offen' && bis <= L.VORLAUF && bis >= -S.fenster);
@@ -344,7 +432,10 @@
   function pauseAktualisieren() {
     $('pause-text').textContent = hochkant() ? 'Bitte quer halten' : 'Pause';
     if (document.hidden || hochkant()) anhalten();
-    if (lauf && lauf.plan) messen(lauf);
+    if (lauf && lauf.plan) {
+      messen(lauf);
+      if (lauf.gang && lauf.stellung) lauf.gang.zeichne(lauf.stellung); // neue Größe leert die Zeichenfläche
+    }
   }
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) { anhalten(); if (!lauf) MUSIK.stoppen(); }
