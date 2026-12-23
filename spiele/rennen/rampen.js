@@ -35,6 +35,9 @@ Rennen.Rampen = {
   EINFEDERN: 0.45,      // Sekunden Einfedern und Staub nach der Landung
   SCHUTZ: 0.8,          // Sekunden unverwundbar nach der Landung (ohne Blinken)
 
+  WACKLER_ZEIT: 0.6,    // Sekunden Wackeln nach einer Landung mitten in der Drehung
+  WACKLER_TEMPO: 0.8,   // dabei bleibt dieser Anteil vom Tempo (einmal)
+
   STERNE_BEI: [0.22, 0.36, 0.5, 0.64, 0.78],   // Sterne im Bogen (Anteil der Flugweite bei Hoechsttempo)
 
   // Flugdauer in Sekunden bei Tempoanteil k
@@ -167,18 +170,25 @@ Rennen.Rampen = {
   // ---------------------------------------------------------------------------------------------
   zustandNeu: function (z) {
     z.hoehe = 0; z.flug = null; z.aufRampe = null; z.landung = 0; z.schutz = 0; z.spruenge = 0;
+    z.kunst = Rennen.Kunststuecke ? Rennen.Kunststuecke.neu() : null;     // Kunststuecke im Sprung (kunststuecke.js)
+    z.kunstErgebnis = null; z.wackler = 0;
   },
 
   // Vor der Bewegung eines Schritts: Zeitgeber
   zeit: function (z, dt) {
     if (z.landung > 0) z.landung = Math.max(0, z.landung - dt);
     if (z.schutz > 0) z.schutz = Math.max(0, z.schutz - dt);
+    if (z.wackler > 0) z.wackler = Math.max(0, z.wackler - dt);
   },
 
-  // Nach der Bewegung eines Schritts: Rampe hinauf, Absprung, Flug, Landung. ereignisse: Liste fuer Meldungen (darf fehlen)
-  nachFahrt: function (z, wegVorher) {
+  // Nach der Bewegung eines Schritts: Rampe hinauf, Absprung, Flug, Landung. dt: Dauer des Schritts (fuer die Kunststuecke)
+  nachFahrt: function (z, wegVorher, dt) {
     var R = Rennen.Rampen, T = Rennen.Technik, S = z.strecke, F = z.flug, i, r;
     if (F) {
+      if (z.kunst && dt) {   // die Drehung laeuft nur bis zum Aufsetzen, auch mitten in einem Schritt (gleich bei jeder Bildrate)
+        var schritt = z.weg - wegVorher;
+        Rennen.Kunststuecke.schritt(z.kunst, schritt > 0 ? dt * Math.max(0, Math.min(1, (F.start + F.weite - wegVorher) / schritt)) : dt);
+      }
       F.p = Math.min(1, (z.weg - F.start) / F.weite);
       z.hoehe = R.hoeheBei(F.p, F.k);
       if (F.p >= 1) R.landen(z);
@@ -222,6 +232,11 @@ Rennen.Rampen = {
     z.landung = R.EINFEDERN;
     z.schutz = R.SCHUTZ;
     z.gelandet = true;      // der Rennablauf meldet das und setzt es zurueck
+    if (z.kunst) {
+      var e = Rennen.Kunststuecke.landen(z.kunst);
+      if (e.wackelig) { z.tempo *= R.WACKLER_TEMPO; z.wackler = R.WACKLER_ZEIT; }
+      if (e.wackelig || e.fertig.length) z.kunstErgebnis = e;     // der Rennablauf schreibt die Sterne gut
+    }
   },
 
   // Wo landet man? Abstand nach vorn in Welteinheiten (0 = nicht in der Luft)

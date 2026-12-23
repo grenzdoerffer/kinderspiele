@@ -169,6 +169,8 @@ Rennen.Landschaften.planet = {
   // Raumschiffe statt Autos. Das graue Schiff bekommt die gewaehlte Farbe (Maske = lackierte Stellen).
   // "mischen": Gegner und Verkehr nehmen reihum die fuenf farbigen Schiffe.
   fahrzeuge: {
+    // Salto-Bilder: 12 Ansichten (6 x 2), Bild 0 = von hinten, Reihenfolge = Salto rueckwaerts (kunstbild.js)
+    salto: { grau: 'bilder/planet/salto-schiff-grau.webp', maske: 'bilder/planet/salto-schiff-maske.webp', zelle: [380, 436], breiteRuhe: 358, spalten: 6, bilder: 12 },
     grau: 'bilder/planet/schiff-grau.webp',
     maske: 'bilder/planet/schiff-maske.webp',
     farbig: ['bilder/planet/schiff-rot.webp', 'bilder/planet/schiff-blau.webp', 'bilder/planet/schiff-gelb.webp', 'bilder/planet/schiff-orange.webp', 'bilder/planet/schiff-weiss.webp'],

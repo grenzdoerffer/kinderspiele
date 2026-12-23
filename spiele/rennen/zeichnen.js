@@ -630,6 +630,12 @@ Rennen.Zeichner.prototype.verkehrBild = function (form, farbe, blink) {
   return b;
 };
 
+// Salto-Bilder der Welt einfaerben und einmal zeichnen, damit sie beim ersten Sprung schon im Grafikspeicher liegen
+Rennen.Zeichner.prototype.saltoVorbereiten = function (farbe) {
+  var blatt = Rennen.KunstBild && Rennen.KunstBild.vorbereiten(this.daten, farbe);
+  if (blatt) this.ctx.drawImage(blatt, 0, 0, 2, 2);
+};
+
 // Flacher Bildschirm (Handy quer): Das eigene Fahrzeug darf hoechstens die Haelfte der Hoehe zwischen Fahrbahn unten und
 // Horizont verdecken, sonst sieht man die Hindernisse zu spaet. Der Faktor gilt fuer alle Fahrzeuge und die Trefferflaeche
 // (Rennen.Technik.autoMassSetzen). Auf iPad und PC bleibt er 1. Die Rechnung folgt aus dem Bild des eigenen Fahrzeugs.
@@ -1026,6 +1032,7 @@ Rennen.Zeichner.prototype.zeichneAuto = function (z, teil, anteil, tiefe) {
   var lehnen = z.lenkung * Math.min(1, z.tempo / (T.hoechstTempo * 0.5));
   var wackeln = z.nebenStrasse ? Math.sin(z.zeitGesamt * 45) * 0.03 * Math.min(1, z.tempo / (T.hoechstTempo * 0.3)) : 0;
   if (z.rutschen > 0) wackeln += Math.sin(z.rutschen * 28) * 0.07;
+  if (z.wackler > 0) wackeln += Math.sin(z.wackler * 30) * 0.14 * z.wackler / Rennen.Rampen.WACKLER_ZEIT;     // Landung mitten in der Drehung
   var blinkt = z.unverwundbar > 0 && z.schleudern <= 0 && Math.floor(z.unverwundbar * 10) % 2 === 0;
   var vs = -lehnen * 4;
 
@@ -1063,19 +1070,37 @@ Rennen.Zeichner.prototype.zeichneAuto = function (z, teil, anteil, tiefe) {
   ctx.rotate(lehnen * (F && F.neigen || 0.045) + wackeln);
   if (blinkt) ctx.globalAlpha = 0.5;
 
+  // Kunststueck im Sprung (kunstbild.js): Schraube dreht alles samt Flammen, Salto zeichnet das Fahrzeug als Kasten
+  var trick = z.flug && z.kunst && z.kunst.laeuft, koerper = null, salto = false;
+  if (trick) {
+    koerper = Rennen.KunstBild.koerper(this);
+    if (F && F.leuchtfleck) Rennen.Fahrzeuge.licht(ctx, F.leuchtfleck, 0, -3, 1);     // das Licht am Boden dreht sich nicht mit
+    salto = trick.art.indexOf('salto') === 0;
+    if (!salto) Rennen.KunstBild.schraubeDrehen(ctx, koerper, trick.art, trick.p);
+  }
+
   var mobil = this.spielerBild(z.bremst);
-  if (mobil) ctx.drawImage(mobil, -64, 5 - 128 * mobil.height / mobil.width, 128, 128 * mobil.height / mobil.width);
+  if (trick && mobil && F.leuchtfleck) mobil = koerper.bild;    // das Licht am Boden dreht sich nicht mit
+  var turbo = z.turboAnteil > 0.05, flackern = z.zeitGesamt * 50;
+  var fl = mobil && F.flammen || { x: 30, y: -14 };      // Lage der Duesen
+  var laengen = [-1, 1].map(function (k) { return 34 + 10 * Math.sin(flackern + k) + 6 * Math.sin(flackern * 1.7); });
+  if (salto) {
+    var deckung = ctx.globalAlpha, flammenDeckung = Math.min(1, z.turboAnteil * 1.2);
+    if (turbo) { ctx.globalAlpha = flammenDeckung; Rennen.KunstBild.flammen(ctx, koerper, trick.art, trick.p, fl, laengen, false); ctx.globalAlpha = deckung; }
+    Rennen.KunstBild.salto(ctx, koerper, trick.art, trick.p, this.daten, this.spielerAuto.farbe);
+    if (turbo) { ctx.globalAlpha = flammenDeckung; Rennen.KunstBild.flammen(ctx, koerper, trick.art, trick.p, fl, laengen, true); }
+  }
+  else if (mobil) ctx.drawImage(mobil, -64, 5 - 128 * mobil.height / mobil.width, 128, 128 * mobil.height / mobil.width);
   else Rennen.Objekte.auto(ctx, Rennen.Autos.FARBEN[this.spielerAuto.farbe], z.bremst, vs, this.spielerAuto.form);
 
   // Turbo: Flammen am Heck
-  if (z.turboAnteil > 0.05) {
-    var k, fx, len, flackern = z.zeitGesamt * 50;
-    var fl = mobil && F.flammen || { x: 30, y: -14 };      // Lage der Duesen
+  if (turbo && !salto) {
+    var k, fx, len;
     ctx.translate(0, fl.y + 14);
     ctx.globalAlpha = Math.min(1, z.turboAnteil * 1.2);
     for (k = -1; k <= 1; k += 2) {
       fx = k * fl.x;
-      len = 34 + 10 * Math.sin(flackern + k) + 6 * Math.sin(flackern * 1.7);
+      len = laengen[k < 0 ? 0 : 1];
       ctx.fillStyle = '#ff8a1c';
       ctx.beginPath();
       ctx.moveTo(fx - 10, -14);

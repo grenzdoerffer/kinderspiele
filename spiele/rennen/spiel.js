@@ -60,6 +60,7 @@
   var letzteZeit = null;
   var groesseAlt = '';
   var meldungBis = 0;
+  var elKunst = document.getElementById('kunst-meldung'), kunstBis = 0;
   var zielGezeigt = false;
   var zaehlerText = '';
   var haltenBis = 0;           // bis dahin steht "Halte das Gerät bequem" im Bild
@@ -176,11 +177,15 @@
     regeln = Rennen.Niveau.vorbereiten(strecke, daten, platz.niveau);
     Rennen.Regeln = regeln;
     lauf = Rennen.Rennlauf.neu(strecke, regeln, 1000 + rennNummer * 17, { form: platz.form, farbe: platz.farbe });
+    zeichner.saltoVorbereiten(platz.farbe);     // Salto-Bilder in der Wagenfarbe, vor dem Countdown
     Rennen.Lauf = lauf;
     Rennen.Zustand = lauf.spieler;
     zielGezeigt = false;
     meldungBis = 0;
     elMeldung.className = '';
+    kunstBis = 0;
+    elKunst.className = '';
+    Rennen.Eingabe.setzeLuft(false);
     elZiel.style.display = 'none';
   }
 
@@ -212,6 +217,11 @@
       else if (art === 'hart') zeigeMeldung('Autsch!', 0.9);
       else if (art === 'pfuetze') zeigeMeldung('Rutsch!', 0.8);
       else if (art === 'runde') zeigeMeldung('Letzte Runde!', 1.6);
+      else if (art === 'kunst') {
+        elKunst.textContent = Rennen.KunstBild.meldung(lauf.kunstMeldung);
+        elKunst.className = 'sichtbar';
+        kunstBis = performance.now() + 1400;
+      }
     }
     e.length = 0;
   }
@@ -252,6 +262,8 @@
       meldungBis = 0;
       elMeldung.className = '';
     }
+
+    if (kunstBis && jetzt > kunstBis) { kunstBis = 0; elKunst.className = ''; }
 
     neigungAnzeigen(jetzt);
 

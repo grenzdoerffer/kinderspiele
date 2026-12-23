@@ -158,14 +158,17 @@ Rennen.Landschaften.sommerwald = {
   // Eigene Fahrzeuge dieser Welt: Gokarts fuer Spieler und Gegner (das graue bekommt die gewaehlte Farbe,
   // Maske = lackierte Stellen), Traktoren als Verkehr. bremse/blinker: Lage als Anteil von Breite und Hoehe.
   fahrzeuge: {
+    // Salto-Bilder: 12 Ansichten (6 x 2), Bild 0 = von hinten, Reihenfolge = Salto rueckwaerts (kunstbild.js)
+    salto: { grau: 'bilder/sommerwald/salto-kart-grau.webp', maske: 'bilder/sommerwald/salto-kart-maske.webp', zelle: [384, 442], breiteRuhe: 359, spalten: 6, bilder: 12 },
     kachel: true,     // auch auf der Kachel steht das Gokart
     grau: 'bilder/sommerwald/kart-grau.webp',
     maske: 'bilder/sommerwald/kart-maske.webp',
     farbig: ['bilder/sommerwald/kart-rot.webp', 'bilder/sommerwald/kart-blau.webp', 'bilder/sommerwald/kart-gelb.webp'],     // Rot, Blau, Gelb (Gegner)
-    bremse: [[-0.37, 0.60, 8], [0.37, 0.60, 8]],
+    bremse: [[-0.40, 0.55, 8], [0.40, 0.55, 8]],
+    flammen: { x: 20, y: -16 },
     verkehr: ['bilder/sommerwald/traktor-orange.webp', 'bilder/sommerwald/traktor-gruen.webp'],
     stauchen: 0.86,
-    blinker: { x: 0.35, y: 0.37 }
+    blinker: { x: 0.35, y: 0.45 }
   },
 
   // Feldweg statt Asphalt: Spurrillen, Kiesflecken, Grasbueschel am Rand, weisse Leitpfosten

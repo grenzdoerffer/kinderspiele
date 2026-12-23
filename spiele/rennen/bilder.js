@@ -63,7 +63,7 @@ Rennen.Bilder = (function () {
       }
       if (L.tunnel) liste.push(L.tunnel.einfahrt.bild);
       var F = L.fahrzeuge;
-      if (F) liste = liste.concat([F.grau, F.maske], F.farbig, F.verkehr);
+      if (F) liste = liste.concat([F.grau, F.maske], F.farbig, F.verkehr, F.salto ? [F.salto.grau, F.salto.maske] : []);
       return ohneDoppelte(liste);
     },
 

@@ -122,6 +122,29 @@ button { border: none; font-family: inherit; font-size: inherit; font-weight: 70
 .knopf.an .pfeil.links { border-right-color: #1d2a3a; }
 .knopf.an .pfeil.rechts { border-left-color: #1d2a3a; }
 
+/* Im Sprung: die Felder zeigen die Kunststuecke (Klasse "flug" an #spiel) */
+.kunsttext { display: none; font-size: 3.6vmin; font-weight: 800; line-height: 1.05; text-align: center; }
+.flug .knopf .pfeil, .flug .knopf span { display: none; }
+.flug #lenkpad .kunsttext, .flug .tasten-text { display: block; }
+.flug .neigung-text { display: none; }
+.flug.modus-lenkrad .tasten-text { display: none; }
+.flug.modus-lenkrad .neigung-text { display: block; font-size: 5.6vmin; }
+.flug .knopf:not(.an) { border-color: #ffd84d; }
+.kipp-hinweis {
+  display: none; position: absolute; bottom: calc(env(safe-area-inset-bottom, 0px) + 26px);
+  padding: 2.4vmin 3.6vmin; border-radius: 26px; border: 4px solid #ffd84d; background: rgba(24, 38, 62, 0.55);
+  color: #fff; font-size: 4.4vmin; font-weight: 800; pointer-events: none;
+}
+#kipp-schraube { left: calc(env(safe-area-inset-left, 0px) + 18px); }
+#kipp-salto { right: calc(env(safe-area-inset-right, 0px) + 18px); }
+.flug.modus-kippen .kipp-hinweis { display: block; }
+#kunst-meldung {
+  position: absolute; left: 0; right: 0; top: calc(24% + 9vmin);
+  text-align: center; color: #ffd84d; font-size: 6vmin; font-weight: 800;
+  text-shadow: 0 2px 8px rgba(0,0,0,0.7); opacity: 0; transition: opacity 0.25s ease; pointer-events: none;
+}
+#kunst-meldung.sichtbar { opacity: 1; }
+
 /* Start- und Drehen-Schirm */
 .schirm {
   position: absolute; top: 0; left: 0; right: 0; bottom: 0;

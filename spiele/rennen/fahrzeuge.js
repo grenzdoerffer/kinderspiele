@@ -44,29 +44,34 @@ Rennen.Fahrzeuge = (function () {
     return c;
   }
 
+  // Licht unter einem schwebenden Fahrzeug. (mx, my) = Mitte, px = Bildpunkte je Einheit
+  function licht(x, farbe, mx, my, px) {
+    x.save();
+    x.translate(mx, my);
+    x.scale(1, 0.14);
+    var g = x.createRadialGradient(0, 0, 0, 0, 0, 56 * px);
+    g.addColorStop(0, farbe);
+    g.addColorStop(1, 'rgba(90,230,255,0)');
+    x.fillStyle = g;
+    x.beginPath();
+    x.arc(0, 0, 56 * px, 0, Math.PI * 2);
+    x.fill();
+    x.restore();
+  }
+
   // F (wahlweise): schweben = Abstand zum Boden, leuchtfleck = Farbe des Lichts darunter (Raumschiffe)
-  function setzen(quelle, stauchen, F) {
+  function setzen(quelle, stauchen, F, breite) {
+    var B = breite || BREITE;           // gezeichnete Breite in Einheiten
     var w = quelle.naturalWidth || quelle.width, h = quelle.naturalHeight || quelle.height;
-    var hoch = BREITE * h / w * stauchen;
+    var hoch = B * h / w * stauchen;
     var frei = F && F.schweben || 0;
     var c = flaeche(128 * PX, Math.round((hoch + 6 + frei) * PX));
     var x = c.getContext('2d');
-    if (F && F.leuchtfleck) {
-      x.save();
-      x.translate(c.width / 2, c.height - 8 * PX);
-      x.scale(1, 0.14);
-      var g = x.createRadialGradient(0, 0, 0, 0, 0, 56 * PX);
-      g.addColorStop(0, F.leuchtfleck);
-      g.addColorStop(1, 'rgba(90,230,255,0)');
-      x.fillStyle = g;
-      x.beginPath();
-      x.arc(0, 0, 56 * PX, 0, Math.PI * 2);
-      x.fill();
-      x.restore();
-    }
+    if (F && F.leuchtfleck) licht(x, F.leuchtfleck, c.width / 2, c.height - 8 * PX, PX);
     c.oben = c.height - (5 + frei) * PX - hoch * PX;     // wo im Bild das Fahrzeug beginnt
-    x.drawImage(quelle, (128 - BREITE) / 2 * PX, c.oben, BREITE * PX, hoch * PX);
+    x.drawImage(quelle, (128 - B) / 2 * PX, c.oben, B * PX, hoch * PX);
     c.hoch = hoch * PX;
+    c.breit = B * PX;
     return c;
   }
 
@@ -82,6 +87,8 @@ Rennen.Fahrzeuge = (function () {
   }
 
   return {
+    faerben: faerben,
+    licht: licht,
     // farbe: Nummer in Rennen.Autos.FARBEN; spieler: immer das eingefaerbte graue Schneemobil
     mobil: function (daten, farbe, bremst, spieler) {
       var F = daten.fahrzeuge;
@@ -92,10 +99,10 @@ Rennen.Fahrzeuge = (function () {
         quelle = grau && maske && faerben(grau, maske, Rennen.Autos.FARBEN[farbe].oben);
       }
       if (!quelle) return null;
-      var c = setzen(quelle, F.mischen ? F.stauchen : 1, F);
+      var c = setzen(quelle, F.mischen ? F.stauchen : 1, F, F.breite);
       // Bremslicht: [Anteil der Breite von der Mitte, Anteil der Hoehe, Radius]; ohne Angabe wie beim Schneemobil
       if (bremst) (F.bremse || [[0, 0.615, 13]]).forEach(function (l) {
-        leuchte(c.getContext('2d'), c.width / 2 + l[0] * BREITE * PX, c.oben + c.hoch * l[1], l[2] * PX, 'rgba(255,40,30,0.95)');
+        leuchte(c.getContext('2d'), c.width / 2 + l[0] * c.breit, c.oben + c.hoch * l[1], l[2] * PX, 'rgba(255,40,30,0.95)');
       });
       return c;
     },
