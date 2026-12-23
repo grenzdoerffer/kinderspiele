@@ -43,6 +43,7 @@ Mehrere Sitzungen arbeiten gleichzeitig, jede in ihrem Ordner, alle auf `main`, 
 | C:\SPIELE-WUERFEL | Würfel | `wuerfel` |
 | C:\SPIELE-PFERDESPORT | Pferdesport | `pferdesport` |
 | C:\SPIELE-MODENSCHAU | Modenschau | `modenschau` |
+| C:\SPIELE-KATZE | Dächerkatze | `daecherkatze` |
 - Eine Sitzung ändert nur den Ordner ihres Spiels (`spiele/<spiel>/`) und höchstens dessen Kachel auf der Startseite. Anderes (Startseite, Gemeinsames, andere Spiele) nur in C:\SPIELE und nur, wenn der Auftrag es verlangt.
 - Veröffentlichen nach dem Commit mit `python werkzeuge/veroeffentlichen.py`: holt den Stand, führt neuere Veröffentlichungen anderer Sitzungen zusammen, prüft, pusht (`HEAD:main`), wiederholt bei Ablehnung. Ohne Rückfrage; angehalten wird nur bei einem echten Konflikt (es nimmt das Zusammenführen zurück und nennt die Dateien). Ein Ordner auf einem anderen Zweig (Rennen: `rennen`) führt `origin/main` zuerst hinein; das Skript tut das ebenfalls.
 - Neues Spiel: `python werkzeuge/neuer-arbeitsordner.py <name>` legt `C:\SPIELE-<NAME>` als frische Kopie auf main an. Das Spiel braucht `spiele/<name>/` mit `version.txt` und eine Kachel auf der Startseite (diese Tabelle ergänzen).
