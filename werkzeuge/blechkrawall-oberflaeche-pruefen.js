@@ -1,0 +1,249 @@
+// Prüft Blechkrawall in der echten Oberfläche (Edge ohne Fenster) mit echten Mehrfach-Berührungen, dazu
+// Zurück, Tastatur, Knopfgrößen, Verdeckung, Wischen und Bildschirmfotos. Braucht Node ab 22 und Edge.
+// Aufruf:  node werkzeuge/blechkrawall-oberflaeche-pruefen.js [Ordner für Fotos] -> "GESAMT: OK"
+// Live prüfen: Umgebungsvariable LIVE=https://spiele-ag.de/spiele/blechkrawall/ setzen.
+'use strict';
+const fs = require('fs'), path = require('path'), http = require('http'), os = require('os');
+const { spawn } = require('child_process');
+const wurzel = path.join(__dirname, '..');
+const fotos = process.argv[2] || fs.mkdtempSync(path.join(os.tmpdir(), 'bk-fotos-'));
+fs.mkdirSync(fotos, { recursive: true });
+const EDGE = ['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe'].find(fs.existsSync);
+const TYP = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css', json: 'application/json', png: 'image/png', webp: 'image/webp' };
+const server = http.createServer((q, a) => {
+  let p = decodeURIComponent(q.url.split('?')[0]).slice(1);
+  if (p === '' || p.endsWith('/')) p += 'index.html';
+  let daten;
+  try { daten = fs.readFileSync(path.join(wurzel, p)); } catch (e) { a.writeHead(404); return a.end(); }
+  a.writeHead(200, { 'Content-Type': TYP[p.split('.').pop()] || 'application/octet-stream' });
+  a.end(daten);
+});
+
+let ws, nr = 0, fehler = 0;
+const offen = new Map(), konsole = [], netz = [];
+const sag = (name, ok, mehr) => { if (!ok) fehler++; console.log((ok ? 'ok     ' : 'FEHLER ') + name + (mehr ? '  (' + mehr + ')' : '')); };
+const cdp = (method, params) => new Promise((gut, schlecht) => { const id = ++nr; offen.set(id, { gut, schlecht }); ws.send(JSON.stringify({ id, method, params: params || {} })); });
+const warte = ms => new Promise(r => setTimeout(r, ms));
+async function js(ausdruck) {
+  const r = await cdp('Runtime.evaluate', { expression: ausdruck, awaitPromise: true, returnByValue: true, userGesture: true });
+  if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception.description + ' in ' + ausdruck.slice(0, 80));
+  return r.result.value;
+}
+async function bis(ausdruck, was, ms) {
+  for (const ende = Date.now() + (ms || 15000); Date.now() < ende; await warte(100)) if (await js(ausdruck)) return;
+  throw new Error('Zeit abgelaufen: ' + was);
+}
+async function groesse(w, h, touch) {
+  await cdp('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: !!touch });
+  await cdp('Emulation.setTouchEmulationEnabled', { enabled: !!touch, maxTouchPoints: 5 });
+  await warte(300);
+}
+async function foto(name) {
+  const r = await cdp('Page.captureScreenshot', { format: 'png' });
+  fs.writeFileSync(path.join(fotos, name + '.png'), Buffer.from(r.data, 'base64'));
+}
+async function laden(url) {
+  await cdp('Page.navigate', { url });
+  await warte(300);
+  await bis('document.readyState==="complete" && !!window.BlechkrawallTest', 'Start ' + url);
+}
+
+// Finger: Liste der aufliegenden Punkte, wie ein echtes Touch-Gerät sie meldet
+const finger = new Map();
+const punkte = () => [...finger].map(([id, p]) => ({ x: p.x, y: p.y, id }));
+async function auf(id, p) { finger.set(id, p); await cdp('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: punkte() }); }
+async function zieh(id, p) { finger.set(id, p); await cdp('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: punkte() }); }
+// (touchEnd nennt die Finger, die losgelassen werden)
+async function ab(id) { const p = finger.get(id); finger.delete(id); await cdp('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [{ x: p.x, y: p.y, id }] }); }
+async function alleAb() { finger.clear(); await cdp('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); }
+const mitte = sel => js(`(()=>{const r=document.querySelector('${sel}').getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2,w:r.width,h:r.height,l:r.left,t:r.top,r:r.right,b:r.bottom}})()`);
+const kn = n => mitte(`[data-knopf="${n}"]`);
+const E = () => js('(()=>{const e=BK.Steuerung.eingabe;return {links:e.links,rechts:e.rechts,hoch:e.hoch,runter:e.runter}})()');
+const F = () => js('(()=>{const s=BlechkrawallTest.spiel();const f=s.kaempfer[0];return {x:f.x,y:f.y,aktion:f.aktion,duckt:f.duckt,an:[...document.querySelectorAll(".knopf.an")].map(k=>k.dataset.knopf)}})()');
+const nichts = e => !e.links && !e.rechts && !e.hoch && !e.runter;
+async function starte(rob, geg) {
+  await js(`(()=>{BlechkrawallTest.beende();document.querySelector('#roboter-wahl [data-id=${rob}]').click();document.querySelector('#gegner-wahl [data-id=${geg}]').click();document.getElementById('start-knopf').click();})()`);
+  await warte(300);
+}
+
+async function pruefen(basis) {
+  const URL = basis + 'spiele/blechkrawall/';
+  // ---- iPad quer mit Fingern ----
+  await groesse(1180, 820, true);
+  await laden(URL);
+  await js('localStorage.clear()');
+  await laden(URL);
+  await foto('start-1180x820');
+  sag('Startbild: Wer kämpft, drei Übungsgegner, Start, Version 1.0', await js(`document.querySelectorAll('#roboter-wahl button').length===2 && document.querySelectorAll('#gegner-wahl button').length===3 && !!document.getElementById('start-knopf') && /Version 1\\.0/.test(document.querySelector('#start-schirm .version').textContent)`));
+  const z = await mitte('#menue-knopf');
+  sag('Zurück im Startbild: oben links, mindestens 112 x 52', z.w >= 112 && z.h >= 52 && z.l < 40 && z.t < 40, z.w.toFixed(0) + ' x ' + z.h.toFixed(0));
+  // Wahl merken
+  await js(`document.querySelector('#roboter-wahl [data-id=kralle]').click();document.querySelector('#gegner-wahl [data-id=schnell]').click()`);
+  await laden(URL);
+  sag('Wahl wird lokal gemerkt', await js(`localStorage.getItem('kinderspiele.blechkrawall.roboter')==='kralle' && localStorage.getItem('kinderspiele.blechkrawall.gegner')==='schnell' && document.querySelector('#roboter-wahl .gewaehlt').dataset.id==='kralle' && document.querySelector('#gegner-wahl .gewaehlt').dataset.id==='schnell'`));
+  sag('Kein Ton vor der ersten Berührung', await js(`BK.Ton.zustand()==='aus'`));
+  const sk = await mitte('#start-knopf');
+  await auf(1, sk); await ab(1); await warte(400);
+  if (!(await js('!!BlechkrawallTest.spiel()'))) await js(`document.getElementById('start-knopf').click()`);
+  sag('Ton läuft nach der Berührung', await js(`BK.Ton.zustand()==='running'`));
+
+  await starte('bo', 'still');
+  const k = {};
+  for (const n of ['links', 'rechts', 'hoch', 'runter', 'schlag', 'tritt']) k[n] = await kn(n);
+  const feld = await mitte('#feld'), streifen = await mitte('#streifen');
+  sag('iPad: Knöpfe etwa 104 px', Object.values(k).every(r => r.w >= 100 && r.h >= 100), Object.values(k).map(r => r.w.toFixed(0)).join(','));
+  sag('Knöpfe liegen unter dem Kampfbild, nichts verdeckt', Object.values(k).every(r => r.t >= feld.b - 0.5) && streifen.t >= feld.b - 0.5);
+  const ende = await mitte('#ende-knopf');
+  sag('Zurück im Kampf: oben links, mindestens 112 x 52', ende.w >= 112 && ende.h >= 52 && ende.l < 40 && ende.t < 40);
+  await foto('kampf-1180x820');
+
+  // laufen und schlagen gleichzeitig
+  let a = await F(), e;
+  await auf(1, k.rechts); await warte(250); await auf(2, k.schlag); await warte(60);
+  let b = await F();
+  sag('Zwei Finger: laufen und schlagen gleichzeitig', b.aktion === 'schlag' && b.x > a.x + 20 && b.an.includes('rechts') && b.an.includes('schlag'), JSON.stringify(b));
+  await warte(120); let c = await F();
+  sag('Beim Schlag läuft er weiter', c.x > b.x + 5, b.x.toFixed(0) + ' -> ' + c.x.toFixed(0));
+  await ab(2);
+  e = await E(); sag('Schlag losgelassen, der Pfeil bleibt gedrückt', e.rechts && (await F()).an.join() === 'rechts', JSON.stringify(e));
+  await ab(1);
+  sag('Beide losgelassen: nichts gedrückt', nichts(await E()) && (await F()).an.length === 0);
+
+  // Daumen rutscht von Pfeil zu Pfeil
+  await auf(1, k.links);
+  sag('Daumen auf Links', (await E()).links);
+  await zieh(1, k.runter);
+  e = await E(); sag('Rutscht auf Ducken', e.runter && !e.links, JSON.stringify(e));
+  await warte(150); sag('Roboter duckt sich', (await F()).duckt);
+  await zieh(1, k.rechts);
+  e = await E(); sag('Rutscht auf Rechts', e.rechts && !e.runter, JSON.stringify(e));
+  await zieh(1, k.runter); await zieh(1, k.hoch);
+  e = await E(); await warte(120); sag('Rutscht auf Springen: Roboter springt', e.hoch && !e.runter && (await F()).y > 0);
+  await zieh(1, { x: k.rechts.x, y: k.hoch.y });
+  e = await E(); sag('Ecke neben Springen: springen und laufen zugleich', e.hoch && e.rechts, JSON.stringify(e));
+  // Loslassen weit außerhalb
+  await zieh(1, { x: 590, y: 200 });
+  sag('Finger ins Kampfbild gezogen: nichts gedrückt', nichts(await E()));
+  await ab(1);
+  sag('Außerhalb losgelassen: kein hängender Knopf', nichts(await E()) && (await F()).an.length === 0);
+
+  // Abbruch und App-Wechsel
+  await auf(1, k.rechts); await auf(2, k.schlag);
+  await cdp('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] }); finger.clear();
+  sag('Abgebrochene Berührung: nichts hängt', nichts(await E()) && (await F()).an.length === 0);
+  await auf(1, k.rechts);
+  await js(`window.dispatchEvent(new Event('blur'))`);
+  sag('App-Wechsel (blur) mit Finger auf dem Glas: nichts hängt', nichts(await E()) && (await F()).an.length === 0);
+  await ab(1);
+  await auf(1, k.links);
+  await js(`document.dispatchEvent(new Event('visibilitychange'))`);
+  sag('App-Wechsel (unsichtbar): nichts hängt', nichts(await E()));
+  await alleAb();
+  await warte(600);
+  a = await F(); await warte(200); b = await F();
+  sag('Danach steht der Roboter still', Math.abs(a.x - b.x) < 0.5);
+
+  sag('Kein Scrollen, Vergrößern oder Markieren im Kampf', await js(`(()=>{const k=document.getElementById('kampf');return getComputedStyle(k).touchAction==='none' && getComputedStyle(document.body).userSelect==='none' && scrollY===0 && visualViewport.scale===1})()`));
+  // Doppeltippen
+  await auf(1, k.schlag); await ab(1); await auf(1, k.schlag); await ab(1);
+  sag('Doppeltippen vergrößert nicht', await js('visualViewport.scale===1'));
+
+  // Zurück mit dem Finger: nur eine Stufe
+  await auf(1, ende); await ab(1); await warte(300);
+  sag('Zurück im Kampf führt zum Startbild', await js(`!document.getElementById('start-schirm').hidden && document.getElementById('kampf').hidden && location.pathname.includes('blechkrawall')`));
+
+  await starte('bo', 'still');
+  await auf(1, k.rechts); await auf(2, ende); await ab(2); await warte(200);
+  sag('Zurück geht auch, während ein zweiter Finger läuft', await js(`!document.getElementById('start-schirm').hidden`));
+  await alleAb();
+
+  // ---- Tastatur am PC ----
+  await groesse(1366, 768, false);
+  await starte('kralle', 'still');
+  const taste = (t, code, key) => js(`window.dispatchEvent(new KeyboardEvent('${t}',{code:'${code}',key:'${key}',bubbles:true,cancelable:true}))`);
+  a = await F(); await taste('keydown', 'ArrowRight', 'ArrowRight'); await warte(300); await taste('keydown', 'KeyS', 's'); await warte(80); b = await F();
+  sag('PC: Pfeil rechts läuft, S tritt', b.x > a.x + 20 && b.aktion === 'tritt', JSON.stringify(b));
+  await taste('keyup', 'ArrowRight', 'ArrowRight'); await taste('keyup', 'KeyS', 's'); await warte(800);
+  await taste('keydown', 'KeyA', 'a'); await warte(80); b = await F(); await taste('keyup', 'KeyA', 'a');
+  sag('PC: A schlägt', b.aktion === 'schlag', b.aktion);
+  await taste('keydown', 'ArrowUp', 'ArrowUp'); await warte(150); b = await F(); await taste('keyup', 'ArrowUp', 'ArrowUp');
+  await foto('kampf-pc-1366x768');
+  await taste('keydown', 'Escape', 'Escape'); await warte(200);
+  sag('PC: Esc im Kampf führt zum Startbild', await js(`!document.getElementById('start-schirm').hidden`));
+  await foto('start-pc-1366x768');
+
+  // ---- Handys ----
+  for (const [w, h] of [[844, 390], [667, 331]]) {
+    await groesse(w, h, true);
+    await laden(URL);
+    await foto('start-' + w + 'x' + h);
+    const wisch = await js(`(()=>{const s=document.getElementById('start-schirm');return {hoch:s.scrollHeight,sicht:s.clientHeight,ta:getComputedStyle(s).touchAction,ov:getComputedStyle(s).overflowY}})()`);
+    if (wisch.hoch > wisch.sicht + 1) {
+      // wirklich mit dem Finger wischen
+      const x = 30; await auf(1, { x, y: h - 20 });
+      for (let y = h - 40; y > 20; y -= 30) { await zieh(1, { x, y }); await warte(16); }
+      await ab(1); await warte(600);
+      sag(w + 'x' + h + ': Startbild ist wischbar, wenn es nicht passt', await js(`document.getElementById('start-schirm').scrollTop>5`), wisch.hoch + ' in ' + wisch.sicht);
+    } else sag(w + 'x' + h + ': Startbild passt ganz', true);
+    await starte('bo', 'still');
+    const ks = [];
+    for (const n of ['links', 'rechts', 'hoch', 'runter', 'schlag', 'tritt']) ks.push(await kn(n));
+    const fe = await mitte('#feld'), en = await mitte('#ende-knopf');
+    sag(w + 'x' + h + ': Knöpfe mindestens 60 px, ganz im Bild, unter dem Kampfbild', ks.every(r => r.w >= 60 && r.h >= 60 && r.l >= 0 && r.r <= w && r.b <= h && r.t >= fe.b - 0.5), Math.min(...ks.map(r => r.w)).toFixed(0) + ' px, Kampfbild ' + fe.h.toFixed(0) + ' px hoch');
+    let frei = true; for (let i = 0; i < ks.length; i++) for (let j = i + 1; j < ks.length; j++) { const p = ks[i], q = ks[j]; if (p.l < q.r && q.l < p.r && p.t < q.b && q.t < p.b) frei = false; }
+    sag(w + 'x' + h + ': Knöpfe überlappen nicht', frei);
+    sag(w + 'x' + h + ': Zurück mindestens 112 x 52', en.w >= 112 && en.h >= 52);
+    await warte(300); await foto('kampf-' + w + 'x' + h);
+  }
+  // hochkant
+  await groesse(390, 844, true);
+  await warte(300);
+  sag('Handy hochkant: Hinweis, quer zu halten', await js(`!document.getElementById('quer-hinweis').hidden`));
+  await foto('hochkant');
+  const t0 = await js('BlechkrawallTest.spiel().zeit'); await warte(400);
+  sag('Hochkant steht das Spiel still', (await js('BlechkrawallTest.spiel().zeit')) === t0);
+  await groesse(844, 390, true); await warte(400);
+  sag('Quer geht es weiter', await js(`document.getElementById('quer-hinweis').hidden`) && (await js('BlechkrawallTest.spiel().zeit')) > t0);
+
+  // Zurück vom Startbild zur Startseite
+  await groesse(1180, 820, false);
+  await laden(URL);
+  await js(`document.getElementById('menue-knopf').click()`); await warte(1200);
+  sag('Zurück im Startbild führt zur Startseite', await js(`!/blechkrawall/.test(location.pathname) && document.title==='Spiele'`), await js('location.pathname+" "+document.title'));
+
+  const fremd = netz.filter(u => !u.startsWith(basis) && !u.startsWith('data:'));
+  sag('Keine fremden Netzwerkzugriffe', fremd.length === 0, fremd.join(' '));
+  sag('Keine Fehler in der Konsole', konsole.length === 0, konsole.join(' | '));
+}
+
+(async () => {
+  if (!EDGE) throw new Error('Edge nicht gefunden');
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  const basis = process.env.LIVE ? process.env.LIVE.replace(/spiele\/blechkrawall\/$/, '') : 'http://127.0.0.1:' + server.address().port + '/';
+  const profil = fs.mkdtempSync(path.join(os.tmpdir(), 'bk-profil-'));
+  const port = 9300 + Math.floor(Math.random() * 500);
+  const edge = spawn(EDGE, ['--headless=new', '--no-first-run', '--remote-debugging-port=' + port, '--user-data-dir=' + profil, '--autoplay-policy=user-gesture-required', 'about:blank'], { stdio: 'ignore' });
+  try {
+    let ziel;
+    for (let i = 0; i < 100 && !ziel; i++) { await warte(100); try { ziel = (await (await fetch('http://127.0.0.1:' + port + '/json')).json()).find(t => t.type === 'page'); } catch (e) { /* noch nicht da */ } }
+    ws = new WebSocket(ziel.webSocketDebuggerUrl);
+    await new Promise((g, s) => { ws.onopen = g; ws.onerror = s; });
+    ws.onmessage = m => {
+      const d = JSON.parse(m.data);
+      if (d.id && offen.has(d.id)) { const o = offen.get(d.id); offen.delete(d.id); d.error ? o.schlecht(new Error(d.error.message)) : o.gut(d.result); }
+      else if (d.method === 'Runtime.exceptionThrown') konsole.push(d.params.exceptionDetails.text + ' ' + (d.params.exceptionDetails.exception || {}).description);
+      else if (d.method === 'Runtime.consoleAPICalled' && d.params.type === 'error') konsole.push(d.params.args.map(x => x.value).join(' '));
+      else if (d.method === 'Network.requestWillBeSent') netz.push(d.params.request.url);
+    };
+    await cdp('Page.enable'); await cdp('Runtime.enable'); await cdp('Network.enable');
+    await cdp('Network.setCacheDisabled', { cacheDisabled: true });
+    await pruefen(basis);
+  } catch (e) {
+    sag('Ablauf', false, e.stack);
+  } finally {
+    edge.kill(); server.close();
+  }
+  console.log('Fotos: ' + fotos);
+  console.log(fehler ? 'GESAMT: FEHLER (' + fehler + ')' : 'GESAMT: OK');
+  process.exit(fehler ? 1 : 0);
+})();
