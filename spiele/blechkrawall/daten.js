@@ -78,9 +78,9 @@
     schwer: {
       name: 'Schwer', spezial: { warte: [0.3, 1.5], abwehr: 0.75, klug: true }, gefahr: 0.9, reaktion: 0.28, folge: [2, 3], autoDeckung: false,
       bo: { pause: [0.83, 2.53], deck: 0.6, weich: 0.23, rueckzug: 0.2, strafe: 0.45, naehe: 0.81, lust: 0.06 },
-      kralle: { pause: [2.78, 3.8], deck: 0.47, weich: 0.29, rueckzug: 0.22, strafe: 0.56, naehe: 1.09, lust: 0.3 },
+      kralle: { pause: [3.2, 4.6], deck: 0.3, weich: 0.29, rueckzug: 0.22, strafe: 0.3, naehe: 1.09, lust: 0.3 },
       bimmel: { pause: [2.8, 5.3], deck: 0.34, weich: 0.25, rueckzug: 0.25, strafe: 0.34 },
-      kuppel: { pause: [1.8, 3.4], deck: 0.46, weich: 0.25, rueckzug: 0.25, strafe: 0.46 },
+      kuppel: { pause: [2.4, 4.2], deck: 0.3, weich: 0.25, rueckzug: 0.25, strafe: 0.25 },
       lux: { pause: [1.8, 3.4], deck: 0.46, weich: 0.25, rueckzug: 0.25, strafe: 0.46 },
       nebelhorn: { pause: [0.5, 0.9], deck: 0.68, weich: 0.25, rueckzug: 0.25, strafe: 0.75 }
     }
@@ -194,12 +194,12 @@
       hueft: 84, rumpf: 94, kopfAbstand: 34, kopfR: 25, brust: 172, breite: 52,
       oberschenkel: 44, unterschenkel: 44, fuss: 21, beinAbstand: 24, beinDehnung: 1.1,
       oberarm: 52, unterarm: 50, hand: 22, armDehnung: 1.12, hinterArm: 0.92, schulterX: 0,
-      tempo: 70, sprung: 460, schrittweite: 48,
+      tempo: 78, sprung: 460, schrittweite: 48,
       ducken: { hueft: 27, neigung: 0.14, stauchen: 0.46, kopfAbstand: 8 },
       rumpfR: 42, beinR: 13,
-      schlag: { tHit: 0.4, tEnde: 0.95, schaden: 15, reichweite: 150 },
-      tritt:  { tHit: 0.48, tEnde: 1.05, schaden: 17, reichweite: 160, hoehe: 42 },
-      panzer: 0.8,
+      schlag: { tHit: 0.37, tEnde: 0.86, schaden: 15, reichweite: 150 },
+      tritt:  { tHit: 0.45, tEnde: 1.01, schaden: 17, reichweite: 160, hoehe: 42 },
+      panzer: 0.75,
       spezial: { name: 'Hornstoß', art: 'front', tHit: 0.9, tempo: 520, weite: 900, hoehe: 24, nach: 0.4, schaden: 16, wirkung: 'rand', benommen: 0.5 },
       folgeMax: 2, folgeZeit: 2.0, rueckstoss: 420, still: 0.15, benommen: 0.4,
       wucht: 1, funken: 26, funkenTempo: 360, schrauben: 9, wackeln: 11,

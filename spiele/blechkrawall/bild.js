@@ -71,11 +71,13 @@
     g.beginPath(); g.ellipse(X(f.x), Y(0) + 2 * m, R.breite * 1.25 * m * s, 6 * m * s, 0, 0, TAU); g.fill();
     g.globalAlpha = f.schutz > 0 && Math.floor(uhr * 16) % 2 ? 0.8 : 1;
     g.save(); g.translate(X(f.x) + zittern * m, Y(f.y)); g.scale(f.richtung, 1); g.imageSmoothingQuality = 'high';
-    getoent = gleich && i === 1;
+    // gleich gegen gleich: der Gegner ist violett (trägt man selbst Violett, bleibt er wie gemalt)
+    getoent = gleich && i === 1 && eigene !== 'violett';
+    bunt = i === 0 && eigene !== 'original';
     if (R.anlauf && f.anlauf >= R.anlauf.zeit) schwungStriche(R);
     if (R.bild === 'boje') boje(f, R, sk, P); else if (R.bild === 'kran') kran(f, R, sk, P); else gemalt(f, R, sk);
     g.restore();
-    getoent = false;
+    getoent = false; bunt = false;
     g.globalAlpha = 1;
   }
 
@@ -131,7 +133,28 @@
   const istBereit = (id, arten) => !!bilder[BK.ARENEN[BK.ARENEN[id] ? id : 'dock'].bild] && !!bilder.magnet &&
     (arten || []).every(art => teileVon(art).every(n => dunkel[n])) &&
     (!arten || arten[0] !== arten[1] || teileVon(arten[0]).every(n => andersDunkel[n]));
-  const q = (name, hinten) => getoent ? (hinten ? andersDunkel : andersHell)[name] : (hinten ? dunkel : bilder)[name];
+  // Eigene Farbe aus der Werkstatt: je Farbe einmal ausgerechnet und behalten
+  let eigene = 'original', bunt = false;
+  const gefaerbt = {};
+  function male(art, farbe) {
+    if (!BK.FARBEN[farbe] || !BK.FARBEN[farbe].rgb) return;
+    for (const n of teileVon(art)) {
+      const k = n + ':' + farbe;
+      if (gefaerbt[k] || !bilder[n]) continue;
+      const c = flaeche(bilder[n]), z = c.getContext('2d', { willReadFrequently: true }), d = z.getImageData(0, 0, c.width, c.height);
+      BK.Farbe.umfaerben(d.data, art, farbe);
+      z.putImageData(d, 0, 0);
+      gefaerbt[k] = { hell: c, dunkel: abdunkeln(c) };
+    }
+  }
+  // Farbe der Spielerin (Kämpfer 0) ab jetzt
+  function farbe(art, name) { eigene = name || 'original'; male(art, eigene); }
+  function q(name, hinten) {
+    if (getoent) return (hinten ? andersDunkel : andersHell)[name];
+    const g2 = bunt && gefaerbt[name + ':' + eigene];
+    if (g2) return hinten ? g2.dunkel : g2.hell;
+    return (hinten ? dunkel : bilder)[name];
+  }
 
   // Teil zwischen zwei Gelenken: die Länge folgt den Gelenken, die Breite (in Welteinheiten) bleibt.
   function strecke(name, a, b, breit, hinten) {
@@ -615,5 +638,15 @@
     return schatten;
   }
 
-  BK.Bild = { laden: laden, bereit: istBereit, groesse: groesse, zeichne: zeichne, ereignis: ereignis, leeren: leeren, figurAuf: figurAuf, sicht: () => ({ X: X, Y: Y, m: m }) };
+  // Werkstatt: der Roboter (Kämpfer 0, in seiner Farbe) so groß wie möglich auf einer eigenen Fläche
+  function vorschau(c, art) {
+    const r = c.getBoundingClientRect(), dpi = Math.min(2, window.devicePixelRatio || 1), R = BK.ROBOTER[art];
+    c.width = Math.max(1, Math.round(r.width * dpi)); c.height = Math.max(1, Math.round(r.height * dpi));
+    const f = BK.Logik.neu(art, 'still').kaempfer[0];
+    f.x = 0; f.pose = BK.Posen.grundPose(R, 0);
+    const o = BK.Posen.umriss(R, f), mm = Math.min(c.width / (o.r - o.l + 10), c.height / (o.o + 16));
+    figurAuf(c, f, mm, c.width / 2 - (o.l + o.r) / 2 * mm, c.height - 9 * mm);
+  }
+
+  BK.Bild = { farbe: farbe, vorschau: vorschau, laden: laden, bereit: istBereit, groesse: groesse, zeichne: zeichne, ereignis: ereignis, leeren: leeren, figurAuf: figurAuf, sicht: () => ({ X: X, Y: Y, m: m }) };
 })(typeof window !== 'undefined' ? window : globalThis);

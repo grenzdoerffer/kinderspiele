@@ -7,7 +7,7 @@ const dir = pfad.join(__dirname, '..', 'spiele', 'blechkrawall');
 
 function lade() {
   const BK = require(pfad.join(dir, 'daten.js'));
-  for (const d of ['teile.js', 'posen.js', 'gefahr.js', 'spezial.js', 'logik.js', 'ki.js']) require(pfad.join(dir, d));
+  for (const d of ['teile.js', 'posen.js', 'gefahr.js', 'spezial.js', 'meta.js', 'logik.js', 'ki.js']) require(pfad.join(dir, d));
   return BK;
 }
 
@@ -26,9 +26,11 @@ function gleichGut(BK) { BK.STUFEN.gleich = Object.assign({ name: 'Gleich gut', 
 
 // Ein Kampf. Spielerin "profil" (Name oder Werte) mit Roboter "art" gegen die Stufe.
 // ohne "gegner" wie früher Bo gegen Kralle
-function kampf(BK, art, stufe, profil, saat, arena, gegner) {
+// plus: Ausbau aus der Werkstatt je Kämpfer (meta.js)
+function kampf(BK, art, stufe, profil, saat, arena, gegner, plus) {
   const P = typeof profil === 'string' ? SPIELERINNEN[profil] || BK.STUFEN[profil] : profil;
   const s = BK.Logik.neuKampf(art, stufe, saat, P, arena, gegner);
+  (plus || []).forEach((p, i) => { if (p) BK.Logik.ausbau(s, i, p); });
   const zahl = { gefahren: 0, nass: [0, 0], spezial: [0, 0], getroffen: [0, 0] };
   const n = 900 / BK.WERTE.schritt;
   for (let i = 0; i < n && s.phase !== 'fertig'; i++) { BK.Logik.schritt(s, null);
@@ -41,7 +43,7 @@ function reihe(BK, f) {
   gleichGut(BK);
   let siege = 0, dauer = 0, offen = 0, gefahren = 0, nass = [0, 0], spezial = [0, 0], getroffen = [0, 0];
   for (let k = 0; k < f.n; k++) {
-    const r = kampf(BK, f.art, f.stufe, f.profil, ((k + 1) * 2654435761 + (f.versatz || 0)) >>> 0, f.arena, f.gegner);
+    const r = kampf(BK, f.art, f.stufe, f.profil, ((k + 1) * 2654435761 + (f.versatz || 0)) >>> 0, f.arena, f.gegner, f.plus);
     for (const i of [0, 1]) { spezial[i] += r.zahl.spezial[i]; getroffen[i] += r.zahl.getroffen[i]; }
     gefahren += r.zahl.gefahren; nass[0] += r.zahl.nass[0]; nass[1] += r.zahl.nass[1];
     if (r.sieg) siege++; if (!r.fertig) offen++; dauer += r.dauer;

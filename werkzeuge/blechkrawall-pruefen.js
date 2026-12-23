@@ -7,6 +7,8 @@ require(pfad.join(dir, 'teile.js'));
 require(pfad.join(dir, 'posen.js'));
 require(pfad.join(dir, 'gefahr.js'));
 require(pfad.join(dir, 'spezial.js'));
+require(pfad.join(dir, 'meta.js'));
+require(pfad.join(dir, 'farbe.js'));
 require(pfad.join(dir, 'logik.js'));
 require(pfad.join(dir, 'ki.js'));
 require(pfad.join(dir, 'kamera.js'));
@@ -703,6 +705,108 @@ zeile('beim Decken kommt durch', R => R.deck || W.deckAnteil);
   const stand = probe(0), anlauf = probe(0.6);
   sag('Bimmel: aus dem Anlauf deutlich stärker als im Stand', anlauf.schaden >= stand.schaden * 1.6 && anlauf.weg > stand.weg * 1.3, stand.schaden.toFixed(1) + ' im Stand, ' + anlauf.schaden.toFixed(1) + ' mit Anlauf');
   sag('Bo und Kralle: Werte unverändert', JSON.stringify(['bo', 'kralle'].map(a => [r(a).tempo, r(a).sprung, r(a).schlag, r(a).tritt, r(a).panzer, r(a).deck])) === '[[237,680,{"tHit":0.09,"tEnde":0.24,"schaden":6,"reichweite":100},{"tHit":0.115,"tEnde":0.29,"schaden":8,"reichweite":108,"hoehe":36},null,null],[82,470,{"tHit":0.35,"tEnde":0.87,"schaden":12,"reichweite":143},{"tHit":0.43,"tEnde":0.95,"schaden":15,"reichweite":196,"hoehe":40},null,null]]');
+}
+
+// ---- 20. Liga, Freischalten, Schrauben, Werkstatt, Farben ----
+{
+  const M = BK.Meta;
+  const speicher = (anfang) => { const d = Object.assign({}, anfang); return { d: d, hole: k => k in d ? d[k] : null, setze: (k, v) => { d[k] = v; } }; };
+  for (const art of ARTEN) {
+    const g = M.gegner(art).map(k => k.art);
+    const soll = ['bimmel', 'kuppel', 'lux', 'kralle', 'nebelhorn'].map(x => x === art ? 'bo' : x);
+    sag('Liga ' + art + ': Reihenfolge, niemand doppelt, nie gegen sich selbst', g.join() === soll.join() && new Set(g).size === 5 && g.indexOf(art) < 0, g.join());
+  }
+  sag('Liga: die Arenen wechseln', M.gegner('bo').every((k, i, a) => !i || k.arena !== a[i - 1].arena) && new Set(M.gegner('bo').map(k => k.arena)).size === 3);
+
+  const leer = speicher(), m = M.neu(leer);
+  sag('Neu: nur Bo und Kralle, 0 Schrauben, Original, keine Liga', ARTEN.filter(a => m.frei(a)).join() === 'bo,kralle' && m.schrauben() === 0 && m.farbe('bo') === 'original' && m.liga('bo') === null);
+  sag('Alter Spielstand: wer schon gesiegt hat, bleibt', M.neu(speicher({ 'siege.lux.schwer': '1', 'siege.nebelhorn.leicht': '4' })).frei('lux') && M.neu(speicher({ 'siege.nebelhorn.leicht': '4' })).frei('nebelhorn') && !M.neu(speicher({ 'siege.lux.leicht': '0' })).frei('lux'));
+  for (const muell of ['', 'x', '-5', 'NaN', '1e99', 'leicht', 'leicht:9', 'quatsch:1', ',,,', '{}']) {
+    const d = {};
+    for (const k of ['schrauben', 'freigeschaltet', 'ausbau.bo', 'farbe.bo', 'liga.bo', 'siege.lux.leicht', 'ligasieg.bo.leicht']) d[k] = muell;
+    const x = M.neu(speicher(d)), a = x.ausbau('bo'), st = x.liga('bo');
+    const gut = x.schrauben() >= 0 && x.schrauben() < 1e6 && Object.values(a).every(n => n >= 0 && n <= 3) && x.farbe('bo') === 'original' && (st === null || (BK.STUFEN[st.stufe] && st.kampf < 5)) && x.frei('bo') && !x.frei('kuppel');
+    x.lohn(true); x.beginne('bo', 'mittel');
+    if (!gut || x.schrauben() < 5 || x.liga('bo').kampf !== 0) sag('Kaputter Speicherwert "' + muell + '" blockiert nichts', false);
+  }
+  sag('Kaputte Speicherwerte blockieren nie', true);
+
+  const w = speicher(), x = M.neu(w);
+  sag('Lohn: 5 für einen Sieg, 2 für eine Niederlage', x.lohn(true) === 5 && x.lohn(false) === 2 && x.schrauben() === 7);
+  w.d.schrauben = '16';
+  sag('Ausbau kostet 3, 5, 8 und endet nach drei Schritten', x.preis('bo', 'kraft') === 3 && x.kaufe('bo', 'kraft') && x.preis('bo', 'kraft') === 5 && x.kaufe('bo', 'kraft') && x.preis('bo', 'kraft') === 8 && x.kaufe('bo', 'kraft') && x.schrauben() === 0 && x.preis('bo', 'kraft') === null && !x.kaufe('bo', 'kraft'));
+  w.d.schrauben = '2';
+  sag('Ohne genug Schrauben und für gesperrte Roboter kein Kauf', !x.kaufe('bo', 'akku') && (w.d.schrauben = '50', !x.kaufe('lux', 'akku')) && x.schrauben() === 50);
+  sag('Ausbau gilt je Roboter', x.ausbau('bo').kraft === 3 && x.ausbau('kralle').kraft === 0);
+
+  // Niederlage wiederholt, Sieg geht weiter, nach dem Neuladen an derselben Stelle
+  x.beginne('bo', 'leicht');
+  let r = x.ergebnis('bo', false);
+  sag('Niederlage: derselbe Kampf bleibt', x.liga('bo').kampf === 0 && !r.neuFrei && !r.geschafft);
+  r = x.ergebnis('bo', true);
+  sag('Sieg: nächster Kampf, Gegner freigeschaltet', x.liga('bo').kampf === 1 && r.neuFrei === 'bimmel' && x.frei('bimmel'));
+  const nachher = M.neu(w);
+  sag('Nach dem Neuladen geht es dort weiter', nachher.liga('bo').kampf === 1 && nachher.liga('bo').stufe === 'leicht' && nachher.frei('bimmel'));
+  for (let i = 1; i < 5; i++) r = nachher.ergebnis('bo', true);
+  sag('Nach dem fünften Sieg: geschafft, Pokal, alle frei, Liga wieder leer', r.geschafft && nachher.ligaSiege('bo', 'leicht') === 1 && nachher.liga('bo') === null && ARTEN.every(a => nachher.frei(a)));
+  sag('Liga mit einem anderen Roboter läuft getrennt', (nachher.beginne('kralle', 'schwer'), nachher.beginne('bo', 'leicht'), nachher.ergebnis('bo', true), nachher.liga('kralle').kampf === 0 && nachher.liga('bo').kampf === 1));
+
+  // Ausbau: spürbar, aber nicht unbesiegbar
+  const voll = M.plus({ kraft: 3, tempo: 3, panzer: 3, akku: 3 }), null_ = M.plus({});
+  sag('Ohne Ausbau ändert sich nichts', null_.kraft === 1 && null_.tempo === 1 && null_.panzer === 1 && null_.akku === W.akku);
+  for (const [was, pruefe] of [['kraft', (a, b) => b < a], ['panzer', (a, b) => b > a]]) {
+    const treffer = stufen => { const s = aufbau('bo', 'kralle', rob('bo').schlag.reichweite); L.ausbau(s, was === 'kraft' ? 0 : 1, M.plus(stufen)); const v = s.kaempfer[1].akku; angriff(s, 0, 'schlag'); return v - s.kaempfer[1].akku; };
+    const ohne = treffer({}), mit = treffer({ [was]: 3 });
+    sag('Ausbau ' + was + ' wirkt', was === 'kraft' ? mit > ohne * 1.1 : mit < ohne * 0.9, ohne.toFixed(2) + ' -> ' + mit.toFixed(2));
+  }
+  {
+    const weg = stufen => { const s = aufbau('bo', 'kralle', 500); L.ausbau(s, 0, M.plus(stufen)); const a = s.kaempfer[0].x; lauf(s, 0.5, { rechts: true, drueck: [] }); return s.kaempfer[0].x - a; };
+    sag('Ausbau tempo wirkt', weg({ tempo: 3 }) > weg({}) * 1.1, weg({}).toFixed(0) + ' -> ' + weg({ tempo: 3 }).toFixed(0));
+    const s = L.neuKampf('bo', 'leicht', 3); L.ausbau(s, 0, M.plus({ akku: 3 }));
+    for (let i = 0; i < 90 / dt && s.punkte.join() === '0,0'; i++) L.schritt(s, null);
+    for (let i = 0; i < 12 / dt && s.phase !== 'kampf' && s.phase !== 'fertig'; i++) L.schritt(s, null);
+    sag('Ausbau akku wirkt und bleibt in der nächsten Runde', s.kaempfer[0].plus.akku === W.akku + 24 && (s.phase === 'fertig' || s.kaempfer[0].akku === W.akku + 24), s.phase + ' ' + s.kaempfer[0].akku);
+  }
+
+  // Farben: Lack ändert sich, Gesicht, Fenster und Lichter nicht
+  const F = BK.Farbe;
+  const proben = {
+    bo: { lack: [190, 40, 40], bleibt: [[222, 200, 176], [120, 230, 140], [180, 184, 188], [30, 30, 34]] },
+    kralle: { lack: [214, 160, 30], bleibt: [[140, 226, 232], [24, 50, 60], [150, 110, 90]] },
+    bimmel: { lack: [44, 100, 60], bleibt: [[255, 236, 140], [255, 214, 70], [200, 160, 100]] },
+    kuppel: { lack: [160, 80, 45], bleibt: [[90, 230, 215], [200, 250, 245], [30, 60, 60]] },
+    lux: { lack: [40, 60, 110], bleibt: [[240, 236, 228], [255, 214, 150], [255, 245, 215]] },
+    nebelhorn: { lack: [60, 56, 56], bleibt: [[255, 190, 60], [255, 236, 150], [214, 170, 80], [240, 244, 250]] }
+  };
+  for (const art of ARTEN) {
+    const P = proben[art];
+    let gut = true, wo = [];
+    for (const f of Object.keys(BK.FARBEN)) {
+      const d = new Uint8ClampedArray([].concat(...[P.lack].concat(P.bleibt).map(c => c.concat(255))).concat([200, 30, 30, 0]));
+      const vor = Array.from(d);
+      F.umfaerben(d, art, f);
+      const diff = i => Math.abs(d[i * 4] - vor[i * 4]) + Math.abs(d[i * 4 + 1] - vor[i * 4 + 1]) + Math.abs(d[i * 4 + 2] - vor[i * 4 + 2]);
+      if (f === 'original' ? diff(0) !== 0 : diff(0) < 15 && !(art === 'bo' && f === 'rot') && !(art === 'kralle' && f === 'gelb')) { gut = false; wo.push(f + ' Lack ' + diff(0)); }
+      P.bleibt.forEach((c, i) => { if (diff(i + 1) > 12) { gut = false; wo.push(f + ' ' + c.join('/') + ' ' + diff(i + 1)); } });
+      for (let i = 0; i < d.length; i += 4) if (d[i + 3] !== vor[i + 3]) gut = false;
+    }
+    sag('Farben ' + art + ': alle sieben, Gesicht, Fenster und Lichter bleiben', gut, wo.slice(0, 4).join('; '));
+  }
+}
+
+// Ganze Liga mit jedem Roboter: nachgestellte Spielerinnen, Niederlagen werden wiederholt
+for (const [profil, stufe, grenze] of [['ungenau', 'leicht', 15], ['geuebt', 'mittel', 25], ['geuebt', 'schwer', 60]]) {
+  for (const art of ARTEN) {
+    const d = {}, m = BK.Meta.neu({ hole: k => k in d ? d[k] : null, setze: (k, v) => { d[k] = v; } });
+    m.beginne(art, stufe);
+    let kaempfe = 0, r = { geschafft: false };
+    while (!r.geschafft && kaempfe < grenze) {
+      const k = BK.Meta.gegner(art)[m.liga(art).kampf];
+      const e = K.kampf(BK, art, stufe, profil, ((++kaempfe) * 2654435761 + art.length) >>> 0, k.arena, k.art);
+      m.lohn(e.sieg); r = m.ergebnis(art, e.sieg);
+    }
+    sag('Liga ' + stufe + ' mit ' + art + ' (' + profil + ') schaffbar', r.geschafft, kaempfe + ' Kämpfe, ' + m.schrauben() + ' Schrauben');
+  }
 }
 
 // ---- 19. Siegquoten: jeder Roboter gegen jeden der sechs ----

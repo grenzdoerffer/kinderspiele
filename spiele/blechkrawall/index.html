@@ -4,15 +4,15 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Blechkrawall</title>
-<link rel="manifest" href="../../manifest.json?v=6.0">
+<link rel="manifest" href="../../manifest.json?v=7.0">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Blechkrawall">
-<link rel="apple-touch-icon" href="../../icon-180.png?v=6.0">
+<link rel="apple-touch-icon" href="../../icon-180.png?v=7.0">
 <meta name="theme-color" content="#0d2a33">
-<link rel="stylesheet" href="../../css/leiste.css?v=6.0">
-<link rel="stylesheet" href="../../css/zurueck.css?v=6.0">
-<link rel="stylesheet" href="stil.css?v=6.0">
+<link rel="stylesheet" href="../../css/leiste.css?v=7.0">
+<link rel="stylesheet" href="../../css/zurueck.css?v=7.0">
+<link rel="stylesheet" href="stil.css?v=7.0">
 </head>
 <body>
 <div class="ios-leiste" aria-hidden="true" style="background-color: #0d2a32"></div>
@@ -49,23 +49,78 @@
 <div id="start-schirm" class="schirm">
   <button id="menue-knopf" type="button" class="zurueck-knopf">Zurück</button>
   <h1>Blechkrawall</h1>
-  <h2>Wer kämpft?</h2>
-  <div id="roboter-wahl"></div>
+  <div id="menue">
+    <button id="liga-knopf" type="button" class="gross">Liga</button>
+    <button id="frei-knopf" type="button" class="gross">Freier Kampf</button>
+    <button id="werkstatt-knopf" type="button" class="gross">Werkstatt</button>
+    <button id="uebung-knopf" type="button" class="gross">Übung</button>
+  </div>
+  <p id="start-schrauben" class="vorrat"></p>
   <p class="pc">Am PC: Pfeiltasten, A = Schlag, S = Tritt, D = Spezial, Esc = Zurück</p>
-  <div class="version">Version 6.0</div>
+  <div class="version">Version 7.0</div>
+</div>
+
+<div id="wahl-schirm" class="schirm" hidden>
+  <button id="wahl-zurueck" type="button" class="zurueck-knopf">Zurück</button>
+  <h2 class="kopfzeile">Wer kämpft?</h2>
+  <div id="roboter-wahl"></div>
 </div>
 
 <div id="gegner-schirm" class="schirm" hidden>
   <button id="gegner-zurueck" type="button" class="zurueck-knopf">Zurück</button>
   <h2 class="kopfzeile">Gegen wen?</h2>
-  <div id="gegner-wahl"></div>
+  <div id="gegner-wahl" class="koepfe"></div>
   <div class="zweiwahl">
     <div><h2>Stufe</h2><div id="stufen-wahl" class="wahlreihe"></div></div>
     <div><h2>Arena</h2><div id="arena-wahl" class="wahlreihe"></div></div>
   </div>
   <div class="startreihe">
-    <button id="start-knopf" type="button">Start</button>
-    <button id="uebung-knopf" type="button">Übung</button>
+    <button id="start-knopf" type="button" class="start">Start</button>
+  </div>
+</div>
+
+<div id="liga-schirm" class="schirm" hidden>
+  <button id="liga-zurueck" type="button" class="zurueck-knopf">Zurück</button>
+  <h2 class="kopfzeile">Liga</h2>
+  <div id="liga-roboter" class="koepfe"></div>
+  <div id="liga-stufen" class="wahlreihe"></div>
+  <p id="liga-stand" class="vorrat"></p>
+  <div class="startreihe">
+    <button id="liga-start" type="button" class="start">Start</button>
+    <button id="liga-neu" type="button" class="neben">Neu beginnen</button>
+  </div>
+</div>
+
+<div id="vor-schirm" class="schirm" hidden>
+  <button id="vor-zurueck" type="button" class="zurueck-knopf">Zurück</button>
+  <h2 id="vor-titel" class="kopfzeile"></h2>
+  <i id="vor-bild" class="zeichen riesig"></i>
+  <h1 id="vor-name"></h1>
+  <p id="vor-text" class="vorrat"></p>
+  <p id="vor-arena"></p>
+  <div class="startreihe"><button id="vor-start" type="button" class="start">Start</button></div>
+</div>
+
+<div id="sieger-schirm" class="schirm" hidden>
+  <button id="sieger-zurueck" type="button" class="zurueck-knopf">Zurück</button>
+  <h1>Liga gewonnen!</h1>
+  <div class="ehrung">
+    <i id="sieger-bild" class="zeichen riesig"></i>
+    <svg class="pokal" viewBox="0 0 100 110" aria-label="Pokal"><path d="M24 8h52v26c0 18-12 30-26 30S24 52 24 34z"/><path class="griff" d="M24 16H9c0 18 8 28 20 30M76 16h15c0 18-8 28-20 30"/><path d="M44 62h12v20H44zM28 82h44v10H28zM22 92h56v12H22z"/></svg>
+  </div>
+  <p id="sieger-text" class="vorrat"></p>
+  <p id="sieger-neu" class="vorrat"></p>
+</div>
+
+<div id="werk-schirm" class="schirm" hidden>
+  <button id="werk-zurueck" type="button" class="zurueck-knopf">Zurück</button>
+  <div class="werkkopf"><div id="werk-roboter" class="koepfe"></div><p id="werk-schrauben" class="vorrat"></p></div>
+  <div class="werkbank">
+    <div class="werklinks">
+      <canvas id="werk-bild"></canvas>
+      <div id="werk-farben"></div>
+    </div>
+    <div id="werk-ausbau"></div>
   </div>
 </div>
 
@@ -74,6 +129,7 @@
   <div class="tafel">
     <h2 id="ergebnis-titel"></h2>
     <p id="ergebnis-stand"></p>
+    <p id="ergebnis-lohn"></p>
     <div class="startreihe">
       <button id="nochmal-knopf" type="button">Nochmal</button>
     </div>
@@ -82,17 +138,19 @@
 
 <div id="quer-hinweis" hidden>Bitte das Gerät quer halten.</div>
 
-<script src="daten.js?v=6.0"></script>
-<script src="posen.js?v=6.0"></script>
-<script src="teile.js?v=6.0"></script>
-<script src="gefahr.js?v=6.0"></script>
-<script src="spezial.js?v=6.0"></script>
-<script src="logik.js?v=6.0"></script>
-<script src="ki.js?v=6.0"></script>
-<script src="kamera.js?v=6.0"></script>
-<script src="bild.js?v=6.0"></script>
-<script src="ton.js?v=6.0"></script>
-<script src="steuerung.js?v=6.0"></script>
-<script src="spiel.js?v=6.0"></script>
+<script src="daten.js?v=7.0"></script>
+<script src="posen.js?v=7.0"></script>
+<script src="teile.js?v=7.0"></script>
+<script src="gefahr.js?v=7.0"></script>
+<script src="meta.js?v=7.0"></script>
+<script src="farbe.js?v=7.0"></script>
+<script src="spezial.js?v=7.0"></script>
+<script src="logik.js?v=7.0"></script>
+<script src="ki.js?v=7.0"></script>
+<script src="kamera.js?v=7.0"></script>
+<script src="bild.js?v=7.0"></script>
+<script src="ton.js?v=7.0"></script>
+<script src="steuerung.js?v=7.0"></script>
+<script src="spiel.js?v=7.0"></script>
 </body>
 </html>

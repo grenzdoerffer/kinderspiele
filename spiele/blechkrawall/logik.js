@@ -17,7 +17,8 @@
       aktion: 'frei', t: 0, tHit: 0, tEnde: 0, getroffen: false, verfehltGemeldet: false,
       duckt: false, decken: false, lauf: 0, phase: 0, uhr: x > 0 ? 1.3 : 0, landT: 0,
       puffer: null, folge: 0, folgeAlter: 99, schutz: 0, schub: 0, nr: 0, benommen: 0, klemme: 0,
-      ueber: 0, vonPose: null, pose: null, zustandsName: 'frei', funken: 0, blind: 0, los: false, weit: 0
+      ueber: 0, vonPose: null, pose: null, zustandsName: 'frei', funken: 0, blind: 0, los: false, weit: 0,
+      plus: { kraft: 1, tempo: 1, panzer: 1, akku: BK.WERTE.akku }     // Ausbau aus der Werkstatt
     };
     f.pose = Po().grundPose(R, 0);
     return f;
@@ -57,6 +58,12 @@
     s.uebung = { schritt: 0, warte: 0.6, erledigt: -1, fertig: false };
     s.kaempfer[0].x = -100; s.kaempfer[1].x = 100;
     return s;
+  }
+
+  // Ausbau aus der Werkstatt für Kämpfer i (siehe meta.js "plus")
+  function ausbau(s, i, plus) {
+    const f = s.kaempfer[i];
+    f.plus = plus; f.akku = plus.akku;
   }
 
   function bereit(s) {
@@ -105,7 +112,7 @@
 
   function springe(s, i) {
     const f = s.kaempfer[i], R = rob(f);
-    f.vy = R.sprung; f.y = 0.01; f.duckt = false; f.lauf = 0;
+    f.vy = R.sprung * (1 + (f.plus.tempo - 1) * 0.4); f.y = 0.01; f.duckt = false; f.lauf = 0;
     melde(s, 'sprung', i);
   }
 
@@ -161,7 +168,7 @@
     const weg = g.x >= f.x ? 1 : -1;
     f.getroffen = true;
     const Q = rob(g), an = f.schwung ? R.anlauf : null;
-    const schaden = d.schaden * (an ? an.schaden : 1) * (Q.panzer || 1), stoss = R.rueckstoss * (an ? an.rueckstoss : 1);
+    const schaden = d.schaden * (an ? an.schaden : 1) * (Q.panzer || 1) * f.plus.kraft * g.plus.panzer, stoss = R.rueckstoss * (an ? an.rueckstoss : 1);
     if (BK.Spezial.laeuft(g)) {
       // wer einen Spezialangriff ankündigt, lässt sich nicht unterbrechen
       g.akku = Math.max(0, g.akku - schaden);
@@ -205,7 +212,7 @@
         melde(s, 'weg', i, { x: wo.x, y: wo.y });
       }
     }
-    if (s.modus === 'uebung') g.akku = W.akku;     // in der Übung wird kein Akku leer
+    if (s.modus === 'uebung') g.akku = g.plus.akku;     // in der Übung wird kein Akku leer
     if (g.akku <= 0) leer(s, 1 - i);
   }
 
@@ -272,11 +279,11 @@
       } else if (f.aktion === 'schlag') {
         gehen = dir * W.schlagGehen;   // Laufen und Schlagen geht gleichzeitig (ein Tritt braucht einen festen Stand)
       }
-      f.vx = gehen * R.tempo;
+      f.vx = gehen * R.tempo * f.plus.tempo;
     } else {
       f.duckt = false;
       if (frei(f) || angriff(f)) {
-        if (dir !== 0) f.vx = dir * R.tempo * W.luftLenkung;
+        if (dir !== 0) f.vx = dir * R.tempo * f.plus.tempo * W.luftLenkung;
       }
     }
   }
@@ -411,7 +418,7 @@
       s.koUhr += dt;
       if (s.koUhr >= W.sitzPause) {
         for (const f of s.kaempfer) {
-          f.akku = W.akku; f.folge = 0; f.schutz = 0; f.puffer = null;
+          f.akku = f.plus.akku; f.folge = 0; f.schutz = 0; f.puffer = null;
           if (f.aktion === 'sitzen') { wechsel(f, 'aufstehen'); }
         }
         s.koEr = -1; s.koUhr = 0; s.wartet = 2;
@@ -433,7 +440,8 @@
   // Runde ist aus (Akku leer oder Zeit um): wer hat gewonnen?
   function rundeEnde(s) {
     const a = s.kaempfer[0], b = s.kaempfer[1];
-    let w = a.akku > b.akku ? 0 : b.akku > a.akku ? 1 : -1;
+    const va = a.akku / a.plus.akku, vb = b.akku / b.plus.akku;      // wie die Leisten es zeigen
+    let w = va > vb + 1e-9 ? 0 : vb > va + 1e-9 ? 1 : -1;
     s.zeitAbgelaufen = a.akku > 0 && b.akku > 0;
     if (w < 0) {
       if (s.wdh === 0) s.wdh = 1;                                   // einmal wird wiederholt
@@ -478,9 +486,10 @@
       } else {
         if (w >= 0) s.runde++;
         for (let i = 0; i < 2; i++) {
-          const funken = s.kaempfer[i].funken;      // die Funkenleiste bleibt zwischen den Runden
+          const funken = s.kaempfer[i].funken, plus = s.kaempfer[i].plus;      // Funkenleiste und Ausbau bleiben
           s.kaempfer[i] = neuerKaempfer(s.kaempfer[i].art, (i ? 1 : -1) * W.startAbstand / 2, i ? -1 : 1);
           s.kaempfer[i].funken = funken;
+          ausbau(s, i, plus);
         }
         for (const k of s.ki) if (k) BK.KI.zurueck(k);
         s.rundenSieger = -1; s.koEr = -1;
@@ -544,6 +553,6 @@
     return n;
   }
 
-  BK.Logik = { neu: neu, neuKampf: neuKampf, neuUebung: neuUebung, rundeEnde: rundeEnde, schritt: schritt, takt: takt, zielPunkt: zielPunkt, beruehrt: beruehrt, bedroht: bedroht, restZeit: restZeit, starteAngriff: starteAngriff };
+  BK.Logik = { ausbau: ausbau, neu: neu, neuKampf: neuKampf, neuUebung: neuUebung, rundeEnde: rundeEnde, schritt: schritt, takt: takt, zielPunkt: zielPunkt, beruehrt: beruehrt, bedroht: bedroht, restZeit: restZeit, starteAngriff: starteAngriff };
   if (typeof module !== 'undefined') module.exports = BK;
 })(typeof window !== 'undefined' ? window : globalThis);

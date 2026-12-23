@@ -46,7 +46,7 @@
     fertig(f);
     if (unberuehrbar(g) || (D.hoehe && g.y >= D.hoehe) || (D.duckbar && g.duckt)) { h.melde(s, 'spezialDaneben', i, wo); return; }
     const gedeckt = g.decken || g.aktion === 'deckstarre';
-    const schaden = D.schaden * (Q.panzer || 1) * (gedeckt ? (Q.deck || W.deckAnteil) : 1);
+    const schaden = D.schaden * (Q.panzer || 1) * (gedeckt ? (Q.deck || W.deckAnteil) : 1) * f.plus.kraft * g.plus.panzer;
     g.akku = Math.max(0, g.akku - schaden);
     if (s.treffer && !gedeckt) s.treffer[i]++;
     if (gedeckt) {
@@ -74,7 +74,7 @@
         }
       }
     }
-    if (s.modus === 'uebung') g.akku = W.akku;
+    if (s.modus === 'uebung') g.akku = g.plus.akku;
     if (g.akku <= 0) h.leer(s, 1 - i);
   }
 
