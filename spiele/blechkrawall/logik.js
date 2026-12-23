@@ -1,6 +1,8 @@
 // Regeln in festen Rechenschritten (BK.WERTE.schritt), unabhängig von der Zeichnung und der Bildrate.
-// spiel.kaempfer[0] ist der Spieler (steht links), [1] der Übungsgegner. Weil beide nicht durcheinander
+// spiel.kaempfer[0] ist die Spielerin (steht links), [1] der Gegner. Weil beide nicht durcheinander
 // hindurch können, bleibt [0] immer links und beide schauen sich immer an.
+// Drei Arten (spiel.modus): 'kampf' (Runden, Gegner aus ki.js), 'uebung' (drei Schritte) und
+// 'pruefstand' (ohne Runden, nur für die Prüfprogramme). Alle drei benutzen dieselben Regeln.
 // eingabe: { links, rechts, hoch, runter } gehalten; { drueck: ['schlag'|'tritt'|'sprung', ...] } neu gedrückt.
 (function (wurzel) {
   'use strict';
@@ -13,20 +15,50 @@
       art: art, x: x, y: 0, vx: 0, vy: 0, richtung: richtung, akku: BK.WERTE.akku,
       aktion: 'frei', t: 0, tHit: 0, tEnde: 0, getroffen: false, verfehltGemeldet: false,
       duckt: false, decken: false, lauf: 0, phase: 0, uhr: x > 0 ? 1.3 : 0, landT: 0,
-      puffer: null, folge: 0, folgeAlter: 99, schutz: 0, schub: 0,
+      puffer: null, folge: 0, folgeAlter: 99, schutz: 0, schub: 0, nr: 0, benommen: 0, klemme: 0,
       ueber: 0, vonPose: null, pose: null, zustandsName: 'frei'
     };
     f.pose = Po().grundPose(R, 0);
     return f;
   }
 
+  const andere = art => art === 'bo' ? 'kralle' : 'bo';
+
   function neu(spielerArt, gegnerArt, saat) {
-    const W = BK.WERTE, andere = spielerArt === 'bo' ? 'kralle' : 'bo';
+    const W = BK.WERTE;
     return {
-      kaempfer: [neuerKaempfer(spielerArt, -W.startAbstand / 2, 1), neuerKaempfer(andere, W.startAbstand / 2, -1)],
+      kaempfer: [neuerKaempfer(spielerArt, -W.startAbstand / 2, 1), neuerKaempfer(andere(spielerArt), W.startAbstand / 2, -1)],
+      modus: 'pruefstand', phase: 'kampf', phaseUhr: 0, ki: [null, null], verlauf: [[], []], autoDeckung: false,
       gegner: gegnerArt || 'still', zufall: (saat || 12345) >>> 0, wartet: 2, rest: 0, still: 0,
       zeit: 0, koEr: -1, koUhr: 0, ereignisse: []
     };
+  }
+
+  // Ganzer Kampf gegen den selbst spielenden Gegner. "spielerProfil" nur für die Prüfungen: dann spielt
+  // auch die linke Seite selbst.
+  function neuKampf(spielerArt, stufe, saat, spielerProfil) {
+    const s = neu(spielerArt, 'still', saat), P = BK.STUFEN[stufe] || BK.STUFEN.leicht;
+    s.modus = 'kampf'; s.stufe = BK.STUFEN[stufe] ? stufe : 'leicht';
+    s.ki = [spielerProfil ? BK.KI.neu(spielerProfil, s.kaempfer[0].art) : null, BK.KI.neu(P, s.kaempfer[1].art)];
+    s.autoDeckung = P.autoDeckung;
+    s.runde = 1; s.punkte = [0, 0]; s.wdh = 0; s.treffer = [0, 0]; s.zeitRest = BK.WERTE.rundenZeit;
+    s.sieger = -1; s.rundenSieger = -1;
+    bereit(s);
+    return s;
+  }
+
+  function neuUebung(spielerArt, saat) {
+    const s = neu(spielerArt, 'still', saat);
+    s.modus = 'uebung';
+    s.uebung = { schritt: 0, warte: 0.6, erledigt: -1, fertig: false };
+    s.kaempfer[0].x = -100; s.kaempfer[1].x = 100;
+    return s;
+  }
+
+  function bereit(s) {
+    s.phase = 'bereit'; s.phaseUhr = 0; s.zahl = 0;
+    s.zeitRest = BK.WERTE.rundenZeit; s.treffer = [0, 0];
+    s.verlauf = [[], []];
   }
 
   function zufall(s) {
@@ -43,7 +75,7 @@
   function restZeit(f) {
     const W = BK.WERTE;
     if (angriff(f)) return f.tEnde - f.t;
-    if (f.aktion === 'getroffen') return W.benommen - f.t;
+    if (f.aktion === 'getroffen') return f.benommen - f.t;
     if (f.aktion === 'deckstarre') return W.deckStarre - f.t;
     if (f.aktion === 'aufstehen') return W.aufstehen - f.t;
     if (f.y > 0) return (f.vy + Math.sqrt(f.vy * f.vy + 2 * W.schwerkraft * f.y)) / W.schwerkraft;
@@ -59,7 +91,7 @@
     wechsel(f, art);
     f.tHit = Math.max(d.tHit, ausholen || 0);
     f.tEnde = d.tEnde + (f.tHit - d.tHit);
-    f.getroffen = false; f.verfehltGemeldet = false; f.decken = false; f.duckt = false;
+    f.nr++; f.getroffen = false; f.verfehltGemeldet = false; f.decken = false; f.duckt = false;
     melde(s, art, i);
   }
 
@@ -85,20 +117,25 @@
     return { x: x, y: y };
   }
 
-  // Liegt der Schlagpunkt in einer Trefferfläche des Gegners? (Weltkoordinaten)
+  // Berührt die Faust oder der Fuß eine Trefferfläche des Gegners? (Weltkoordinaten) Geprüft wird auch der
+  // vordere Teil von Unterarm und Unterschenkel, damit aus der Nähe nichts durch dünne Beine hindurchgeht.
   function beruehrt(f, g) {
     const R = rob(f), Q = rob(g), P = Po();
     const sk = P.skelett(R, f.pose), sp = P.schlagPunkt(R, sk, f.aktion);
-    const px = f.x + sp.p.x * f.richtung, py = f.y + sp.p.y;
-    for (const c of P.koerper(Q, P.skelett(Q, g.pose))) {
-      const ax = g.x + c.a.x * g.richtung, ay = g.y + c.a.y, bx = g.x + c.b.x * g.richtung, by = g.y + c.b.y;
-      const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
-      const k = l2 > 0 ? P.klemm(((px - ax) * dx + (py - ay) * dy) / l2, 0, 1) : 0;
-      const ex = px - (ax + dx * k), ey = py - (ay + dy * k);
-      const r = sp.r + c.r;
-      if (ex * ex + ey * ey <= r * r) {
-        const n = Math.hypot(ex, ey) || 1;
-        return { x: px - ex / n * sp.r * 0.7, y: py - ey / n * sp.r * 0.7 };
+    const knick = (f.aktion === 'schlag' ? sk.vArm : sk.vBein).knick;
+    const flaechen = P.koerper(Q, P.skelett(Q, g.pose));
+    for (const teil of [1, 0.75, 0.5]) {
+      const px = f.x + (knick.x + (sp.p.x - knick.x) * teil) * f.richtung, py = f.y + knick.y + (sp.p.y - knick.y) * teil;
+      for (const c of flaechen) {
+        const ax = g.x + c.a.x * g.richtung, ay = g.y + c.a.y, bx = g.x + c.b.x * g.richtung, by = g.y + c.b.y;
+        const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+        const k = l2 > 0 ? P.klemm(((px - ax) * dx + (py - ay) * dy) / l2, 0, 1) : 0;
+        const ex = px - (ax + dx * k), ey = py - (ay + dy * k);
+        const r = sp.r + c.r;
+        if (ex * ex + ey * ey <= r * r) {
+          const n = Math.hypot(ex, ey) || 1;
+          return { x: px - ex / n * sp.r * 0.7, y: py - ey / n * sp.r * 0.7 };
+        }
       }
     }
     return null;
@@ -111,30 +148,32 @@
   }
 
   function treffe(s, i, wo) {
-    const W = BK.WERTE, f = s.kaempfer[i], g = s.kaempfer[1 - i], d = rob(f)[f.aktion];
+    const W = BK.WERTE, f = s.kaempfer[i], g = s.kaempfer[1 - i], R = rob(f), d = R[f.aktion];
     const weg = g.x >= f.x ? 1 : -1;
     f.getroffen = true;
     if (g.decken || g.aktion === 'deckstarre') {
       g.akku = Math.max(0, g.akku - d.schaden * W.deckAnteil);
       wechsel(g, 'deckstarre');
-      g.schub = W.rueckstossGedeckt * weg;
-      s.still = W.stillGedeckt;
+      g.schub = R.rueckstoss * W.rueckstossAnteil * weg;
+      s.still = R.still * W.stillAnteil;
       melde(s, 'gedeckt', i, { x: wo.x, y: wo.y });
     } else {
       g.akku = Math.max(0, g.akku - d.schaden);
-      g.folge = g.folgeAlter <= W.folgeZeit ? g.folge + 1 : 1;
+      g.folge = g.folgeAlter <= R.folgeZeit ? g.folge + 1 : 1;
       g.folgeAlter = 0;
       f.folge = 0;
       wechsel(g, 'getroffen');
+      g.benommen = R.benommen;
+      if (s.treffer) s.treffer[i]++;
       g.decken = false; g.duckt = false; g.puffer = null; g.lauf = 0;
-      g.schub = W.rueckstoss * weg;
+      g.schub = R.rueckstoss * weg;
       if (g.vy > 0) g.vy = 0;
       // Ruck sofort sichtbar, noch bevor alles kurz stillsteht
       g.zustandsName = 'getroffen' + (g.y > 0 ? 'L' : ''); g.vonPose = g.pose = Po().mischPose(g.pose, Po().zielPose(rob(g), g, null), 0.6); g.ueber = 0;
-      s.still = W.stillTreffer;
-      melde(s, 'treffer', i, { x: wo.x, y: wo.y, stark: f.art === 'kralle' || f.aktion === 'tritt' });
-      if (g.folge >= W.folgeMax) {
-        // Nach drei Treffern in Folge: weit wegschieben und kurz unverwundbar.
+      s.still = R.still;
+      melde(s, 'treffer', i, { x: wo.x, y: wo.y, stark: !!R.wucht || f.aktion === 'tritt' });
+      if (g.folge >= R.folgeMax) {
+        // Nach zu vielen Treffern in Folge: weit wegschieben und kurz unverwundbar.
         g.folge = 0; g.folgeAlter = 99; g.schutz = W.folgeSchutz;
         const ziel = Math.max(rob(f).schlag.reichweite, rob(f).tritt.reichweite) + rob(g).breite + W.folgeAbstand;
         const weit = Math.max(0, ziel - Math.abs(g.x - f.x));
@@ -147,17 +186,22 @@
         melde(s, 'weg', i, { x: wo.x, y: wo.y });
       }
     }
+    if (s.modus === 'uebung') g.akku = W.akku;     // in der Übung wird kein Akku leer
     if (g.akku <= 0) {
-      g.akku = 0; wechsel(g, 'sitzen'); g.decken = false; g.duckt = false; g.puffer = null; g.lauf = 0; g.schutz = 0;
+      g.akku = 0; setzeHin(g);
       s.koEr = 1 - i; s.koUhr = 0;
       melde(s, 'leer', 1 - i);
     }
   }
 
-  // Übungsgegner: wartet und schlägt dann (ohne zu laufen).
+  function setzeHin(f) {
+    wechsel(f, 'sitzen'); f.decken = false; f.duckt = false; f.puffer = null; f.lauf = 0; f.schutz = 0; f.folge = 0; f.vx = 0;
+  }
+
+  // Prüfstand-Gegner: wartet und schlägt dann (ohne zu laufen).
   function gegnerEingabe(s, dt) {
     const art = BK.GEGNER[s.gegner], f = s.kaempfer[1];
-    if (!art.wartet || s.koEr >= 0) return;
+    if (s.modus !== 'pruefstand' || !art.wartet || s.koEr >= 0) return;
     s.wartet -= dt;   // zählt auch während des Angriffs: die Pause ist der Abstand von Angriff zu Angriff
     if (s.wartet > 0 || !frei(f) || f.y > 0) return;
     s.wartet = art.wartet[0] + zufall(s) * (art.wartet[1] - art.wartet[0]);
@@ -191,7 +235,9 @@
     if (amBoden) {
       f.duckt = false;
       const darfDecken = (frei(f) || f.aktion === 'deckstarre');
-      if (darfDecken && zurueck && (bedroht(g, f) || f.aktion === 'deckstarre')) {
+      // Leicht: wer einfach stehen bleibt, deckt sich von selbst
+      const vonSelbst = i === 0 && s.autoDeckung && dir === 0 && !h.runter;
+      if (darfDecken && (zurueck || vonSelbst) && (bedroht(g, f) || f.aktion === 'deckstarre')) {
         f.decken = true;
         if (h.runter) f.duckt = true;
       } else if (frei(f)) {
@@ -225,7 +271,7 @@
       }
     }
     if (angriff(f) && f.t >= f.tEnde - 1e-9) wechsel(f, 'frei');
-    else if (f.aktion === 'getroffen' && f.t >= W.benommen - 1e-9) wechsel(f, 'frei');
+    else if (f.aktion === 'getroffen' && f.t >= f.benommen - 1e-9) wechsel(f, 'frei');
     else if (f.aktion === 'deckstarre' && f.t >= W.deckStarre - 1e-9) wechsel(f, 'frei');
     else if (f.aktion === 'aufstehen' && f.t >= W.aufstehen - 1e-9) wechsel(f, 'frei');
   }
@@ -264,7 +310,7 @@
     const name = f.aktion + (f.y > 0 ? 'L' : '') + (f.duckt ? 'D' : '') + (f.decken ? 'K' : '') + (f.aktion === 'frei' && f.lauf > 0 ? 'G' : '');
     if (name !== f.zustandsName) { f.zustandsName = name; f.vonPose = f.pose; f.ueber = 0; }
     const ziel = P.zielPose(rob(f), f, angriff(f) ? zielPunkt(f, g, f.aktion) : null);
-    const dauer = f.aktion === 'sitzen' ? 0.45 : f.aktion === 'aufstehen' ? W.aufstehen : W.ueberblenden;
+    const dauer = f.aktion === 'sitzen' ? 0.45 : f.aktion === 'jubel' ? 0.3 : f.aktion === 'aufstehen' ? W.aufstehen : W.ueberblenden;
     if (f.vonPose) {
       f.ueber += dt;
       const k = Math.min(1, f.ueber / dauer);
@@ -278,6 +324,7 @@
   function schritt(s, ein) {
     const W = BK.WERTE, dt = W.schritt;
     s.zeit += dt;
+    if (s.phase !== 'kampf') { ohneKampf(s, dt); return; }
     // Stillstand nach einem Treffer: nichts bewegt sich, gedrückte Knöpfe werden gemerkt
     if (s.still > 0) {
       s.still -= dt;
@@ -286,9 +333,12 @@
       return;
     }
     const vorher = [s.kaempfer[0].x, s.kaempfer[1].x];
-    steuere(s, 0, ein, dt);
+    // Beide Eingaben stehen fest, bevor sich etwas bewegt: der Gegner sieht nur, was schon zu sehen war
+    const e0 = s.ki[0] ? BK.KI.eingabe(s, 0, dt) : ein;
+    const e1 = s.ki[1] ? BK.KI.eingabe(s, 1, dt) : s.modus === 'uebung' ? uebungsGegner(s, dt) : null;
+    steuere(s, 0, e0, dt);
     gegnerEingabe(s, dt);
-    steuere(s, 1, null, dt);
+    steuere(s, 1, e1, dt);
     bewege(s, 0, dt); bewege(s, 1, dt);
     abstand(s);
     for (let i = 0; i < 2; i++) laufen(s, i, s.kaempfer[i].x - vorher[i], dt);
@@ -314,6 +364,14 @@
       else treffe(s, i, wo);
     }
 
+    if (s.modus === 'kampf') {
+      merke(s);
+      s.zeitRest = Math.max(0, s.zeitRest - dt);
+      if (s.kaempfer[0].akku <= 0 || s.kaempfer[1].akku <= 0 || s.zeitRest <= 1e-9) rundeEnde(s);
+      return;
+    }
+    if (s.modus === 'uebung') { uebungAblauf(s, dt); return; }
+
     // Akku leer: Pause, dann geht es mit vollen Akkus weiter
     if (s.koEr >= 0) {
       s.koUhr += dt;
@@ -325,6 +383,104 @@
         s.koEr = -1; s.koUhr = 0; s.wartet = 2;
         melde(s, 'weiter', 0);
       }
+    }
+  }
+
+  // Was man von den Kämpfern sehen kann, Schritt für Schritt aufgeschrieben. Nur daraus liest ki.js.
+  function merke(s) {
+    if (!s.ki[0] && !s.ki[1]) return;
+    for (let i = 0; i < 2; i++) {
+      const f = s.kaempfer[i], v = s.verlauf[i];
+      v.push({ x: f.x, y: f.y, aktion: f.aktion, t: f.t, tHit: f.tHit, getroffen: f.getroffen, nr: f.nr, schutz: f.schutz > 0 });
+      if (v.length > 130) v.shift();
+    }
+  }
+
+  // Runde ist aus (Akku leer oder Zeit um): wer hat gewonnen?
+  function rundeEnde(s) {
+    const a = s.kaempfer[0], b = s.kaempfer[1];
+    let w = a.akku > b.akku ? 0 : b.akku > a.akku ? 1 : -1;
+    s.zeitAbgelaufen = a.akku > 0 && b.akku > 0;
+    if (w < 0) {
+      if (s.wdh === 0) s.wdh = 1;                                   // einmal wird wiederholt
+      else { w = s.treffer[1] > s.treffer[0] ? 1 : 0; }             // dann Treffer, sonst die Spielerin
+    }
+    if (w >= 0) { s.punkte[w]++; s.wdh = 0; }
+    s.rundenSieger = w; s.phase = 'rundenende'; s.phaseUhr = 0; s.still = 0;
+    for (const f of s.kaempfer) { f.puffer = null; f.decken = false; f.duckt = false; f.vx = 0; f.schutz = 0; }
+    melde(s, 'rundenende', w < 0 ? 0 : w, { sieger: w });
+  }
+
+  // Zählen vor der Runde, Jubeln und Sitzen danach: keine Eingaben, nur Bewegungen zu Ende führen
+  function ohneKampf(s, dt) {
+    const W = BK.WERTE, vorher = [s.kaempfer[0].x, s.kaempfer[1].x];
+    s.phaseUhr += dt;
+    for (let i = 0; i < 2; i++) {
+      const f = s.kaempfer[i];
+      if (s.phase !== 'bereit' && s.rundenSieger >= 0 && f.y <= 0 && f.aktion === 'frei') {
+        if (i === s.rundenSieger) wechsel(f, 'jubel'); else setzeHin(f);
+        f.lauf = 0;
+        melde(s, i === s.rundenSieger ? 'jubel' : 'hinsetzen', i);
+      }
+      bewege(s, i, dt);
+    }
+    abstand(s);
+    for (let i = 0; i < 2; i++) laufen(s, i, s.kaempfer[i].x - vorher[i], dt);
+    pose(s, 0, dt); pose(s, 1, dt);
+
+    if (s.phase === 'bereit') {
+      const zahl = 3 - Math.floor(s.phaseUhr / (W.zaehlen / 3) + 1e-9);
+      if (zahl > 0 && zahl !== s.zahl) { s.zahl = zahl; melde(s, 'zaehl', 0, { zahl: zahl }); }
+      if (s.phaseUhr >= W.zaehlen - 1e-9) { s.phase = 'kampf'; s.phaseUhr = 0; s.zahl = 0; melde(s, 'los', 0); }
+    } else if (s.phase === 'rundenende' && s.phaseUhr >= W.rundenPause) {
+      const w = s.rundenSieger;
+      if (w >= 0 && s.punkte[w] >= W.siegRunden) {
+        s.phase = 'fertig'; s.sieger = w;
+        melde(s, 'ende', w);
+      } else {
+        if (w >= 0) s.runde++;
+        for (let i = 0; i < 2; i++) s.kaempfer[i] = neuerKaempfer(s.kaempfer[i].art, (i ? 1 : -1) * W.startAbstand / 2, i ? -1 : 1);
+        for (const k of s.ki) if (k) BK.KI.zurueck(k);
+        s.rundenSieger = -1; s.koEr = -1;
+        bereit(s);
+        melde(s, 'runde', 0);
+      }
+    }
+  }
+
+  // ---- Übung: schlagen, treten, decken ----
+  function uebungsGegner(s, dt) {
+    const u = s.uebung, f = s.kaempfer[1], g = s.kaempfer[0], R = rob(f);
+    if (u.fertig || u.schritt !== 2 || u.erledigt >= 0 || !frei(f) || f.y > 0) return null;
+    const weit = Math.abs(g.x - f.x);
+    if (weit > R.schlag.reichweite) return { links: true };
+    if (u.warte <= 0 && (frei(g) || g.aktion === 'deckstarre') && g.y <= 0) {
+      u.warte = 1.2;
+      starteAngriff(s, 1, 'schlag', BK.WERTE.uebungAusholen);
+    }
+    return null;
+  }
+
+  function uebungAblauf(s, dt) {
+    const u = s.uebung, f = s.kaempfer[1];
+    if (u.fertig) return;
+    if (!angriff(f)) u.warte -= dt;
+    if (u.erledigt >= 0) {
+      u.erledigt += dt;
+      if (u.erledigt >= 1.3) {
+        u.erledigt = -1; u.warte = 1.0;
+        if (u.schritt >= 2) { u.fertig = true; melde(s, 'uebungFertig', 0); } else { u.schritt++; melde(s, 'uebungSchritt', 0); }
+      }
+      return;
+    }
+    for (const e of s.ereignisse) {
+      if (e.neu === false) continue;
+      e.neu = false;
+      const richtig = u.schritt === 0 ? e.typ === 'treffer' && e.wer === 0 && s.kaempfer[0].aktion === 'schlag'
+        : u.schritt === 1 ? e.typ === 'treffer' && e.wer === 0 && s.kaempfer[0].aktion === 'tritt'
+        : e.typ === 'gedeckt' && e.wer === 1;
+      if (richtig) { u.erledigt = 0; melde(s, 'richtig', 0); break; }
+      if (u.schritt === 2 && e.wer === 1 && (e.typ === 'treffer' || e.typ === 'daneben')) melde(s, 'nochmal', 0);
     }
   }
 
@@ -342,6 +498,6 @@
     return n;
   }
 
-  BK.Logik = { neu: neu, schritt: schritt, takt: takt, zielPunkt: zielPunkt, beruehrt: beruehrt, bedroht: bedroht, restZeit: restZeit, starteAngriff: starteAngriff };
+  BK.Logik = { neu: neu, neuKampf: neuKampf, neuUebung: neuUebung, rundeEnde: rundeEnde, schritt: schritt, takt: takt, zielPunkt: zielPunkt, beruehrt: beruehrt, bedroht: bedroht, restZeit: restZeit, starteAngriff: starteAngriff };
   if (typeof module !== 'undefined') module.exports = BK;
 })(typeof window !== 'undefined' ? window : globalThis);

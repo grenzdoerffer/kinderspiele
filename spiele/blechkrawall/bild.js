@@ -6,83 +6,84 @@
   const BK = wurzel.BK = wurzel.BK || {};
   const TAU = Math.PI * 2;
 
-  let cv = null, g = null, hinter = null, dpr = 1, breite = 0, hoehe = 0, m = 1, mx = 0, boden = 0;
-  let funken = [], schrauben = [], rauch = [], ringe = [], ruck = 0, uhr = 0;
-  const SICHT_H = 325, BODEN_RAND = 28;
+  let cv = null, g = null, himmel = null, welt = null, dpr = 1, breite = 0, hoehe = 0, m = 1, mx = 0, boden = 0;
+  let funken = [], schrauben = [], rauch = [], ringe = [], schilde = [], rufe = [], deckte = [false, false];
+  let ruck = 0, uhr = 0, kam = null, mass = null, hoch = 300;
+  // So weit reicht der vorgezeichnete Hintergrund (Welteinheiten)
+  const WELT = { l: -900, r: 900, u: -60, o: 420 };
 
-  function groesse(canvas) {
+  // oben: Höhe, die die Leisten brauchen; seite: Rand links und rechts, in den kein Roboter soll
+  function groesse(canvas, oben, seite, arten) {
     cv = canvas; g = cv.getContext('2d');
     dpr = Math.min(2, wurzel.devicePixelRatio || 1);
     const r = cv.getBoundingClientRect();
     breite = Math.max(1, r.width); hoehe = Math.max(1, r.height);
     cv.width = Math.round(breite * dpr); cv.height = Math.round(hoehe * dpr);
-    const W = BK.WERTE.arenaBreite;
-    // Kampffeld passt immer ganz hinein; oben bleibt Platz für die Akkuleisten
-    // auf dem Handy darf ein hoher Sprung kurz hinter die Akkuleisten reichen, dafür sind die Roboter größer
-    const oben = hoehe < 360 ? 16 : 58;
-    m = Math.min(breite / W, (hoehe - oben) / SICHT_H);
-    mx = breite / 2;
-    boden = hoehe - BODEN_RAND * m;
-    malHintergrund();
+    mass = { breite: breite, hoehe: hoehe, oben: oben, seite: seite };
+    hoch = BK.Kamera.bauhoehe(arten);
+    kam = BK.Kamera.neu();
+    const scharf = Math.min(2.2, Math.max(1, (hoehe - oben) / (hoch + 22) * dpr));
+    if (!welt || welt.scharf < scharf) malWelt(scharf);
+    himmel = g.createLinearGradient(0, 0, 0, hoehe);
+    himmel.addColorStop(0, '#0d2a33'); himmel.addColorStop(0.65, '#1b4a52'); himmel.addColorStop(1, '#2b5a58');
   }
 
   const X = x => mx + x * m;
   const Y = y => boden - y * m;
 
-  function leeren() { funken = []; schrauben = []; rauch = []; ringe = []; ruck = 0; }
+  function leeren() { funken = []; schrauben = []; rauch = []; ringe = []; schilde = []; rufe = []; deckte = [false, false]; ruck = 0; }
 
-  // ---- Hintergrund: Trockendock am Abend ----
-  function malHintergrund() {
-    hinter = document.createElement('canvas'); hinter.width = cv.width; hinter.height = cv.height;
-    const c = hinter.getContext('2d'); c.scale(dpr, dpr);
+  // ---- Hintergrund: Trockendock am Abend (einmal gezeichnet, dann nur verschoben und vergrößert) ----
+  function malWelt(scharf) {
+    welt = document.createElement('canvas'); welt.scharf = scharf;
+    welt.width = Math.round((WELT.r - WELT.l) * scharf); welt.height = Math.round((WELT.o - WELT.u) * scharf);
+    const c = welt.getContext('2d'); c.scale(scharf, scharf);
     const W = BK.WERTE.arenaBreite;
-    let v = c.createLinearGradient(0, 0, 0, boden);
-    v.addColorStop(0, '#0d2a33'); v.addColorStop(0.65, '#1b4a52'); v.addColorStop(1, '#2b5a58');
-    c.fillStyle = v; c.fillRect(0, 0, breite, hoehe);
+    const fx = k => k - WELT.l, fy = k => WELT.o - k, B = WELT.r - WELT.l, unten = WELT.o - WELT.u;
+    let v;
     // ferne Kräne und Speicher
     c.fillStyle = '#123640';
-    const fx = k => mx + k * m, fy = k => boden - k * m;
-    for (const [x, h] of [[-520, 150], [-360, 100], [-180, 190], [120, 130], [300, 170], [480, 110]]) {
-      c.fillRect(fx(x), fy(h), 110 * m, h * m);
+    for (const [x, h] of [[-860, 120], [-700, 180], [-520, 150], [-360, 100], [-180, 190], [120, 130], [300, 170], [480, 110], [650, 190], [780, 120]]) {
+      c.fillRect(fx(x), fy(h), 110, h);
       c.beginPath(); c.moveTo(fx(x), fy(h)); c.lineTo(fx(x + 55), fy(h + 30)); c.lineTo(fx(x + 110), fy(h)); c.fill();
     }
-    c.strokeStyle = '#143a44'; c.lineWidth = 7 * m;
-    for (const [x, h, a] of [[-290, 270, 1], [230, 300, -1]]) {
+    c.strokeStyle = '#143a44'; c.lineWidth = 7;
+    for (const [x, h, a] of [[-640, 330, 1], [-290, 270, 1], [230, 300, -1], [620, 340, -1]]) {
       c.beginPath(); c.moveTo(fx(x), fy(0)); c.lineTo(fx(x), fy(h)); c.lineTo(fx(x + 150 * a), fy(h - 20));
       c.moveTo(fx(x), fy(h)); c.lineTo(fx(x - 50 * a), fy(h - 12)); c.moveTo(fx(x + 150 * a), fy(h - 20)); c.lineTo(fx(x + 150 * a), fy(h - 90)); c.stroke();
     }
     // Dockwand mit Steinfugen
-    v = c.createLinearGradient(0, fy(120), 0, boden);
+    v = c.createLinearGradient(0, fy(120), 0, fy(0));
     v.addColorStop(0, '#264d4c'); v.addColorStop(1, '#1d3d3d');
-    c.fillStyle = v; c.fillRect(0, fy(110), breite, boden - fy(110));
-    c.fillStyle = '#3a6764'; c.fillRect(0, fy(118), breite, 10 * m);
-    c.strokeStyle = 'rgba(8,24,28,0.45)'; c.lineWidth = Math.max(1, 1.6 * m);
+    c.fillStyle = v; c.fillRect(0, fy(110), B, 110);
+    c.fillStyle = '#3a6764'; c.fillRect(0, fy(118), B, 10);
+    c.strokeStyle = 'rgba(8,24,28,0.45)'; c.lineWidth = 1.6;
     for (let r = 0; r < 4; r++) {
       const yy = fy(108 - r * 27);
-      c.beginPath(); c.moveTo(0, yy); c.lineTo(breite, yy); c.stroke();
-      for (let x = -700 + (r % 2) * 40; x < 700; x += 80) { c.beginPath(); c.moveTo(fx(x), yy); c.lineTo(fx(x), yy + 27 * m); c.stroke(); }
+      c.beginPath(); c.moveTo(0, yy); c.lineTo(B, yy); c.stroke();
+      for (let x = -900 + (r % 2) * 40; x < 900; x += 80) { c.beginPath(); c.moveTo(fx(x), yy); c.lineTo(fx(x), yy + 27); c.stroke(); }
     }
     // Laternen
-    for (const x of [-360, -120, 120, 360]) {
+    for (const x of [-840, -600, -360, -120, 120, 360, 600, 840]) {
       const lx = fx(x), ly = fy(168);
-      const s = c.createRadialGradient(lx, ly, 2, lx, ly, 120 * m);
+      const s = c.createRadialGradient(lx, ly, 2, lx, ly, 120);
       s.addColorStop(0, 'rgba(255,190,90,0.55)'); s.addColorStop(1, 'rgba(255,190,90,0)');
-      c.fillStyle = s; c.fillRect(lx - 120 * m, ly - 120 * m, 240 * m, 240 * m);
-      c.fillStyle = '#0c2229'; c.fillRect(lx - 2.5 * m, ly, 5 * m, 52 * m);
-      c.fillStyle = '#ffd58a'; c.beginPath(); c.arc(lx, ly, 8 * m, 0, TAU); c.fill();
-      c.fillStyle = '#0c2229'; c.fillRect(lx - 11 * m, ly - 12 * m, 22 * m, 5 * m);
+      c.fillStyle = s; c.fillRect(lx - 120, ly - 120, 240, 240);
+      c.fillStyle = '#0c2229'; c.fillRect(lx - 2.5, ly, 5, 52);
+      c.fillStyle = '#ffd58a'; c.beginPath(); c.arc(lx, ly, 8, 0, TAU); c.fill();
+      c.fillStyle = '#0c2229'; c.fillRect(lx - 11, ly - 12, 22, 5);
     }
     // Steinboden
-    v = c.createLinearGradient(0, boden, 0, hoehe);
+    v = c.createLinearGradient(0, fy(0), 0, unten);
     v.addColorStop(0, '#6d7b76'); v.addColorStop(1, '#3f4d4b');
-    c.fillStyle = v; c.fillRect(0, boden, breite, hoehe - boden);
-    c.fillStyle = '#8c9a92'; c.fillRect(0, boden, breite, Math.max(2, 3 * m));
+    c.fillStyle = v; c.fillRect(0, fy(0), B, unten - fy(0));
+    c.fillStyle = '#8c9a92'; c.fillRect(0, fy(0), B, 3);
     c.strokeStyle = 'rgba(20,35,35,0.4)';
-    for (let x = -760; x < 760; x += 95) { c.beginPath(); c.moveTo(fx(x), boden + 3 * m); c.lineTo(fx(x - 14), hoehe); c.stroke(); }
+    for (let x = -900; x < 900; x += 95) { c.beginPath(); c.moveTo(fx(x), fy(-3)); c.lineTo(fx(x - 14), unten); c.stroke(); }
     // Poller am Rand des Kampffelds
     for (const x of [-W / 2 - 16, W / 2 + 16]) {
-      c.fillStyle = '#2a2f33'; c.fillRect(fx(x - 9), fy(30), 18 * m, 30 * m);
-      c.fillStyle = '#e0a84a'; c.fillRect(fx(x - 11), fy(36), 22 * m, 8 * m);
+      c.fillStyle = '#2a2f33'; c.fillRect(fx(x - 9), fy(30), 18, 30);
+      c.fillStyle = '#e0a84a'; c.fillRect(fx(x - 11), fy(36), 22, 8);
     }
   }
 
@@ -261,25 +262,40 @@
   function zufall(a, b) { return a + Math.random() * (b - a); }
 
   function ereignis(e, kaempfer) {
+    const R = BK.ROBOTER[e.art];
     if (e.typ === 'treffer') {
-      for (let i = 0; i < (e.stark ? 16 : 11); i++) {
-        const w = zufall(0, TAU), v = zufall(120, 330);
-        funken.push({ x: e.x, y: e.y, vx: Math.cos(w) * v, vy: Math.sin(w) * v, t: 0, d: zufall(0.14, 0.3), farbe: i % 3 ? '#ffd23c' : '#fff6c0' });
+      // Bo: kleine helle Funken, wenig Schrauben. Kralle: große Funken, viele Schrauben, das Bild wackelt.
+      const schwer = !!R.wucht;
+      for (let i = 0; i < R.funken + (e.stark ? 4 : 0); i++) {
+        const w = zufall(0, TAU), v = zufall(0.4, 1) * R.funkenTempo;
+        funken.push({ x: e.x, y: e.y, vx: Math.cos(w) * v, vy: Math.sin(w) * v, t: 0, d: zufall(0.14, schwer ? 0.45 : 0.24),
+          dick: schwer ? 4.5 : 2, farbe: schwer ? (i % 3 ? '#ffb020' : '#ffe680') : (i % 3 ? '#fff6c0' : '#ffffff') });
       }
-      for (let i = 0; i < 4; i++) schrauben.push({ x: e.x, y: e.y, vx: zufall(-170, 170), vy: zufall(150, 360), w: zufall(0, 6), dw: zufall(-14, 14), t: 0 });
-      ringe.push({ x: e.x, y: e.y, t: 0, farbe: '255,240,170', r: e.stark ? 46 : 34 });
-      ruck = e.stark ? 7 : 5;
+      for (let i = 0; i < R.schrauben; i++) schrauben.push({ x: e.x, y: e.y, vx: zufall(-220, 220), vy: zufall(150, 420), w: zufall(0, 6), dw: zufall(-14, 14), t: 0, gross: schwer ? 1.35 : 0.9 });
+      ringe.push({ x: e.x, y: e.y, t: 0, farbe: '255,240,170', r: schwer ? 70 : 28 });
+      ruck = R.wackeln;
     } else if (e.typ === 'gedeckt') {
-      ringe.push({ x: e.x, y: e.y, t: 0, farbe: '110,200,255', r: 24 });
-      for (let i = 0; i < 5; i++) { const w = zufall(0, TAU); funken.push({ x: e.x, y: e.y, vx: Math.cos(w) * 110, vy: Math.sin(w) * 110, t: 0, d: 0.16, farbe: '#7fd0ff' }); }
-    } else if (e.typ === 'landung') {
-      const f = kaempfer[e.wer];
-      for (const d of [-1, 1]) rauch.push({ x: f.x + d * 20, y: 4, vx: d * 45, vy: 12, r: 6, t: 0, d: 0.35, farbe: '190,200,190' });
+      decke(1 - e.wer, kaempfer);
+      for (let i = 0; i < 7; i++) { const w = zufall(0, TAU); funken.push({ x: e.x, y: e.y, vx: Math.cos(w) * 130, vy: Math.sin(w) * 130, t: 0, d: 0.2, dick: 3, farbe: '#7fd0ff' }); }
+      if (R.wucht) ruck = R.wackeln * 0.4;
+    } else if (e.typ === 'landung' || (e.typ === 'schritt' && R.wucht)) {
+      const f = kaempfer[e.wer], schwer = !!R.wucht;
+      for (const d of [-1, 1]) rauch.push({ x: f.x + d * (schwer ? 30 : 20), y: 4, vx: d * 45, vy: 12, r: schwer ? 9 : 6, t: 0, d: 0.4, farbe: '190,200,190' });
+      if (schwer) ruck = Math.max(ruck, e.typ === 'landung' ? 6 : 2.2);
     }
+  }
+
+  // Blauer Schild leuchtet auf, dazu klein "Gedeckt!"
+  function decke(wer) {
+    const alt = schilde.find(s => s.wer === wer);
+    if (alt && alt.t < 0.25) return;
+    schilde = schilde.filter(s => s.wer !== wer); rufe = rufe.filter(s => s.wer !== wer);
+    schilde.push({ wer: wer, t: 0 }); rufe.push({ wer: wer, t: 0 });
   }
 
   function effekte(dt, kaempfer) {
     uhr += dt; ruck *= Math.exp(-14 * dt);
+    for (let i = 0; i < 2; i++) { if (kaempfer[i].decken && !deckte[i]) decke(i); deckte[i] = kaempfer[i].decken; }
     for (const f of kaempfer) if (f.aktion === 'sitzen' && Math.random() < dt * 9)
       rauch.push({ x: f.x + zufall(-10, 10), y: BK.ROBOTER[f.art].hueft * 0.45 + 24, vx: zufall(-6, 6), vy: zufall(25, 45), r: zufall(5, 9), t: 0, d: 1.5, farbe: '150,160,165' });
     for (const p of funken) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy -= 500 * dt; }
@@ -289,25 +305,46 @@
     }
     for (const p of rauch) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.r += 10 * dt; }
     for (const p of ringe) p.t += dt;
+    for (const p of schilde) p.t += dt;
+    for (const p of rufe) p.t += dt;
     funken = funken.filter(p => p.t < p.d); schrauben = schrauben.filter(p => p.t < 1.1);
     rauch = rauch.filter(p => p.t < p.d); ringe = ringe.filter(p => p.t < 0.18);
+    schilde = schilde.filter(p => p.t < 0.5); rufe = rufe.filter(p => p.t < 0.8);
+  }
+
+  // Schild: ein Bogen vor dem Roboter, so hoch wie er selbst
+  function schild(f, staerke) {
+    const R = BK.ROBOTER[f.art], h = (R.hueft + R.rumpf + R.kopfAbstand + R.kopfR) * (f.duckt ? 0.65 : 1);
+    const x = X(f.x + f.richtung * (R.breite * 0.35)), y = Y(f.y + h * 0.56), rx = (R.breite + 22) * m, ry = h * 0.56 * m;
+    const von = f.richtung > 0 ? -1.15 : Math.PI - 1.15, bis = von + 2.3;
+    g.lineCap = 'round';
+    for (const [dick, farbe] of [[18, 'rgba(70,170,255,'], [7, 'rgba(150,220,255,'], [2.5, 'rgba(240,252,255,']]) {
+      g.strokeStyle = farbe + (staerke * (dick > 10 ? 0.35 : 0.9)).toFixed(3) + ')'; g.lineWidth = dick * m;
+      g.beginPath(); g.ellipse(x, y, rx, ry, 0, von, bis); g.stroke();
+    }
+    g.fillStyle = 'rgba(90,185,255,' + (staerke * 0.16).toFixed(3) + ')';
+    g.beginPath(); g.ellipse(x, y, rx, ry, 0, von, bis); g.closePath(); g.fill();
   }
 
   function zeichne(spiel, dt) {
     if (!g) return;
     if (spiel.still <= 0) effekte(dt, spiel.kaempfer); else effekte(dt * 0.15, spiel.kaempfer);
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    g.drawImage(hinter, 0, 0);
+    const boxen = spiel.kaempfer.map(f => BK.Posen.umriss(BK.ROBOTER[f.art], f));
+    BK.Kamera.schritt(kam, dt, boxen, mass, hoch);
+    m = kam.m; mx = breite / 2 - kam.cx * m; boden = kam.boden;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.fillStyle = himmel; g.fillRect(0, 0, breite, hoehe);
     g.save();
     if (ruck > 0.4) g.translate(Math.sin(uhr * 90) * ruck * m, Math.cos(uhr * 117) * ruck * 0.6 * m);
+    g.drawImage(welt, X(WELT.l), Y(WELT.o), (WELT.r - WELT.l) * m, (WELT.o - WELT.u) * m);
     // Wer gerade angreift, liegt vorne
     const vorn = spiel.kaempfer[1].aktion === 'schlag' || spiel.kaempfer[1].aktion === 'tritt' ? 1 : 0;
     zeichneRoboter(spiel.kaempfer[1 - vorn], 1 - vorn);
     zeichneRoboter(spiel.kaempfer[vorn], vorn);
+    for (const s of schilde) schild(spiel.kaempfer[s.wer], 1 - s.t / 0.5);
     for (const p of rauch) kreis(X(p.x), Y(p.y), p.r * m, 'rgba(' + p.farbe + ',' + (0.45 * (1 - p.t / p.d)).toFixed(3) + ')');
     for (const p of schrauben) {
-      g.save(); g.translate(X(p.x), Y(p.y)); g.rotate(p.w); g.globalAlpha = Math.min(1, (1.1 - p.t) * 3);
+      g.save(); g.translate(X(p.x), Y(p.y)); g.rotate(p.w); g.scale(p.gross, p.gross); g.globalAlpha = Math.min(1, (1.1 - p.t) * 3);
       g.fillStyle = '#c3ccd4'; g.strokeStyle = '#3a434b'; g.lineWidth = 1;
       g.beginPath(); g.rect(-2 * m, -5 * m, 4 * m, 10 * m); g.fill(); g.stroke();
       g.beginPath(); g.rect(-4.5 * m, -7.5 * m, 9 * m, 4 * m); g.fill(); g.stroke();
@@ -319,11 +356,31 @@
       g.beginPath(); g.arc(X(p.x), Y(p.y), p.r * (0.3 + 0.7 * k) * m, 0, TAU); g.stroke();
     }
     for (const p of funken) {
-      g.strokeStyle = p.farbe; g.lineWidth = 2.5 * m; g.lineCap = 'round';
+      g.strokeStyle = p.farbe; g.lineWidth = p.dick * m; g.lineCap = 'round';
       g.beginPath(); g.moveTo(X(p.x), Y(p.y)); g.lineTo(X(p.x - p.vx * 0.025), Y(p.y - p.vy * 0.025)); g.stroke();
+    }
+    for (const p of rufe) {
+      const f = spiel.kaempfer[p.wer], R = BK.ROBOTER[f.art], b = BK.Posen.umriss(R, f);
+      const groesse = Math.max(15, 17 * m), y = Math.max(mass.oben + groesse * 0.6, Y(b.o) - groesse * 0.5);
+      g.font = '800 ' + groesse.toFixed(0) + 'px ui-rounded, system-ui, sans-serif';
+      g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+      g.globalAlpha = Math.min(1, (0.8 - p.t) * 4);
+      g.strokeStyle = '#0a2533'; g.lineWidth = 5; g.strokeText('Gedeckt!', X(f.x), y);
+      g.fillStyle = '#9fdcff'; g.fillText('Gedeckt!', X(f.x), y);
+      g.globalAlpha = 1;
     }
     g.restore();
   }
 
-  BK.Bild = { groesse: groesse, zeichne: zeichne, ereignis: ereignis, leeren: leeren, sicht: () => ({ X: X, Y: Y, m: m }) };
+  // Für die Prüfung: nur diesen Roboter auf eine leere Fläche zeichnen (misst, ob der Umriss stimmt)
+  function figurAuf(flaeche, f, mm, nullX, nullY) {
+    const alt = [g, m, mx, boden];
+    g = flaeche.getContext('2d'); m = mm; mx = nullX; boden = nullY;
+    g.clearRect(0, 0, flaeche.width, flaeche.height);
+    const schatten = f.y; zeichneRoboter(f, 0);
+    [g, m, mx, boden] = alt;
+    return schatten;
+  }
+
+  BK.Bild = { groesse: groesse, zeichne: zeichne, ereignis: ereignis, leeren: leeren, figurAuf: figurAuf, sicht: () => ({ X: X, Y: Y, m: m }) };
 })(typeof window !== 'undefined' ? window : globalThis);
