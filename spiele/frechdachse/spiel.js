@@ -2,7 +2,7 @@
 // Alle Regeln, Punkte und Zeiten stehen in logik.js.
 (function () {
   'use strict';
-  const L = window.FrechdachseLogik, V = L.VERSTECKE, Dorf = window.Dorf, Ton = window.Ton;
+  const L = window.FrechdachseLogik, V = L.VERSTECKE, B = window.Bilder, Ton = window.Ton;
   const $ = id => document.getElementById(id);
   const buehne = $('buehne'), c = buehne.getContext('2d');
   const hinten = document.createElement('canvas');
@@ -10,7 +10,9 @@
   const PRAE = 'kinderspiele.frechdachse.';
   const FLUG = 120;   // ms, nur Anzeige
 
-  let phase = 'start';                      // start | spiel | pause | ergebnis
+  let phase = 'laden';                      // laden | start | spiel | pause | ergebnis
+  let geladen = false;
+  const posen = new Map();                  // je Figur: 'frech' oder 'guckt', bleibt gleich
   let stufe = 'leicht', s = null;
   let sicht = { w: 1, h: 1, dpr: 1, m: 1, ox: 0, oy: 0 };
   let uhr = 0, letzte = null, wackel = 0;
@@ -33,10 +35,13 @@
     sicht = { w: w, h: h, dpr: dpr, m: m, ox: (w - 1600 * m) / 2, oy: (h - 900 * m) / 2 };
     buehne.width = hinten.width = Math.round(w * dpr);
     buehne.height = hinten.height = Math.round(h * dpr);
+    B.groesseSetzen(m * dpr);
     hintergrundMalen();
     const d = Math.round(Math.max(72, Math.min(170 * m, 140))), k = $('lade-knopf');
     k.style.width = k.style.height = d + 'px';
     k.style.fontSize = Math.max(11.5, d * 0.14) + 'px';
+    // rechts am Rand, ueber dem Holzstapel: dort steht kein Versteck
+    k.style.bottom = 'max(calc(var(--sb) + 8px), ' + Math.round(h - (sicht.oy + 590 * m)) + 'px)';
     $('quer-hinweis').hidden = !(h > w && w < 600);
     zeichnen();
   }
@@ -44,41 +49,69 @@
   function hintergrundMalen() {
     const x = hinten.getContext('2d');
     feldSetzen(x);
-    Dorf.hintergrund(x, -sicht.ox / sicht.m, -sicht.oy / sicht.m, 1600 + sicht.ox / sicht.m, 900 + sicht.oy / sicht.m);
+    B.hintergrund(x, -sicht.ox / sicht.m, -sicht.oy / sicht.m, 1600 + sicht.ox / sicht.m, 900 + sicht.oy / sicht.m);
   }
 
   // ---------- Zeichnen ----------
-  function figurMalen(f) {
-    const v = V[f.versteck], r = v.r, o = Dorf.oeffnung(f.versteck);
-    const hit = f.zustand === 'getroffen';
-    let p = hit ? (f.alter < 380 ? 1 : (600 - f.alter) / 220) : Math.min(1, f.alter / 250, (f.lebenMs - f.alter) / 250);
+  // Wie weit die Figur oben ist (0..1) und welche Haltung sie zeigt
+  function hoehe(f) {
+    let p = f.zustand === 'getroffen' ? (f.alter < 380 ? 1 : (600 - f.alter) / 220) : Math.min(1, f.alter / 250, (f.lebenMs - f.alter) / 250);
     p = Math.max(0, Math.min(1, p));
-    p = 1 - (1 - p) * (1 - p);
-    const sichtbarGetroffen = hit && f.alter >= FLUG - 20;
+    return 1 - (1 - p) * (1 - p);
+  }
+  const getroffenSichtbar = f => f.zustand === 'getroffen' && f.alter >= FLUG - 20;
+  function haltung(f) {
+    if (getroffenSichtbar(f)) return 'getroffen';
+    if (f.zustand === 'ab') return 'duckt';
+    let p = posen.get(f.id);
+    if (!p) posen.set(f.id, p = Math.random() < 0.5 ? 'frech' : 'guckt');
+    return p;
+  }
+  const lageVon = f => B.lage(f.versteck, f.typ, haltung(f), hoehe(f));
+  function funkeln(x, y, r) {
+    c.fillStyle = '#fff6c8';
+    [[-1.05, -0.45, 0], [1.1, -0.75, 2.1], [0.95, 0.35, 4.2]].forEach(p => {
+      const g = Math.abs(Math.sin(uhr / 260 + p[2])), s = r * (0.05 + 0.1 * g), mx = x + p[0] * r, my = y + p[1] * r;
+      c.globalAlpha = 0.25 + 0.65 * g;
+      c.beginPath();
+      for (let i = 0; i < 8; i++) { const w = i * Math.PI / 4, q = i % 2 ? s * 0.28 : s; c[i ? 'lineTo' : 'moveTo'](mx + Math.cos(w) * q, my + Math.sin(w) * q); }
+      c.fill();
+    });
+    c.globalAlpha = 1;
+  }
+  function figurMalen(f) {
+    const v = V[f.versteck], l = lageVon(f);
     c.save();
-    c.beginPath(); c.rect(o.x, o.y, o.b, o.h); c.clip();
-    c.translate(v.x, v.y + (1 - p) * r * 1.95);
-    if (sichtbarGetroffen) c.rotate(Math.sin(f.alter / 45) * 0.12 * Math.max(0, 1 - f.alter / 450));
-    if (f.typ === 'freund') window.EichhoernchenBild.zeichne(c, r, sichtbarGetroffen);
-    else window.DachsBild.zeichne(c, r, f.typ, sichtbarGetroffen, uhr);
+    c.beginPath(); c.rect(-800, -900, 3200, 900 + l.unten); c.clip();
+    if (getroffenSichtbar(f)) {
+      c.translate(v.x, v.y); c.rotate(Math.sin(f.alter / 45) * 0.08 * Math.max(0, 1 - f.alter / 450)); c.translate(-v.x, -v.y);
+    }
+    B.figur(c, l);
+    if (f.typ === 'gold') funkeln(v.x, l.y + l.g / 2, v.r);
     c.restore();
+  }
+  // Index des Verstecks, dessen Dachs an (x,y) zu sehen ist, sonst -1. Von vorne nach hinten.
+  function dachsBei(x, y) {
+    for (let i = V.length - 1; i >= 0; i--) {
+      if (B.vorneDeckt(i, x, y)) return -1;
+      const f = s.figuren.find(q => q.versteck === i);
+      if (f && B.figurDeckt(lageVon(f), x, y)) return f.typ !== 'freund' && f.zustand !== 'getroffen' ? i : -1;
+      if (B.rueckwandDeckt(i, x, y)) return -1;
+    }
+    return -1;
   }
   function zeichnen(ohneWetter) {
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.drawImage(hinten, 0, 0);
     feldSetzen(c);
     const figuren = s && phase !== 'start' ? s.figuren : [];
-    for (let i = 0; i < V.length; i++) {
+    for (let i = 0; geladen && i < V.length; i++) {
+      B.schatten(c, i);
+      B.rueckwand(c, i);
       for (const f of figuren) if (f.versteck === i) figurMalen(f);
-      Dorf.deckung(c, i);
+      B.vorne(c, i);
     }
     if (ohneWetter) return;
-    // Sterne ueber getroffenen Figuren
-    for (const f of figuren) {
-      if (f.zustand !== 'getroffen' || f.alter < FLUG || f.typ === 'freund') continue;
-      const v = V[f.versteck];
-      for (let i = 0; i < 3; i++) { const w = f.alter / 110 + i * 2.1; punkt(v.x + Math.cos(w) * v.r * 0.8, v.y - v.r * 1.05 + Math.sin(w) * v.r * 0.22, v.r * 0.09, '#ffe063'); }
-    }
     for (const b of baelle) {
       const t = Math.min(1, b.t / FLUG), x = b.vx + (b.x - b.vx) * t, y = 920 + (b.y - 920) * t - Math.sin(t * Math.PI) * 90;
       punkt(x, y, 46 - 24 * t, '#fff'); punkt(x + 6, y + 7, (46 - 24 * t) * 0.6, '#d5e1fa');
@@ -134,7 +167,9 @@
   function werfen(x, y) {
     if (phase !== 'spiel') return null;
     const vorher = s.figuren.slice();
-    const e = L.wurf(s, x, y);
+    // Ein Tipp auf einen sichtbaren Teil eines Dachses trifft immer: auf die Mitte seines Verstecks setzen
+    const i = dachsBei(x, y);
+    const e = i < 0 ? L.wurf(s, x, y) : L.wurf(s, V[i].x, V[i].y);
     if (e.art === 'leer') {
       Ton.leer();
       texte.push({ x: x, y: y, t: 0, text: 'Leer!', farbe: '#ffb08a', gr: 52 });
@@ -170,6 +205,7 @@
   function zeige(neu) {
     phase = neu;
     if (document.activeElement) document.activeElement.blur();
+    $('lade-schirm').hidden = neu !== 'laden';
     $('start-schirm').hidden = neu !== 'start';
     $('ergebnis-schirm').hidden = neu !== 'ergebnis';
     $('pause-schirm').hidden = neu !== 'pause';
@@ -179,7 +215,7 @@
   function effekteLoeschen() { baelle = []; spritzer = []; texte = []; wackel = 0; buehne.style.transform = ''; }
   function los() {
     s = L.neu(stufe, Math.random);
-    effekteLoeschen(); stand = ''; letzte = null;
+    effekteLoeschen(); posen.clear(); stand = ''; letzte = null;
     $('baelle').innerHTML = '<i></i>'.repeat(L.STUFEN[stufe].baelle);
     serieZeigen(1);
     zeige('spiel');
@@ -243,7 +279,7 @@
   window.addEventListener('keydown', e => {
     if (e.code !== 'Escape') return;
     e.preventDefault();
-    if (phase !== 'start') zumStart(); else location.href = $('menue-knopf').href;
+    if (phase !== 'start' && phase !== 'laden') zumStart(); else location.href = $('menue-knopf').href;
   });
   document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
   window.addEventListener('blur', pause);
@@ -267,8 +303,9 @@
     if (phase === 'spiel') {
       for (const ev of L.schritt(s, dt)) {
         if (ev.art === 'geladen') Ton.geladen();
-        else if (ev.art === 'ende') { ende(); return; }
       }
+      // nicht auf die Meldung 'ende' verlassen: logik.js verliert sie, wenn ein Bild ueber 90 s hinaus rechnet
+      if (s.ende) { ende(); return; }
       anzeigen();
       for (const b of baelle) {
         b.t += dt;
@@ -283,17 +320,40 @@
   }
 
   // ---------- Start ----------
+  function hinweisMalen() {
+    const w = $('warn-bild').getContext('2d');
+    w.clearRect(0, 0, 128, 128);
+    w.save(); w.translate(10, 10); B.hinweisBild(w, 108); w.restore();
+    w.strokeStyle = '#ff5a48'; w.lineWidth = 9; w.beginPath(); w.arc(64, 64, 58, 0, Math.PI * 2); w.moveTo(23, 23); w.lineTo(105, 105); w.stroke();
+  }
+  // Alle Bilder vor dem Start laden
+  function bilderLaden() {
+    $('lade-fehler').hidden = true;
+    $('lade-lauf').hidden = false;
+    let offen = true;
+    B.laden((fertig, alle) => { if (offen) $('lade-balken').style.width = Math.round(100 * fertig / alle) + '%'; }).then(() => {
+      geladen = true;
+      hinweisMalen();
+      zeige('start');
+      messen();
+    }, () => {
+      offen = false;
+      $('lade-lauf').hidden = true;
+      $('lade-fehler').hidden = false;
+    });
+  }
+  $('neu-laden-knopf').addEventListener('click', bilderLaden);
+
   stufe = STUFEN.some(x => x[0] === lesen('stufe')) ? lesen('stufe') : 'leicht';
-  const w = $('warn-bild').getContext('2d');
-  w.translate(58, 66); window.EichhoernchenBild.zeichne(w, 56, false); w.setTransform(1, 0, 0, 1, 0, 0);
-  w.strokeStyle = '#ff5a48'; w.lineWidth = 9; w.beginPath(); w.arc(64, 64, 58, 0, Math.PI * 2); w.moveTo(23, 23); w.lineTo(105, 105); w.stroke();
   wahlZeigen();
   messen();
   requestAnimationFrame(bild);
+  bilderLaden();
 
   // nur fuer die Pruefung im Browser
   window.FrechTest = {
     phase: () => phase, zustand: () => s, sicht: () => sicht, stufe: () => stufe,
+    pose: (id, p) => posen.set(id, p), poseVon: id => posen.get(id), lage: lageVon, dachsBei: dachsBei,
     zeichnen: zeichnen, anzeigen: () => { stand = ''; anzeigen(); }
   };
 })();

@@ -2,7 +2,7 @@
 # je Stufe eine ganze Runde, zwei Finger, Pause, Zurueck, Rekord.
 # Aufruf:  python werkzeuge/frechdachse-oberflaeche-pruefen.py               -> muss "GESAMT: OK" melden
 #          python werkzeuge/frechdachse-oberflaeche-pruefen.py fotos ORDNER  -> Bildschirmfotos zum Ansehen
-import html, os, pathlib, re, shutil, subprocess, sys, tempfile
+import functools, html, http.server, os, pathlib, re, shutil, subprocess, sys, tempfile, threading
 
 wurzel = pathlib.Path(__file__).resolve().parent.parent
 spiel = wurzel / 'spiele/frechdachse'
@@ -20,17 +20,19 @@ function bild(n){for(let i=0;i<(n||1);i++){jetzt+=1000/60;__f(jetzt);}}
 const client=(x,y)=>{const q=T().sicht();return [q.ox+x*q.m,q.oy+y*q.m];};
 const zeiger=(ziel,x,y,nr)=>{const e=new PointerEvent('pointerdown',{pointerId:nr||1,clientX:x,clientY:y,bubbles:true,cancelable:true,button:0,pointerType:'touch'});ziel.dispatchEvent(e);return e;};
 const tipp=(x,y,nr)=>{const p=client(x,y);return zeiger(document.elementFromPoint(p[0],p[1])||document.body,p[0],p[1],nr);};
-const setze=(typ,i)=>{const s=T().zustand();const f={id:1000+i,typ:typ,versteck:i,zustand:'oben',alter:400,lebenMs:100000};s.figuren=[f];return f;};
+const setze=(typ,i,pose)=>{const s=T().zustand();const f={id:1000+i,typ:typ,versteck:i,zustand:pose==='duckt'?'ab':pose==='getroffen'?'getroffen':'oben',alter:pose==='duckt'?400:pose==='getroffen'?200:400,lebenMs:pose==='duckt'?650:100000};T().pose(f.id,pose==='guckt'?'guckt':'frech');s.figuren=[f];return f;};
+// wartet, bis die Bilder geladen sind
+function wenn(bedingung,dann){let n=0;(function p(){if(bedingung()||n++>600)dann();else setTimeout(p,50);})();}
 """
 SKRIPT = GEMEINSAM + r"""
-try{
+wenn(()=>T().phase()==='start',()=>{try{
 localStorage.clear(); $('stufe-leicht').click(); bild(2);
 const R=el=>el.getBoundingClientRect();
 const ganz=el=>{const r=R(el);return r.width>0&&r.left>=-0.5&&r.top>=-0.5&&r.right<=innerWidth+0.5&&r.bottom<=innerHeight+0.5;};
 const q=T().sicht();
 sag('Feld ganz sichtbar und unverzerrt', q.ox>=-0.5&&q.oy>=-0.5&&Math.abs(q.m-Math.min(innerWidth/1600,innerHeight/900))<1e-9, 'Massstab '+q.m.toFixed(3));
 const startTeile=['stufe-leicht','stufe-mittel','stufe-schwer','los-knopf','menue-knopf'];
-sag('Startbild Leicht: alles sichtbar', startTeile.every(i=>ganz($(i)))&&ganz(document.querySelector('h1')), '');
+sag('Startbild Leicht: alles sichtbar', startTeile.every(i=>ganz($(i)))&&ganz(document.querySelector('#start-schirm h1')), '');
 sag('Startbild Leicht: kein Eichhörnchen-Hinweis', getComputedStyle($('warnung')).visibility==='hidden');
 $('stufe-mittel').click();
 sag('Startbild Mittel: Hinweis mit Bild', getComputedStyle($('warnung')).visibility==='visible'&&ganz($('warnung'))&&startTeile.every(i=>ganz($(i))));
@@ -52,34 +54,97 @@ for(const st of ['leicht','mittel','schwer']){
     const dx=Math.max(r.left-p[0],0,p[0]-r.right), dy=Math.max(r.top-p[1],0,p[1]-r.bottom);
     if(Math.hypot(dx,dy)<rad){frei=false;wo+=el.id+'/'+i+' ';}
   }
-  sag(st+': kein Knopf und keine Tafel über einem Versteck', frei, wo);
+  sag(st+': kein Knopf und keine Tafel über einer Trefferfläche', frei, wo);
+  // auch nicht über dem gemalten Versteck oder einer Figur (alle Arten und Haltungen)
+  const Bi=window.Bilder; let wo2='';
+  for(const el of knoepfe.map($).concat(tafeln)){
+    const r=R(el), rund=el.id==='lade-knopf', mx=(r.left+r.right)/2, my=(r.top+r.bottom)/2;
+    for(let y=r.top+1;y<r.bottom;y+=4) for(let x=r.left+1;x<r.right;x+=4){
+      if(rund&&Math.hypot(x-mx,y-my)>r.width/2) continue;
+      const fx=(x-q.ox)/q.m, fy=(y-q.oy)/q.m;
+      for(let i=0;i<9;i++){
+        let d=Bi.vorneDeckt(i,fx,fy)||Bi.rueckwandDeckt(i,fx,fy);
+        for(const typ of ['dachs','gold','freund']) for(const p of ['frech','guckt','duckt','getroffen']) d=d||Bi.figurDeckt(Bi.lage(i,typ,p,1),fx,fy);
+        if(d&&!wo2.includes(el.id+'/'+i+' ')) wo2+=el.id+'/'+i+' ';
+      }
+    }
+  }
+  sag(st+': kein Knopf und keine Tafel über Versteck oder Figur', !wo2, wo2);
   $('ende-knopf').click(); sag(st+': Zurück aus dem Spiel führt zum Startbild', T().phase()==='start'&&!$('start-schirm').hidden);
 }
 
-// Alle neun Verstecke: jeder sichtbare Punkt der Figur liegt in der Trefferfläche (knappste Stufe), Tipp trifft
-$('stufe-schwer').click(); $('los-knopf').click(); bild(1);
+// Alle neun Verstecke. Sichtbar = Bildpunkte, die sich mit der Figur ändern (unabhängig von den Masken im Spiel).
+$('stufe-schwer').click(); $('los-knopf').click(); bild(1); T().zustand()._naechsteZeit=1e9;
 const cv=$('buehne'), cx=cv.getContext('2d');
 const pixel=()=>cx.getImageData(0,0,cv.width,cv.height).data;
-for(const typ of ['dachs','gold','freund']){
-  let schlecht='', kleinst=1, tipps=0;
-  for(let i=0;i<9;i++){
-    T().zustand().figuren=[]; T().zeichnen(true); const leer=pixel();
-    setze(typ,i); T().zeichnen(true); const voll=pixel();
-    let alle=0, innen=0, sx=0, sy=0; const punkte=[];
-    for(let y=0;y<cv.height;y+=2) for(let x=0;x<cv.width;x+=2){
-      const k=(y*cv.width+x)*4;
-      if(Math.abs(voll[k]-leer[k])+Math.abs(voll[k+1]-leer[k+1])+Math.abs(voll[k+2]-leer[k+2])<60) continue;
-      const fx=(x/q.dpr-q.ox)/q.m, fy=(y/q.dpr-q.oy)/q.m;
-      alle++; punkte.push([fx,fy]); if(Math.hypot(fx-V[i].x,fy-V[i].y)<=V[i].r*1.1) innen++;
+const anders=(a,b,x,y)=>{const k=(y*cv.width+x)*4;return Math.abs(a[k]-b[k])+Math.abs(a[k+1]-b[k+1])+Math.abs(a[k+2]-b[k+2])>=24;};
+const wirf=(fx,fy)=>{const s=T().zustand();s.baelle=6;s.laedt=0;tipp(fx,fy);return s.figuren[0].zustand==='getroffen';};
+T().zustand().figuren=[]; T().zeichnen(true); const leer=pixel();
+// Punkte im Figurenbild (768 x 768) der Haltung "guckt"
+const TEILE={Ohr:[[278,300],[482,292]],Pfote:[[250,445],[503,445]],Krone:[[408,262],[392,266],[424,266]]};
+// Pfoten sind nur im Bild mit erhobenen Pfoten über dem Versteck: dieses Bild antippbar zeigen
+const BILD_VON={Ohr:'guckt',Krone:'guckt',Pfote:'getroffen'};
+const figurPunkt=(i,px,py)=>{const l=T().lage(T().zustand().figuren[0]);return [l.x+px/768*l.g,l.y+py/768*l.g,l.unten];};
+const sichtbarBei=(voll,fx,fy,unten)=>{const x=Math.round((q.ox+fx*q.m)*q.dpr),y=Math.round((q.oy+fy*q.m)*q.dpr);
+  if(fy>=unten||x<3||y<3||x>=cv.width-3||y>=cv.height-3) return false;
+  return [[0,0],[2,0],[-2,0],[0,2],[0,-2]].every(d=>anders(leer,voll,x+d[0],y+d[1]));};
+for(const typ of ['dachs','gold']){
+  for(const pose of ['frech','guckt','duckt']){
+    let alle=0, gut=0, schlecht='';
+    for(let i=0;i<9;i++){
+      setze(typ,i,pose); T().zeichnen(true); const voll=pixel(), punkte=[];
+      for(let y=4;y<cv.height-4;y+=9) for(let x=4;x<cv.width-4;x+=9){
+        const fx=(x/q.dpr-q.ox)/q.m, fy=(y/q.dpr-q.oy)/q.m;
+        if(Math.hypot(fx-V[i].x,fy-V[i].y)<V[i].r*3&&sichtbarBei(voll,fx,fy,1e4)) punkte.push([fx,fy]);
+      }
+      let n=0; for(const p of punkte){ setze(typ,i,pose); if(wirf(p[0],p[1])) n++; }
+      alle+=punkte.length; gut+=n; if(punkte.length<4||n<punkte.length*(typ==='gold'?0.97:0.99)) schlecht+=i+':'+n+'/'+punkte.length+' ';
     }
-    const anteil=alle?innen/alle:0; kleinst=Math.min(kleinst,anteil);
-    if(alle<40||anteil<0.95) schlecht+=i+':'+alle+'/'+anteil.toFixed(2)+' ';
-    // echter Tipp auf die Mitte der sichtbaren Figur
-    const m=punkte.reduce((a,p)=>[a[0]+p[0]/alle,a[1]+p[1]/alle],[0,0]);
-    setze(typ,i); T().zustand().baelle=6; T().zustand().laedt=0; tipp(m[0],m[1]);
-    if(T().zustand().figuren[0].zustand==='getroffen') tipps++;
+    sag(typ+' '+pose+': an allen 9 Verstecken trifft ein Tipp auf sichtbare Teile', !schlecht, gut+'/'+alle+' Tipps '+schlecht);
   }
-  sag(typ+': an allen 9 Verstecken trifft ein Tipp auf die sichtbare Figur', tipps===9&&!schlecht, tipps+'/9, Anteil in Trefferfläche mindestens '+(kleinst*100).toFixed(0)+' % '+schlecht);
+  for(const teil of (typ==='gold'?['Ohr','Pfote','Krone']:['Ohr','Pfote'])){
+    let zu='', nein='', ja=0;
+    for(let i=0;i<9;i++){
+      const zeige=()=>{const f=setze(typ,i,'guckt'); T().pose(f.id,BILD_VON[teil]);};
+      zeige(); T().zeichnen(true); const voll=pixel();
+      const p=TEILE[teil].map(a=>figurPunkt(i,a[0],a[1])).filter(p=>sichtbarBei(voll,p[0],p[1],p[2]));
+      if(!p.length){zu+=i+' ';continue;}
+      if(p.every(a=>{zeige();return wirf(a[0],a[1]);})) ja++; else nein+=i+' ';
+    }
+    sag(typ+': Tipp auf '+teil+' trifft, wo '+(teil==='Krone'?'sie':'es/sie')+' zu sehen ist', !nein&&(teil==='Pfote'?ja>0:ja===9), ja+'/9 getroffen'+(zu?', verdeckt an Versteck '+zu:'')+(nein?', NICHT getroffen an '+nein:''));
+  }
+}
+{ let ja=0, nein='';
+  for(let i=0;i<9;i++){
+    setze('freund',i,'guckt'); T().zeichnen(true); const voll=pixel(), p=figurPunkt(i,625,300);
+    const da=sichtbarBei(voll,p[0],p[1],p[2]), draussen=Math.hypot(p[0]-V[i].x,p[1]-V[i].y)>V[i].r*Lg.STUFEN.leicht.toleranz;
+    // am Stand (3) verschwindet der Schwanz hinter dem Pfosten; auch dort darf der Tipp nicht treffen
+    if((da||i===3)&&draussen&&!wirf(p[0],p[1])) ja++; else nein+=i+':'+da+'/'+draussen+' ';
+    setze('freund',i,'guckt'); if(!wirf(V[i].x,V[i].y)) nein+='Mitte'+i+' ';
+  }
+  sag('Eichhörnchen: Tipp auf den Schwanz trifft nicht, auf die Mitte schon', ja===9&&!nein, ja+'/9 '+nein);
+}
+// Zwei Figuren am selben Punkt: gibt es das? Dann zählt die vordere
+{ let paare=0, falsch='';
+  const s=T().zustand();
+  const menge=[]; for(let i=0;i<9;i++){ setze('dachs',i,'guckt'); T().zeichnen(true); const voll=pixel(), m=new Set(); const l=T().lage(s.figuren[0]);
+    for(let y=l.y;y<l.y+l.g;y+=4) for(let x=l.x;x<l.x+l.g;x+=4) if(sichtbarBei(voll,x,y,1e4)) m.add(Math.round(x/4)+','+Math.round(y/4)); menge.push(m); }
+  for(let a=0;a<9;a++) for(let b=a+1;b<9;b++){ const g=[...menge[a]].filter(k=>menge[b].has(k)); if(!g.length) continue; paare++;
+    const fa=setze('dachs',a,'guckt'), fb=setze('dachs',b,'guckt'); s.figuren=[fa,fb]; T().zeichnen(true);
+    const k=g[g.length>>1].split(',').map(n=>n*4), i=T().dachsBei(k[0],k[1]); if(i!==b&&i!==-1) falsch+=a+'+'+b+':'+i+' '; }
+  sag('Überlappende Figuren: die vordere zählt', !falsch, paare+' Paare überlappen '+falsch);
+}
+// Haltungen: beim Auftauchen und oben frech oder guckt (bleibt), beim Abtauchen duckt, getroffen
+{ const s=T().zustand(), gesehen=new Set(); let gleich=true;
+  for(let k=0;k<40;k++){ const f={id:2000+k,typ:'dachs',versteck:4,zustand:'auf',alter:100,lebenMs:2000}; s.figuren=[f];
+    const a=T().lage(f).name; f.zustand='oben'; f.alter=900; const b=T().lage(f).name; gleich=gleich&&a===b; gesehen.add(a);
+    f.zustand='ab'; f.alter=1900; gleich=gleich&&T().lage(f).name==='dachs-duckt';
+    f.zustand='getroffen'; f.alter=200; gleich=gleich&&T().lage(f).name==='dachs-getroffen'; }
+  sag('Haltungen wechseln richtig', gleich&&gesehen.size===2, [...gesehen].join(' / '));
+  let unten=true; const Bi=window.Bilder;
+  for(let i=0;i<9;i++) for(const typ of ['dachs','gold','freund']) for(const p of ['frech','guckt','duckt','getroffen']){ const l=Bi.lage(i,typ,p,0);
+    for(let x=l.x;x<l.x+l.g;x+=4) for(let y=l.y;y<l.unten;y+=4) if(Bi.figurDeckt(l,x,y)) unten=false; }
+  sag('Ganz abgetaucht ist nichts mehr zu sehen', unten);
 }
 $('ende-knopf').click();
 
@@ -117,6 +182,10 @@ for(const st of ['leicht','mittel','schwer']){
   $('zurueck-knopf').disabled=false; $('zurueck-knopf').click();
   sag(st+': Rekord steht am Startbild', T().phase()==='start'&&$('stufe-'+st).textContent.includes(String(e.punkte)));
 }
+// Das Ende kommt bei jeder Lage der Bilder zu den 10-ms-Schritten (60 Bilder je Sekunde)
+{ let ok=0; for(let k=0;k<20;k++){ $('stufe-leicht').click(); $('los-knopf').click(); const s=T().zustand(); bild(2); s.zeit=89900; for(let i=0;i<k;i++){jetzt+=0.5;__f(jetzt);} for(let i=0;i<20&&T().phase()==='spiel';i++) bild(1);
+    if(T().phase()==='ergebnis') ok++; $('zurueck-knopf').disabled=false; $('zurueck-knopf').click(); }
+  sag('Runde endet immer im Ergebnis', ok===20, ok+'/20'); }
 // Schlechtere Runde überschreibt den Rekord nicht; Nochmal
 const alt=localStorage.getItem('kinderspiele.frechdachse.rekord.leicht');
 $('stufe-leicht').click(); $('los-knopf').click(); for(let i=0;i<5600&&T().phase()==='spiel';i++) bild(1);
@@ -126,8 +195,20 @@ $('nochmal-knopf').disabled=false; $('nochmal-knopf').click(); sag('Nochmal star
 }catch(x){ sag('AUSNAHME',false,x.stack); }
 sag('keine Fehler in der Konsole', __err.length===0, __err.join(';'));
 $('aus').textContent='@@'+Z.join('\n')+'@@';
+});
+"""
+# Bild fass.webp fehlt beim ersten Abruf: Meldung, Nochmal versuchen
+FEHLT = GEMEINSAM + r"""
+wenn(()=>!$('lade-fehler').hidden,()=>{
+const ganz=el=>{const r=el.getBoundingClientRect();return r.width>0&&r.top>=-0.5&&r.bottom<=innerHeight+0.5;};
+sag('Bild fehlt: Meldung mit "Nochmal versuchen" und "Zurück"', T().phase()==='laden'&&ganz($('neu-laden-knopf'))&&ganz(document.querySelector('#lade-schirm a'))&&$('start-schirm').hidden);
+$('neu-laden-knopf').click();
+wenn(()=>T().phase()==='start',()=>{sag('Nochmal versuchen führt zum Startbild', T().phase()==='start'&&$('lade-schirm').hidden&&!$('start-schirm').hidden);
+$('aus').textContent='@@'+Z.join('\n')+'@@';});
+});
 """
 BILD = GEMEINSAM + r"""
+wenn(()=>T().phase()==='start',()=>{
 const was=location.hash.slice(1).split('-'); localStorage.clear();
 localStorage.setItem('kinderspiele.frechdachse.rekord.leicht',JSON.stringify({punkte:640,sterne:3,krone:true}));
 localStorage.setItem('kinderspiele.frechdachse.rekord.mittel',JSON.stringify({punkte:420,sterne:2,krone:false}));
@@ -135,6 +216,9 @@ $('stufe-leicht').click(); bild(2);
 const lege=liste=>{const s=T().zustand(); s.figuren=liste.map(([i,typ,zu],k)=>({id:k+1,typ:typ,versteck:i,zustand:zu||'oben',alter:zu?250:400,lebenMs:100000}));};
 if(was[0]==='start'){ $('stufe-mittel').click(); }
 else if(was[0]==='ergebnis'){ $('stufe-mittel').click(); $('los-knopf').click(); const s=T().zustand(); s.zeit=89990; s.figuren=[]; s.erschienen=40; s.getroffen=38; s.punkte=1180; bild(3); }
+else if(was[0]==='pose'){ $('stufe-schwer').click(); $('los-knopf').click(); bild(2); const s=T().zustand(); s._naechsteZeit=1e9;
+  lege([0,1,2,3,4,5,6,7,8].map(i=>[i,was[1],was[2]==='duckt'?'ab':was[2]==='getroffen'?'getroffen':'oben']));
+  s.figuren.forEach(f=>{T().pose(f.id,was[2]); if(was[2]==='duckt') f.lebenMs=650; if(was[2]==='getroffen') f.alter=200;}); bild(1); }
 else { $('stufe-'+(was[0]==='alle'?'schwer':was[0])).click(); $('los-knopf').click(); bild(2); const s=T().zustand(); s._naechsteZeit=1e9;
   if(was[0]==='leicht') lege([[0,'dachs'],[4,'gold'],[6,'dachs'],[8,'dachs']]);
   else if(was[0]==='mittel') lege([[1,'dachs'],[3,'freund'],[5,'gold'],[7,'dachs'],[8,'freund']]);
@@ -142,25 +226,55 @@ else { $('stufe-'+(was[0]==='alle'?'schwer':was[0])).click(); $('los-knopf').cli
   else lege([0,1,2,3,4,5,6,7,8].map(i=>[i,['dachs','gold','freund'][i%3]]));
   bild(1); T().anzeigen();
 }
-const img=new Image(), cv=$('buehne'); img.src=cv.toDataURL(); img.style.cssText='position:absolute;left:0;top:0;width:100%;height:100%'; cv.replaceWith(img);
+const img=new Image(), cv=$('buehne'); img.src=cv.toDataURL(); img.style.cssText='position:absolute;left:0;top:0;width:'+innerWidth+'px;height:'+innerHeight+'px'; cv.replaceWith(img);
+});
 """
 
 # Fenstergroesse mit Rahmen -> sichtbare Flaeche
 GROESSEN = {'1180x820': '1204,912', '844x390': '868,482', '667x375': '691,467', '1920x1080': '1944,1172'}
 
 
+SEITEN, FEHLT_EINMAL = {}, set()
+
+
+class Diener(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+    def do_GET(self):
+        name = self.path.split('?')[0].rsplit('/', 1)[-1]
+        if name in SEITEN:
+            daten = SEITEN[name].encode('utf-8')
+            self.send_response(200)
+            self.send_header('Content-Type', 'text/html; charset=utf-8')
+            self.send_header('Content-Length', str(len(daten)))
+            self.end_headers()
+            self.wfile.write(daten)
+        elif name in FEHLT_EINMAL:
+            FEHLT_EINMAL.discard(name)
+            self.send_error(404)
+        else:
+            super().do_GET()
+
+
+diener = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Diener, directory=str(wurzel)))
+threading.Thread(target=diener.serve_forever, daemon=True).start()
+
+
 def edge(skript, hash_, groesse, mehr):
     with tempfile.TemporaryDirectory(prefix='dachstest-', ignore_cleanup_errors=True) as ordner:
         t = (spiel / 'index.html').read_text(encoding='utf-8')
-        t = t.replace('<head>', '<head><base href="%s/">' % spiel.as_uri() + VOR, 1)
-        t = t.replace('</body>', '<pre id="aus" hidden></pre><script>' + skript + '</script></body>')
-        seite = pathlib.Path(ordner, 'test.html'); seite.write_text(t, encoding='utf-8')
+        t = t.replace('<head>', '<head>' + VOR, 1)
+        SEITEN['__test.html'] = t.replace('</body>', '<pre id="aus" hidden></pre><script>' + skript + '</script></body>')
+        adresse = 'http://127.0.0.1:%d/spiele/frechdachse/__test.html#%s' % (diener.server_port, hash_)
         return subprocess.run([browser, '--headless=new', '--disable-gpu', '--no-first-run', '--user-data-dir=' + ordner + '/profil',
-                               '--window-size=' + groesse, *mehr, seite.as_uri() + '#' + hash_], capture_output=True, timeout=900)
+                               '--window-size=' + groesse, '--virtual-time-budget=120000', *mehr, adresse], capture_output=True, timeout=900)
 
 
-def lauf(name):
-    r = edge(SKRIPT, '', GROESSEN[name], ['--dump-dom'])
+def lauf(name, skript=None):
+    if skript:
+        FEHLT_EINMAL.add('fass.webp')
+    r = edge(skript or SKRIPT, '', GROESSEN[name], ['--dump-dom'])
     m = re.search(r'<pre id="aus"[^>]*>(.*?)</pre>', r.stdout.decode('utf-8', 'replace'), re.S)
     return html.unescape(m.group(1)).strip().replace('@@', '') if m and m.group(1) else 'FEHLER keine Ausgabe bei ' + name
 
@@ -173,7 +287,13 @@ if __name__ == '__main__':
             for h in ('start', 'leicht', 'mittel', 'schwer', 'alle', 'ergebnis'):
                 edge(BILD, h, g, ['--screenshot=' + str(ziel / ('%s-%s.png' % (h, name)))])
         print('Fotos in', ziel); sys.exit(0)
-    text = '\n'.join(lauf(g) for g in GROESSEN)
+    if len(sys.argv) > 2 and sys.argv[1] == 'posen':
+        ziel = pathlib.Path(sys.argv[2]).resolve(); ziel.mkdir(parents=True, exist_ok=True)
+        for art in ('dachs', 'gold', 'freund'):
+            for pose in ('frech', 'guckt', 'duckt', 'getroffen'):
+                edge(BILD, 'pose-%s-%s' % (art, pose), '1624,992', ['--screenshot=' + str(ziel / ('%s-%s.png' % (art, pose)))])
+        print('Fotos in', ziel); sys.exit(0)
+    text = '\n'.join([lauf(g) for g in GROESSEN] + [lauf('667x375', FEHLT)])
     gut = 'FEHLER' not in text and text.count('ok   ') >= 4 * 40
     print(text); print('GESAMT: OK' if gut else 'GESAMT: FEHLER')
     sys.exit(0 if gut else 1)

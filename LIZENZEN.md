@@ -114,3 +114,7 @@ SOFTWARE.
 ## Bilder der Dächerkatze (spiele/daecherkatze/bilder/)
 
 - Selbst erzeugt mit dem Bildgenerator von Canva (KI-generiert), Dezember 2026, und danach ausgeschnitten. Keine fertigen Canva-Grafiken.
+
+## Bilder der Frechdachse (spiele/frechdachse/bilder/)
+
+- Selbst erzeugt mit der lokalen Bild-KI Z-Image-Turbo (Lizenz des Modells: Apache 2.0), Dezember 2026, und nachbearbeitet (freigestellt und zusammengestellt).
