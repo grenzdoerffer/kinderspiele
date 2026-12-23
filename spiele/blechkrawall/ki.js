@@ -124,7 +124,8 @@
     // Bewegen: alle 0,15 s neu überlegen, dazwischen ruhig weiter (kein Zappeln)
     if (k.denk <= 0) {
       k.denk = 0.15;
-      const soll = weite(R, Q, 'schlag') * k.stil.naehe + (k.ruhe > 0.4 ? 45 : -6);
+      // mit "anlauf": in der Pause weiter weg, dann mit Schwung heran
+      const soll = weite(R, Q, 'schlag') * k.stil.naehe + (k.ruhe > 0.4 ? (R.anlauf ? 110 : 45) : -6);
       k.gehen = abstand > soll + 14 ? 1 : abstand < soll - 40 ? -1 : 0;
       if (abstand > weite(R, Q, 'schlag') && abstand < weite(R, Q, 'schlag') + 170 && zufall(s) < k.stil.lust * 0.15) {
         e.drueck.push('sprung'); k.sprungRichtung = 1;

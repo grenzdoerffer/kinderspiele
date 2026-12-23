@@ -54,6 +54,9 @@
         ton(190 * h, 70 * h, 0.16, 0.5, 'triangle');
         ton(760 * h, 700 * h, 0.2, 0.14, 'square');
         break;
+      case 'anlauf':                        // Straßenbahnklingel
+        [0, 0.13].forEach(w => { ton(1568, 1500, 0.22, 0.2, 'triangle', w); ton(2350, 2300, 0.16, 0.08, 'sine', w); });
+        break;
       case 'gedeckt':                       // dumpf
         ton(110 * h, 60 * h, 0.14, 0.45);
         zisch(300 * h, 150 * h, 0.08, 0.3, 'lowpass');

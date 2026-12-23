@@ -11,7 +11,8 @@
   function bauhoehe(arten) {
     let h = 0;
     for (const a of arten) {
-      const R = BK.ROBOTER[a], sprung = R.wucht ? 0 : R.sprung * R.sprung / (2 * BK.WERTE.schwerkraft);
+      // die großen aus Teilen: nur ein Stück Sprunghöhe freihalten, sonst werden alle klein
+      const R = BK.ROBOTER[a], sprung = R.wucht ? 0 : Math.min(R.bild === 'glieder' ? 40 : 999, R.sprung * R.sprung / (2 * BK.WERTE.schwerkraft));
       h = Math.max(h, R.hueft + R.rumpf + R.kopfAbstand + R.kopfR * 2.2 + Math.max(sprung, R.wucht ? 20 : 0));
     }
     return h + 8;

@@ -12,10 +12,7 @@ button { font-family: inherit; font-weight: 700; cursor: pointer; border: none; 
 #kampf * { touch-action: none; }
 #feld { position: relative; flex: 1 1 0; min-height: 0; }
 #buehne { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-#leiste { position: absolute; top: calc(var(--st) + 6px); left: calc(var(--sl) + 8px); right: calc(var(--sr) + 8px); display: flex; gap: 12px; align-items: center; }
-#ende-knopf, .zurueck { min-width: 112px; min-height: 52px; display: flex; align-items: center; justify-content: center; gap: 6px; border-radius: 14px; background: #fff; color: #17414b; font-size: 1.15rem; box-shadow: 0 3px 0 rgba(0,0,0,0.35); }
-#ende-knopf { flex: none; }
-#ende-knopf svg, .zurueck svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+#leiste { position: absolute; top: calc(var(--st) + 10px); left: calc(var(--sl) + var(--zk-breite)); right: calc(var(--sr) + 8px); display: flex; gap: 12px; align-items: center; }
 .akku { flex: 1 1 0; min-width: 0; font-weight: 800; font-size: 1.15rem; text-shadow: 0 2px 3px #000; }
 .akku span { display: flex; align-items: center; gap: 10px; }
 .akku.rechts span { justify-content: flex-end; }
@@ -56,7 +53,6 @@ button { font-family: inherit; font-weight: 700; cursor: pointer; border: none; 
 @media (max-height: 560px) {
   :root { --k: 62px; --a: 4px; }
   #streifen { padding-top: 4px; padding-bottom: max(4px, var(--sb)); border-top-width: 2px; }
-  #ende-knopf { font-size: 1rem; }
   /* auf dem Handy: Name und Akku in einer Zeile, damit oben Platz für die Roboter bleibt */
   #leiste { align-items: flex-start; }
   .akku { font-size: 0.9rem; display: flex; align-items: center; gap: 6px; }
@@ -71,23 +67,37 @@ button { font-family: inherit; font-weight: 700; cursor: pointer; border: none; 
 }
 @media (max-height: 350px) { :root { --k: 60px; --a: 3px; } }
 
-/* Startbild (wischbar) */
-#start-schirm { position: absolute; inset: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; overscroll-behavior: contain;
+/* Die zwei Auswahlbilder (wischbar, falls sie doch einmal nicht passen) */
+.schirm { position: absolute; inset: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; overscroll-behavior: contain;
   display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: min(14px, 1.8vh); text-align: center;
-  padding: calc(var(--st) + 10px) calc(var(--sr) + 12px) calc(var(--sb) + 14px) calc(var(--sl) + 12px);
+  padding: calc(var(--st) + var(--zk-hoehe)) calc(var(--sr) + 12px) calc(var(--sb) + 14px) calc(var(--sl) + 12px);
   background: linear-gradient(#0d2a33, #235257); }
-#start-schirm > * { flex: none; }
-#start-schirm h1 { margin: 0; font-size: clamp(2rem, 9vh, 4rem); color: #ffd58a; text-shadow: 0 4px 0 rgba(0,0,0,0.35); }
-#start-schirm h2 { margin: 0; font-size: 1.3rem; }
-#menue-knopf { position: absolute; top: calc(var(--st) + 10px); left: calc(var(--sl) + 10px); }
-.wahlreihe { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; }
-.wahl { min-width: 190px; min-height: 68px; padding: 8px 14px; border-radius: 18px; background: #fff; color: #17414b; border: 5px solid transparent; font-size: 1.25rem; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.schirm > * { flex: none; }
+.schirm h1 { margin: 0; font-size: clamp(2rem, 8vh, 4rem); color: #ffd58a; text-shadow: 0 4px 0 rgba(0,0,0,0.35); }
+.schirm h2 { margin: 0; font-size: 1.3rem; }
+/* die Überschrift von Bild 2 steht neben dem Zurück-Knopf */
+#gegner-schirm { padding-top: calc(var(--st) + 10px); }
+.kopfzeile { min-height: 52px; display: flex; align-items: center; justify-content: center; margin-bottom: 8px !important; }
+.wahlreihe { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+.wahl { min-height: 68px; padding: 8px 14px; border-radius: 18px; background: #fff; color: #17414b; border: 5px solid transparent; font-size: 1.25rem; display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .wahl b { display: block; }
 .wahl small { font-size: 0.85rem; font-weight: 600; }
 .wahl.gewaehlt { border-color: #ee6c4d; box-shadow: 0 0 0 4px rgba(238,108,77,0.5); }
-.zeichen { display: block; width: 72px; height: 84px; margin: -4px 0 2px; background: center / contain no-repeat; }
+#roboter-wahl { display: grid; grid-template-columns: repeat(3, minmax(0, 290px)); gap: 14px; width: 100%; justify-content: center; }
+#gegner-wahl { display: grid; grid-template-columns: repeat(7, minmax(0, 132px)); gap: 10px; width: 100%; justify-content: center; }
+#gegner-wahl .wahl { padding: 6px 2px; font-size: 1.05rem; min-width: 0; }
+#gegner-wahl b { font-size: clamp(0.8rem, 1.6vw, 1.05rem); }
+.zweiwahl { display: flex; flex-direction: column; gap: 12px; align-items: center; }
+.zweiwahl h2 { margin-bottom: 6px; }
+#stufen-wahl .wahl, #arena-wahl .wahl { min-width: 190px; }
+.zeichen { display: flex; align-items: center; justify-content: center; width: 72px; height: 84px; margin: -2px 0 2px; background: center / contain no-repeat; font-size: 3rem; font-weight: 900; font-style: normal; }
+#roboter-wahl .zeichen { width: 100px; height: 104px; }
 .zeichen.bo { background-image: url(bilder/bo-kopf.webp); }
 .zeichen.kralle { background-image: url(bilder/kralle-kopf.webp); }
+.zeichen.bimmel { background-image: url(bilder/bimmel-kopf.webp); }
+.zeichen.kuppel { background-image: url(bilder/kuppel-kopf.webp); }
+.zeichen.lux { background-image: url(bilder/lux-kopf.webp); }
+.zeichen.nebelhorn { background-image: url(bilder/nebelhorn-kopf.webp); }
 .startreihe { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 18px; }
 #uebung-knopf { min-width: 140px; min-height: 60px; border-radius: 16px; background: #35666a; color: #fff; font-size: 1.3rem; box-shadow: 0 4px 0 rgba(0,0,0,0.3); }
 /* Ergebnis unten über den Knöpfen, damit Sieger und Verlierer zu sehen bleiben */
@@ -109,26 +119,30 @@ button { font-family: inherit; font-weight: 700; cursor: pointer; border: none; 
 .version { font-size: 0.8rem; opacity: 0.6; }
 @media (pointer: coarse) { .pc { display: none; } }
 @media (max-height: 560px) {
-  #start-schirm { gap: 8px; }
-  #start-schirm h2 { font-size: 1.05rem; }
-  .wahl { min-height: 56px; min-width: 170px; font-size: 1.05rem; padding: 4px 10px; }
-  .zeichen { display: none; }
-  #uebung-knopf { min-height: 52px; font-size: 1.1rem; }
-  #start-knopf { min-height: 60px; font-size: 1.6rem; }
-}
-
-/* flache Handys: Wahl, Arena und Start passen zusammen aufs Bild */
-@media (max-height: 420px) {
-  #start-schirm { gap: 4px; padding-top: calc(var(--st) + 6px); padding-bottom: calc(var(--sb) + 6px); }
-  #start-schirm h1 { font-size: 1.7rem; line-height: 1.1; }
-  #start-schirm h2 { font-size: 0.9rem; line-height: 1.15; }
-  .wahl { min-height: 48px; padding: 1px 10px; border-width: 4px; line-height: 1.15; }
+  .schirm { gap: 6px; padding-bottom: calc(var(--sb) + 6px); }
+  .schirm h2 { font-size: 1.05rem; line-height: 1.15; }
+  .schirm h1 { font-size: 1.7rem; line-height: 1.1; }
+  .wahlreihe { gap: 8px; }
+  .wahl { min-height: 50px; font-size: 1.05rem; padding: 2px 8px; border-width: 4px; line-height: 1.15; }
   .wahl small { font-size: 0.8rem; }
-  #start-schirm .startreihe { margin-top: 5px; }
-  #start-knopf, #uebung-knopf { min-height: 50px; }
+  /* Roboterkarten: Kopf links, Text rechts */
+  #roboter-wahl { gap: 8px; grid-template-columns: repeat(3, minmax(0, 250px)); }
+  #roboter-wahl .wahl { display: grid; grid-template-columns: 46px 1fr; align-content: center; column-gap: 6px; text-align: left; min-height: 72px; }
+  #roboter-wahl .zeichen { grid-row: 1 / 3; width: 46px; height: 58px; margin: 0; }
+  #roboter-wahl b, #roboter-wahl small { grid-column: 2; }
+  .kopfzeile { min-height: 52px; margin-bottom: 0 !important; }
+  #gegner-wahl { gap: 6px; }
+  #gegner-wahl .wahl { padding: 2px; }
+  #gegner-wahl .zeichen { width: 44px; height: 44px; margin: 0; font-size: 2rem; }
+  /* Stufe und Arena als zwei Reihen ohne Überschrift */
+  .zweiwahl { gap: 8px; }
+  .zweiwahl h2 { display: none; }
+  #stufen-wahl .wahl, #arena-wahl .wahl { min-width: 170px; min-height: 48px; }
+  #uebung-knopf { min-height: 52px; font-size: 1.1rem; }
+  #start-knopf { min-height: 52px; font-size: 1.6rem; }
   .version { font-size: 0.7rem; line-height: 1; }
 }
-
-@media (max-height: 350px) { #start-schirm { gap: 2px; } #start-schirm .startreihe { margin-top: 3px; } }
+@media (max-height: 420px) { .schirm { gap: 5px; } .pc { display: none; } }
+@media (max-height: 350px) { .schirm { gap: 3px; } #stufen-wahl .wahl, #arena-wahl .wahl { min-height: 46px; } .zweiwahl { gap: 4px; } .version { display: none; } }
 
 #quer-hinweis { position: absolute; inset: 0; z-index: 20; background: #17414b; display: flex; align-items: center; justify-content: center; padding: 2rem; text-align: center; font-size: 1.8rem; font-weight: 800; }

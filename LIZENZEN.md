@@ -133,7 +133,7 @@ SOFTWARE.
 
 ## Bilder von Blechkrawall (spiele/blechkrawall/bilder/)
 
-- Teile der Roboter, Kranmagnet und die drei Arenen (Trockendock, Schrottplatz, Leuchtturm) selbst erzeugt mit der lokalen Bild-KI Z-Image-Turbo (Lizenz des Modells: Apache 2.0), Dezember 2026, und nachbearbeitet (freigestellt, zugeschnitten, aufgehellt).
+- Teile der sechs Roboter (Bimmel, Kuppel, Lux und Nebelhorn seit Version 5.0, freigestellt mit rembg), Kranmagnet und die drei Arenen (Trockendock, Schrottplatz, Leuchtturm) selbst erzeugt mit der lokalen Bild-KI Z-Image-Turbo (Lizenz des Modells: Apache 2.0), Dezember 2026, und nachbearbeitet (freigestellt, zugeschnitten, aufgehellt).
 
 ## Bilder der Kacheln auf der Startseite (spiele/*/kachel.webp, liederheft/kachel.webp)
 

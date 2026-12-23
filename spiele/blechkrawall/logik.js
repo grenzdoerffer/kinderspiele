@@ -13,6 +13,7 @@
     const R = BK.ROBOTER[art];
     const f = {
       art: art, x: x, y: 0, vx: 0, vy: 0, richtung: richtung, akku: BK.WERTE.akku,
+      anlauf: 0, schwung: false,
       aktion: 'frei', t: 0, tHit: 0, tEnde: 0, getroffen: false, verfehltGemeldet: false,
       duckt: false, decken: false, lauf: 0, phase: 0, uhr: x > 0 ? 1.3 : 0, landT: 0,
       puffer: null, folge: 0, folgeAlter: 99, schutz: 0, schub: 0, nr: 0, benommen: 0, klemme: 0,
@@ -36,8 +37,9 @@
 
   // Ganzer Kampf gegen den selbst spielenden Gegner. "spielerProfil" nur für die Prüfungen: dann spielt
   // auch die linke Seite selbst.
-  function neuKampf(spielerArt, stufe, saat, spielerProfil, arena) {
+  function neuKampf(spielerArt, stufe, saat, spielerProfil, arena, gegnerArt) {
     const s = neu(spielerArt, 'still', saat), P = BK.STUFEN[stufe] || BK.STUFEN.leicht;
+    if (gegnerArt && BK.ROBOTER[gegnerArt]) s.kaempfer[1] = neuerKaempfer(gegnerArt, BK.WERTE.startAbstand / 2, -1);
     s.modus = 'kampf'; s.stufe = BK.STUFEN[stufe] ? stufe : 'leicht';
     s.ki = [spielerProfil ? BK.KI.neu(spielerProfil, s.kaempfer[0].art) : null, BK.KI.neu(P, s.kaempfer[1].art)];
     s.autoDeckung = P.autoDeckung;
@@ -94,6 +96,7 @@
     wechsel(f, art);
     f.tHit = Math.max(d.tHit, ausholen || 0);
     f.tEnde = d.tEnde + (f.tHit - d.tHit);
+    f.schwung = !!(rob(f).anlauf && f.anlauf >= rob(f).anlauf.zeit);
     f.nr++; f.getroffen = false; f.verfehltGemeldet = false; f.decken = false; f.duckt = false;
     melde(s, art, i);
   }
@@ -113,7 +116,7 @@
     let y;
     if (art === 'schlag') {
       const schulter = R.hueft + R.rumpf;
-      y = K(Q.brust, schulter - 90, schulter + 42);
+      y = Math.max(K(Q.brust, schulter - 90, schulter + 42), R.zielMin || 0);
     } else {
       y = d.hoehe;
     }
@@ -154,14 +157,16 @@
     const W = BK.WERTE, f = s.kaempfer[i], g = s.kaempfer[1 - i], R = rob(f), d = R[f.aktion];
     const weg = g.x >= f.x ? 1 : -1;
     f.getroffen = true;
+    const Q = rob(g), an = f.schwung ? R.anlauf : null;
+    const schaden = d.schaden * (an ? an.schaden : 1) * (Q.panzer || 1), stoss = R.rueckstoss * (an ? an.rueckstoss : 1);
     if (g.decken || g.aktion === 'deckstarre') {
-      g.akku = Math.max(0, g.akku - d.schaden * W.deckAnteil);
+      g.akku = Math.max(0, g.akku - schaden * (Q.deck || W.deckAnteil));
       wechsel(g, 'deckstarre');
-      g.schub = R.rueckstoss * W.rueckstossAnteil * weg;
+      g.schub = stoss * W.rueckstossAnteil * weg;
       s.still = R.still * W.stillAnteil;
       melde(s, 'gedeckt', i, { x: wo.x, y: wo.y });
     } else {
-      g.akku = Math.max(0, g.akku - d.schaden);
+      g.akku = Math.max(0, g.akku - schaden);
       g.folge = g.folgeAlter <= R.folgeZeit ? g.folge + 1 : 1;
       g.folgeAlter = 0;
       f.folge = 0;
@@ -169,12 +174,12 @@
       g.benommen = R.benommen;
       if (s.treffer) s.treffer[i]++;
       g.decken = false; g.duckt = false; g.puffer = null; g.lauf = 0;
-      g.schub = R.rueckstoss * weg;
+      g.schub = stoss * weg;
       if (g.vy > 0) g.vy = 0;
       // Ruck sofort sichtbar, noch bevor alles kurz stillsteht
       g.zustandsName = 'getroffen' + (g.y > 0 ? 'L' : ''); g.vonPose = g.pose = Po().mischPose(g.pose, Po().zielPose(rob(g), g, null), 0.6); g.ueber = 0;
       s.still = R.still;
-      melde(s, 'treffer', i, { x: wo.x, y: wo.y, stark: !!R.wucht || f.aktion === 'tritt' });
+      melde(s, 'treffer', i, { x: wo.x, y: wo.y, stark: !!R.wucht || !!an || f.aktion === 'tritt', anlauf: !!an });
       if (g.folge >= R.folgeMax) {
         // Nach zu vielen Treffern in Folge: weit wegschieben und kurz unverwundbar.
         g.folge = 0; g.folgeAlter = 99; g.schutz = W.folgeSchutz;
@@ -295,6 +300,8 @@
 
   function laufen(s, i, dx, dt) {
     const f = s.kaempfer[i], R = rob(f);
+    // Anlauf: wer eine Weile wirklich vorwärts kommt, hat Schwung (nur Roboter mit "anlauf")
+    if (R.anlauf) f.anlauf = f.vx * f.richtung > 0 && dx * f.richtung > R.tempo * dt * 0.4 ? Math.min(0.5, f.anlauf + dt) : Math.max(0, f.anlauf - dt);
     const geht = f.y <= 0 && (frei(f) || f.aktion === 'schlag') && !f.duckt && !f.decken && f.vx !== 0 && Math.abs(dx) > 0.05;
     if (geht) {
       const alt = f.phase;

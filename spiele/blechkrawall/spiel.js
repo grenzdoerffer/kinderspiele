@@ -11,6 +11,8 @@
   let roboter = lies('roboter', BK.ROBOTER, 'bo');
   let stufe = lies('stufe', BK.STUFEN, 'leicht');
   let arena = lies('arena', BK.ARENEN, 'dock');
+  const GEGNER = Object.assign({}, BK.ROBOTER, { zufall: { name: 'Zufall' } });
+  let gegner = lies('gegnerwahl', GEGNER, 'zufall');
   let spiel = null, rahmen = 0, zuletzt = 0, gequert = false;
   let dannKampf = false, ansageBis = 0, ansageUhr = 0, freiAb = 0;
 
@@ -21,20 +23,33 @@
       b.type = 'button'; b.className = 'wahl' + (id === gewaehlt ? ' gewaehlt' : ''); b.dataset.id = id;
       b.setAttribute('aria-pressed', id === gewaehlt);
       b.innerHTML = text(liste[id], id);
-      b.addEventListener('click', () => { waehle(id); zeigeWahl(); });
+      b.addEventListener('click', () => waehle(id));
       box.appendChild(b);
     }
   }
 
+  // Wen die Bilder vorab laden: die eigenen und die des gewählten Gegners
+  const vorab = () => BK.Bild.laden(arena, gegner === 'zufall' ? [roboter] : [roboter, gegner]).catch(() => {});
+
+  // Bild 1: der eigene Roboter. Ein Tipp geht gleich weiter zu Bild 2.
   function zeigeWahl() {
-    wahlKnoepfe($('roboter-wahl'), BK.ROBOTER, roboter, (r, id) => '<span class="zeichen ' + id + '"></span><b>' + r.name + '</b><small>' + r.beschreibung + '</small>',
-      id => { roboter = id; merke('roboter', id); });
+    wahlKnoepfe($('roboter-wahl'), BK.ROBOTER, roboter, (r, id) => '<i class="zeichen ' + id + '"></i><b>' + r.name + '</b><small>' + r.beschreibung + '</small>',
+      id => { roboter = id; merke('roboter', id); zeigeWahl(); zeige('gegner-schirm'); });
+    wahlKnoepfe($('gegner-wahl'), GEGNER, gegner, (r, id) => '<i class="zeichen ' + id + '">' + (id === 'zufall' ? '?' : '') + '</i><b>' + r.name + '</b>',
+      id => { gegner = id; merke('gegnerwahl', id); zeigeWahl(); vorab(); });
     wahlKnoepfe($('stufen-wahl'), BK.STUFEN, stufe, (s, id) => {
       const n = siege(roboter, id);
       return '<b>' + s.name + '</b><small>' + (n === 1 ? '1 Sieg' : n + ' Siege') + ' mit ' + BK.ROBOTER[roboter].name + '</small>';
-    }, id => { stufe = id; merke('stufe', id); });
+    }, id => { stufe = id; merke('stufe', id); zeigeWahl(); });
     wahlKnoepfe($('arena-wahl'), BK.ARENEN, arena, a => '<b>' + a.name + '</b><small>' + a.beschreibung + '</small>',
-      id => { arena = id; merke('arena', id); BK.Bild.laden(id).catch(() => {}); });
+      id => { arena = id; merke('arena', id); zeigeWahl(); vorab(); });
+  }
+
+  // Welches Auswahlbild liegt offen?
+  function zeige(welches) {
+    for (const id of ['start-schirm', 'gegner-schirm']) $(id).hidden = id !== welches;
+    if (welches) $(welches).scrollTop = 0;
+    if (welches === 'gegner-schirm') vorab();
   }
 
   function hochkant() { return window.innerHeight > window.innerWidth; }
@@ -71,22 +86,22 @@
   function oeffne(neuesSpiel) {
     BK.Ton.wecken();
     if (laedt) return;
-    const wo = neuesSpiel.gefahr ? neuesSpiel.gefahr.arena : 'dock';
-    if (BK.Bild.bereit(wo)) { zeigeKampf(neuesSpiel); return; }
+    const wo = neuesSpiel.gefahr ? neuesSpiel.gefahr.arena : 'dock', arten = neuesSpiel.kaempfer.map(f => f.art);
+    if (BK.Bild.bereit(wo, arten)) { zeigeKampf(neuesSpiel); return; }
     laedt = true;
     const k = $('start-knopf'), w = setTimeout(() => { k.textContent = 'Lädt ...'; }, 150);
     const fertig = () => { clearTimeout(w); k.textContent = 'Start'; laedt = false; };
-    BK.Bild.laden(wo).then(() => { fertig(); zeigeKampf(neuesSpiel); }, () => { fertig(); k.textContent = 'Nochmal versuchen'; });
+    BK.Bild.laden(wo, arten).then(() => { fertig(); zeigeKampf(neuesSpiel); }, () => { fertig(); k.textContent = 'Nochmal versuchen'; });
   }
 
   function zeigeKampf(neuesSpiel) {
     spiel = neuesSpiel;
-    $('start-schirm').hidden = true; $('ergebnis').hidden = true; $('kampf').hidden = false;
+    zeige(null); $('ergebnis').hidden = true; $('kampf').hidden = false; $('ende-knopf').hidden = false;
     const uebung = spiel.modus === 'uebung';
     $('hinweis').hidden = !uebung;
     $('uhr').style.visibility = uebung ? 'hidden' : '';
     for (let i = 0; i < 2; i++) {
-      $('name' + i).textContent = BK.ROBOTER[spiel.kaempfer[i].art].name;
+      $('name' + i).textContent = nameVon(i);
       $('akku' + i).dataset.wert = '';
       $('punkte' + i).hidden = uebung;
     }
@@ -101,8 +116,15 @@
     rahmen = requestAnimationFrame(bild);
   }
 
+  // gleich gegen gleich: der Gegner heißt "Bo 2" und ist violett
+  const nameVon = i => BK.ROBOTER[spiel.kaempfer[i].art].name + (i && spiel.kaempfer[0].art === spiel.kaempfer[1].art ? ' 2' : '');
   const saat = () => (Date.now() % 100000) + 1;
-  function starteKampf() { oeffne(BK.Logik.neuKampf(roboter, stufe, saat(), null, arena)); }
+  function gegnerArt() {
+    if (gegner !== 'zufall') return gegner;
+    const alle = Object.keys(BK.ROBOTER);
+    return alle[Math.floor(Math.random() * alle.length)];
+  }
+  function starteKampf() { oeffne(BK.Logik.neuKampf(roboter, stufe, saat(), null, arena, gegnerArt())); }
   function starteUebung(danach) { dannKampf = danach; oeffne(BK.Logik.neuUebung(roboter, saat())); }
   // Vor dem allerersten Kampf kommt die Übung
   function starte() { if (hole('uebung') === 'fertig') starteKampf(); else starteUebung(true); }
@@ -117,9 +139,9 @@
     spiel = null;
     BK.Steuerung.stopp();
     puls(null); ansage('');
-    $('kampf').hidden = true; $('ergebnis').hidden = true; $('start-schirm').hidden = false;
+    $('kampf').hidden = true; $('ergebnis').hidden = true;
     zeigeWahl();
-    $('start-schirm').scrollTop = 0;
+    zeige('gegner-schirm');
   }
 
   const TEXTE = ['1 von 3: Tipp auf „Schlag“!', '2 von 3: Jetzt „Tritt“!', '3 von 3: Lauf weg, wenn er zuschlägt. Dann deckst du dich.'];
@@ -165,7 +187,7 @@
     if (gewonnen) merke('siege.' + spiel.kaempfer[0].art + '.' + spiel.stufe, siege(spiel.kaempfer[0].art, spiel.stufe) + 1);
     $('ergebnis-titel').textContent = gewonnen ? 'Gewonnen!' : 'Knapp verloren';
     $('ergebnis-stand').textContent = 'Runden ' + spiel.punkte[0] + ' : ' + spiel.punkte[1];
-    ansage(''); $('ergebnis').hidden = false;
+    ansage(''); $('ergebnis').hidden = false; $('ende-knopf').hidden = true;
     BK.Steuerung.stopp();
     // kurz warten, damit ein noch hämmernder Daumen nicht sofort weiterdrückt
     freiAb = Date.now() + 500;
@@ -175,13 +197,14 @@
     BK.Bild.ereignis(e, spiel.kaempfer);
     // Treffer und Gedeckt klingen nach dem, der trifft; alles andere nach dem eigenen Roboter
     BK.Ton.spiele(e.art2 ? e.typ + '-' + e.art2 : e.typ, BK.ROBOTER[e.art].ton);
+    if (e.anlauf) BK.Ton.spiele('anlauf', 1);
     if (e.typ === 'warnung') ansage(BK.GEFAHREN[e.art2].ruf, 1.3);
     else if (e.typ === 'zaehl') ansage(String(e.zahl));
     else if (e.typ === 'los') ansage('Los!', 0.7);
     else if (e.typ === 'runde') ansage('');
     else if (e.typ === 'rundenende') {
       const vorweg = spiel.zeitAbgelaufen ? 'Zeit! ' : '';
-      ansage(vorweg + (e.sieger < 0 ? 'Gleichstand – nochmal!' : 'Runde für ' + BK.ROBOTER[spiel.kaempfer[e.sieger].art].name + '!'));
+      ansage(vorweg + (e.sieger < 0 ? 'Gleichstand – nochmal!' : 'Runde für ' + nameVon(e.sieger) + '!'));
     } else if (e.typ === 'ende') zeigeErgebnis();
     else if (e.typ === 'richtig') uebungsText('Richtig!');
     else if (e.typ === 'nochmal') uebungsText('Fast! Halte den Pfeil ◀, wenn er ausholt.');
@@ -223,13 +246,14 @@
   $('uebung-knopf').addEventListener('click', () => starteUebung(false));
   $('nochmal-knopf').addEventListener('click', () => { if (Date.now() >= freiAb) starteKampf(); });
   $('fertig-knopf').addEventListener('click', () => { if (Date.now() >= freiAb) beende(); });
-  $('menue-knopf').addEventListener('click', () => { location.href = '../../index.html?v=4.0'; });
+  $('gegner-zurueck').addEventListener('click', () => zeige('start-schirm'));
+  $('menue-knopf').addEventListener('click', () => { location.href = '../../index.html?v=5.0'; });
   tipp($('ende-knopf'), () => { if (spiel) beende(); });
   tipp($('weiter-knopf'), () => { if (spiel && spiel.modus === 'uebung') uebungVorbei(); });
   window.addEventListener('keydown', e => {
     if (e.code !== 'Escape') return;
     e.preventDefault();
-    if (spiel) beende(); else $('menue-knopf').click();
+    if (spiel) beende(); else if (!$('gegner-schirm').hidden) zeige('start-schirm'); else $('menue-knopf').click();
   });
   window.addEventListener('pointerdown', () => BK.Ton.wecken(), { capture: true });
   window.addEventListener('touchend', () => BK.Ton.wecken(), { capture: true });
@@ -240,6 +264,6 @@
   pruefeLage();
 
   // Für die Prüfungen
-  BK.Bild.laden(arena).catch(() => {});
+  vorab();
   window.BlechkrawallTest = { spiel: () => spiel, starte: starteKampf, uebung: starteUebung, beende: beende };
 })();
