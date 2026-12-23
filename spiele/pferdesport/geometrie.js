@@ -9,7 +9,7 @@
   const M = typeof module !== 'undefined' && module.exports ? require('./bildmasse.js') : wurzel.Masse;
   const TIEFE_X = 0.9, TIEFE_Y = 0.66;
   const WEIT = 0.6;                     // ab dieser Tiefe stehen zwei Ständerpaare
-  const SENKEN_MAX = 0.5, HEBEN_MAX = 0.45;   // bei einem Abwurf: Pferd kurz tiefer, Stange kurz höher
+  const SENKEN_MAX = 0.5, HEBEN_MAX = 0.52;   // bei einem Abwurf: Pferd kurz tiefer, Stange kurz höher
 
   // Wo stehen die hinteren Ständer (= hinteres Ende der Stangen)?
   function paare(h) {
@@ -29,11 +29,23 @@
     return liste[i] + (liste[j] - liste[i]) * Math.max(0, Math.min(1, u - i));
   }
 
+  // Damit das Pferd im Bild nie seitlich wandert, liegt in jedem Bild die Körpermitte (Fell, leicht geglättet)
+  // an derselben Stelle: so weit rechts der Pferdemitte wie im Galopp im Mittel.
+  const KOERPER = {};
+  const galoppMitte = M.bewegungen.galopp.koerper.reduce(function (s, k) { return s + k[0]; }, 0) / M.bewegungen.galopp.bilder;
+  Object.keys(M.bewegungen).forEach(function (mo) {
+    const k = M.bewegungen[mo].koerper, n = k.length;
+    KOERPER[mo] = k.map(function (p, i) {
+      const j = function (a) { return mo === 'galopp' ? (a + n) % n : Math.max(0, Math.min(n - 1, a)); };
+      return (k[j(i - 1)][0] + p[0] * 2 + k[j(i + 1)][0]) / 4;
+    });
+  });
+
   // Lage eines Bildes (nichts wird gedreht). Zurück kommen die Bezugspunkte in Zellenpixeln: ankerX liegt auf der
   // Pferdemitte, ankerY ist die Zeile, die auf die Höhe der Hufe kommt. Galopp und Landung: fester Boden.
   function lage(mo, i, u) {
     const fest = mo === 'galopp' || mo === 'landung';
-    return { ankerX: M.mitteX, ankerY: fest ? M.boden : zwischen(M.bewegungen[mo].glatt, u === undefined ? i : u),
+    return { ankerX: M.mitteX + KOERPER[mo][i] - galoppMitte, ankerY: fest ? M.boden : zwischen(M.bewegungen[mo].glatt, u === undefined ? i : u),
       punkte: mo === 'sprung' ? M.sprungHuelle[i] : null };
   }
 

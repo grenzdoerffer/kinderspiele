@@ -175,8 +175,27 @@ button { font-family: var(--ohne); color: inherit; cursor: pointer; }
 #lauf .leiste { position: absolute; top: env(safe-area-inset-top, 0px); left: env(safe-area-inset-left, 0px); z-index: 4; }
 #lauf-huelle { position: absolute; left: 50%; bottom: 0; transform-origin: 50% 100%; pointer-events: none; will-change: transform; }
 #lauf-huelle canvas { position: relative; display: block; width: 100%; height: 100%; transform-origin: 50% 100%; will-change: transform; }
-.schatten { position: absolute; left: 24%; right: 24%; bottom: -1%; height: 4%; border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(10,4,12,.6), rgba(10,4,12,0)); }
+#lauf-huelle canvas[hidden] { display: none; }
+#lauf-huelle #lauf-gang { position: absolute; top: 0; height: 100%; }
+/* Gehende Figur: Die Sohlen stehen etwas über dem unteren Rand */
+#lauf-huelle.geht .schatten { left: 24%; right: 24%; bottom: .9%; height: 4.6%; }
+.schatten { position: absolute; left: 17%; right: 17%; bottom: -.3%; height: 5%; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(10,4,12,.66), rgba(10,4,12,.34) 55%, rgba(10,4,12,0)); }
+/* Scheinwerfer (Halte-Pose und Schluss): Lichtkegel von oben, ringsum etwas dunkler. Nur die Deckkraft ändert sich. */
+#scheinwerfer { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .45s; }
+#scheinwerfer.an { opacity: 1; }
+#scheinwerfer::before { content: ''; position: absolute; inset: 0;
+  background: radial-gradient(ellipse 36% 70% at 50% 58%, rgba(12,4,22,0) 40%, rgba(12,4,22,.55) 100%); }
+#scheinwerfer::after { content: ''; position: absolute; top: 0; bottom: 0; left: 50%; width: 110vh; margin-left: -55vh;
+  background: radial-gradient(ellipse 30% 7% at 50% 97%, rgba(255,240,200,.6), rgba(255,240,200,0) 100%),
+    conic-gradient(from 154deg at 50% -28%, rgba(255,244,214,0), rgba(255,244,214,.42) 12deg, rgba(255,244,214,.42) 40deg, rgba(255,244,214,0) 52deg, rgba(255,244,214,0)); }
+#glitzer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+#glitzer i { position: absolute; width: 2.8vmin; height: 2.8vmin; margin: -1.4vmin; background: #ffe39a; opacity: 0;
+  -webkit-clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); animation: rieseln 1.5s linear forwards; }
+#glitzer i.weiss { background: #fff; }
+@keyframes rieseln { 0% { opacity: 0; transform: translateY(0) scale(.6); } 15% { opacity: 1; } 75% { opacity: .9; } 100% { opacity: 0; transform: translateY(45vh) scale(1.2); } }
+#dunkel { position: absolute; inset: 0; pointer-events: none; background: #0b0510; opacity: 0; }
 #lauf-wort { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 12px); right: 16px; margin: 0; max-width: 30%; text-align: right;
   font: 400 clamp(1.3rem, 4.5vmin, 2.4rem) var(--serif); color: #fff8ef; text-shadow: 0 2px 10px #000, 0 0 4px #000; pointer-events: none; }
 #lauf-wort.perfekt { color: #ffe39a; }

@@ -11,15 +11,9 @@ let saat = 12345;
 const zufall = () => (saat = (saat * 1103515245 + 12345) % 2147483648) / 2147483648;
 const normal = () => Math.sqrt(-2 * Math.log(zufall() || 1e-9)) * Math.cos(2 * Math.PI * zufall());
 
-// Wie ein Spieler die Höhe wählt: so kurz wie möglich, solange noch 0,4 s Spielraum bleiben.
-function klug(h, v) {
-  for (const d of [0.1, 0.15, 0.2, 0.25]) {
-    const f = R.fenster(h, R.bahn(v, d));
-    if (f && f[1] - f[0] >= 0.4 * v) return d;
-  }
-  return 1;
-}
+// Die Spieler hier halten den Sprung voll. kurzWo: so kurz wie möglich, solange genug Spielraum bleibt.
 const voll = () => 1;
+const passend = (h, v) => { for (const d of [0.1, 0.15, 0.2, 0.25]) { const f = R.fenster(h, R.bahn(v, d)); if (f && f[1] - f[0] >= 0.4 * v) return d; } return 1; };
 
 // Ein Ritt wie in der Oberfläche: Bilder mit fps, Eingaben zu festen Uhrzeiten.
 //   art: { schnell: "Schneller" halten, hoehe: Wahl der Haltedauer, streuung: Sekunden, plan(nr, versuch) -> Abweichung|null,
@@ -42,7 +36,7 @@ function ritt(art, fps) {
         const k = st.nr + '/' + st.verweigert;
         if (schluessel !== k) { schluessel = k; const d = art.plan ? art.plan(st.nr, st.verweigert) : normal() * (art.streuung || 0); ziel = d; }
         if (ziel !== null) {
-          const dauer = (art.hoehe || klug)(h, st.v), f = R.fenster(h, R.bahn(st.v, dauer >= W.vollZeit ? Infinity : dauer));
+          const dauer = (art.hoehe || voll)(h, st.v), f = R.fenster(h, R.bahn(st.v, dauer >= W.vollZeit ? Infinity : dauer));
           const x0 = (f[0] + f[1]) / 2 + ziel * st.v, warte = (x0 - (st.x + st.v * rest)) / st.v;
           if (warte < bild) {
             const t = uhr + Math.max(0, warte);
@@ -62,38 +56,44 @@ function ritt(art, fps) {
 }
 const kurz = s => s.fehler + ' F, ' + s.perfekt + ' P, ' + s.zeit.toFixed(2) + ' s, ' + s.ausgang.map(a => a.join('+')).join(' ');
 
-console.log('--- Flugbahnen ---');
-const hk = R.bahn(5.5, 0.05), hv = R.bahn(5.5, Infinity), hs = R.bahn(8.5, Infinity);
-sag('kurz getippt: Hufe etwa ' + W.hoeheKurz + ' m', Math.abs(hk.gipfel - W.hoeheKurz) < 0.02, komma(hk.gipfel, 2));
-sag('voll gehalten: 1,95 m bei Tempo 5,5 und 1,47 m bei 8,5', Math.abs(hv.gipfel - 1.95) < 0.04 && Math.abs(hs.gipfel - 1.47) < 0.04, komma(hv.gipfel, 2) + ' / ' + komma(hs.gipfel, 2));
-sag('länger gehalten = höher und weiter', [0.1, 0.15, 0.2, 0.25, 0.3, 0.35].every((d, i, a) => !i || (R.bahn(7, d).gipfel > R.bahn(7, a[i - 1]).gipfel && R.bahn(7, d).T > R.bahn(7, a[i - 1]).T)));
-
-console.log('--- Jedes Hindernis fehlerfrei zu schaffen (Spielraum in Sekunden, voll gehalten) ---');
-HIND.forEach((h, i) => {
-  const b = [5.5, 8.5].map(v => R.fenster(h, R.bahn(v, Infinity)));
-  const s = b.map((f, k) => f ? (f[1] - f[0]) / [5.5, 8.5][k] : 0);
-  // Gegenprobe mit den echten Regeln: in der Mitte des Fensters abspringen
-  const echt = [5.5, 8.5].map((v, k) => {
-    const st = R.neu('leicht'); st.nr = i; st.v = v; st.x = (b[k][0] + b[k][1]) / 2;
-    R.springen(st, 0); while (st.modus === 'sprung') { st.gas = false; R.schritt(st); }
-    return st.fehler === 0 && st.nr === i + 1;
-  });
-  sag((i + 1) + ' ' + h.art + ' (' + komma(h.h, 2) + ' m hoch, ' + komma(h.w) + ' m tief)', s[0] > 0.25 && s[1] > 0.2 && echt[0] && echt[1], komma(s[0], 2) + ' s langsam, ' + komma(s[1], 2) + ' s schnell');
+console.log('--- Flugbahnen (Meter, unabhängig vom Tempo) ---');
+const hk = R.bahn(5.5, 0.05), hv = R.bahn(5.5, Infinity);
+sag('kurz getippt: Hufe 1,1 m hoch, 5,2 m weit', Math.abs(hk.gipfel - 1.1) < 0.01 && Math.abs(hk.weite - 5.2) < 0.02, komma(hk.gipfel, 2) + ' / ' + komma(hk.weite, 2));
+sag('voll gehalten: Hufe 1,9 m hoch, 7,6 m weit', Math.abs(hv.gipfel - 1.9) < 0.01 && Math.abs(hv.weite - 7.6) < 0.02, komma(hv.gipfel, 2) + ' / ' + komma(hv.weite, 2));
+const DAUERN = [0.05, 0.1, 0.11, 0.12, 0.13, 0.14, 0.15, 0.17, 0.2, 0.25, 0.3, 0.34, Infinity];
+let ab = 0;
+DAUERN.forEach(d => [6, 7.2, 8.5].forEach(v => { const a = R.bahn(5.5, d), b = R.bahn(v, d); for (let s = 0; s < 8; s += 0.05) ab = Math.max(ab, Math.abs(R.hoehe(a, s / 5.5) - R.hoehe(b, s / v))); }));
+sag('gleiche Bahn bei jedem Tempo, nur schneller durchflogen', ab < 0.005, komma(ab * 100, 2) + ' cm Unterschied');
+sag('länger gehalten = höher und weiter', DAUERN.slice(1).every((d, i) => R.bahn(7, d).gipfel >= R.bahn(7, DAUERN[i]).gipfel - 1e-9 && R.bahn(7, d).weite >= R.bahn(7, DAUERN[i]).weite - 1e-9) && R.bahn(7, 0.2).gipfel > 1.2 && R.bahn(7, 0.2).gipfel < 1.8);
+// Kein Knick: die Steigung ändert sich nirgends sprunghaft, auch nicht beim Loslassen, und es geht nie erst
+// runter und dann wieder hoch.
+let knick = 0, delle = 0, tal = 0, sprungHoch = 0;
+DAUERN.forEach(d => {
+  const b = R.bahn(5.5, d), voll_ = R.bahn(5.5, Infinity); let y0 = 0, m0 = null, faellt = false;
+  for (let s = 0.02; s < b.weite - 0.02; s += 0.02) {
+    const y = R.hoehe(b, s / 5.5), m = (y - y0) / 0.02;
+    if (m0 !== null) knick = Math.max(knick, Math.abs(m - m0));
+    if (y < y0 - 1e-9) { faellt = true; tal = y; } else if (faellt) delle = Math.max(delle, y - tal);
+    y0 = y; m0 = m;
+  }
+  // bis zum Loslassen ist es genau die volle Bahn (auch beim höchsten Tempo)
+  if (d !== Infinity) [5.5, 8.5].forEach(v => { const k = R.bahn(v, d); for (let t = 0; t <= d; t += 0.005) sprungHoch = Math.max(sprungHoch, Math.abs(R.hoehe(k, t) - R.hoehe(R.bahn(v, Infinity), t))); });
 });
-sag('schnell ist der Spielraum kleiner (jedes Hindernis)', HIND.every(h => { const s = [5.5, 8.5].map(v => { const f = R.fenster(h, R.bahn(v, Infinity)); return (f[1] - f[0]) / v; }); return s[1] < s[0]; }));
-let gleich = true;                                  // Fenster und echte Wertung stimmen an den Rändern überein
-HIND.forEach((h, i) => [5.5, 7.3, 8.5].forEach(v => [0.1, 0.2, Infinity].forEach(d => {
-  const f = R.fenster(h, R.bahn(v, d)); if (!f) return;
-  [[f[0] + 0.03, true], [f[1] - 0.03, true], [f[0] - 0.05, false], [f[1] + 0.05, false]].forEach(([x0, frei]) => {
-    const st = R.neu('leicht'); st.nr = i; st.v = v; st.x = x0; R.springen(st, 0); if (d !== Infinity) R.loslassen(st, d);
-    while (st.modus === 'sprung') R.schritt(st);
-    const ohne = !st.gefallen[i];
-    // zu früh darf auch heißen: vor dem Hindernis gelandet (dann steht noch nichts in der Wertung)
-    if (frei ? !(ohne && st.nr === i + 1) : (ohne && st.nr === i + 1)) { gleich = false; console.log('      Hindernis ' + (i + 1) + ' v ' + v + ' d ' + d + ' x0 ' + x0.toFixed(2) + ' frei ' + frei); }
-  });
-})));
-sag('Markierung und Wertung stimmen überein (Ränder aller Fenster)', gleich);
-sag('niedrige Hindernisse gehen mit kurzem Tippen, hohe nicht', [0, 5, 8].every(i => R.fenster(HIND[i], R.bahn(5.5, 0.1))) && [3, 7, 11].every(i => !R.fenster(HIND[i], R.bahn(5.5, 0.1))));
+sag('kein Knick beim Halten und Loslassen', knick < 0.03 && delle < 0.013, 'größte Änderung der Steigung je 2 cm: ' + komma(knick, 3) + ', größte Welle ' + komma(delle * 100) + ' cm');
+sag('Loslassen ändert an dem, was schon geflogen ist, höchstens 1,5 cm (kein Ruck)', sprungHoch < 0.015, komma(sprungHoch * 100, 2) + ' cm');
+
+console.log('--- Absprungfeld: fest, und bei höchstem Tempo mindestens 0,3 s lang ---');
+HIND.forEach((h, i) => {
+  const f = R.feld(h), dauer = (f.bis - f.von) / W.tempoMax;
+  const gleich_ = [5.5, 6.7, 8.5].every(v => { const g = R.fenster(h, R.bahn(v, Infinity)); return Math.abs(g[0] + W.hufe - f.von) < 0.005 && Math.abs(g[1] + W.hufe - f.bis) < 0.005; });
+  // Gegenprobe mit den echten Regeln
+  const echt = [5.5, 8.5].every(v => [[f.von + 0.02, true], [f.mitte, true], [f.bis - 0.02, true], [f.von - 0.05, false], [f.bis + 0.05, false]].every(([x, frei]) => {
+    const st = R.neu('leicht'); st.nr = i; st.v = v; st.x = x - W.hufe; R.springen(st, 0); while (st.modus === 'sprung') R.schritt(st);
+    return (!st.gefallen[i] && st.nr === i + 1) === frei;
+  }));
+  sag((i + 1) + ' ' + h.art + ' (' + komma(h.h, 2) + ' m hoch, ' + komma(h.w, 2) + ' m tief)', gleich_ && echt && dauer >= 0.3 && f.bis - f.von > 2 * W.perfektStreifen, komma(f.bis - f.von, 2) + ' m = ' + komma((f.bis - f.von) / W.tempoMin, 2) + ' s ruhig, ' + komma(dauer, 2) + ' s schnell');
+});
+sag('niedrige Hindernisse gehen mit kurzem Tippen, hohe nicht', [0, 5, 8].every(i => R.fenster(HIND[i], R.bahn(5.5, 0.1))) && [3, 7].every(i => !R.fenster(HIND[i], R.bahn(5.5, 0.1))));
 sag('Abstände zwischen 16 und 22 m, unregelmäßig', HIND.slice(1).every((h, i) => h.x - HIND[i].x >= 16 && h.x - HIND[i].x <= 22) && new Set(HIND.slice(1).map((h, i) => h.x - HIND[i].x)).size > 4);
 
 console.log('--- Ausgänge ---');
@@ -106,10 +106,18 @@ function einzel(nr, v, d, lage) {                   // Sprung an einem Hindernis
   st.grund = (st.ereignisse.find(e => e.art === 'stange') || {}).grund;
   return st;
 }
-let s = einzel(0, 5.5, 0.1, 0);
-sag('niedrig, kurz getippt, Mitte: Perfekt', s.ausgang[0][0] === 'perfekt' && s.fehler === 0, s.ausgang[0][0]);
-s = einzel(0, 5.5, Infinity, 0);
-sag('niedrig, voll gehalten: fehlerfrei, aber unnötig hoch (nicht perfekt)', s.ausgang[0][0] === 'gut', s.ausgang[0][0]);
+// Sprung mit den Vorderhufen o Meter neben der Feldmitte
+function mitte(nr, v, d, o) {
+  const st = R.neu('leicht'); st.nr = nr; st.v = v; st.x = R.feld(HIND[nr]).mitte + o - W.hufe;
+  R.springen(st, 0); if (d !== Infinity) R.loslassen(st, d);
+  while (st.modus === 'sprung') R.schritt(st);
+  return st;
+}
+let s;
+sag('Mitte des Feldes: Perfekt, bei jedem Tempo und jedem Hindernis', HIND.every((h, i) => [5.5, 8.5].every(v => mitte(i, v, Infinity, 0).ausgang[i][0] === 'perfekt')));
+sag('Perfekt bis 0,45 m neben der Mitte, weiter weg nur "Gut"', [-1, 1].every(z => mitte(3, 7, Infinity, z * 0.44).ausgang[3][0] === 'perfekt' && mitte(3, 7, Infinity, z * 0.47).ausgang[3][0] === 'gut'));
+const hoehen = [0.2, 0.25, 0.3, Infinity].map(d => mitte(0, 5.5, d, 0)).filter(x => !x.gefallen[0]);
+sag('Sprunghöhe spielt für Perfekt keine Rolle (Mitte und fehlerfrei = Perfekt)', hoehen.length >= 2 && hoehen.every(x => x.ausgang[0][0] === 'perfekt'), hoehen.length + ' verschiedene Höhen');
 s = einzel(3, 5.5, Infinity, 0.4);
 sag('zu spät: Stange, 4 Fehler', s.fehler === 4 && s.grund === 'Zu spät', s.grund);
 s = einzel(3, 5.5, Infinity, -0.4);
@@ -119,7 +127,7 @@ sag('zu niedrig: Stange, 4 Fehler', s.fehler === 4 && s.grund === 'Zu niedrig', 
 s = einzel(0, 8.5, 0.1, -9);
 sag('viel zu früh: vor dem Hindernis gelandet, noch einmal springen', s.fehler === 0 && s.nr === 0 && s.modus === 'galopp' && R.springen(s, 0) === true);
 s = einzel(0, 8.5, Infinity, 0);
-sag('hoher Sprung kostet Tempo', s.v < 8.5 - 0.5 && einzel(0, 8.5, 0.1, 0).v > 8.45, komma(s.v, 2) + ' m/s');
+sag('hoher Sprung kostet Tempo, kurzer kaum', s.v < 8.5 - 0.5 && einzel(0, 8.5, 0.1, 0).v > 8.45, komma(s.v, 2) + ' m/s');
 s = einzel(3, 8.5, Infinity, 0.4);
 sag('Abwurf kostet zusätzlich Tempo', s.fehler === 4 && s.v <= 8.5 - 0.5 - W.stangeKostet + 0.2, komma(s.v, 2) + ' m/s');
 
@@ -154,9 +162,9 @@ console.log('--- 30, 60 und 120 Bilder pro Sekunde (dieselben Eingaben zu densel
 
 console.log('--- Wertung ---');
 st = ritt({ plan: () => 0 });
-sag('genau geritten: 0 Fehler', st.fehler === 0, st.perfekt + ' von ' + N + ' perfekt');
-st = ritt({ plan: () => 0, hoehe: (h, v) => { const n = R.noetig(h, v).dauer; return n >= W.vollZeit ? 1 : n + 0.01; } });
-sag('passende Höhe und Mitte: alle perfekt, Krone möglich', R.krone(st), st.perfekt + ' von ' + N + ', ' + st.fehler + ' Fehler');
+sag('Mitte, voll gehalten: alle perfekt, Krone möglich', R.krone(st), st.perfekt + ' von ' + N + ', ' + st.fehler + ' Fehler');
+st = ritt({ plan: () => 0, schnell: true });
+sag('dasselbe schnell: alle perfekt', R.krone(st), st.perfekt + ' von ' + N);
 sag('Sterne 0/4/8/12 = 3/2/1/0', [0, 4, 8, 12].map(R.sterne).join() === '3,2,1,0');
 sag('Rekord: weniger Fehler gewinnt, sonst kürzere Zeit', R.besser({ fehler: 0, zeit: 50 }, { fehler: 4, zeit: 30 }) && !R.besser({ fehler: 4, zeit: 30 }, { fehler: 0, zeit: 50 }) && R.besser({ fehler: 4, zeit: 30 }, { fehler: 4, zeit: 31 }) && !R.besser({ fehler: 4, zeit: 31 }, { fehler: 4, zeit: 31 }) && R.besser({ fehler: 8, zeit: 90 }, null));
 
@@ -170,15 +178,13 @@ function spieler(name, art, anzahl) {
   return m;
 }
 const g1 = spieler('genau (0,03 s), ruhig', { streuung: 0.03 }, 500), g2 = spieler('genau (0,03 s), schnell', { streuung: 0.03, schnell: true }, 500);
-const r = spieler('Streuung 0,15 s, ruhig', { streuung: 0.15 }, 2000);
-const f = spieler('Streuung 0,15 s, schnell', { streuung: 0.15, schnell: true }, 2000);
-const rv = spieler('Streuung 0,15 s, ruhig, immer voll halten', { streuung: 0.15, hoehe: voll }, 2000);
-const fv = spieler('Streuung 0,15 s, schnell, immer voll halten', { streuung: 0.15, schnell: true, hoehe: voll }, 2000);
-sag('ruhig etwa 42 s', Math.abs(g1.zeit - 42) < 3, komma(g1.zeit));
-sag('schnell etwa 27 s', Math.abs(g2.zeit - 27) < 3, komma(g2.zeit));
-sag('Streuung 0,15 s: ruhig etwa 5 Fehlerpunkte', r.fehler > 3.5 && r.fehler < 6.5, komma(r.fehler));
-sag('Streuung 0,15 s: schnell etwa 9 Fehlerpunkte', f.fehler > 7 && f.fehler < 11, komma(f.fehler));
-sag('"immer voll halten" bringt nicht die beste Zeit', f.zeit < fv.zeit - 0.5 && g2.zeit < spieler('genau, schnell, immer voll halten', { streuung: 0.03, schnell: true, hoehe: voll }, 500).zeit - 0.5);
+const r = spieler('Streuung 0,15 s, voll gehalten, ruhig', { streuung: 0.15 }, 2000);
+const f = spieler('Streuung 0,15 s, voll gehalten, schnell', { streuung: 0.15, schnell: true }, 2000);
+spieler('Streuung 0,15 s, passend gehalten, ruhig', { streuung: 0.15, hoehe: passend }, 2000);
+sag('ruhig etwa 42 s', Math.abs(g1.zeit - 42) < 4, komma(g1.zeit));
+sag('schnell etwa 30 s', Math.abs(g2.zeit - 30) < 4, komma(g2.zeit));
+sag('Streuung 0,15 s: ruhig etwa 2 Fehlerpunkte', r.fehler > 1.2 && r.fehler < 3, komma(r.fehler));
+sag('Streuung 0,15 s: schnell etwa 8 Fehlerpunkte', f.fehler > 6.5 && f.fehler < 9.5, komma(f.fehler));
 
 console.log('--- Bild passt zur Wertung ---');
 // Sprünge wie im Spiel: Bleibt bei einem sauberen Sprung jeder Huf über der Stange, und berührt bei einem

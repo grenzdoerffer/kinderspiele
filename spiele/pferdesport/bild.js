@@ -7,16 +7,17 @@
   const BLENDE = 0.08;         // Überblendung beim Wechsel der Bewegung
   const GLEITEN = 0.2;         // so lange gleicht der Körper einen Versatz zwischen zwei Bewegungen aus
   const VORBEI = 0.85;         // so viel weiter vorn läuft das Pferd beim Vorbeireiten
-  // Sichtbare Strecke in Metern: je schneller, desto weiter voraus.
-  function breite(R, v) { return 13.5 + 4 * (v - R.WERTE.tempoMin) / (R.WERTE.tempoMax - R.WERTE.tempoMin); }
+  const SICHT = 15.5;          // sichtbare Strecke in Metern, immer gleich
+  const FERNE = 0.15;          // so langsam zieht die Landschaft hinter dem Zaun vorbei (Sand, Zaun, Hindernisse = 1)
+  const SCHRAEG = 0.8;         // Schräge des Absprungfelds (Pixel seitlich je Pixel Höhe)
   const rest = function (x, n) { return ((x % n) + n) % n; };
 
   function neu() {
-    return { zeit: 0, fiel: {}, tiefe: 0, breite: 13.5, versatz: 0, modus: 'galopp', zuletzt: null, blende: null, landung: null, koerper: null, gleit: null, staub: [], plan: null };
+    return { zeit: 0, fiel: {}, tiefe: 0, kamera: null, versatz: 0, modus: 'galopp', zuletzt: null, blende: null, landung: null, koerper: null, gleit: null, staub: [], plan: null };
   }
   function massstab(W, H, meter) { return Math.min(H / 6.2, W / meter); }
   // Gerätepixel je Bildpixel, die höchstens gebraucht werden: danach werden die Pferdebilder verkleinert.
-  function bedarf(W, H, dpr) { return massstab(W, H, 13.5) * dpr / M.pixelJeMeter; }
+  function bedarf(W, H, dpr) { return massstab(W, H, SICHT) * dpr / M.pixelJeMeter; }
 
   function oval(c, x, y, a, b, farbe) { c.fillStyle = farbe; c.beginPath(); c.ellipse(x, y, a, b, 0, 0, 2 * PI); c.fill(); }
   function box(c, x, y, b, h, farbe) { c.fillStyle = farbe; c.fillRect(x, y, b, h); }
@@ -31,9 +32,9 @@
     const horizont = boden - 0.56 * s;
     box(c, 0, 0, W, H, '#dcc49b');
     if (!B.fest.hintergrund) return;
-    endlos(c, B.fest.hintergrund, W, 0, horizont, kam * s * 0.28);
+    endlos(c, B.fest.hintergrund, W, 0, horizont, kam * s * FERNE);
     endlos(c, B.fest.sand, W, horizont - 1, H - horizont + 1, kam * s);
-    const zaun = kam * 0.86, pfosten = function (y1, y2) {                       // weißer Zaun
+    const zaun = kam, pfosten = function (y1, y2) {                       // weißer Zaun
       for (let k = Math.floor(zaun / 2) - 1; (k * 2 - zaun) * s < W + s; k++) {
         const x = (k * 2 - zaun) * s;
         box(c, x, y1, 0.092 * s, y2 - y1, '#f6f3ee'); box(c, x + 0.07 * s, y1, 0.022 * s, y2 - y1, '#d0c8be');
@@ -46,25 +47,47 @@
     });
   }
 
-  // Absprungfeld, wie aufgemalt: Sind die Vorderhufe beim Tippen hier und hält man voll, wird nichts berührt.
-  // Es gehört zum aktuellen Tempo und verschiebt sich mit ihm.
-  function markierung(c, x1, x2, boden, s, aktiv, t) {
-    const schraeg = 0.21 * s, oben = boden - 0.18 * s, unten = boden + 0.34 * s;
-    const feld = function () {
-      c.beginPath(); c.moveTo(x1 + schraeg, oben); c.lineTo(x2 + schraeg, oben); c.lineTo(x2 - schraeg, unten); c.lineTo(x1 - schraeg, unten); c.closePath();
+  // Absprungfeld, wie aufgemalt und fest am Boden. An der Linie der Hufe (y = boden) reicht es genau von x1 bis x2,
+  // der helle Streifen in der Mitte (xm +- halb) ist "Perfekt". naechstes = kräftig, sonst blass; an = Marke liegt drin.
+  function markierung(c, x1, x2, xm, halb, boden, s, naechstes, an, t) {
+    const oben = boden - 0.18 * s, unten = boden + 0.34 * s, o = (boden - oben) * SCHRAEG, u = (unten - boden) * SCHRAEG;
+    const feld = function (a, b) {
+      c.beginPath(); c.moveTo(a + o, oben); c.lineTo(b + o, oben); c.lineTo(b - u, unten); c.lineTo(a - u, unten); c.closePath();
     };
+    const puls = an ? 0.5 + 0.5 * Math.sin(t * 9) : 0;
     c.save();
-    feld();
-    const puls = aktiv ? 0.5 + 0.5 * Math.sin(t * 6) : 0;
-    c.fillStyle = aktiv ? 'rgba(255,186,0,' + (0.66 + 0.16 * puls).toFixed(3) + ')' : 'rgba(255,196,40,0.42)'; c.fill();
-    c.strokeStyle = aktiv ? '#fffaf0' : 'rgba(255,250,235,0.7)'; c.lineWidth = Math.max(2, 0.04 * s); c.stroke();
-    c.strokeStyle = 'rgba(140,92,0,' + (aktiv ? 0.75 : 0.35) + ')'; c.lineWidth = Math.max(1, 0.018 * s); c.stroke();
-    feld(); c.clip();                                                            // Sandkörner scheinen durch
-    for (let i = 0; i < 70; i++) {
-      const u = rest(i * 0.6180339, 1), v = rest(i * 0.3819 * 7, 1);
-      oval(c, x1 - schraeg + u * (x2 - x1 + 2 * schraeg), oben + v * (unten - oben), 0.03 * s, 0.012 * s, i % 2 ? 'rgba(255,248,220,0.4)' : 'rgba(150,100,45,0.25)');
-    }
+    c.globalAlpha = naechstes ? 1 : 0.45;
+    feld(x1, x2);
+    c.fillStyle = an ? 'rgba(255,214,40,' + (0.86 + 0.12 * puls).toFixed(3) + ')' : 'rgba(250,184,30,0.62)'; c.fill();
+    feld(xm - halb, xm + halb);
+    c.fillStyle = an ? '#fff4b8' : 'rgba(226,120,12,0.85)'; c.fill();
+    c.strokeStyle = '#fffaf0'; c.lineWidth = Math.max(1.5, 0.03 * s); c.stroke();
+    feld(x1, x2);
+    c.strokeStyle = an ? '#ffffff' : 'rgba(255,250,235,0.85)'; c.lineWidth = Math.max(2, (an ? 0.09 : 0.04) * s); c.stroke();
+    c.strokeStyle = 'rgba(140,92,0,0.6)'; c.lineWidth = Math.max(1, 0.018 * s); c.stroke();
     c.restore();
+  }
+
+  // Kleine goldene Marke auf dem Sand unter den Vorderhufen: dieser Punkt zählt beim Absprung. x = Spitze.
+  function marke(c, x, boden, s, an) {
+    const g = (an ? 1.2 : 1) * s;
+    c.save(); c.lineJoin = 'round';
+    c.beginPath(); c.moveTo(x, boden + 0.02 * s); c.lineTo(x + 0.17 * g, boden + 0.02 * s + 0.27 * g); c.lineTo(x - 0.17 * g, boden + 0.02 * s + 0.27 * g); c.closePath();
+    c.fillStyle = '#ffc61a'; c.strokeStyle = '#6b4300'; c.lineWidth = Math.max(2, 0.045 * s); c.stroke(); c.fill();
+    c.beginPath(); c.moveTo(x, boden + 0.07 * s); c.lineTo(x + 0.045 * g, boden + 0.02 * s + 0.2 * g); c.lineTo(x - 0.045 * g, boden + 0.02 * s + 0.2 * g); c.closePath();
+    c.fillStyle = '#fff6cf'; c.fill();
+    c.restore();
+  }
+
+  // Die ruhige Kamera: ein Maßstab und eine Bodenlinie, neu berechnet nur bei anderer Fenstergröße.
+  function kamera(bild, W, H, unten) {
+    const k = bild.kamera;
+    if (k && k.W === W && k.H === H && k.unten === unten) return k;
+    let s = massstab(W, H, SICHT);
+    // Der Boden liegt über den Knöpfen: Hindernisse und Absprungfeld verschwinden nie dahinter.
+    const boden = H - Math.max(H * 0.2, (unten || 0) + 0.55 * s);
+    s = Math.min(s, boden / 4.5);          // auch der höchste Sprung bleibt im Bild
+    return (bild.kamera = { W: W, H: H, unten: unten, s: s, boden: boden });
   }
 
   function linie(c, x, boden, s, text) {                                       // Start- und Zielfahnen
@@ -102,29 +125,25 @@
     c.globalAlpha = 1;
   }
 
-  // Damit das Pferd beim Wechsel der Bewegung nirgends springt: Liegt der Körper (Fellmitte) im neuen Bild
-  // woanders als im zuletzt gezeigten, wird der Unterschied mitgenommen und läuft in GLEITEN Sekunden weg.
+  // Damit das Pferd beim Wechsel der Bewegung nicht hüpft: Liegt der Körper (Fellmitte) im neuen Bild höher oder
+  // tiefer als im zuletzt gezeigten, läuft der Unterschied in GLEITEN Sekunden weg. Seitlich gibt es nichts
+  // auszugleichen, dort liegt jedes Bild schon richtig (geometrie.js).
   function angleichen(bild, f) {
-    const k = M.bewegungen[f.mo].koerper[f.i], x = k[0] - f.lage.ankerX, y = k[1] - f.lage.ankerY;
-    if (bild.koerper && bild.koerper.mo !== f.mo) bild.gleit = { x: bild.koerper.x - x, y: bild.koerper.y - y, t: bild.zeit };
+    const y = M.bewegungen[f.mo].koerper[f.i][1] - f.lage.ankerY;
+    if (bild.koerper && bild.koerper.mo !== f.mo) bild.gleit = { y: bild.koerper.y - y, t: bild.zeit };
     f.dx = 0; f.dy = 0;
     if (bild.gleit) {
       const q = (bild.zeit - bild.gleit.t) / GLEITEN;
       if (q >= 1) bild.gleit = null;
-      else { const r = 1 - q * q * (3 - 2 * q); f.dx = bild.gleit.x * r; f.dy = bild.gleit.y * r; }
+      else f.dy = bild.gleit.y * (1 - q * q * (3 - 2 * q));
     }
-    bild.koerper = { mo: f.mo, x: x + f.dx, y: y + f.dy };
+    bild.koerper = { mo: f.mo, y: y + f.dy };
   }
 
   // Ein Bild des Ritts. st = Regelstand, unten = Platz für die Knöpfe in Pixeln.
   function zeichnen(c, W, H, st, bild, R, dt, vor, unten) {
     bild.zeit += dt;
-    const v = st.sprung ? st.sprung.v : st.v;
-    bild.breite += (breite(R, v) - bild.breite) * Math.min(1, dt * 2.5);
-    let s = massstab(W, H, bild.breite);
-    // Der Boden liegt über den Knöpfen: Hindernisse und Absprungfeld verschwinden nie dahinter.
-    const boden = H - Math.max(H * 0.2, (unten || 0) + 0.55 * s);
-    s = Math.min(s, boden / 4.5);          // auch der höchste Sprung bleibt im Bild
+    const k = kamera(bild, W, H, unten), s = k.s, boden = k.boden;
     const P = pose(st, R, bild.zeit, vor || 0);
 
     // Wechsel der Bewegung
@@ -161,14 +180,19 @@
     const stufe = st.stufe;
     linie(c, sx(4), boden, s, 'START');
     linie(c, sx(stufe.ziel), boden, s, 'ZIEL');
-    const voll = R.bahn(v, Infinity);
+    const vorderhufe = P.x + R.WERTE.hufe;          // derselbe Punkt zählt in den Regeln
+    let drin = false;
     stufe.hindernisse.forEach(function (h, i) {
       if (i < st.nr) return;
-      const f = R.fenster(h, voll);
+      const f = R.feld(h);
       if (!f) return;
-      const x1 = sx(f[0] + R.WERTE.hufe), x2 = sx(f[1] + R.WERTE.hufe);
-      if (x2 > -200 && x1 < W + 200) markierung(c, x1, x2, boden, s, i === st.nr, bild.zeit);
+      const x1 = sx(f.von), x2 = sx(f.bis);
+      if (x2 < -200 || x1 > W + 200) return;
+      const an = i === st.nr && st.modus === 'galopp' && vorderhufe >= f.von && vorderhufe <= f.bis;
+      if (an) drin = true;
+      markierung(c, x1, x2, sx(f.mitte), R.WERTE.perfektStreifen * s, boden, s, i === st.nr, an, bild.zeit);
     });
+    bild.drin = drin;
 
     const nah = stufe.hindernisse.map(function (h, i) { return { h: h, i: i, x: sx(h.x) }; })
       .filter(function (e) { return e.x > -3 * s && e.x < W + 3 * s && B.fest.sand; });
@@ -261,6 +285,7 @@
       }
     });
     if (vorbei) paarZeichnen();
+    if (st.modus === 'galopp' || st.modus === 'sprung') marke(c, px + R.WERTE.hufe * s, boden, s, drin);
 
     // Staub bei Absprung, Landung und Bremsen
     bild.staub = bild.staub.filter(function (p) { return bild.zeit - p.t < 0.6; });

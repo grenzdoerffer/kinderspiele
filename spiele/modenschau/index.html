@@ -4,18 +4,18 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Modenschau</title>
-<link rel="manifest" href="../../manifest.json?v=1.6">
+<link rel="manifest" href="../../manifest.json?v=1.8">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Modenschau">
-<link rel="apple-touch-icon" href="../../icon-180.png?v=1.6">
+<link rel="apple-touch-icon" href="../../icon-180.png?v=1.8">
 <meta name="theme-color" content="#2b1f2c">
-<link rel="stylesheet" href="modenschau.css?v=1.6">
+<link rel="stylesheet" href="modenschau.css?v=1.8">
 </head>
 <body>
   <section id="start" class="bild">
-    <header class="leiste"><a class="knopf" href="../../index.html?v=1.6">Zurück</a></header>
+    <header class="leiste"><a class="knopf" href="../../index.html?v=1.8">Zurück</a></header>
     <div class="start-mitte">
       <div class="start-figur"><canvas id="start-figur" width="1116" height="1650"></canvas></div>
       <div class="start-text">
@@ -27,7 +27,7 @@
         <button type="button" id="zu-lookbook" class="knopf gross" disabled>Lookbook</button>
       </div>
     </div>
-    <div class="version">Version 1.6</div>
+    <div class="version">Version 1.8</div>
   </section>
 
   <section id="gestalten" class="bild" hidden>
@@ -105,8 +105,11 @@
 
   <section id="lauf" class="bild" hidden>
     <img class="hintergrund" alt="">
-    <div id="lauf-huelle"><i class="schatten"></i><canvas id="lauf-figur" width="1116" height="1650"></canvas></div>
+    <div id="scheinwerfer" aria-hidden="true"></div>
+    <div id="lauf-huelle"><i class="schatten"></i><canvas id="lauf-figur" width="1116" height="1650"></canvas><canvas id="lauf-gang" width="1296" height="1650" hidden></canvas></div>
+    <div id="glitzer" aria-hidden="true"></div>
     <div id="blitze" aria-hidden="true"></div>
+    <div id="dunkel" aria-hidden="true"></div>
     <header class="leiste"><button type="button" class="knopf zum-start">Zurück</button></header>
     <p id="lauf-wort" role="status"></p>
     <div id="knoepfe"></div>
@@ -140,11 +143,12 @@
     </div>
   </div>
 
-<script src="teile.js?v=1.6"></script>
-<script src="farben.js?v=1.6"></script>
-<script src="schminke.js?v=1.6"></script>
-<script src="logik.js?v=1.6"></script>
-<script src="musik.js?v=1.6"></script>
-<script src="spiel.js?v=1.6"></script>
+<script src="teile.js?v=1.8"></script>
+<script src="farben.js?v=1.8"></script>
+<script src="schminke.js?v=1.8"></script>
+<script src="logik.js?v=1.8"></script>
+<script src="musik.js?v=1.8"></script>
+<script src="gang.js?v=1.8"></script>
+<script src="spiel.js?v=1.8"></script>
 </body>
 </html>

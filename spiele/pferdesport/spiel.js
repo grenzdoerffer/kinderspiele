@@ -3,10 +3,10 @@
   'use strict';
   const R = window.Regeln, D = window.Daten, Bild = window.Bild, Ton = window.Ton, Bilder = window.Bilder;
   const $ = function (id) { return document.getElementById(id); };
-  const MENUE = '../../index.html?v=3.0';
+  const MENUE = '../../index.html?v=4.0';
   const VOR = 'kinderspiele.pferdesport.';
   const DISZIPLIN = 'springen', STUFE = 'leicht';
-  const REKORD_KEY = VOR + 'rekord2.' + DISZIPLIN + '.' + STUFE;
+  const REKORD_KEY = VOR + 'rekord3.' + DISZIPLIN + '.' + STUFE;
 
   function lesen(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function merken(k, w) { try { localStorage.setItem(k, w); } catch (e) { /* ignorieren */ } }
@@ -272,7 +272,14 @@
   window.addEventListener('blur', allesLos);
   window.addEventListener('pagehide', allesLos);
   document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
-  document.addEventListener('touchmove', function (e) { e.preventDefault(); }, { passive: false });
+  // Wischen nur in einem Menü, das nicht ganz auf den Bildschirm passt; im Ritt bleibt die Seite fest.
+  function wischbar(el) {
+    for (; el && el.nodeType === 1; el = el.parentNode) {
+      if (el.classList.contains('schirm')) return el.scrollHeight > el.clientHeight + 1;
+    }
+    return false;
+  }
+  document.addEventListener('touchmove', function (e) { if (e.touches.length > 1 || !wischbar(e.target)) e.preventDefault(); }, { passive: false });
   document.addEventListener('dblclick', function (e) { e.preventDefault(); });
 
   $('start-knopf').addEventListener('click', los);
@@ -299,5 +306,5 @@
   formPruefen();
   requestAnimationFrame(takt);
   // Nur für das Prüfwerkzeug: Zustand ansehen.
-  window.PferdTest = { sicht: function () { return bild && bild.sicht; }, pferd: function () { return bild && bild.pferd; }, zustand: function () { return st; }, phase: function () { return phase; }, paar: function () { return { pferd: paar.pferd.id, reiterin: paar.reiterin.id }; } };
+  window.PferdTest = { drin: function () { return bild && bild.drin; }, sicht: function () { return bild && bild.sicht; }, pferd: function () { return bild && bild.pferd; }, zustand: function () { return st; }, phase: function () { return phase; }, paar: function () { return { pferd: paar.pferd.id, reiterin: paar.reiterin.id }; } };
 })();

@@ -1,0 +1,83 @@
+:root { --st: env(safe-area-inset-top, 0px); --sr: env(safe-area-inset-right, 0px); --sb: env(safe-area-inset-bottom, 0px); --sl: env(safe-area-inset-left, 0px);
+  --k: 104px; --a: 6px; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
+[hidden] { display: none !important; }
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; position: fixed; inset: 0;
+  background: #0d2a33; color: #fff; overscroll-behavior: none; user-select: none; -webkit-user-select: none;
+  font-family: ui-rounded, "SF Pro Rounded", -apple-system, system-ui, sans-serif; }
+button { font-family: inherit; font-weight: 700; cursor: pointer; border: none; touch-action: manipulation; }
+
+/* Kampf: oben das Kampfbild, darunter der Streifen mit den Knöpfen */
+#kampf { position: absolute; inset: 0; display: flex; flex-direction: column; touch-action: none; }
+#kampf * { touch-action: none; }
+#feld { position: relative; flex: 1 1 0; min-height: 0; }
+#buehne { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#leiste { position: absolute; top: calc(var(--st) + 6px); left: calc(var(--sl) + 8px); right: calc(var(--sr) + 8px); display: flex; gap: 12px; align-items: center; }
+#ende-knopf, .zurueck { min-width: 112px; min-height: 52px; display: flex; align-items: center; justify-content: center; gap: 6px; border-radius: 14px; background: #fff; color: #17414b; font-size: 1.15rem; box-shadow: 0 3px 0 rgba(0,0,0,0.35); }
+#ende-knopf { flex: none; }
+#ende-knopf svg, .zurueck svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.akku { flex: 1 1 0; min-width: 0; font-weight: 800; font-size: 1.15rem; text-shadow: 0 2px 3px #000; }
+.akku.rechts { text-align: right; }
+.akku i { display: block; height: 18px; margin-top: 2px; border-radius: 10px; background: rgba(0,0,0,0.5); border: 2px solid #fff; overflow: hidden; }
+.akku b { display: block; height: 100%; width: 100%; transition: width 0.12s; }
+.akku.rechts b { margin-left: auto; }
+.akku b.voll { background: #5ddc6e; }
+.akku b.halb { background: #ffc534; }
+.akku b.knapp { background: #ff6a4d; }
+
+#streifen { flex: none; display: flex; justify-content: space-between; align-items: flex-end; background: #0a1c22; border-top: 3px solid #35666a;
+  padding: 8px calc(var(--sr) + 14px) calc(var(--sb) + 8px) calc(var(--sl) + 14px); }
+#pfeile { display: grid; grid-template-columns: repeat(3, var(--k)); grid-template-rows: repeat(2, var(--k)); gap: var(--a); }
+.knopf { display: flex; align-items: center; justify-content: center; border-radius: 26%; background: #2b7486; border: 3px solid #bfe3e8; font-weight: 800; box-shadow: 0 4px 0 rgba(0,0,0,0.4); }
+.knopf svg { width: 54%; height: 54%; fill: #fff; }
+.knopf.an { background: #ee6c4d; border-color: #fff; transform: translateY(3px); box-shadow: none; }
+[data-knopf="hoch"] { grid-column: 2; grid-row: 1; }
+[data-knopf="links"] { grid-column: 1; grid-row: 2; }
+[data-knopf="runter"] { grid-column: 2; grid-row: 2; }
+[data-knopf="rechts"] { grid-column: 3; grid-row: 2; }
+#angriffe { display: flex; gap: calc(var(--a) * 3); align-items: flex-end; }
+#angriffe .knopf { width: var(--k); height: var(--k); border-radius: 50%; font-size: calc(var(--k) * 0.23); }
+[data-knopf="schlag"] { background: #b3452f; margin-bottom: calc(var(--k) * 0.45); }
+[data-knopf="tritt"] { background: #a8791c; }
+
+/* Handy quer: kleinere Knöpfe, schmalerer Streifen */
+@media (max-height: 560px) {
+  :root { --k: 62px; --a: 4px; }
+  #streifen { padding-top: 4px; padding-bottom: max(4px, var(--sb)); border-top-width: 2px; }
+  #ende-knopf { font-size: 1rem; }
+  .akku { font-size: 0.95rem; }
+  .akku i { height: 14px; }
+}
+@media (max-height: 350px) { :root { --k: 60px; --a: 3px; } }
+
+/* Startbild (wischbar) */
+#start-schirm { position: absolute; inset: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; overscroll-behavior: contain;
+  display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: min(14px, 1.8vh); text-align: center;
+  padding: calc(var(--st) + 10px) calc(var(--sr) + 12px) calc(var(--sb) + 14px) calc(var(--sl) + 12px);
+  background: linear-gradient(#0d2a33, #235257); }
+#start-schirm > * { flex: none; }
+#start-schirm h1 { margin: 0; font-size: clamp(2rem, 9vh, 4rem); color: #ffd58a; text-shadow: 0 4px 0 rgba(0,0,0,0.35); }
+#start-schirm h2 { margin: 0; font-size: 1.3rem; }
+#menue-knopf { position: absolute; top: calc(var(--st) + 10px); left: calc(var(--sl) + 10px); }
+.wahlreihe { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; }
+.wahl { min-width: 190px; min-height: 68px; padding: 8px 14px; border-radius: 18px; background: #fff; color: #17414b; border: 5px solid transparent; font-size: 1.25rem; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.wahl b { display: block; }
+.wahl small { font-size: 0.85rem; font-weight: 600; }
+.wahl.gewaehlt { border-color: #ee6c4d; box-shadow: 0 0 0 4px rgba(238,108,77,0.5); }
+.zeichen { display: block; width: 44px; height: 44px; margin-bottom: 4px; position: relative; }
+.zeichen.bo { border-radius: 50%; background: linear-gradient(#e4333d 36%, #fff 36% 66%, #e4333d 66%); border: 3px solid #3a1418; }
+.zeichen.kralle { width: 26px; height: 54px; border: 3px solid #4a3400; background: repeating-linear-gradient(45deg, #f5bd1f 0 8px, #b88a0e 8px 11px); }
+.zeichen.kralle::after { content: ''; position: absolute; left: 18px; top: 8px; width: 30px; height: 7px; background: #f5bd1f; border: 2px solid #4a3400; }
+#start-knopf { min-width: 240px; min-height: 76px; border-radius: 20px; background: #ee6c4d; color: #fff; font-size: 2rem; box-shadow: 0 6px 0 rgba(0,0,0,0.3); }
+.pc { margin: 0; font-size: 0.9rem; opacity: 0.7; }
+.version { font-size: 0.8rem; opacity: 0.6; }
+@media (pointer: coarse) { .pc { display: none; } }
+@media (max-height: 560px) {
+  #start-schirm { gap: 8px; }
+  #start-schirm h2 { font-size: 1.05rem; }
+  .wahl { min-height: 56px; min-width: 170px; font-size: 1.05rem; padding: 4px 10px; }
+  .zeichen { display: none; }
+  #start-knopf { min-height: 60px; font-size: 1.6rem; }
+}
+
+#quer-hinweis { position: absolute; inset: 0; z-index: 20; background: #17414b; display: flex; align-items: center; justify-content: center; padding: 2rem; text-align: center; font-size: 1.8rem; font-weight: 800; }

@@ -1,0 +1,74 @@
+// Alle Töne werden hier erzeugt. Start erst nach der ersten Berührung. "h" ist die Tonlage des Roboters
+// (Bo hell, Kralle tief).
+(function (wurzel) {
+  'use strict';
+  const BK = wurzel.BK = wurzel.BK || {};
+  let audio = null, rauschen = null;
+
+  function wecken() {
+    try {
+      if (!audio) {
+        audio = new (wurzel.AudioContext || wurzel.webkitAudioContext)();
+        rauschen = audio.createBuffer(1, audio.sampleRate, audio.sampleRate);
+        const d = rauschen.getChannelData(0);
+        for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      }
+      if (audio.state !== 'running') audio.resume();
+    } catch (e) { audio = null; }
+  }
+
+  function huelle(t, dauer, laut) {
+    const g = audio.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(laut, t + 0.006);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dauer);
+    g.connect(audio.destination);
+    return g;
+  }
+
+  function ton(von, bis, dauer, laut, form, wann) {
+    const t = audio.currentTime + (wann || 0), o = audio.createOscillator();
+    o.type = form || 'sine';
+    o.frequency.setValueAtTime(von, t);
+    o.frequency.exponentialRampToValueAtTime(bis, t + dauer);
+    o.connect(huelle(t, dauer, laut));
+    o.start(t); o.stop(t + dauer + 0.02);
+  }
+
+  function zisch(von, bis, dauer, laut, art) {
+    const t = audio.currentTime, q = audio.createBufferSource(), f = audio.createBiquadFilter();
+    q.buffer = rauschen; f.type = art || 'bandpass'; f.Q.value = 1.2;
+    f.frequency.setValueAtTime(von, t);
+    f.frequency.exponentialRampToValueAtTime(bis, t + dauer);
+    q.connect(f); f.connect(huelle(t, dauer, laut));
+    q.start(t, Math.random() * 0.5); q.stop(t + dauer + 0.02);
+  }
+
+  function spiele(typ, h) {
+    if (!audio || audio.state !== 'running') return;
+    switch (typ) {
+      case 'schlag': zisch(500 * h, 1500 * h, 0.1, 0.16); break;
+      case 'tritt': zisch(350 * h, 900 * h, 0.16, 0.2); break;
+      case 'treffer':                       // blechernes Krachen
+        zisch(2400 * h, 500 * h, 0.13, 0.5);
+        ton(190 * h, 70 * h, 0.16, 0.5, 'triangle');
+        ton(760 * h, 700 * h, 0.2, 0.14, 'square');
+        break;
+      case 'gedeckt':                       // dumpf
+        ton(110 * h, 60 * h, 0.14, 0.45);
+        zisch(300 * h, 150 * h, 0.08, 0.3, 'lowpass');
+        break;
+      case 'daneben': zisch(900 * h, 250 * h, 0.14, 0.09); break;
+      case 'schritt': ton(130 * h, 80 * h, 0.06, 0.12, 'triangle'); zisch(700 * h, 300 * h, 0.04, 0.06); break;
+      case 'sprung': ton(180 * h, 420 * h, 0.14, 0.1, 'triangle'); break;
+      case 'landung': ton(120 * h, 50 * h, 0.14, 0.3); zisch(500 * h, 150 * h, 0.1, 0.18, 'lowpass'); break;
+      case 'leer':                          // Hinsetzen: absinkender Ton und Plumps
+        ton(520 * h, 90 * h, 0.8, 0.18, 'sawtooth');
+        ton(100 * h, 45 * h, 0.25, 0.4, 'sine', 0.45);
+        break;
+      case 'weiter': ton(300 * h, 600 * h, 0.2, 0.14, 'triangle'); ton(600 * h, 900 * h, 0.2, 0.14, 'triangle', 0.16); break;
+    }
+  }
+
+  BK.Ton = { wecken: wecken, spiele: spiele, zustand: () => audio ? audio.state : 'aus' };
+})(typeof window !== 'undefined' ? window : globalThis);
