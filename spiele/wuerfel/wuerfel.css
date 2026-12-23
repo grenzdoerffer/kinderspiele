@@ -60,3 +60,13 @@ footer { display: flex; justify-content: center; gap: 14px; }
   #tisch[data-n="2"] { --g: min(38vw, 210px); }
   #tisch[data-n="4"] { --g: min(34vw, 170px); max-width: calc(2 * var(--g) + var(--l) + 2px); }
 }
+/* oben links steht "Zurück" */
+.zurueck-knopf { --zk-farbe: #154F33; --zk-schatten: 0 4px 0 rgba(0,0,0,0.3); }
+header { min-height: 54px; }
+@media (max-width: 620px) { header { padding-top: 60px; } }
+@media (orientation: landscape) and (max-width: 900px) { header { padding-left: 122px; } }
+@media (orientation: landscape) and (max-height: 400px) {
+  #tisch { --g: min(30vh, calc((100vw - 120px) / var(--n) - var(--l))); }
+  #tisch[data-n="1"] { --g: 34vh; }
+  #summe { height: 17vh; line-height: 17vh; font-size: 17vh; }
+}
