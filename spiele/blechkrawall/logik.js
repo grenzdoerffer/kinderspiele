@@ -157,9 +157,9 @@
   // Übungsgegner: wartet und schlägt dann (ohne zu laufen).
   function gegnerEingabe(s, dt) {
     const art = BK.GEGNER[s.gegner], f = s.kaempfer[1];
-    if (!art.wartet || s.koEr >= 0 || !frei(f) || f.y > 0) return;
-    s.wartet -= dt;
-    if (s.wartet > 0) return;
+    if (!art.wartet || s.koEr >= 0) return;
+    s.wartet -= dt;   // zählt auch während des Angriffs: die Pause ist der Abstand von Angriff zu Angriff
+    if (s.wartet > 0 || !frei(f) || f.y > 0) return;
     s.wartet = art.wartet[0] + zufall(s) * (art.wartet[1] - art.wartet[0]);
     starteAngriff(s, 1, zufall(s) < 0.6 ? 'schlag' : 'tritt', art.ausholen);
   }

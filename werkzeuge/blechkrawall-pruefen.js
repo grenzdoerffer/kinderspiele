@@ -62,7 +62,7 @@ sag('Kralle reicht deutlich weiter als Bo', angriff(aufbau('kralle', 'bo', 160),
 // ---- 2. Treffermomente ----
 for (const [a, b] of paare) for (const art of ['schlag', 'tritt']) {
   const r = angriff(aufbau(a, b, rob(a).breite + rob(b).breite + 20), 0, art);
-  const ok = a === 'bo' ? r.t <= 0.12 + dt : r.t >= 0.2 && r.t <= 0.25;
+  const ok = a === 'bo' ? r.t <= 0.12 + 1e-9 : r.t >= 0.2 && r.t <= 0.25;
   sag('Treffermoment ' + rob(a).name + ' ' + art, ok, r.t.toFixed(3) + ' s nach dem Tippen');
 }
 sag('Tritt dauert länger und ist härter', ['bo', 'kralle'].every(a => rob(a).tritt.tEnde > rob(a).schlag.tEnde && rob(a).tritt.schaden > rob(a).schlag.schaden));
@@ -238,7 +238,7 @@ for (const art of ['bo', 'kralle']) for (const geg of ['langsam', 'schnell']) {
   const zeiten = geg => { const s = L.neu('bo', geg, 5); const t = []; for (let i = 0; i < 60 / dt; i++) { L.schritt(s, null); for (const e of s.ereignisse) if (e.typ === 'schlag' || e.typ === 'tritt') t.push(s.zeit); s.ereignisse.length = 0; } return t; };
   sag('Steht still: greift nie an', zeiten('still').length === 0);
   const l = zeiten('langsam'), abst = l.slice(1).map((t, i) => t - l[i]);
-  sag('Schlägt langsam: alle 2 bis 3 Sekunden (plus Ausholen)', abst.length > 10 && Math.min(...abst) >= 2 && Math.max(...abst) <= 4.2, Math.min(...abst).toFixed(1) + ' bis ' + Math.max(...abst).toFixed(1) + ' s');
+  sag('Schlägt langsam: alle 2 bis 3 Sekunden', abst.length > 10 && Math.min(...abst) >= 2 - dt && Math.max(...abst) <= 3 + 2 * dt, Math.min(...abst).toFixed(1) + ' bis ' + Math.max(...abst).toFixed(1) + ' s');
   const sn = zeiten('schnell');
   sag('Schlägt schnell: öfter als langsam', sn.length > l.length * 1.6, sn.length + ' gegen ' + l.length + ' in 60 s');
   const s = L.neu('bo', 'langsam', 5); while (!s.kaempfer[1].tHit) L.schritt(s, null);

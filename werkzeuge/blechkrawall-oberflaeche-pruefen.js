@@ -74,7 +74,7 @@ async function pruefen(basis) {
   await js('localStorage.clear()');
   await laden(URL);
   await foto('start-1180x820');
-  sag('Startbild: Wer kämpft, drei Übungsgegner, Start, Version 1.0', await js(`document.querySelectorAll('#roboter-wahl button').length===2 && document.querySelectorAll('#gegner-wahl button').length===3 && !!document.getElementById('start-knopf') && /Version 1\\.0/.test(document.querySelector('#start-schirm .version').textContent)`));
+  sag('Startbild: Wer kämpft, drei Übungsgegner, Start, Versionszeile', await js(`document.querySelectorAll('#roboter-wahl button').length===2 && document.querySelectorAll('#gegner-wahl button').length===3 && !!document.getElementById('start-knopf') && /Version \\d+\\.\\d+/.test(document.querySelector('#start-schirm .version').textContent)`));
   const z = await mitte('#menue-knopf');
   sag('Zurück im Startbild: oben links, mindestens 112 x 52', z.w >= 112 && z.h >= 52 && z.l < 40 && z.t < 40, z.w.toFixed(0) + ' x ' + z.h.toFixed(0));
   // Wahl merken

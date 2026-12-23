@@ -92,7 +92,7 @@
   BK.Steuerung.init($('kampf'));
   zeigeWahl();
   $('start-knopf').addEventListener('click', starte);
-  $('menue-knopf').addEventListener('click', () => { location.href = '../../index.html?v=1.0'; });
+  $('menue-knopf').addEventListener('click', () => { location.href = '../../index.html?v=1.1'; });
   $('ende-knopf').addEventListener('click', beende);
   // Auch als zweiter Finger (während ein Pfeil gedrückt ist), dann kommt kein "click"
   $('ende-knopf').addEventListener('touchend', e => {

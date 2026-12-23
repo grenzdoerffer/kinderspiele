@@ -40,7 +40,7 @@
   BK.GEGNER = {
     still:   { name: 'Steht still' },
     langsam: { name: 'Schlägt langsam', wartet: [2.0, 3.0], ausholen: 0.6 },
-    schnell: { name: 'Schlägt schnell', wartet: [0.7, 1.2], ausholen: 0 }
+    schnell: { name: 'Schlägt schnell', wartet: [1.0, 1.5], ausholen: 0 }
   };
 
   BK.ROBOTER = {
@@ -53,7 +53,7 @@
       ducken: { hueft: 14, neigung: 0.15, stauchen: 0.72, kopfAbstand: 14 },
       rumpfR: 33, beinR: 8,
       schlag: { tHit: 0.09, tEnde: 0.30, schaden: 8.4, reichweite: 98 },
-      tritt:  { tHit: 0.12, tEnde: 0.42, schaden: 9.4, reichweite: 110, hoehe: 36 }
+      tritt:  { tHit: 0.115, tEnde: 0.42, schaden: 9.4, reichweite: 110, hoehe: 36 }
     },
     kralle: {
       name: 'Kralle', beschreibung: 'Groß, langer Greifarm, starke Treffer', bild: 'kran', ton: 0.62,
