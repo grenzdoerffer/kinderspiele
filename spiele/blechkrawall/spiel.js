@@ -69,8 +69,8 @@
     if (laedt) return;
     if (BK.Bild.bereit()) { zeigeKampf(neuesSpiel); return; }
     laedt = true;
-    const k = $('start-knopf'), alt = k.textContent, w = setTimeout(() => { k.textContent = 'Lädt ...'; }, 150);
-    const fertig = () => { clearTimeout(w); k.textContent = alt; laedt = false; };
+    const k = $('start-knopf'), w = setTimeout(() => { k.textContent = 'Lädt ...'; }, 150);
+    const fertig = () => { clearTimeout(w); k.textContent = 'Start'; laedt = false; };
     BK.Bild.laden().then(() => { fertig(); zeigeKampf(neuesSpiel); }, () => { fertig(); k.textContent = 'Nochmal versuchen'; });
   }
 
@@ -217,7 +217,7 @@
   $('uebung-knopf').addEventListener('click', () => starteUebung(false));
   $('nochmal-knopf').addEventListener('click', () => { if (Date.now() >= freiAb) starteKampf(); });
   $('fertig-knopf').addEventListener('click', () => { if (Date.now() >= freiAb) beende(); });
-  $('menue-knopf').addEventListener('click', () => { location.href = '../../index.html?v=3.0'; });
+  $('menue-knopf').addEventListener('click', () => { location.href = '../../index.html?v=3.1'; });
   tipp($('ende-knopf'), () => { if (spiel) beende(); });
   tipp($('weiter-knopf'), () => { if (spiel && spiel.modus === 'uebung') uebungVorbei(); });
   window.addEventListener('keydown', e => {

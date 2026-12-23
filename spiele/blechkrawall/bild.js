@@ -78,14 +78,17 @@
   const VERSION = (document.currentScript && document.currentScript.src.split('?')[1]) || '';
   const bilder = {}, dunkel = {};
   let bereit = null;
-  function lade(name) {
+  // Bricht die Verbindung kurz ab, wird jedes Bild noch bis zu dreimal geholt
+  function lade(name, versuch) {
+    const nr = versuch || 1;
     return new Promise((gut, schlecht) => {
-      const b = new Image(); b.onload = () => { bilder[name] = b; gut(); }; b.onerror = () => schlecht(new Error(name));
-      b.src = 'bilder/' + name + '.webp' + (VERSION ? '?' + VERSION : '');
+      const b = new Image(); b.onload = () => { bilder[name] = b; gut(); };
+      b.onerror = () => { if (nr > 3) schlecht(new Error(name)); else setTimeout(() => lade(name, nr + 1).then(gut, schlecht), 400 * nr); };
+      b.src = 'bilder/' + name + '.webp?' + (VERSION || 'v') + (nr > 1 ? '&n=' + nr : '');
     });
   }
   function laden() {
-    if (!bereit) bereit = Promise.all(Object.keys(BK.TEILE).concat('dock').map(lade)).then(() => {
+    if (!bereit) bereit = Promise.all(Object.keys(BK.TEILE).concat('dock').map(n => lade(n))).then(() => {
       // Arm und Bein auf der abgewandten Seite: dieselben Bilder, abgedunkelt
       for (const n in BK.TEILE) {
         const b = bilder[n], c = document.createElement('canvas'); c.width = b.naturalWidth; c.height = b.naturalHeight;
