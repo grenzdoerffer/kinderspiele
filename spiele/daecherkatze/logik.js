@@ -41,9 +41,12 @@
     daten.teile.forEach(t => {
       const luecke = w(t.l) || 0, b = w(t.b), vorY = y;
       y = vorY - (w(t.dh) || 0);
-      if (t.markise) stege.push({ art: 'markise', x: x + w(t.markise.ab), b: w(t.markise.b), y: vorY + 140 });
-      const korb = t.korb && w(t.korb);
-      if (korb) stege.push({ art: 'korb', x: x + korb.ab, b: korb.b, y: vorY, achse: korb.achse, weg: korb.weg, periode: korb.periode, phase: korb.phase || 0 });
+      // markise2 / korb2: eine zweite Sprungfläche oder Plattform in derselben Lücke
+      for (const m of [t.markise, t.markise2]) if (m) stege.push({ art: 'markise', x: x + w(m.ab), b: w(m.b), y: vorY + 140 });
+      for (const k of [t.korb, t.korb2]) {
+        const korb = k && w(k);
+        if (korb) stege.push({ art: 'korb', x: x + korb.ab, b: korb.b, y: vorY, achse: korb.achse, weg: korb.weg, periode: korb.periode, phase: korb.phase || 0 });
+      }
       (t.lg || []).forEach(g => gluehwuerm.push({ x: x + g[0] * luecke, y: vorY - g[1] }));
       x += luecke;
       const bruch = w(t.broeckel);

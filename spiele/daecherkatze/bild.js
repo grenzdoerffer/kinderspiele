@@ -272,7 +272,16 @@
       }
     }
     const fk = kante.width / k.b, ky = d.y - k.ueber;
-    for (let i = Math.floor((x0 - d.x) / k.b); d.x + i * k.b < x1; i++) stueck(c, kante, fk, 0, 0, d.x + i * k.b, ky, k.b, k.h, x0, ky, x1, ky + k.h);
+    const an = s.welt.kanteAn && bi(s.welt.kanteAn);
+    for (let i = Math.floor((x0 - d.x) / k.b); d.x + i * k.b < x1; i++) {
+      stueck(c, kante, fk, 0, 0, d.x + i * k.b, ky, k.b, k.h, x0, ky, x1, ky + k.h);
+      if (!an) continue;
+      const stark = Math.min(1, fensterAnteil(o, d.x + (i + 0.5) * k.b, o.fest || 0) / 0.45);
+      if (stark <= 0) continue;
+      c.globalAlpha = stark;
+      stueck(c, an, an.width / k.b, 0, 0, d.x + i * k.b, ky, k.b, k.h, x0, ky, x1, ky + k.h);
+      c.globalAlpha = 1;
+    }
   }
 
   // Lose Ziegel: Stücke der Dachkante
@@ -297,8 +306,15 @@
   function seil(c, x, y0, y1, dick, farbe) {
     c.strokeStyle = farbe; c.lineWidth = dick; c.beginPath(); c.moveTo(x, y0); c.lineTo(x, y1); c.stroke();
   }
-  function korbBild(c, img, p, oben) {
-    const k = p.b / 160, y = p.y - 80 * k;
+  function korbBild(c, name, img, p, oben) {
+    const k = p.b / 160;
+    if (name === 'gondel') {                      // zwei dünne Stangen nach oben
+      const m = B().MASSE[name], y = p.y - m.tritt * k;
+      for (const a of [0.07, 0.93]) seil(c, p.x + a * p.b, oben, p.y + 4, 3, '#b9973f');
+      c.drawImage(img, p.x, y, p.b, m.h * k);
+      return;
+    }
+    const y = p.y - 80 * k;
     for (const a of [54.5 / 416, 359.5 / 416]) seil(c, p.x + a * p.b, oben, y + 1, 9 / 416 * p.b, '#84704c');
     c.drawImage(img, p.x, y, p.b, 176.5 * k);
   }
@@ -308,6 +324,9 @@
       const k = m.b / 171, x = m.x - 27 * k, y = m.y - 19 * k + tief;
       for (const a of [8, 212]) seil(c, x + a * k, y + 200 * k, unten, 9 * k, '#4a4038');
       c.drawImage(img, x, y, 220 * k, 207.4 * k);
+    } else if (name === 'trampolin') {
+      const e = B().MASSE[name], k = m.b / e.b;
+      c.drawImage(img, m.x, m.y - e.tritt * k + tief, m.b, e.h * k);
     } else {
       const h = B().MASSE[name].h * m.b / B().MASSE[name].b, y = m.y + tief;
       for (const a of [0.095, 0.905]) seil(c, m.x + a * m.b, y + h - 3, unten, 4, '#232733');
@@ -320,6 +339,21 @@
     const m = B().MASSE[s.welt.turm];
     c.drawImage(img, turmMitte(s) - m.b / 2, s.turmY + 2 - m.h, m.b, m.h);
   }
+  // Riesenrad hinter der Station: beim Ziel gehen die Lichter an, ein Lichtpunkt läuft um den Kranz
+  function radBild(c, s, fest, zeit) {
+    const namen = s.welt.rad, m = B().MASSE[namen[0]], aus = bi(namen[0]), an = bi(namen[1]);
+    const x = turmMitte(s) - m.nabe[0], y = s.turmY + 2 - m.h;
+    if (aus && fest < 1) c.drawImage(aus, x, y, m.b, m.h);
+    if (!an || fest <= 0) return;
+    c.globalAlpha = fest; c.drawImage(an, x, y, m.b, m.h); c.globalAlpha = 1;
+    c.save(); c.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 12; i++) {
+      const w = zeit * 2.2 - i * 0.055;
+      schein(c, x + m.nabe[0] + Math.cos(w) * m.kranz, y + m.nabe[1] + Math.sin(w) * m.kranz, 26 - i * 1.4, fest * (1 - i / 13));
+    }
+    c.restore();
+  }
+
   function laterneBild(c, l, name, an) {
     const img = bi(name), m = B().MASSE[name];
     c.drawImage(img, l.x - m.b / 2, l.y + 2 - m.h, m.b, m.h);
@@ -370,10 +404,11 @@
     const nahe = [];
     s.laternen.forEach((l, i) => { if (i <= z.laterne && l.x > links - 400 && l.x < rechts + 400) nahe.push(l.x); });
     const hell = x => fest > 0 ? fest : nahe.some(lx => Math.abs(lx - x) < 320) ? 0.6 : 0;
-    if (s.zielX + 150 > links && s.zielX - 100 < rechts) {
+    if (s.zielX + 340 > links && s.zielX - 260 < rechts) {
+      if (w && w.rad) radBild(c, s, fest, o.zeit);
       const turm = w && bi(w.turm), lampe = turm ? B().MASSE[w.turm].lampe : 260;
       if (turm) turmBild(c, s, turm); else uhrturm(c, turmMitte(s), s.turmY);
-      if (fest > 0) { c.save(); c.globalCompositeOperation = 'lighter'; schein(c, turmMitte(s), s.turmY - lampe, 420, 0.45 * fest); c.restore(); }
+      if (fest > 0 && !(w && w.rad)) { c.save(); c.globalCompositeOperation = 'lighter'; schein(c, turmMitte(s), s.turmY - lampe, 420, 0.45 * fest); c.restore(); }
     }
     s.daecher.forEach((d, i) => {
       if (d.x + d.b <= links || d.x >= rechts) return;
@@ -384,7 +419,7 @@
     s.stege.forEach((m, i) => {
       if (m.x + m.b + 150 < links || m.x - 150 > rechts) return;
       if (m.art === 'markise') { const img = w && bi(w.feder); if (img) federBild(c, w.feder, img, m, o.stoss, unten); else markise(c, m, o.stoss); }
-      else if (m.art === 'korb') { const img = w && bi(w.korb); if (img) korbBild(c, img, K.lage(m, z.zeit), ky - 20); else korb(c, K.lage(m, z.zeit), ky - 20); }
+      else if (m.art === 'korb') { const img = w && bi(w.korb); if (img) korbBild(c, w.korb, img, K.lage(m, z.zeit), ky - 20); else korb(c, K.lage(m, z.zeit), ky - 20); }
       else (w && bi(w.kante) ? (seit, wk) => ziegelBild(c, o, m, seit, wk) : (seit, wk) => ziegel(c, m, seit, wk))(z.bruch[i] === undefined ? -1 : z.zeit - z.bruch[i], K.WERTE.WACKELN);
     });
     s.laternen.forEach((l, i) => {

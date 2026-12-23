@@ -26,7 +26,8 @@ const sprung=t=>{const m=mitte('k-sprung');zeiger(t,12,m[0],m[1],t==='pointerdow
 const sichtbar=el=>{const r=el.getBoundingClientRect();return r.width>0&&r.left>=-0.5&&r.top>=-0.5&&r.right<=innerWidth+0.5&&r.bottom<=innerHeight+0.5;};
 """
 SKRIPT = GEMEINSAM + r"""
-addEventListener('load',async()=>{ await KatzeBilder.fertig;
+const ALLE=Promise.all(Object.values(STRECKEN).map(s=>KatzeBilder.lade(s)));   // vor "load" angefordert: die Seite wartet darauf
+addEventListener('load',async()=>{ await ALLE;
 try{
 const ohne=location.hash==='#ohnespeicher';
 bild(3);
@@ -47,13 +48,13 @@ $('geschichte-knopf').click(); bild(2); sag('Knopf Geschichte zeigt Karte 1', T(
 const gezeigt=karten(); sag('Geschichte: drei Karten, dann Startbild', gezeigt===3&&T().phase()==='start', gezeigt);
 $('k-strecke2-leicht').click(); bild(2); sag('Hafen direkt: vorher Karte 4', T().phase()==='karte'&&/Hinter der Tür/.test($('karte-text').textContent)&&ganz());
 taste('keydown','Escape'); sag('Escape von der Karte: Startbild', T().phase()==='start');
-const knoepfe=['menue-knopf','geschichte-knopf'].concat(...['strecke1','strecke2'].map(w=>['leicht','mittel','schwer'].map(s=>'k-'+w+'-'+s)));
-sag('Startbild: zwei Reihen mit je drei Stufen und Zurück ganz sichtbar, ohne Scrollen, große Flächen', knoepfe.every(i=>sichtbar($(i))&&$(i).getBoundingClientRect().height>=50)&&$('start-schirm').scrollHeight<=innerHeight+1&&sichtbar(document.querySelector('#start-schirm h1'))&&sichtbar(document.querySelector('.klein')));
+const knoepfe=['menue-knopf','geschichte-knopf'].concat(...['strecke1','strecke2','strecke3'].map(w=>['leicht','mittel','schwer'].map(s=>'k-'+w+'-'+s)));
+sag('Startbild: drei Reihen mit je drei Stufen und Zurück ganz sichtbar, ohne Scrollen, große Flächen', knoepfe.every(i=>sichtbar($(i))&&$(i).getBoundingClientRect().height>=50)&&$('start-schirm').scrollHeight<=innerHeight+1&&sichtbar(document.querySelector('#start-schirm h1'))&&sichtbar(document.querySelector('.klein')));
 sag('Startbild: Satz zum Doppelsprung', /Doppelsprung/.test($('start-schirm').innerText));
-sag('Alle Bilder geladen', ['katze','dachkante','stegkante','uhrturm','leuchtturm','wand-holz-licht'].every(n=>KatzeBilder.bild(n)));
+sag('Alle Bilder geladen', ['katze','dachkante','stegkante','uhrturm','leuchtturm','wand-holz-licht','riesenrad-an','station','budenkante-an','karte-7-riesenrad'].every(n=>KatzeBilder.bild(n)));
 sag('Startbild: Wort "iPad" kommt nicht vor', !/ipad/i.test(document.body.innerText));
 sag('Startbild: Zurück führt zur Startseite', /\.\.\/\.\.\/index\.html\?v=/.test($('menue-knopf').getAttribute('href')));
-for(const w of ['strecke1','strecke2']) for(const [st,leben] of [['leicht',0],['mittel',3],['schwer',2]]){
+for(const w of ['strecke1','strecke2','strecke3']) for(const [st,leben] of [['leicht',0],['mittel',3],['schwer',2]]){
   starte('k-'+w+'-'+st); bild(3); let z=T().zustand(), s=T().strecke();
   sag(st+': ein Tipp startet', T().phase()==='spiel'&&T().stufe()===st&&s.stufe===st&&T().welche()===w);
   sag(st+': Anzeige Glühwürmchen und Leben', $('a-licht').textContent==='0/15'&&sichtbar($('a-licht'))&&(leben?$('a-leben').textContent==='●'.repeat(leben):$('a-leben-feld').hidden));
@@ -88,11 +89,18 @@ for(const w of ['strecke1','strecke2']) for(const [st,leben] of [['leicht',0],['
     karten(); z=T().zustand();
     sag(st+': Hafen startet in derselben Stufe mit vollen Leben', T().phase()==='spiel'&&T().welche()==='strecke2'&&T().stufe()===st&&z.leben===leben&&z.anzahl===0);
     $('ende-knopf').click();
+  } else if(w==='strecke2'){
+    sag(st+': nach dem Leuchtturm Karte 5', T().phase()==='karte'&&/Doch da ist noch eine Tür/.test($('karte-text').textContent));
+    bild(30); $('karte-weiter').click(); bild(2);
+    sag(st+': dann Karte 6', T().phase()==='karte'&&/Weck das Riesenrad/.test($('karte-text').textContent));
+    karten(); z=T().zustand();
+    sag(st+': Rummelplatz startet in derselben Stufe mit vollen Leben', T().phase()==='spiel'&&T().welche()==='strecke3'&&T().stufe()===st&&z.leben===leben&&z.anzahl===0);
+    $('ende-knopf').click();
   } else {
-    sag(st+': nach dem Leuchtturm Karte 5', T().phase()==='karte'&&/Danke, kleine Katze/.test($('karte-text').textContent));
+    sag(st+': nach dem Riesenrad Karte 7', T().phase()==='karte'&&/Alles leuchtet wieder: Stadt, Hafen und Rummelplatz/.test($('karte-text').textContent));
     karten();
     const feld=k=>document.querySelector('.e-welt '+k).textContent;
-    sag(st+': Ergebnis nur mit dem Hafen', T().phase()==='ziel'&&document.querySelectorAll('.e-welt').length===1&&['nochmal-knopf','zurueck-knopf','e-welten'].every(i=>sichtbar($(i)))&&/\/15/.test(feld('.e-licht'))&&feld('.e-best')==='neu!', $('e-welten').innerText.replace(/\n/g,' '));
+    sag(st+': Ergebnis nur mit dem Rummelplatz', T().phase()==='ziel'&&document.querySelectorAll('.e-welt').length===1&&['nochmal-knopf','zurueck-knopf','e-welten'].every(i=>sichtbar($(i)))&&/\/15/.test(feld('.e-licht'))&&feld('.e-best')==='neu!', $('e-welten').innerText.replace(/\n/g,' '));
     sag(st+': Sterne im Ergebnis', feld('.gross-sterne')===(st==='leicht'?'★★★':'★☆☆'));
     $('zurueck-knopf').click();
   }
@@ -102,9 +110,9 @@ for(const w of ['strecke1','strecke2']) for(const [st,leben] of [['leicht',0],['
 }
 // Sterne bleiben aus früheren Läufen; beide Welten im Ergebnis
 const insZiel=()=>{ const z=T().zustand(), s=T().strecke(); z.stuerze=2; z.x=s.zielX-30; z.y=s.turmY; z.boden=true; z.zeit=99; laufen('pointerdown','k-rechts'); bild(30); laufen('pointerup','k-rechts'); bild(400); karten(); };
-starte('k-strecke1-leicht'); insZiel(); insZiel();
+starte('k-strecke1-leicht'); insZiel(); insZiel(); insZiel();
 const welten=[...document.querySelectorAll('.e-welt h2')].map(x=>x.textContent).join();
-sag('aus der Altstadt gekommen: Ergebnis zeigt beide Welten, ganz sichtbar', T().phase()==='ziel'&&welten==='Altstadt,Hafen'&&['nochmal-knopf','zurueck-knopf','e-welten'].every(i=>sichtbar($(i)))&&sichtbar(document.querySelector('#ziel-schirm h1')), welten);
+sag('aus der Altstadt gekommen: Ergebnis zeigt alle drei Welten, ganz sichtbar', T().phase()==='ziel'&&welten==='Altstadt,Hafen,Rummelplatz'&&['nochmal-knopf','zurueck-knopf','e-welten'].every(i=>sichtbar($(i)))&&sichtbar(document.querySelector('#ziel-schirm h1')), welten);
 const erste=document.querySelector('.e-welt');
 sag('Sterne bleiben, Bestzeit bleibt die bessere', erste.querySelector('.gross-sterne').textContent==='★☆☆'&&erste.querySelector('.e-best').textContent!=='neu!');
 $('nochmal-knopf').click(); bild(2); sag('Nochmal: ohne Karten wieder ab der Altstadt', T().phase()==='spiel'&&T().welche()==='strecke1');

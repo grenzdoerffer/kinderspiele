@@ -20,7 +20,7 @@
   let vorher = { x: z.x, y: z.y }, letzte = null, uhr = 0, stoss = 0, blass = 1;
   let an = [];                               // wann welche Laterne anging (für die Fenster)
   const BILDER = window.KatzeBilder;
-  BILDER.alleLaden(STRECKEN);
+  BILDER.fertig = BILDER.lade(STRECKEN[welche]);
   const TON = window.KatzeTon;
   const SCHRITTLAENGE = 32;                  // Weg je Laufbild (wie in bild.js)
   let musikWelt = welche, neuerStern = false;
@@ -132,6 +132,7 @@
   const imSpiel = () => phase === 'spiel';
   function zeige(neu) {
     phase = neu;
+    if (neu === 'start') { wartet = 0; $('laedt').hidden = true; }
     allesLos(); document.activeElement && document.activeElement.blur();
     $('start-schirm').hidden = neu !== 'start';
     $('ziel-schirm').hidden = neu !== 'ziel';
@@ -172,18 +173,19 @@
     z = K.neuerZustand(strecke); vorher = { x: z.x, y: z.y }; stoss = 0; blass = 1; fest = 0; letzte = null; an = []; auftritt = null; strahl = 0; hell = 0; festZeit = 0;
     kameraSetzen(); anzeigen();
   }
-  // erst die Bilder laden, dann weiter (auch nur vom Startbild oder Ergebnis aus)
-  let wartet = false;
-  function bereit(tun) {
-    if (BILDER.istFertig()) return tun();
+  // erst die Bilder der Welt laden, dann weiter
+  let wartet = 0;
+  function bereit(w, tun) {
+    if (BILDER.geladen(STRECKEN[w])) return tun();
     if (wartet) return;
-    wartet = true; $('laedt').hidden = false;
-    BILDER.fertig.then(() => { wartet = false; $('laedt').hidden = true; tun(); });
+    const nr = wartet = ++auftrag; $('laedt').hidden = false;
+    BILDER.lade(STRECKEN[w]).then(() => { if (wartet !== nr) return; wartet = 0; $('laedt').hidden = true; tun(); });
   }
+  let auftrag = 0;
   const kartenVon = (w, art) => (STRECKEN[w].welt && STRECKEN[w].welt.karten && STRECKEN[w].welt.karten[art]) || [];
   // Vom Startbild: je nach Welt kommt vorher die Geschichte
   function starten(w, st) {
-    bereit(() => {
+    bereit(w, () => {
       laufStart = w; ergebnisse = []; stufe = st;
       const erste = holen('geschichte') ? [] : kartenVon(w, 'erste');
       if (erste.length) return erzaehlen(erste, () => { sichern('geschichte', 1); los(w, st); }, w);
@@ -191,7 +193,7 @@
     });
   }
   function los(w, st) {
-    bereit(() => {
+    bereit(w, () => {
       welche = w; stufe = st; strecke = K.bauen(STRECKEN[w], st); neuAnfangen(); zeige('spiel'); neuAnfangen();
     });
   }
@@ -220,7 +222,7 @@
     if (++karten.nr < karten.liste.length) karteZeigen(); else karten.danach();
   }
   $('karte').addEventListener('click', e => { if (e.target.closest('#karte-ueber')) { if (karteReif()) karten.danach(); } else weiter(); });
-  $('geschichte-knopf').addEventListener('click', () => bereit(() => erzaehlen(REIHE.flatMap(w => kartenVon(w, 'erste')), () => zeige('start'), REIHE[0])));
+  $('geschichte-knopf').addEventListener('click', () => bereit(REIHE[0], () => erzaehlen(REIHE.flatMap(w => kartenVon(w, 'erste')), () => zeige('start'), REIHE[0])));
 
   $('nochmal-knopf').addEventListener('click', nochmal);
   $('wieder-knopf').addEventListener('click', () => los(welche, stufe));
@@ -268,7 +270,8 @@
     const mass = BILDER.MASSE[strecke.welt && strecke.welt.turm] || {};
     const anteil = (von, bis) => Math.max(0, Math.min(1, (t - von) / (bis - von)));
     const vx = a.x;
-    a.x = a.x0 + (turmX - a.x0) * anteil(0, GEHEN);
+    const tuerX = turmX + (mass.versatz || 0);
+    a.x = a.x0 + (tuerX - a.x0) * anteil(0, GEHEN);
     const rein = anteil(GEHEN, HINEIN);
     a.y = a.y0 + (strecke.turmY - a.y0) * anteil(0, GEHEN) - (mass.tuer || 0) * rein;
     a.lauf += Math.abs(a.x - vx) + (t < HINEIN ? 90 * dt : 0);
@@ -277,9 +280,10 @@
     if (t > HINEIN && naechste() && musikWelt !== naechste()) { musikWelt = naechste(); TON.musik(musikWelt, false); }
     a.groesse = 1 - 0.45 * rein; a.alpha = 1 - rein * rein;
     fest = anteil(HINEIN, HINEIN + 1.4);
-    const letzte_ = !naechste();
-    strahl = letzte_ ? anteil(HINEIN, HINEIN + 1) : 0;
-    hell = letzte_ ? 0 : anteil(3.2, 4.2);
+    const welt = strecke.welt || {}, n = naechste();
+    strahl = welt.strahl ? anteil(HINEIN, HINEIN + 1) : 0;
+    hell = n && !welt.strahl ? anteil(3.2, 4.2) : 0;
+    if (n) BILDER.lade(STRECKEN[n]);                // die nächste Welt schon holen
     const sterneDa = t > HINEIN + 0.2 && t < 3.3;
     $('kurz-sterne').hidden = !sterneDa;
     if (sterneDa && neuerStern) { neuerStern = false; TON.klang('stern'); }
@@ -290,10 +294,11 @@
       kamera.x += (turmX - sicht.b / 2 - kamera.x) * k;
       kamera.y += (Math.min(kamera.y, strecke.turmY - (mass.lampe || 260) - 70) - kamera.y) * k;
     }
-    if (t > 4.5) {
-      const n = naechste();
-      if (n) erzaehlen(kartenVon(n, 'davor'), () => { los(n, stufe); hell = 1; blass = 0; }, n);
-      else erzaehlen(kartenVon(welche, 'danach'), ergebnisZeigen, welche);
+    // Leuchtturm kürzer, das Riesenrad etwas länger
+    if (t > (welt.rad ? 6 : welt.strahl ? 3.8 : 4.5)) {
+      const danach = kartenVon(welche, 'danach');
+      if (n) bereit(n, () => erzaehlen(danach.concat(kartenVon(n, 'davor')), () => { los(n, stufe); hell = 1; blass = 0; }, n));
+      else erzaehlen(danach, ergebnisZeigen, welche);
     }
   }
 

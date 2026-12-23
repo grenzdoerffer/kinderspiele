@@ -40,7 +40,7 @@ button, .gross, .knopf { font-family: inherit; font-weight: 700; cursor: pointer
 .stufe.leicht { background: #2f7d5c; }
 .stufe.mittel { background: #b9771f; }
 .reihe { display: flex; align-items: center; justify-content: center; }
-.reihe-name { width: 6.2em; text-align: right; margin-right: 6px; font-size: 1.25rem; font-weight: 700; color: #f3e3ae; }
+.reihe-name { width: 7.6em; text-align: right; margin-right: 6px; font-size: 1.25rem; font-weight: 700; color: #f3e3ae; }
 .reihe .stufe { margin: 5px 7px; }
 .stufe small { display: block; font-size: 1.4rem; letter-spacing: 3px; color: #ffe9a6; }
 .stufe:active { transform: translateY(2px); }
@@ -48,7 +48,7 @@ button, .gross, .knopf { font-family: inherit; font-weight: 700; cursor: pointer
 .ergebnis { background: rgba(10,16,42,0.45); }
 .ergebnis p, .ergebnis h1 { text-shadow: 0 2px 6px #000; }
 .gross-sterne { font-size: clamp(2.6rem, 14vh, 4.6rem); line-height: 1.1; color: #ffd95e; letter-spacing: 10px; text-shadow: 0 0 18px rgba(255,200,60,0.6); margin-bottom: 1vh; }
-@media (max-height: 480px) { .stufe { min-height: 58px; min-width: 150px; font-size: 1.25rem; line-height: 1.15; } .reihe .stufe { margin: 3px 6px; } #start-schirm { padding-top: 4px; padding-bottom: 6px; } #start-schirm .pc-hinweis { display: none; } #start-schirm .knoepfe { margin-top: 2px; } #start-schirm h1 { font-size: 2rem; } .stufe small { font-size: 1.1rem; } .schirm h1 { margin-bottom: 1vh; } .schirm p { margin-bottom: 1vh; } .version { display: none; } }
+@media (max-height: 480px) { .stufe { min-height: 58px; min-width: 150px; font-size: 1.25rem; line-height: 1.15; } .reihe .stufe { margin: 3px 6px; } #start-schirm { padding-top: 4px; padding-bottom: 6px; } #start-schirm .pc-hinweis { display: none; } #start-schirm .knoepfe { margin-top: 2px; } #start-schirm h1 { font-size: 1.6rem; margin-bottom: 2px; } #start-schirm p { font-size: 0.9rem; line-height: 1.25; margin-bottom: 2px; } .reihe .stufe { min-height: 50px; margin: 2px 6px; } .stufe small { line-height: 1; } #start-schirm .gross { min-height: 50px; margin-top: 2px; margin-bottom: 2px; } .stufe small { font-size: 1.1rem; } .schirm h1 { margin-bottom: 1vh; } .schirm p { margin-bottom: 1vh; } .version { display: none; } }
 @media (max-height: 520px) { .version { display: none; } }
 @media (max-width: 640px) { #anzeige { justify-content: flex-end; right: 8px; } }
 #laedt { position: absolute; left: 0; right: 0; top: 45%; z-index: 8; text-align: center; font-size: 2rem; font-weight: 700; text-shadow: 0 2px 8px #000; pointer-events: none; }
@@ -62,7 +62,7 @@ button, .gross, .knopf { font-family: inherit; font-weight: 700; cursor: pointer
 #karte-ueber { position: absolute; top: calc(var(--st) + 10px); right: calc(var(--sr) + 12px); min-height: 48px; padding: 0 16px; border-radius: 14px; border: 2px solid rgba(255,255,255,0.55); background: rgba(20,28,62,0.7); color: #fff; font-size: 1.1rem; }
 #kurz-sterne { position: absolute; left: 0; right: 0; top: 22%; z-index: 2; text-align: center; font-size: clamp(3.4rem, 18vh, 6.5rem); letter-spacing: 14px; color: #ffd95e; text-shadow: 0 0 22px rgba(255,190,50,0.9), 0 2px 4px #000; pointer-events: none; }
 #e-welten { display: flex; flex-wrap: wrap; justify-content: center; }
-.e-welt { margin: 0 3vw; }
+.e-welt { margin: 0 1.6vw; }
 .e-welt h2 { margin: 0; font-size: clamp(1.2rem, 4.5vh, 1.7rem); color: #f3e3ae; text-shadow: 0 2px 6px #000; }
 .e-welt .gross-sterne { font-size: clamp(2.2rem, 10vh, 3.8rem); }
-@media (max-height: 480px) { .ergebnis h1 { font-size: 1.9rem; margin-bottom: 0; } .e-welt p, #e-stufe { font-size: 0.95rem; margin-bottom: 4px; } }
+@media (max-height: 480px) { .ergebnis h1 { font-size: 1.9rem; margin-bottom: 0; } .e-welt p, #e-stufe { font-size: 0.8rem; margin-bottom: 4px; line-height: 1.3; } .e-welt { margin: 0 7px; } .e-welt h2 { font-size: 1.05rem; } .e-welt .gross-sterne { font-size: 2rem; letter-spacing: 6px; margin-bottom: 0; } }

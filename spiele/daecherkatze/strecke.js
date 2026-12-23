@@ -51,10 +51,10 @@
     strecke2: {
       name: 'Hafen',
       welt: { hintergrund: 'hintergrund-hafen', grund: '#396e79', waende: ['wand-holz', 'wand-stein', 'wand-ziegel'], kante: 'stegkante',
-        laterne: ['schiffslaterne-aus', 'schiffslaterne-an'], feder: 'segel', korb: 'korb', turm: 'leuchtturm',
+        laterne: ['schiffslaterne-aus', 'schiffslaterne-an'], feder: 'segel', korb: 'korb', turm: 'leuchtturm', strahl: true,
         karten: {
           davor: [{ bild: 'karte-4-hafen', text: 'Hinter der Tür liegt der Hafen. Auch hier ist es dunkel. Lauf zum Leuchtturm!' }],
-          danach: [{ bild: 'karte-5-alles-leuchtet', text: 'Stadt und Hafen leuchten wieder. Danke, kleine Katze!' }]
+          danach: [{ bild: 'karte-5-alles-leuchtet', text: 'Stadt und Hafen leuchten wieder. Doch da ist noch eine Tür!' }]
         } },
       zielAb: 640,
       teile: [
@@ -83,6 +83,48 @@
         { b: 460, dh: 45 },
         { b: 440, dh: -45 },
         { l: [150, 240, 240], b: 1100, name: 'turm' }
+      ]
+    },
+    strecke3: {
+      name: 'Rummelplatz',
+      welt: { hintergrund: 'hintergrund-rummel', grund: '#332256', waende: ['wand-streifen', 'wand-bullauge', 'wand-nachtblau'], kante: 'budenkante-aus', kanteAn: 'budenkante-an',
+        laterne: ['kugellampe-aus', 'kugellampe-an'], feder: 'trampolin', korb: 'gondel', turm: 'station', rad: ['riesenrad-aus', 'riesenrad-an'],
+        karten: {
+          davor: [{ bild: 'karte-6-rummelplatz', text: 'Hinter der Tür schläft der alte Rummelplatz. Weck das Riesenrad!' }],
+          danach: [{ bild: 'karte-7-riesenrad', text: 'Alles leuchtet wieder: Stadt, Hafen und Rummelplatz. Danke, kleine Katze!' }]
+        } },
+      zielAb: 640,
+      teile: [
+        { b: 900, gw: [[0.7, 25]] },
+        { l: [90, 164, 150], b: [480, 302, 300], dh: 50, lg: [[0.5, 90]] },
+        { b: [360, 212, 220], dh: 55 },
+        { b: [360, 212, 220], dh: 55, gw: [[0.5, 120]] },
+        { l: [110, 234, 220], b: [460, 282, 280], dh: -130, lg: [[0.5, 60]] },
+        // zwei Trampoline hintereinander
+        { l: [560, 664, 660], b: [560, 362, 360], lg: [[0.42, 80], [0.76, 110]],
+          markise: { ab: [70, 80, 90], b: [240, 180, 160] }, markise2: { ab: [350, 370, 385], b: [240, 170, 150] } },
+        { b: 450, dh: 45 },
+        { b: [440, 310, 270], dh: [172, 182, 194], name: 'doppel', gw: [[0.5, 25]] },
+        { l: [120, 234, 220], b: [380, 212, 210], dh: -110 },
+        { l: [110, 224, 210], b: [420, 252, 250], dh: -110, laterne: 0.4 },
+        // ab Mittel eine Kette aus zwei Gondeln
+        { l: [130, 644, 640], b: [480, 302, 300], lg: [[0.5, 110]],
+          korb: [null, { ab: 105, b: 150, achse: 'x', weg: 55, periode: 3.4 }, { ab: 110, b: 130, achse: 'x', weg: 65, periode: 3 }],
+          korb2: [null, { ab: 365, b: 150, achse: 'y', weg: 50, periode: 3 }, { ab: 380, b: 130, achse: 'y', weg: 65, periode: 2.8 }] },
+        { b: 460, dh: 45 },
+        { b: 440, dh: 45 },
+        { l: [120, 244, 230], b: [320, 112, 130], dh: -80, broeckel: [0, 0, 1], gw: [[0.5, 130]] },
+        { l: [100, 214, 195], b: [500, 312, 300], dh: -60 },
+        { l: [360, 380, 390], b: [520, 360, 330], dh: 40, markise: { ab: 80, b: [220, 160, 150] }, lg: [[0.45, 60], [0.75, 120]] },
+        { b: [300, 162, 180], dh: 55 },
+        { b: [300, 162, 180], dh: 55, gw: [[0.5, 230]] },
+        { l: [170, 304, 290], b: [420, 237, 230], dh: -150, lg: [[0.5, 40]] },
+        { l: [140, 264, 250], b: [420, 237, 230], laterne: 0.35 },
+        { b: [440, 310, 270], dh: [172, 182, 194], name: 'doppel', gw: [[0.5, 25]] },
+        { l: [150, 284, 270], b: [400, 232, 230], dh: -100 },
+        { l: [130, 454, 450], b: [420, 252, 255], lg: [[0.5, 120]],
+          korb: [null, { ab: 140, b: 150, achse: 'x', weg: 90, periode: 3 }, { ab: 165, b: 130, achse: 'x', weg: 105, periode: 2.8 }] },
+        { l: [150, 264, 240], b: 1100, name: 'turm' }
       ]
     }
   };

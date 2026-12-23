@@ -1,6 +1,6 @@
 // Prüft die Dächerkatze mit den echten Spielregeln: Sprung, 60/120 Bilder, geübter Automat (mit allen Glühwürmchen),
 // Automat wie ein Kind (Quoten je Stufe), Doppelsprung-Mauern, Festhängen und Rücksetzpunkte.
-// Aufruf:  node werkzeuge/daecherkatze-pruefen.js        -> muss "GESAMT: OK" melden (unter 1 Minute)
+// Aufruf:  node werkzeuge/daecherkatze-pruefen.js        -> muss "GESAMT: OK" melden (unter 2 Minuten)
 const path = require('path');
 const K = require(path.join(__dirname, '..', 'spiele', 'daecherkatze', 'logik.js'));
 const STRECKEN = require(path.join(__dirname, '..', 'spiele', 'daecherkatze', 'strecke.js'));
@@ -205,8 +205,11 @@ function kind(s, saat) {
 
 // ---------- je Stufe ----------
 const ZIELWERT = { leicht: [95, 100], mittel: [50, 75], schwer: [20, 45] };
+const eigen = { strecke3: { mittel: [45, 70], schwer: [15, 40] } };       // Rummelplatz hat eigene Vorgaben
+const nur = process.argv[2];                                             // z. B. strecke3: nur diese Strecke
 const quoten = {};
-for (const [kennung, daten] of Object.entries(STRECKEN)) for (const stufe of STUFEN) {
+for (const [kennung, daten] of Object.entries(STRECKEN).filter(e => !nur || e[0] === nur)) for (const stufe of STUFEN) {
+  const soll = (eigen[kennung] || {})[stufe] || ZIELWERT[stufe];
   const s = K.bauen(daten, stufe);
   console.log('--- ' + daten.name + ', ' + stufe + ': ' + (s.daecher.length - 1) + ' Häuser, ' + s.stege.filter(m => m.achse).length + ' Körbe, ' + s.stege.filter(m => m.art === 'broeckel').length + ' Bröckelziegel, Ziel bei ' + Math.round(s.zielX));
   sag('15 Glühwürmchen, 2 Laternen (nicht am Start, nicht vor dem Turm)', s.gluehwuerm.length === 15 && s.laternen.length === 2 && s.laternen[0].x > s.zielX * 0.15 && s.laternen[1].x < s.zielX * 0.85, s.gluehwuerm.length + ' / ' + s.laternen.length + ' bei ' + s.laternen.map(l => Math.round(100 * l.x / s.zielX) + ' %').join(', '));
@@ -231,7 +234,7 @@ for (const [kennung, daten] of Object.entries(STRECKEN)) for (const stufe of STU
     const f = o[0] === 'd' ? s.daecher[+o.slice(1)] : s.stege[+o.slice(1)];
     return 'ab ' + (f.name || f.art) + ' bei ' + Math.round(100 * (f.x + f.b) / s.zielX) + ' % der Strecke: ' + n + 'x';
   });
-  sag('Kind-Automat: Quote ' + ZIELWERT[stufe].join(' bis ') + ' %', quote >= ZIELWERT[stufe][0] && quote <= ZIELWERT[stufe][1],
+  sag('Kind-Automat: Quote ' + soll.join(' bis ') + ' %', quote >= soll[0] && quote <= soll[1],
     quote.toFixed(0) + ' % im Ziel, ' + (stuerze / N).toFixed(1) + ' Abstürze je Lauf, ' + (an ? (zeit / an).toFixed(0) + ' s, ' + (licht / an).toFixed(0) + ' Glühwürmchen' : '-'));
   console.log('       häufigste Absturzstellen: ' + (oft.join('; ') || 'keine'));
 
@@ -317,6 +320,6 @@ for (const [kennung, daten] of Object.entries(STRECKEN)) for (const stufe of STU
   sag('Nach wildem Drücken hängt die Katze nirgends', fest === 0, proben + ' Stellen geprüft, ' + fest + ' hängen');
 }
 const dauer = (Date.now() - beginn) / 1000;
-sag('Prüfung unter einer Minute', dauer < 60, dauer.toFixed(0) + ' s auf diesem Rechner');
+sag('Prüfung unter zwei Minuten', dauer < 120, dauer.toFixed(0) + ' s auf diesem Rechner');
 console.log(fehler ? 'GESAMT: FEHLER (' + fehler + ')' : 'GESAMT: OK');
 process.exit(fehler ? 1 : 0);

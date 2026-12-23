@@ -56,7 +56,7 @@ async function starten() {
     groesse: (w, h, dpr) => cdp('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: dpr, mobile: false }),
     async lade() {
       await cdp('Page.navigate', { url: 'http://127.0.0.1:' + server.address().port + '/spiele/daecherkatze/index.html' }); await schlaf(500);
-      await lies('KatzeBilder.fertig.then(()=>Promise.all([...document.images].map(i=>i.decode().catch(()=>0))))'); await lies('__bild(3)');
+      await lies('Promise.all(Object.values(STRECKEN).map(s=>KatzeBilder.lade(s))).then(()=>Promise.all([...document.images].map(i=>i.decode().catch(()=>0))))'); await lies('__bild(3)');
     },
     async foto(datei) { await lies('Promise.all([...document.images].filter(i=>i.src).map(i=>i.decode().catch(()=>0)))'); await schlaf(120); const r = await cdp('Page.captureScreenshot', { format: 'png' }); fs.writeFileSync(datei, Buffer.from(r.data, 'base64')); },
     async ende() { try { await cdp('Browser.close'); } catch (e) { /* schon zu */ } edge.kill(); server.close(); }
@@ -70,6 +70,14 @@ const phase = b => b.lies('KatzeTest.phase()');
 const text = b => b.lies("document.getElementById('karte-text').textContent");
 const bisPhase = (b, soll, hoechstens) => b.lies(`(()=>{for(let i=0;i<${hoechstens}&&KatzeTest.phase()!=='${soll}';i++)__bild(1);return KatzeTest.phase()})()`);
 const alleKarten = w => STRECKEN[w].welt.karten;
+const x = 'KatzeTest.zustand().x', boden = 'KatzeTest.zustand().boden', teile = 'KatzeTest.strecke().stege';
+const RUMMEL_FOTOS = [
+  ['trampolin', `${x}>${teile}.filter(m=>m.art==='markise')[0].x+60`],
+  ['lampe-an', `KatzeTest.zustand().laterne>=0&&${boden}&&${x}>KatzeTest.strecke().laternen[0].x+110`],
+  ['gondeln', `${x}>${teile}.filter(m=>m.art==='korb')[0].x+20`]
+];
+// Alle Strecken: die Eingaben des Automaten
+const alleSpuren = stufe => Object.fromEntries(Object.keys(STRECKEN).map(w => [w, eingabenFuer(w, stufe)]));
 const GROESSEN = { 'ipad-quer': [1180, 820, 2], 'handy-quer': [844, 390, 3], 'notebook': [1366, 768, 1] };
 
 async function durchlauf(b, stufe, spur, fotos) {
@@ -112,10 +120,24 @@ async function durchlauf(b, stufe, spur, fotos) {
   sag(stufe + ': Hafen geschafft', await bisPhase(b, 'fest', 20000) === 'fest');
   await b.lies('__bild(160)'); await bild('leuchtturm-strahl');
   sag(stufe + ': Karte 5', await bisPhase(b, 'karte', 400) === 'karte' && await text(b) === alleKarten('strecke2').danach[0].text);
-  await b.lies('__bild(60)'); await bild('karte5-schluss');
+  await b.lies('__bild(60)'); await bild('karte5');
+  await klick(b, 'karte-weiter');
+  sag(stufe + ': Karte 6', await phase(b) === 'karte' && await text(b) === alleKarten('strecke3').davor[0].text);
+  await b.lies('__bild(60)'); await bild('karte6');
+  await klick(b, 'karte-weiter');
+  sag(stufe + ': Rummelplatz läuft', await phase(b) === 'spiel' && await b.lies('KatzeTest.welche()') === 'strecke3');
+  await b.lies(`__spiele(${JSON.stringify(spur.strecke3)})`);
+  if (fotos) {
+    const bis = bed => b.lies(`(()=>{for(let i=0;i<20000&&KatzeTest.phase()==='spiel'&&!(${bed});i++)__bild(1)})()`);
+    for (const [name, bed] of RUMMEL_FOTOS) { await bis(bed); await bild(name); }
+  }
+  sag(stufe + ': Rummelplatz geschafft', await bisPhase(b, 'fest', 20000) === 'fest');
+  await b.lies('__bild(250)'); await bild('riesenrad-an');
+  sag(stufe + ': Karte 7', await bisPhase(b, 'karte', 500) === 'karte' && await text(b) === alleKarten('strecke3').danach[0].text);
+  await b.lies('__bild(60)'); await bild('karte7-schluss');
   await klick(b, 'karte-weiter');
   const welten = await b.lies("[...document.querySelectorAll('.e-welt h2')].map(e=>e.textContent).join()");
-  sag(stufe + ': Ergebnis zeigt beide Welten', await phase(b) === 'ziel' && welten === 'Altstadt,Hafen', welten);
+  sag(stufe + ': Ergebnis zeigt alle drei Welten', await phase(b) === 'ziel' && welten === 'Altstadt,Hafen,Rummelplatz', welten);
   await bild('ergebnis');
   await klick(b, 'nochmal-knopf');
   sag(stufe + ': Nochmal ohne Karten ab der Altstadt', await phase(b) === 'spiel' && await b.lies('KatzeTest.welche()') === 'strecke1');
@@ -128,7 +150,7 @@ async function durchlauf(b, stufe, spur, fotos) {
   const b = await starten();
   try {
     if (fotoOrdner) {
-      const spur = { strecke1: eingabenFuer('strecke1', 'mittel'), strecke2: eingabenFuer('strecke2', 'mittel') };
+      const spur = alleSpuren('mittel');
       for (const [g, m] of Object.entries(GROESSEN)) {
         await b.groesse(...m);
         await durchlauf(b, 'mittel', spur, name => path.join(fotoOrdner, g + '-' + name + '.png'));
@@ -136,9 +158,9 @@ async function durchlauf(b, stufe, spur, fotos) {
       // Zeichenzeit: jedes Bild des Spiels, mit Abholen eines Bildpunkts, damit wirklich gezeichnet ist
       for (const [g, m] of Object.entries(GROESSEN)) {
         await b.groesse(...m); await b.lade(); await b.lies("localStorage.setItem('kinderspiele.daecherkatze.geschichte','1')");
-        for (const w of ['strecke1', 'strecke2']) {
+        for (const w of Object.keys(STRECKEN)) {
           await klick(b, 'k-' + w + '-mittel');
-          if (w === 'strecke2') await klick(b, 'karte-weiter');
+          if (w !== 'strecke1') await klick(b, 'karte-weiter');
           const t = await b.lies(`(()=>{__spiele(${JSON.stringify(spur[w])});const c=document.getElementById('buehne').getContext('2d'),echt=KatzeBild.welt,t=[];
             KatzeBild.welt=(x,o)=>{const a=performance.now();echt(x,o);c.getImageData(0,0,1,1);t.push(performance.now()-a)};
             for(let i=0;i<6000&&KatzeTest.phase()==='spiel';i++)__bild(1);KatzeBild.welt=echt;t.sort((a,b)=>a-b);
@@ -149,7 +171,14 @@ async function durchlauf(b, stufe, spur, fotos) {
       }
     } else {
       await b.groesse(...GROESSEN['ipad-quer']);
-      for (const stufe of Object.keys(K.STUFEN)) await durchlauf(b, stufe, { strecke1: eingabenFuer('strecke1', stufe), strecke2: eingabenFuer('strecke2', stufe) });
+      // Bilder einer Welt kommen erst, wenn sie gebraucht werden, aber vor ihrem Start
+      await b.lade(); await b.lies('localStorage.clear()');
+      const nach = await b.lies(`(async()=>{const seite=await new Promise(r=>{const f=document.createElement('iframe');f.src=location.href;f.onload=()=>r(f);document.body.appendChild(f)});
+        const w=seite.contentWindow;await w.KatzeBilder.fertig;const vorher=[!!w.KatzeBilder.bild('uhrturm'),!!w.KatzeBilder.bild('riesenrad-an')];
+        w.document.getElementById('k-strecke3-leicht').click();await w.KatzeBilder.lade(w.STRECKEN.strecke3);await new Promise(r=>setTimeout(r,50));
+        const aus=vorher.concat(!!w.KatzeBilder.bild('riesenrad-an'),w.KatzeTest.phase());seite.remove();return aus})()`);
+      sag('Bilder erst beim Gebrauch: anfangs nur die Altstadt, Rummel vor seinem Start', nach.join() === 'true,false,true,karte', nach.join());
+      for (const stufe of Object.keys(K.STUFEN)) await durchlauf(b, stufe, alleSpuren(stufe));
     }
     sag('keine Programmfehler und keine fremden Zugriffe', b.fehler.length === 0, b.fehler.join('; '));
   } catch (e) { sag('AUSNAHME', false, e.stack); }

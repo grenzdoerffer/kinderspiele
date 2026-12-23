@@ -18,6 +18,15 @@
       akkorde: 'Dm C Dm Am B F C Dm',
       melodie: 'D5:2 F5:1 A5:3 | G5:2 E5:1 C5:3 | D5:2 F5:1 A5:2 G5:1 | E5:6 |' +
         'F5:2 D5:1 B4:3 | A4:2 C5:1 F5:3 | E5:2 G5:1 E5:2 C5:1 | D5:6'
+    },
+    // 3/4, 132 Viertel je Minute, wie eine alte Spieluhr, Länge in Vierteln (H als Akkord = H-Dur)
+    strecke3: {
+      proTakt: 3, einheit: 60 / 132,
+      akkorde: 'Em Am D G C Am H Em G D Em H C G H Em',
+      melodie: 'E5:2 H4:1 | C5:2 E5:1 | D5:1.5 C5:0.5 A4:1 | H4:3 | C5:1 E5:1 G5:1 |' +
+        'A5:2 E5:1 | F#5:1.5 E5:0.5 D#5:1 | E5:3 | G5:2 D5:1 | F#5:2 A5:1 |' +
+        'G5:1 F#5:1 E5:1 | D#5:3 | E5:2 G5:1 | D5:1 H4:1 D5:1 | H4:1 D#5:1 F#5:1 |' +
+        'E5:3'
     }
   };
   // Halbtöne über C; H = 11, B = 10
@@ -55,11 +64,11 @@
       }
     }
     const bass = 36 + a.grund + (a.grund < 4 ? 12 : 0), mitte = 48 + a.grund;
-    const dreier = s.proTakt === 6;
+    const dreier = s.proTakt === 6, walzer = s.proTakt === 3;
     toene.push({ art: 'bass', t: 0, midi: bass, dauer: s.taktDauer * 0.8 });
-    toene.push({ art: 'bass', t: s.taktDauer / 2, midi: bass + 7, dauer: s.taktDauer * 0.7 });
+    if (!walzer) toene.push({ art: 'bass', t: s.taktDauer / 2, midi: bass + 7, dauer: s.taktDauer * 0.7 });
     // gebrochener Akkord: 4/4 in Achteln (8 je Takt), 6/8 in Achteln (6 je Takt)
-    const muster = dreier ? [0, 1, 2, 3, 2, 1] : [0, 1, 2, 3, 2, 1, 2, 1];
+    const muster = dreier || walzer ? [0, 1, 2, 3, 2, 1] : [0, 1, 2, 3, 2, 1, 2, 1];
     const hoehen = [a.toene[0], a.toene[1], a.toene[2], 12];
     muster.forEach((p, k) => {
       if (fuelle < 1 && k % 2) return;

@@ -60,7 +60,7 @@ const GROESSEN = { 'ipad-quer': [1180, 820, 2], 'handy-quer': [844, 390, 3], 'no
 for (const id of Object.keys(STRECKEN)) sag('Musik vorhanden für ' + STRECKEN[id].name, !!M.MUSIK[id]);
 for (const [id, d] of Object.entries(M.MUSIK)) {
   const s = M.lesen(d), summen = s.takte.map(t => t.reduce((a, x) => a + x.laenge, 0));
-  sag(id + ': ' + s.takte.length + ' Takte, jeder genau ' + d.proTakt + ' lang, je ein Akkord', s.takte.length === 8 && s.akkorde.length === 8 && summen.every(x => Math.abs(x - d.proTakt) < 1e-9), summen.join(' '));
+  sag(id + ': ' + s.takte.length + ' Takte, jeder genau ' + d.proTakt + ' lang, je ein Akkord', s.takte.length === s.akkorde.length && s.takte.length === (id === 'strecke3' ? 16 : 8) && summen.every(x => Math.abs(x - d.proTakt) < 1e-9), summen.join(' '));
 }
 sag('Tempo: Altstadt 84 Viertel, Hafen 66 punktierte Viertel je Minute', Math.abs(M.lesen(M.MUSIK.strecke1).taktDauer - 4 * 60 / 84) < 1e-9 && Math.abs(M.lesen(M.MUSIK.strecke2).taktDauer - 2 * 60 / 66) < 1e-9);
 sag('H4 liegt unter C5, B4 einen halben Ton unter H4, B-Dur = B D F', M.midi('H4') === M.midi('C5') - 1 && M.midi('B4') === M.midi('H4') - 1 && M.lesen(M.MUSIK.strecke2).akkorde[4].toene.map(t => (10 + t) % 12).join() === '10,2,5');
@@ -76,12 +76,12 @@ const MESSEN = `(async()=>{
   // Schleife: zwei Durchläufe (mit und ohne Melodie) und der Anfang des nächsten
   aus.schleife={};
   for(const id of Object.keys(KatzeMusik.MUSIK)){
-    const d=KatzeMusik.lesen(KatzeMusik.MUSIK[id]), sek=d.taktDauer*19;
+    const d=KatzeMusik.lesen(KatzeMusik.MUSIK[id]), sek=d.taktDauer*(2*d.takte.length+3);
     const r=await rechne(sek,w=>{w.musik(id,false);w.fuelle(0);w.planen(sek)});
     const p=r.p, f=Math.round(.25*44100);let still=0,leisest=9;
     for(let a=Math.round(2*44100);a+f<p.length;a+=f){const s=spitze(p,a,a+f);leisest=Math.min(leisest,s);if(s<.001)still++}
     const zeiten=r.w.plan.map(x=>x.t), abst=zeiten.slice(1).map((t,i)=>t-zeiten[i]);
-    aus.schleife[id]={takte:zeiten.length,abweichung:Math.max(...abst.map(a=>Math.abs(a-d.taktDauer))),still:still,leisest:leisest,spitze:spitze(p)};
+    aus.schleife[id]={lang:2*d.takte.length+1,takte:zeiten.length,abweichung:Math.max(...abst.map(a=>Math.abs(a-d.taktDauer))),still:still,leisest:leisest,spitze:spitze(p)};
   }
   // Schlimmster Fall: volle Musik und alle Klänge dreimal gleichzeitig
   aus.voll={};
@@ -103,7 +103,7 @@ const MESSEN = `(async()=>{
     const einzeln = Object.entries(r.einzeln);
     sag(einzeln.length + ' Klänge sind hörbar und nicht zu laut', einzeln.every(([, s]) => s > 0.01 && s < 0.7), einzeln.map(([n, s]) => n + ' ' + s.toFixed(2)).join(', '));
     for (const [id, s] of Object.entries(r.schleife)) {
-      sag(id + ': Schleife ohne Lücke (Takte schließen genau an, keine stille Viertelsekunde)', s.takte >= 17 && s.abweichung < 1e-6 && s.still === 0, s.takte + ' Takte, leiseste Stelle ' + s.leisest.toFixed(3));
+      sag(id + ': Schleife ohne Lücke (Takte schließen genau an, keine stille Viertelsekunde)', s.takte >= s.lang && s.abweichung < 1e-6 && s.still === 0, s.takte + ' Takte, leiseste Stelle ' + s.leisest.toFixed(3));
       sag(id + ': Musik deutlich leiser als die Klänge', s.spitze < 0.6 * r.einzeln.gluehwurm && s.spitze < 0.6 * r.einzeln.tuer, 'Musik ' + s.spitze.toFixed(2) + ', Glühwürmchen ' + r.einzeln.gluehwurm.toFixed(2));
     }
     for (const [id, s] of Object.entries(r.voll)) sag(id + ': kein Übersteuern, auch wenn alles zusammenkommt', s > 0.1 && s <= 0.95, 'Spitze ' + s.toFixed(2) + ' von 1');
