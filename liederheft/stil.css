@@ -59,3 +59,9 @@ ol.verz .nr { color: var(--rot); font-weight: 700; min-width: 2ch; text-align: r
   main { padding: 0; max-width: none; }
   .druck .lied { border-bottom: 1px solid #bbb; }
 }
+/* "Zurück" (../css/zurueck.css) steht oben links und bleibt beim Wischen stehen; der Kopf hält die Ecke frei */
+.zurueck-knopf { --zk-farbe: var(--gruen); --zk-rand: 2px solid var(--gruen); --zk-schatten: 0 3px 8px rgba(43,33,24,.3); }
+.kopf { min-height: calc(env(safe-area-inset-top, 0px) + 74px); }
+.leiste { justify-content: flex-end; }
+@media (max-width: 560px) { .kopf { padding-top: calc(env(safe-area-inset-top, 0px) + 70px); } }
+@media print { .zurueck-knopf { display: none !important; } }
