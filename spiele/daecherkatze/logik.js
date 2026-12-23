@@ -56,7 +56,7 @@
     });
     const letztes = daecher[daecher.length - 1];
     const s = {
-      name: daten.name, stufe: stufe, leben: STUFEN[stufe].leben,
+      name: daten.name, welt: daten.welt, stufe: stufe, leben: STUFEN[stufe].leben,
       daecher: daecher, stege: stege, gluehwuerm: gluehwuerm, laternen: laternen,
       startX: 160, startY: daecher[1].y, turmY: turmY,
       zielX: letztes.x + daten.zielAb, ende: letztes.x + letztes.b, raum: {}

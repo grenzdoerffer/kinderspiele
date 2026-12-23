@@ -1,4 +1,4 @@
-// Zeichnet Nachthimmel, ferne Stadt, Dächer, Körbe, Ziegel, Laternen, Glühwürmchen, Uhrturm und die Katze (alles per Code).
+// Zeichnet Nachthimmel, ferne Stadt, Dächer, Körbe, Ziegel, Laternen, Glühwürmchen, Uhrturm und die Katze (mit den Bildern aus bilder/, sonst per Code).
 (function (ziel) {
   'use strict';
   const TAU = Math.PI * 2;
@@ -218,38 +218,196 @@
     c.restore();
   }
 
+  // ---------- Zeichnen mit Bildern ----------
+  const B = () => ziel.KatzeBilder;
+  const bi = n => B() && B().bild(n);
+  let px = 1;
+  const rund = v => Math.round(v * px) / px;                 // auf ganze Bildpunkte: keine Nähte
+
+  // Bild aus dem Ausschnitt (ax, ay, ab, ah) in Einheiten; nur was in [x0, x1] x [y0, y1] liegt
+  function stueck(c, img, f, ax, ay, x, y, b, h, x0, y0, x1, y1) {
+    const l = Math.max(x, x0), o = Math.max(y, y0), r = Math.min(x + b, x1), u = Math.min(y + h, y1);
+    if (r <= l || u <= o) return;
+    const zl = rund(l), zo = rund(o), zr = rund(r), zu = rund(u);
+    if (zr <= zl || zu <= zo) return;
+    c.drawImage(img, (ax + l - x) * f, (ay + o - y) * f, (r - l) * f, (u - o) * f, zl, zo, zr - zl, zu - zo);
+  }
+
+  function hintergrundBild(c, img, o) {
+    const s = o.strecke, b = o.b, h = o.h;
+    const H = Math.max(h * 1.1, b * 0.55), W = H * img.width / img.height;
+    const teil = Math.max(0, Math.min(1, (o.kx + b * 0.35) / s.ende));
+    const y = Math.min(0, Math.max(h - H, -(H - h) * 0.5 - (o.ky - (s.startY - h * 0.66)) * 0.05));
+    c.fillStyle = s.welt.grund; c.fillRect(0, 0, b, h);
+    c.drawImage(img, -Math.max(0, W - b) * teil, y, W, H);
+  }
+
+  // Wie viel Anteil der Fenster bei x leuchtet
+  function fensterAnteil(o, x, fest) {
+    let a = 0;
+    const s = o.strecke;
+    for (let i = 0; i <= o.zustand.laterne; i++) {
+      const l = s.laternen[i];
+      if (Math.abs(l.x - x) < 340) a = Math.max(a, 0.45 * Math.min(1, (o.zeit - (o.an && o.an[i] !== undefined ? o.an[i] : -9)) / 3));
+    }
+    return Math.max(a, fest * 1.01);
+  }
+
+  function hausBild(c, o, d, nr, wandName, links, rechts, unten) {
+    const s = o.strecke, k = B().MASSE[s.welt.kante], kante = bi(s.welt.kante), wand = bi(wandName), licht = bi(wandName + '-licht');
+    const x0 = Math.max(d.x, links), x1 = Math.min(d.x + d.b, rechts), oben = d.y + 36;
+    if (x1 <= x0) return;
+    const f = wand.width / 270, ux = d.x + (d.b % 90) / 2 - 90;
+    for (let i = Math.floor((x0 - ux) / 270); ux + i * 270 < x1; i++)
+      for (let j = 0; oben + j * 300 < unten; j++) stueck(c, wand, f, 0, 0, ux + i * 270, oben + j * 300, 270, 300, x0, oben, x1, unten);
+    if (licht) {
+      const fl = licht.width / 270;
+      for (let i = Math.floor((x0 - ux) / 90); ux + i * 90 < x1; i++) {
+        const anteil = fensterAnteil(o, ux + i * 90 + 45, o.fest || 0);
+        if (anteil <= 0) continue;
+        for (let j = 0; oben + j * 100 < unten; j++) {
+          if (wahl(nr * 97 + i * 13 + j * 7.3) >= anteil) continue;
+          stueck(c, licht, fl, ((i % 3) + 3) % 3 * 90, (j % 3) * 100, ux + i * 90, oben + j * 100, 90, 100, x0, oben, x1, unten);
+        }
+      }
+    }
+    const fk = kante.width / k.b, ky = d.y - k.ueber;
+    for (let i = Math.floor((x0 - d.x) / k.b); d.x + i * k.b < x1; i++) stueck(c, kante, fk, 0, 0, d.x + i * k.b, ky, k.b, k.h, x0, ky, x1, ky + k.h);
+  }
+
+  // Lose Ziegel: Stücke der Dachkante
+  function ziegelBild(c, o, m, seit, wackeln) {
+    const name = o.strecke.welt.kante, k = B().MASSE[name], img = bi(name), f = img.width / k.b;
+    const faellt = seit >= wackeln, weg = faellt ? (seit - wackeln) : 0;
+    if (weg > 1.2) return;
+    const n = Math.max(3, Math.round(m.b / 34)), w = m.b / n;
+    if (!faellt) {
+      c.fillStyle = '#2e2426'; c.fillRect(m.x + 6, m.y + k.h - 6, m.b - 12, 9);
+      c.fillRect(m.x + 14, m.y + k.h, 7, 22); c.fillRect(m.x + m.b - 21, m.y + k.h, 7, 22);
+    }
+    for (let i = 0; i < n; i++) {
+      const zittern = seit >= 0 && !faellt ? Math.sin(seit * 55 + i * 2) * (1 + 4 * seit / wackeln) : 0;
+      const tief = faellt ? 900 * weg * weg * (0.6 + wahl(i) * 0.5) : 0;
+      c.save(); c.translate(m.x + i * w + w / 2 + zittern, m.y - k.ueber + tief); c.rotate(faellt ? weg * (wahl(i + 4) - 0.5) * 5 : zittern * 0.01);
+      c.drawImage(img, ((i * w) % (k.b - w)) * f, 0, w * f, img.height, -w / 2 + 0.6, 0, w - 1.2, k.h);
+      c.restore();
+    }
+  }
+
+  function seil(c, x, y0, y1, dick, farbe) {
+    c.strokeStyle = farbe; c.lineWidth = dick; c.beginPath(); c.moveTo(x, y0); c.lineTo(x, y1); c.stroke();
+  }
+  function korbBild(c, img, p, oben) {
+    const k = p.b / 160, y = p.y - 80 * k;
+    for (const a of [54.5 / 416, 359.5 / 416]) seil(c, p.x + a * p.b, oben, y + 1, 9 / 416 * p.b, '#84704c');
+    c.drawImage(img, p.x, y, p.b, 176.5 * k);
+  }
+  function federBild(c, name, img, m, stoss, unten) {
+    const tief = stoss * 9;
+    if (name === 'segel') {                       // das Tuch ist genau die Sprungfläche
+      const k = m.b / 171, x = m.x - 27 * k, y = m.y - 19 * k + tief;
+      for (const a of [8, 212]) seil(c, x + a * k, y + 200 * k, unten, 9 * k, '#4a4038');
+      c.drawImage(img, x, y, 220 * k, 207.4 * k);
+    } else {
+      const h = B().MASSE[name].h * m.b / B().MASSE[name].b, y = m.y + tief;
+      for (const a of [0.095, 0.905]) seil(c, m.x + a * m.b, y + h - 3, unten, 4, '#232733');
+      c.drawImage(img, m.x, y, m.b, h);
+    }
+  }
+
+  const turmMitte = s => s.zielX + 45;
+  function turmBild(c, s, img) {
+    const m = B().MASSE[s.welt.turm];
+    c.drawImage(img, turmMitte(s) - m.b / 2, s.turmY + 2 - m.h, m.b, m.h);
+  }
+  function laterneBild(c, l, name, an) {
+    const img = bi(name), m = B().MASSE[name];
+    c.drawImage(img, l.x - m.b / 2, l.y + 2 - m.h, m.b, m.h);
+    if (an) { c.save(); c.globalCompositeOperation = 'lighter'; schein(c, l.x, l.y - 115, 260, 0.26); schein(c, l.x, l.y - 115, 48, 0.45); c.restore(); }
+  }
+
+  // Die Katze als Bilderfolge: 4 Laufbilder, 2 im Stand, Sprung, Fall. (x, y) = Mitte der Pfoten.
+  const PFOTEN = [5.3, 2, 7.3, 0, 0, 0, 0, 0];       // so weit werden die Bilder gesenkt, damit die Pfoten auf der Linie stehen
+  const SCHRITTLAENGE = 32;                          // Weg je Laufbild
+  function katzeBild(c, img, x, y, richtung, haltung, lauf, zeit) {
+    const nr = haltung === 'laufen' ? Math.floor(lauf / SCHRITTLAENGE) % 4 : haltung === 'springen' ? 6 : haltung === 'fallen' ? 7 : zeit % 7 > 4.5 ? 5 : 4;
+    const zw = img.width / 4, zh = img.height / 2;
+    c.save(); c.translate(x, y); c.scale(richtung, haltung === 'stehen' ? 1 + 0.014 * Math.sin(zeit * 2.4) : 1);
+    c.drawImage(img, (nr % 4) * zw, Math.floor(nr / 4) * zh, zw, zh, -76, -92 + PFOTEN[nr], 130, 100);
+    c.restore();
+  }
+
+  // Lichtstrahlen vom Leuchtturm
+  function strahlen(c, x, y, zeit, staerke) {
+    c.save(); c.globalCompositeOperation = 'lighter'; c.translate(x, y);
+    for (const seite of [1, -1]) {
+      c.save(); c.scale(seite, 1); c.rotate(-0.05 + Math.sin(zeit * 1.3 + seite) * 0.22);
+      const g = c.createLinearGradient(0, 0, 900, 0);
+      g.addColorStop(0, 'rgba(255,240,180,' + 0.75 * staerke + ')'); g.addColorStop(1, 'rgba(255,230,150,0)');
+      c.fillStyle = g; c.beginPath(); c.moveTo(0, -7); c.lineTo(900, -120); c.lineTo(900, 120); c.lineTo(0, 7); c.closePath(); c.fill();
+      c.restore();
+    }
+    schein(c, 0, 0, 90, 0.9 * staerke);
+    c.restore();
+  }
+
   function welt(c, o) {
-    const s = o.strecke, z = o.zustand, kx = o.kx, ky = o.ky, b = o.b, h = o.h, fest = o.fest || 0, K = window.Katze;
-    himmel(c, b, h, kx);
+    const s = o.strecke, z = o.zustand, w = s.welt, b = o.b, h = o.h, fest = o.fest || 0, K = window.Katze;
+    px = o.px || 1;
+    const kx = rund(o.kx), ky = rund(o.ky);
+    const hg = w && bi(w.hintergrund);
+    if (hg) hintergrundBild(c, hg, o);
+    else {
+      himmel(c, b, h, kx);
+      const grund = h * 0.66 + (s.startY - ky - h * 0.66) * 0.12;
+      const am = Math.max(-80, Math.min(140, grund - h * 0.66));
+      ferne(c, b, h, kx, 0, 0.12, 110, h * 0.66 - 40 + am * 0.3, '#1d2751', 'rgba(230,190,110,0.45)', fest);
+      ferne(c, b, h, kx, 0, 0.3, 150, h * 0.66 + 40 + am * 0.5, '#182041', 'rgba(240,195,100,0.6)', fest);
+    }
     if (fest > 0) { c.fillStyle = 'rgba(255,170,90,' + 0.16 * fest + ')'; c.fillRect(0, 0, b, h); }
-    const grund = h * 0.66 + (s.startY - ky - h * 0.66) * 0.12;
-    const am = Math.max(-80, Math.min(140, grund - h * 0.66));
-    ferne(c, b, h, kx, 0, 0.12, 110, h * 0.66 - 40 + am * 0.3, '#1d2751', 'rgba(230,190,110,0.45)', fest);
-    ferne(c, b, h, kx, 0, 0.3, 150, h * 0.66 + 40 + am * 0.5, '#182041', 'rgba(240,195,100,0.6)', fest);
     c.save(); c.translate(-kx, -ky);
     const links = kx - 340, rechts = kx + b + 340, unten = ky + h + 20;
     const nahe = [];
     s.laternen.forEach((l, i) => { if (i <= z.laterne && l.x > links - 400 && l.x < rechts + 400) nahe.push(l.x); });
     const hell = x => fest > 0 ? fest : nahe.some(lx => Math.abs(lx - x) < 320) ? 0.6 : 0;
-    if (s.zielX + 120 > links && s.zielX - 120 < rechts) {
-      uhrturm(c, s.zielX + 45, s.turmY);
-      if (fest > 0) { c.save(); c.globalCompositeOperation = 'lighter'; schein(c, s.zielX + 45, s.turmY - 260, 420, 0.45 * fest); c.restore(); }
+    if (s.zielX + 150 > links && s.zielX - 100 < rechts) {
+      const turm = w && bi(w.turm), lampe = turm ? B().MASSE[w.turm].lampe : 260;
+      if (turm) turmBild(c, s, turm); else uhrturm(c, turmMitte(s), s.turmY);
+      if (fest > 0) { c.save(); c.globalCompositeOperation = 'lighter'; schein(c, turmMitte(s), s.turmY - lampe, 420, 0.45 * fest); c.restore(); }
     }
-    s.daecher.forEach((d, i) => { if (d.x + d.b > links && d.x < rechts) haus(c, d, i, unten, links, rechts, hell); });
+    s.daecher.forEach((d, i) => {
+      if (d.x + d.b <= links || d.x >= rechts) return;
+      const wandName = w && w.waende[i % w.waende.length];
+      if (w && bi(wandName) && bi(w.kante)) hausBild(c, o, d, i, wandName, kx - 2, kx + b + 2, unten);
+      else haus(c, d, i, unten, links, rechts, hell);
+    });
     s.stege.forEach((m, i) => {
       if (m.x + m.b + 150 < links || m.x - 150 > rechts) return;
-      if (m.art === 'markise') markise(c, m, o.stoss);
-      else if (m.art === 'korb') korb(c, K.lage(m, z.zeit), ky - 20);
-      else ziegel(c, m, z.bruch[i] === undefined ? -1 : z.zeit - z.bruch[i], K.WERTE.WACKELN);
+      if (m.art === 'markise') { const img = w && bi(w.feder); if (img) federBild(c, w.feder, img, m, o.stoss, unten); else markise(c, m, o.stoss); }
+      else if (m.art === 'korb') { const img = w && bi(w.korb); if (img) korbBild(c, img, K.lage(m, z.zeit), ky - 20); else korb(c, K.lage(m, z.zeit), ky - 20); }
+      else (w && bi(w.kante) ? (seit, wk) => ziegelBild(c, o, m, seit, wk) : (seit, wk) => ziegel(c, m, seit, wk))(z.bruch[i] === undefined ? -1 : z.zeit - z.bruch[i], K.WERTE.WACKELN);
     });
-    s.laternen.forEach((l, i) => { if (l.x > links && l.x < rechts) laterne(c, l, i <= z.laterne || fest > 0); });
+    s.laternen.forEach((l, i) => {
+      if (l.x <= links || l.x >= rechts) return;
+      const an = i <= z.laterne || fest > 0, name = w && w.laterne[an ? 1 : 0];
+      if (name && bi(name)) laterneBild(c, l, name, an); else laterne(c, l, an);
+    });
     s.gluehwuerm.forEach((g, i) => { if (!z.gesammelt[i] && g.x > links && g.x < rechts) gluehwurm(c, g.x, g.y, o.zeit, i); });
-    const haltung = !z.boden ? (z.vy < 0 ? 'springen' : 'fallen') : Math.abs(z.vx) > 30 ? 'laufen' : 'stehen';
-    c.globalAlpha = o.blass;
-    katze(c, o.x, o.y, z.richtung, haltung, z.lauf, o.zeit);
+    if (o.strahl > 0) strahlen(c, turmMitte(s), s.turmY - (w && B().MASSE[w.turm] ? B().MASSE[w.turm].lampe : 260), o.zeit, o.strahl);
+    const k = o.auftritt;                       // das Spiel führt die Katze (in die Tür)
+    const haltung = k ? k.haltung : !z.boden ? (z.vy < 0 ? 'springen' : 'fallen') : Math.abs(z.vx) > 30 ? 'laufen' : 'stehen';
+    const x = k ? k.x : o.x, y = k ? k.y : o.y, lauf = k ? k.lauf : z.lauf, richtung = k ? 1 : z.richtung;
+    c.globalAlpha = o.blass * (k ? k.alpha : 1);
+    if (c.globalAlpha > 0.01) {
+      c.save(); c.translate(x, y); if (k) c.scale(k.groesse, k.groesse); c.translate(-x, -y);
+      if (bi('katze')) katzeBild(c, bi('katze'), x, y, richtung, haltung, lauf, o.zeit);
+      else katze(c, x, y, richtung, haltung, lauf, o.zeit);
+      c.restore();
+    }
     c.globalAlpha = 1;
     c.restore();
+    if (o.hell > 0) { c.fillStyle = 'rgba(255,229,166,' + o.hell + ')'; c.fillRect(0, 0, b, h); }
   }
 
-  ziel.KatzeBild = { welt: welt, katze: katze };
+  ziel.KatzeBild = { welt: welt, katze: katze, turmMitte: turmMitte };
 })(window);
