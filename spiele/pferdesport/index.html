@@ -4,14 +4,15 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Pferdesport</title>
-<link rel="manifest" href="../../manifest.json?v=1.1">
+<link rel="manifest" href="../../manifest.json?v=2.0">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Pferdesport">
-<link rel="apple-touch-icon" href="../../icon-180.png?v=1.1">
+<link rel="apple-touch-icon" href="../../icon-180.png?v=2.0">
 <meta name="theme-color" content="#2e5d50">
-<link rel="stylesheet" href="pferdesport.css?v=1.1">
+<link rel="stylesheet" href="pferdesport.css?v=2.0">
+<style>#start-schirm { --platz: url(bilder/hintergrund.webp?v=2.0); }</style>
 </head>
 <body>
 <div id="spiel">
@@ -31,7 +32,7 @@
     <div id="vorschau-kasten">
       <h1>Pferdesport</h1>
       <div class="unter">Springreiten</div>
-      <canvas id="vorschau"></canvas>
+      <img id="vorschau" alt="" draggable="false">
       <div id="rekord"></div>
     </div>
     <div id="wahl">
@@ -43,7 +44,7 @@
         <button id="start-knopf" class="gross">Losreiten</button>
       </div>
     </div>
-    <div class="version">Version 1.1</div>
+    <div class="version">Version 2.0</div>
   </div>
 
   <div id="ergebnis-schirm" class="schirm" hidden>
@@ -64,15 +65,21 @@
     </div>
   </div>
 
+  <div id="lade-schirm" class="schirm" hidden>
+    <div class="karte"><div id="lade-text">Lädt ...</div><button id="lade-knopf" class="gross leise">Zurück</button></div>
+  </div>
+
   <div id="quer-hinweis" hidden>Bitte das Gerät quer halten.</div>
 </div>
 
-<script src="daten.js?v=1.1"></script>
-<script src="logik.js?v=1.1"></script>
-<script src="pferd.js?v=1.1"></script>
-<script src="hindernisse.js?v=1.1"></script>
-<script src="bild.js?v=1.1"></script>
-<script src="ton.js?v=1.1"></script>
-<script src="spiel.js?v=1.1"></script>
+<script src="daten.js?v=2.0"></script>
+<script src="logik.js?v=2.0"></script>
+<script src="bildmasse.js?v=2.0"></script>
+<script src="geometrie.js?v=2.0"></script>
+<script src="bilder.js?v=2.0"></script>
+<script src="hindernisse.js?v=2.0"></script>
+<script src="bild.js?v=2.0"></script>
+<script src="ton.js?v=2.0"></script>
+<script src="spiel.js?v=2.0"></script>
 </body>
 </html>

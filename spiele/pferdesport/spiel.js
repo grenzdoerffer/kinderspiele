@@ -1,9 +1,9 @@
 // Oberfläche vom Pferdesport: Startbild mit Auswahl, Sprungknopf, Bildschleife, Ergebnis.
 (function () {
   'use strict';
-  const R = window.Regeln, D = window.Daten, Bild = window.Bild, Ton = window.Ton;
+  const R = window.Regeln, D = window.Daten, Bild = window.Bild, Ton = window.Ton, Bilder = window.Bilder;
   const $ = function (id) { return document.getElementById(id); };
-  const MENUE = '../../index.html?v=1.1';
+  const MENUE = '../../index.html?v=2.0';
   const VOR = 'kinderspiele.pferdesport.';
   const DISZIPLIN = 'springen', STUFE = 'leicht';
   const REKORD_KEY = VOR + 'rekord2.' + DISZIPLIN + '.' + STUFE;
@@ -16,10 +16,10 @@
   const finde = function (liste, id) { return liste.filter(function (e) { return e.id === id; })[0] || liste[0]; };
   const paar = { pferd: finde(D.PFERDE, lesen(VOR + 'pferd')), reiterin: finde(D.REITERINNEN, lesen(VOR + 'reiterin')) };
 
-  const canvas = $('buehne'), c = canvas.getContext('2d'), vs = $('vorschau'), vc = vs.getContext('2d');
+  const canvas = $('buehne'), c = canvas.getContext('2d');
   let W = 0, H = 0, dpr = 1;
-  let st = null, bild = null, phase = 'start';     // start | spiel | aus | ende
-  let restZeit = 0, letzte = 0, bildUhr = 0, endeIn = 0, hochkant = false, hufPhase = 0, schau = 0;
+  let st = null, bild = null, phase = 'start';     // start | laden | spiel | aus | ende
+  let restZeit = 0, letzte = 0, bildUhr = 0, endeIn = 0, hochkant = false, hufPhase = 0, ladeNr = 0;
 
   function zeitText(s) {
     const z = Math.round(s * 10);
@@ -56,8 +56,24 @@
     $('zeit').textContent = zeitText(st.zeit);
   }
 
+  // "Losreiten": erst die Bilder des gewählten Paars laden, dann beginnt der Ritt.
   function los() {
+    if (phase === 'laden') return;
     Ton.wecken();
+    phase = 'laden'; st = null;
+    const nr = ++ladeNr;
+    $('lade-schirm').hidden = false; $('lade-text').textContent = 'Lädt ...';
+    groesse();
+    Bilder.bereit(finde(D.PFERDE, paar.pferd.id).bild, paar.reiterin.bild, Bild.bedarf(W, H, dpr)).then(function () {
+      if (nr !== ladeNr) return;
+      $('lade-schirm').hidden = true;
+      starten();
+    }, function () {
+      if (nr !== ladeNr) return;
+      $('lade-text').textContent = 'Die Bilder konnten nicht geladen werden. Tippe auf „Zurück“.';
+    });
+  }
+  function starten() {
     st = R.neu(STUFE); bild = Bild.neu();
     restZeit = 0; endeIn = 0; hufPhase = 0;
     bildUhr = performance.now();
@@ -66,11 +82,12 @@
     $('start-schirm').hidden = true; $('ergebnis-schirm').hidden = true;
     $('leiste').hidden = false; knoepfeZeigen(true);
     $('meldung').className = ''; $('meldung').textContent = '';
-    groesse(); anzeigen();
+    groesse(); Bild.aufwaermen(c); anzeigen();
   }
 
   function zumStart() {
-    st = null; phase = 'start';
+    st = null; phase = 'start'; ladeNr++;
+    $('lade-schirm').hidden = true;
     $('ergebnis-schirm').hidden = true; $('leiste').hidden = true; knoepfeZeigen(false);
     $('meldung').className = ''; $('meldung').textContent = '';
     $('start-schirm').hidden = false;
@@ -111,7 +128,7 @@
   function hufschlaege(P) {
     if (st.modus === 'sprung' || st.modus === 'stopp') { hufPhase = P.phase; return; }
     const weg = st.modus === 'zurueck' ? (hufPhase - P.phase + 1) % 1 : (P.phase - hufPhase + 1) % 1;
-    if (weg > 0 && weg < 0.5) window.Pferd.AUFSETZEN.forEach(function (a, i) {
+    if (weg > 0 && weg < 0.5) window.Masse.aufsetzen.forEach(function (a, i) {
       const bis = st.modus === 'zurueck' ? (hufPhase - a + 1) % 1 : (a - hufPhase + 1) % 1;
       if (bis > 0 && bis <= weg) Ton.huf(i, st.modus === 'zurueck');
     });
@@ -130,13 +147,9 @@
         if (st.ende && phase === 'spiel') { phase = 'aus'; endeIn = 1.2; knoepfeZeigen(false); }
         c.setTransform(dpr, 0, 0, dpr, 0, 0);
         if (!platz) platz = unten();
-        const P = Bild.zeichnen(c, W, H, st, bild, paar, R, dt, st.ende ? 0 : restZeit, platz);
+        const P = Bild.zeichnen(c, W, H, st, bild, R, dt, st.ende ? 0 : restZeit, platz);
         if (phase === 'spiel') { hufschlaege(P); anzeigen(); }
         if (phase === 'aus') { endeIn -= dt; anzeigen(); if (endeIn <= 0) fertig(); }
-      } else {
-        schau += dt;
-        const k = passen(vs);
-        Bild.vorschau(vc, k.width, k.height, paar, schau, false);
       }
     }
     requestAnimationFrame(takt);
@@ -181,34 +194,29 @@
   }
 
   // ---------- Startbild ----------
+  const vorschauUrl = function (pferd, reiterin) { return Bilder.url('vorschau-' + pferd.bild + '-' + reiterin.bild); };
   function auswahlBauen(feld, liste, art) {
     liste.forEach(function (eintrag) {
       const b = document.createElement('button');
-      b.className = 'figur'; b.dataset.id = eintrag.id; b.dataset.art = art;
-      b.appendChild(document.createElement('canvas'));
+      b.className = 'figur ' + art; b.dataset.id = eintrag.id; b.dataset.art = art;
+      const r = document.createElement('div'); r.className = 'rahmen';
+      const bild = document.createElement('img'); bild.alt = ''; bild.draggable = false;
+      r.appendChild(bild); b.appendChild(r);
       const s = document.createElement('span'); s.textContent = eintrag.name; b.appendChild(s);
       b.addEventListener('click', function () { Ton.wecken(); paar[art] = eintrag; merken(VOR + art, eintrag.id); auswahlZeichnen(); });
       feld.appendChild(b);
     });
   }
-  // Kleine Bilder: jedes Pferd mit der gewählten Reiterin, jede Reiterin als Brustbild.
+  function setzen(bild, url) { if (bild.getAttribute('src') !== url) bild.setAttribute('src', url); }
+  // Jedes Pferd mit der gewählten Reiterin, jede Reiterin als Brustbild auf dem gewählten Pferd.
   function auswahlZeichnen() {
     Array.prototype.forEach.call(document.querySelectorAll('.figur'), function (b) {
       const art = b.dataset.art, gew = paar[art].id === b.dataset.id;
       b.classList.toggle('gewaehlt', gew);
       b.setAttribute('aria-pressed', gew ? 'true' : 'false');
-      const cv = b.querySelector('canvas'), k = passen(cv), g = cv.getContext('2d');
-      if (k.width < 2) return;
-      if (art === 'pferd') Bild.vorschau(g, k.width, k.height, { pferd: finde(D.PFERDE, b.dataset.id), reiterin: paar.reiterin }, 0, true);
-      else {
-        const s = Math.min(k.width / 1.5, k.height / 1.35);
-        g.clearRect(0, 0, k.width, k.height);
-        g.save(); g.beginPath(); g.rect(0, 0, k.width, k.height); g.clip();
-        g.translate(k.width / 2, k.height / 2); g.scale(s, s); g.translate(-0.02, 2.03);
-        window.Pferd.zeichnen(g, paar.pferd, finde(D.REITERINNEN, b.dataset.id), { art: 'steht', phase: 0, t: 0 });
-        g.restore();
-      }
+      setzen(b.querySelector('img'), art === 'pferd' ? vorschauUrl(finde(D.PFERDE, b.dataset.id), paar.reiterin) : vorschauUrl(paar.pferd, finde(D.REITERINNEN, b.dataset.id)));
     });
+    setzen($('vorschau'), vorschauUrl(paar.pferd, paar.reiterin));
   }
   function rekordZeigen() {
     const r = rekord();
@@ -271,6 +279,7 @@
   $('nochmal-knopf').addEventListener('click', los);
   $('ende-knopf').addEventListener('click', zumStart);
   $('zurueck-knopf').addEventListener('click', zumStart);
+  $('lade-knopf').addEventListener('click', zumStart);
   $('menue-knopf').addEventListener('click', function () { window.location.href = MENUE; });
 
   function formPruefen() {
@@ -279,7 +288,7 @@
     $('quer-hinweis').hidden = !hochkant;
     groesse();
     if (phase === 'start') auswahlZeichnen();
-    else if (st && hochkant === false) { c.setTransform(dpr, 0, 0, dpr, 0, 0); platz = unten(); Bild.zeichnen(c, W, H, st, bild, paar, R, 0, 0, platz); }
+    else if (st && hochkant === false) { c.setTransform(dpr, 0, 0, dpr, 0, 0); platz = unten(); Bild.zeichnen(c, W, H, st, bild, R, 0, 0, platz); }
   }
   window.addEventListener('resize', formPruefen);
   document.addEventListener('visibilitychange', function () { allesLos(); letzte = 0; });
@@ -290,5 +299,5 @@
   formPruefen();
   requestAnimationFrame(takt);
   // Nur für das Prüfwerkzeug: Zustand ansehen.
-  window.PferdTest = { sicht: function () { return bild && bild.sicht; }, zustand: function () { return st; }, phase: function () { return phase; }, paar: function () { return { pferd: paar.pferd.id, reiterin: paar.reiterin.id }; } };
+  window.PferdTest = { sicht: function () { return bild && bild.sicht; }, pferd: function () { return bild && bild.pferd; }, zustand: function () { return st; }, phase: function () { return phase; }, paar: function () { return { pferd: paar.pferd.id, reiterin: paar.reiterin.id }; } };
 })();

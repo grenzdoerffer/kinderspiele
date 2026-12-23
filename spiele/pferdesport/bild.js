@@ -1,133 +1,140 @@
-// Turnierplatz im Freien: Himmel, Landschaft, Sandplatz, Markierungen, Hindernisse und das Paar.
+// Turnierplatz: Hintergrund und Sand (Bilder), weißer Zaun, Markierungen, Hindernisse, Staub und das Paar.
 (function (wurzel) {
   'use strict';
   const PI = Math.PI;
-  const LINKS = 0.14;          // so weit links im Bild läuft das Pferd
+  const M = wurzel.Masse, G = wurzel.Geometrie, B = wurzel.Bilder, Hind = wurzel.Hindernisse;
+  const LINKS = 0.15;          // so weit links im Bild läuft das Pferd
+  const BLENDE = 0.08;         // Überblendung beim Wechsel der Bewegung
+  const VORBEI = 0.85;         // so viel weiter vorn läuft das Pferd beim Vorbeireiten
   // Sichtbare Strecke in Metern: je schneller, desto weiter voraus.
-  function breite(R, v) { return 17 + 7 * (v - R.WERTE.tempoMin) / (R.WERTE.tempoMax - R.WERTE.tempoMin); }
+  function breite(R, v) { return 13.5 + 4 * (v - R.WERTE.tempoMin) / (R.WERTE.tempoMax - R.WERTE.tempoMin); }
+  const rest = function (x, n) { return ((x % n) + n) % n; };
 
-  function neu() { return { zeit: 0, fiel: {}, tiefe: 0, breite: 17 }; }
-  function massstab(W, H, meter) { return Math.min(H / 6.6, W / meter); }
+  function neu() {
+    return { zeit: 0, fiel: {}, tiefe: 0, breite: 13.5, versatz: 0, modus: 'galopp', zuletzt: null, blende: null, staub: [], plan: null };
+  }
+  function massstab(W, H, meter) { return Math.min(H / 6.2, W / meter); }
+  // Gerätepixel je Bildpixel, die höchstens gebraucht werden: danach werden die Pferdebilder verkleinert.
+  function bedarf(W, H, dpr) { return massstab(W, H, 13.5) * dpr / M.pixelJeMeter; }
 
   function oval(c, x, y, a, b, farbe) { c.fillStyle = farbe; c.beginPath(); c.ellipse(x, y, a, b, 0, 0, 2 * PI); c.fill(); }
   function box(c, x, y, b, h, farbe) { c.fillStyle = farbe; c.fillRect(x, y, b, h); }
-  const rest = function (x, n) { return ((x % n) + n) % n; };
-  // wiederholt fn(x, nummer) über die Bildbreite, mit eigener Verschiebung (Parallaxe)
-  function reihe(W, verschoben, abstand, rand, fn) {
-    const i0 = Math.floor((verschoben - rand) / abstand);
-    for (let i = i0; i * abstand - verschoben < W + rand; i++) fn(i * abstand - verschoben, i);
+
+  // Seitlich endloses Bild: Höhe "hoch" ab "oben", um "weg" Pixel verschoben.
+  function endlos(c, bild, W, oben, hoch, weg) {
+    const b = bild.naturalWidth * hoch / bild.naturalHeight;
+    for (let x = -rest(weg, b); x < W; x += b) c.drawImage(bild, x, oben, b + 0.7, hoch);
   }
 
   function hintergrund(c, W, H, boden, s, kam) {
-    const g = c.createLinearGradient(0, 0, 0, boden);
-    g.addColorStop(0, '#8fc0ea'); g.addColorStop(0.7, '#cfe6f4'); g.addColorStop(1, '#f3eee0');
-    box(c, 0, 0, W, boden, g);
-    reihe(W, kam * 1.6, 330, 200, function (x, i) {                    // Wolken
-      const y = H * (0.09 + 0.09 * rest(i * 7, 3) / 2);
-      [[0, 0, 62, 17], [34, -11, 36, 18], [-32, -5, 32, 13]].forEach(function (p) { oval(c, x + p[0], y + p[1], p[2], p[3], 'rgba(255,255,255,0.75)'); });
-    });
-    const h1 = boden - 1.5 * s;                                                // ferne Hügel und Bäume
-    reihe(W, kam * s * 0.10, 7 * s, 8 * s, function (x, i) { oval(c, x, h1 + 0.2 * s, 6 * s, (1.3 + rest(i * 5, 3) * 0.35) * s, '#a9c6a4'); });
-    reihe(W, kam * s * 0.18, 1.9 * s, 2 * s, function (x, i) {
-      const r = (0.62 + rest(i * 3, 4) * 0.13) * s, y = boden - 1.45 * s - rest(i * 7, 5) * 0.08 * s;
-      box(c, x - 0.07 * s, y, 0.14 * s, 1.0 * s, '#6d5a45');
-      oval(c, x, y, r, r * 1.15, rest(i, 3) ? '#6f9e70' : '#5f9066');
-      oval(c, x - r * 0.3, y - r * 0.35, r * 0.6, r * 0.55, 'rgba(255,255,230,0.12)');
-    });
-    // Zelte, Tribüne mit Zuschauern, Fahnen
-    reihe(W, kam * s * 0.35, 13 * s, 8 * s, function (x, i) {
-      const u = boden - 0.55 * s;
-      if (rest(i, 2) === 0) {
-        box(c, x, u - 1.35 * s, 4.6 * s, 1.35 * s, '#8b7d72');
-        for (let r = 0; r < 3; r++) for (let k = 0; k < 13; k++) {
-          const px = x + (0.22 + k * 0.345 + (r % 2) * 0.12) * s, py = u - (1.08 - r * 0.36) * s;
-          oval(c, px, py + 0.17 * s, 0.13 * s, 0.14 * s, ['#c8565f', '#4d6fa8', '#e0b04c', '#5f9a78', '#ece7dc', '#8a6aa8'][rest(k * 5 + r * 3 + i, 6)]);
-          oval(c, px, py - 0.01 * s, 0.075 * s, 0.085 * s, '#e8bd98');
-        }
-        for (let r = 0; r < 3; r++) box(c, x, u - (0.72 - r * 0.36) * s, 4.6 * s, 0.07 * s, '#d8cfc0');
-        for (let k = 0; k < 10; k++) { c.fillStyle = k % 2 ? '#fbf7ee' : '#2e5d50'; c.beginPath(); c.moveTo(x - 0.2 * s + k * 0.5 * s, u - 1.9 * s); c.lineTo(x - 0.2 * s + (k + 1) * 0.5 * s, u - 1.9 * s); c.lineTo(x - 0.2 * s + (k + 0.5) * 0.5 * s, u - 1.5 * s); c.fill(); }
-        box(c, x - 0.25 * s, u - 2.02 * s, 5.1 * s, 0.14 * s, '#2e5d50');
-        [0, 4.55].forEach(function (p) { box(c, x + p * s, u - 1.9 * s, 0.07 * s, 1.9 * s, '#efe9dc'); });
-      } else {
-        [0, 2.4].forEach(function (o, k) {
-          const zx = x + o * s;
-          box(c, zx, u - 0.95 * s, 1.9 * s, 0.95 * s, '#f6f2e8');
-          c.fillStyle = k ? '#b8455a' : '#33578c'; c.beginPath(); c.moveTo(zx - 0.15 * s, u - 0.95 * s); c.lineTo(zx + 0.95 * s, u - 1.85 * s); c.lineTo(zx + 2.05 * s, u - 0.95 * s); c.fill();
-          box(c, zx + 0.7 * s, u - 0.65 * s, 0.5 * s, 0.65 * s, '#cfc5b2');
-          box(c, zx + 0.93 * s, u - 2.3 * s, 0.04 * s, 0.5 * s, '#777'); box(c, zx + 0.97 * s, u - 2.3 * s, 0.4 * s, 0.22 * s, '#e0b04c');
-        });
+    const horizont = boden - 0.56 * s;
+    box(c, 0, 0, W, H, '#dcc49b');
+    if (!B.fest.hintergrund) return;
+    endlos(c, B.fest.hintergrund, W, 0, horizont, kam * s * 0.28);
+    endlos(c, B.fest.sand, W, horizont - 1, H - horizont + 1, kam * s);
+    const zaun = kam * 0.86, pfosten = function (y1, y2) {                       // weißer Zaun
+      for (let k = Math.floor(zaun / 2) - 1; (k * 2 - zaun) * s < W + s; k++) {
+        const x = (k * 2 - zaun) * s;
+        box(c, x, y1, 0.092 * s, y2 - y1, '#f6f3ee'); box(c, x + 0.07 * s, y1, 0.022 * s, y2 - y1, '#d0c8be');
       }
-    });
-    box(c, 0, boden - 0.62 * s, W, 0.2 * s, '#7fab6c');                        // Rasen hinten
-    box(c, 0, boden - 0.45 * s, W, 0.45 * s, '#8bb873');
-    reihe(W, kam * s * 0.7, 1.6 * s, s, function (x) {                          // weißer Zaun
-      box(c, x, boden - 0.95 * s, 0.07 * s, 0.6 * s, '#f7f4ec');
-      box(c, x, boden - 0.88 * s, 1.6 * s, 0.07 * s, '#f7f4ec');
-      box(c, x, boden - 0.62 * s, 1.6 * s, 0.05 * s, '#e9e4d8');
-    });
-    const sand = c.createLinearGradient(0, boden - 0.4 * s, 0, H);
-    sand.addColorStop(0, '#d9bd8e'); sand.addColorStop(0.35, '#e8cfa0'); sand.addColorStop(1, '#c9a873');
-    box(c, 0, boden - 0.38 * s, W, H - boden + 0.38 * s, sand);
-    reihe(W, kam * s, 0.47 * s, s, function (x, i) {                             // Körnung: so sieht man das Tempo
-      for (let k = 0; k < 3; k++) {
-        const r = rest(i * 37 + k * 53, 97) / 97, t = rest(i * 71 + k * 29, 89) / 89;
-        oval(c, x + r * 0.4 * s, boden - 0.25 * s + t * (H - boden + 0.2 * s), (0.03 + r * 0.05) * s, 0.018 * s, k === 1 ? 'rgba(255,248,225,0.55)' : 'rgba(150,115,70,0.28)');
-      }
+    };
+    box(c, 0, boden - 0.46 * s, W, 0.07 * s, 'rgba(70,55,35,0.16)');
+    pfosten(boden - 1.14 * s, boden - 0.45 * s);
+    [1.05, 0.79].forEach(function (h) {
+      box(c, 0, boden - h * s, W, 0.08 * s, '#f8f5f0'); box(c, 0, boden - (h - 0.075) * s, W, 0.022 * s, '#cdc4b9');
     });
   }
 
-  // Absprungfeld: Sind die Vorderhufe beim Tippen hier und hält man voll, wird nichts berührt.
+  // Absprungfeld, wie aufgemalt: Sind die Vorderhufe beim Tippen hier und hält man voll, wird nichts berührt.
   // Es gehört zum aktuellen Tempo und verschiebt sich mit ihm.
   function markierung(c, x1, x2, boden, s, aktiv, t) {
-    const feld = function (rand, farbe) {
-      c.fillStyle = farbe; c.beginPath();
-      c.moveTo(x1 - rand + 0.12 * s, boden - 0.14 * s - rand); c.lineTo(x2 + rand + 0.12 * s, boden - 0.14 * s - rand);
-      c.lineTo(x2 + rand - 0.12 * s, boden + 0.22 * s + rand); c.lineTo(x1 - rand - 0.12 * s, boden + 0.22 * s + rand); c.fill();
+    const schraeg = 0.21 * s, oben = boden - 0.18 * s, unten = boden + 0.34 * s;
+    const feld = function () {
+      c.beginPath(); c.moveTo(x1 + schraeg, oben); c.lineTo(x2 + schraeg, oben); c.lineTo(x2 - schraeg, unten); c.lineTo(x1 - schraeg, unten); c.closePath();
     };
-    feld(3, 'rgba(255,255,255,0.9)');
-    feld(0, aktiv ? '#f0b323' : '#f3d38a');
-    if (aktiv) {
-      const x = (x1 + x2) / 2, y = boden + 0.3 * s + Math.sin(t * 6) * 0.03 * s;
-      c.fillStyle = '#f0b323'; c.strokeStyle = '#7a5410'; c.lineWidth = 2;
-      c.beginPath(); c.moveTo(x, y); c.lineTo(x + 0.18 * s, y + 0.22 * s); c.lineTo(x - 0.18 * s, y + 0.22 * s); c.closePath(); c.fill(); c.stroke();
+    c.save();
+    feld();
+    const puls = aktiv ? 0.5 + 0.5 * Math.sin(t * 6) : 0;
+    c.fillStyle = aktiv ? 'rgba(255,186,0,' + (0.66 + 0.16 * puls).toFixed(3) + ')' : 'rgba(255,196,40,0.42)'; c.fill();
+    c.strokeStyle = aktiv ? '#fffaf0' : 'rgba(255,250,235,0.7)'; c.lineWidth = Math.max(2, 0.04 * s); c.stroke();
+    c.strokeStyle = 'rgba(140,92,0,' + (aktiv ? 0.75 : 0.35) + ')'; c.lineWidth = Math.max(1, 0.018 * s); c.stroke();
+    feld(); c.clip();                                                            // Sandkörner scheinen durch
+    for (let i = 0; i < 70; i++) {
+      const u = rest(i * 0.6180339, 1), v = rest(i * 0.3819 * 7, 1);
+      oval(c, x1 - schraeg + u * (x2 - x1 + 2 * schraeg), oben + v * (unten - oben), 0.03 * s, 0.012 * s, i % 2 ? 'rgba(255,248,220,0.4)' : 'rgba(150,100,45,0.25)');
     }
+    c.restore();
   }
 
   function linie(c, x, boden, s, text) {                                       // Start- und Zielfahnen
-    box(c, x - 0.05 * s, boden - 0.2 * s, 0.1 * s, 0.46 * s, '#fff');
-    [[-0.22, 0], [0.24, 1]].forEach(function (p) {
+    if (x < -2 * s || x > c.canvas.width) return;
+    box(c, x - 0.04 * s, boden - 0.1 * s, 0.08 * s, 0.4 * s, 'rgba(255,255,255,0.85)');
+    [[-0.12, 0], [0.36, 1]].forEach(function (p) {
       const y = boden + p[0] * s;
-      box(c, x - 0.04 * s, y - 2.2 * s, 0.08 * s, 2.2 * s, '#f4f1ea');
-      c.fillStyle = p[1] ? '#c0303c' : '#2a4d86'; c.fillRect(x + 0.04 * s, y - 2.2 * s, 0.85 * s, 0.5 * s);
+      box(c, x - 0.035 * s, y - 2.1 * s, 0.07 * s, 2.1 * s, '#f6f3ee');
+      c.fillStyle = p[1] ? '#9c2436' : '#1f3f73'; c.fillRect(x + 0.035 * s, y - 2.1 * s, 0.95 * s, 0.48 * s);
     });
     c.fillStyle = '#fff'; c.font = '700 ' + Math.round(0.28 * s) + 'px system-ui, sans-serif'; c.textAlign = 'center';
-    c.fillText(text, x + 0.46 * s, boden - 1.93 * s);
+    c.fillText(text, x + 0.51 * s, boden - 1.62 * s);
   }
 
   // Was das Pferd gerade tut, aus dem Regelstand abgeleitet. vor = Sekunden seit dem letzten Rechenschritt.
   function pose(st, R, t, vor) {
-    const lauf = st.modus === 'galopp' ? st.v : st.modus === 'vorbei' ? R.WERTE.tempoMin : st.modus === 'zurueck' ? -R.WERTE.tempoZurueck : 0;
+    const lauf = st.modus === 'galopp' ? st.v : st.modus === 'vorbei' ? R.WERTE.tempoMin : 0;
     const p = { x: st.x + lauf * vor, t: t, art: 'galopp', phase: rest(st.phase + lauf * vor / R.WERTE.schritt, 1), y: 0 };
     if (st.modus === 'sprung') {
       const s = st.sprung, b = R.bahn(s.v, s.dauer), tau = Math.max(0, Math.min(b.T, s.t + vor));
       p.art = 'sprung'; p.tau = tau; p.T = b.T; p.x = s.x0 + s.v * (s.t + vor);
       p.y = R.hoehe(b, tau);
-      p.vy = (R.hoehe(b, tau + 0.02) - R.hoehe(b, tau - 0.02)) / 0.04;
     } else if (st.modus === 'stopp') p.art = 'steht';
     return p;
   }
 
-  // Ein Bild des Ritts. st = Regelstand, paar = { pferd, reiterin }, unten = Platz für die Knöpfe in Pixeln.
-  function zeichnen(c, W, H, st, bild, paar, R, dt, vor, unten) {
+  // Ein Bild aus den Bögen zeichnen. X = Pferdemitte in Pixeln, Y = Höhe, auf die die Zeile l.ankerY kommt.
+  function figur(c, f, X, Y, sk, alpha) {
+    const paar = B.paar(); if (!paar) return;
+    const bo = paar.boegen[f.mo], l = f.lage;
+    c.save();
+    c.globalAlpha = alpha;
+    c.translate(X, Y); c.scale(sk, sk); c.translate(-l.ankerX, -l.ankerY);
+    c.translate(l.px, l.py); c.rotate(l.winkel); c.translate(-l.px, -l.py);
+    c.drawImage(bo.cv, (f.i % bo.spalten) * bo.zb, Math.floor(f.i / bo.spalten) * bo.zh, bo.zb, bo.zh, 0, 0, M.zelle[0], M.zelle[1]);
+    c.restore();
+  }
+
+  // Ein Bild des Ritts. st = Regelstand, unten = Platz für die Knöpfe in Pixeln.
+  function zeichnen(c, W, H, st, bild, R, dt, vor, unten) {
     bild.zeit += dt;
     const v = st.sprung ? st.sprung.v : st.v;
     bild.breite += (breite(R, v) - bild.breite) * Math.min(1, dt * 2.5);
     let s = massstab(W, H, bild.breite);
     // Der Boden liegt über den Knöpfen: Hindernisse und Absprungfeld verschwinden nie dahinter.
     const boden = H - Math.max(H * 0.2, (unten || 0) + 0.55 * s);
-    s = Math.min(s, boden / 4.9);          // auch der höchste Sprung bleibt im Bild
+    s = Math.min(s, boden / 4.5);          // auch der höchste Sprung bleibt im Bild
     const P = pose(st, R, bild.zeit, vor || 0);
-    const kam = P.x - W * LINKS / s;
+
+    // Wechsel der Bewegung
+    if (st.modus !== bild.modus) {
+      if (bild.modus === 'sprung') { bild.versatz = M.weiterBild / 32 - st.phase; bild.staub.push({ x: P.x + 0.45, t: bild.zeit, n: 9 }); }
+      if (st.modus === 'sprung') bild.staub.push({ x: P.x - 0.55, t: bild.zeit, n: 8 });
+      if (st.modus === 'stopp') { bild.stoppX = P.x; bild.staub.push({ x: P.x + 0.6, t: bild.zeit, n: 7 }); }
+      if (st.modus === 'galopp' && (bild.modus === 'zurueck' || bild.modus === 'stopp')) bild.versatz = -st.phase;
+      if (bild.zuletzt && st.modus !== 'zurueck') bild.blende = { f: bild.zuletzt, t: bild.zeit };
+      bild.modus = st.modus;
+    }
+    P.phase = rest(P.phase + bild.versatz, 1);
+
+    // Verweigern: erst stehen, dann kurz ausblenden und am neuen Anlauf wieder einblenden (nie rückwärts laufen).
+    let pferdX = P.x, schleier = 0;
+    if (st.modus === 'zurueck') {
+      const h = st.stufe.hindernisse[st.nr], davor = st.stufe.hindernisse[st.nr - 1];
+      const ab = Math.max(h.x - R.WERTE.anlauf, davor ? davor.x + davor.w / 2 + 1.5 : 0);
+      const ein = 0.3;                                                       // Sekunden aus- und wieder einblenden
+      pferdX = st.t < ein ? st.x + R.WERTE.tempoZurueck * st.t : ab;
+      schleier = st.t < ein ? st.t / ein : Math.max(0, 1 - (st.t - ein) / ein);
+    }
+
+    const kam = pferdX - W * LINKS / s;
     const sx = function (x) { return (x - kam) * s; };
     bild.sicht = { boden: boden, s: s, kam: kam };
     hintergrund(c, W, H, boden, s, kam);
@@ -142,49 +149,118 @@
       const x1 = sx(f[0] + R.WERTE.hufe), x2 = sx(f[1] + R.WERTE.hufe);
       if (x2 > -200 && x1 < W + 200) markierung(c, x1, x2, boden, s, i === st.nr, bild.zeit);
     });
-    // Hindernisse liegen ganz hinter dem Pferd, damit man jede Berührung sieht.
-    stufe.hindernisse.forEach(function (h, i) {
-      const x = sx(h.x); if (x < -3 * s || x > W + 3 * s) return;
-      if (st.gefallen[i] && bild.fiel[i] === undefined) bild.fiel[i] = bild.zeit;
-      c.save(); c.translate(x, boden); c.scale(s, s);
-      wurzel.Hindernisse.zeichnen(c, h, st.gefallen[i], st.gefallen[i] ? bild.zeit - bild.fiel[i] : 0);
-      c.restore();
-    });
-    bild.tiefe += ((st.modus === 'vorbei' ? 1 : 0) - bild.tiefe) * Math.min(1, dt * 6);
-    const px = sx(P.x), tief = bild.tiefe * 0.6 * s;
-    const sk = 1 - Math.min(0.5, P.y * 0.3);
-    oval(c, px, boden + tief + 0.05 * s, 1.15 * s * sk, 0.13 * s * sk, 'rgba(90,60,30,0.28)');
-    // Staub hinter den Hufen
-    if (st.modus !== 'sprung' && st.modus !== 'stopp' && !st.ende) for (let i = 0; i < 5; i++) {
-      const a = rest(bild.zeit * 2.2 + i * 0.2, 1), richt = st.modus === 'zurueck' ? -1 : 1;
-      oval(c, px - richt * (0.8 + a * 1.3) * s, boden + tief - (0.05 + a * 0.25) * s, (0.08 + a * 0.17) * s, (0.06 + a * 0.12) * s, 'rgba(225,200,150,' + (0.55 * (1 - a)).toFixed(2) + ')');
+
+    const nah = stufe.hindernisse.map(function (h, i) { return { h: h, i: i, x: sx(h.x) }; })
+      .filter(function (e) { return e.x > -3 * s && e.x < W + 3 * s && B.fest.sand; });
+    const imBild = function (e, fn) { c.save(); c.translate(e.x, boden); c.scale(s, s); fn(e.h, e.i); c.restore(); };
+    nah.forEach(function (e) { imBild(e, function (h) { Hind.boden(c, h); Hind.staender(c, h, true, B.fest); }); });
+
+    // Das Pferd
+    let f;
+    if (st.modus === 'sprung') {
+      const sb = G.sprungBild(P.tau / P.T);
+      f = { mo: 'sprung', i: sb.bild, lage: G.lage('sprung', sb.bild, sb.winkel) };
+    } else if (st.modus === 'stopp' || (st.modus === 'zurueck' && st.t < 0.3)) {
+      const n = M.bewegungen.stopp.bilder, i = st.modus === 'stopp' ? Math.min(n - 1, Math.floor(st.t / (R.WERTE.haltZeit * 0.85) * n)) : n - 1;
+      f = { mo: 'stopp', i: i, lage: G.lage('stopp', i, 0) };
+    } else {
+      const i = st.modus === 'zurueck' ? 0 : Math.floor(P.phase * M.bewegungen.galopp.bilder) % M.bewegungen.galopp.bilder;
+      f = { mo: 'galopp', i: i, lage: G.lage('galopp', i, 0) };
     }
-    c.save();
-    c.translate(px, boden + tief);
-    c.scale(st.modus === 'zurueck' ? -s : s, s);
-    wurzel.Pferd.zeichnen(c, paar.pferd, paar.reiterin, P);
-    c.restore();
+
+    // Was man sieht, passt zur Wertung: Saubere Sprünge bleiben im Bild von selbst über der Stange.
+    // Bei einem Abwurf berührt ein Huf sie sichtbar, und erst dann fällt sie.
+    if (st.modus === 'sprung') {
+      const sp = st.sprung, schluessel = sp.x0 + '/' + sp.dauer;
+      if (!bild.plan || bild.plan.schluessel !== schluessel) {
+        const nr = bild.plan && bild.plan.x0 === sp.x0 ? bild.plan.nr : st.nr, h = stufe.hindernisse[nr];
+        bild.plan = { schluessel: schluessel, x0: sp.x0, nr: nr, p: h ? G.abwurfPlan(R, h, sp.x0, sp.v, sp.dauer) : null };
+      }
+    } else if (bild.plan && !st.gefallen[bild.plan.nr]) bild.plan = null;
+    const plan = bild.plan && bild.plan.p;
+    let senken = 0;
+    if (plan && st.modus === 'sprung') {
+      const q = Math.max(0, 1 - Math.abs(P.tau - plan.t) / 0.25);
+      senken = Math.min(P.y, plan.senken * q * q * (3 - 2 * q));
+    }
+
+    // Beim Verweigern bleibt das Pferd sichtbar vor dem Hindernis stehen.
+    let zurueck = 0;
+    if (st.modus === 'stopp') zurueck = 0.55 * Math.min(1, st.t / 0.25);
+    else if (st.modus === 'zurueck' && st.t < 0.3) zurueck = 0.55;
+
+    bild.tiefe += ((st.modus === 'vorbei' ? 1 : 0) - bild.tiefe) * Math.min(1, dt * 5);
+    const px = sx(st.modus === 'zurueck' ? pferdX - zurueck : P.x - zurueck), grund = boden + bild.tiefe * VORBEI * s;
+    const sk = s / M.pixelJeMeter;
+    const paarZeichnen = function () {
+      const klein = 1 - Math.min(0.5, P.y * 0.3);
+      oval(c, px, grund + 0.02 * s, 1.1 * s * klein, 0.1 * s * klein, 'rgba(95,68,38,0.3)');
+      const Y = grund - (P.y - senken) * s;
+      let alpha = 1;
+      if (bild.blende) {
+        const q = (bild.zeit - bild.blende.t) / BLENDE;
+        if (q >= 1) bild.blende = null;
+        else { figur(c, bild.blende.f, px, Y, sk, 1); alpha = Math.max(0.15, q); }
+      }
+      figur(c, f, px, Y, sk, alpha);
+    };
+    bild.zuletzt = f;
+    bild.pferd = { mo: f.mo, i: f.i, mitte: st.modus === 'zurueck' ? pferdX : P.x - zurueck, y: P.y - senken, senken: senken };
+
+    const vorbei = bild.tiefe > 0.5;
+    if (!vorbei) paarZeichnen();
+    nah.forEach(function (e) {
+      const geplant = bild.plan && bild.plan.nr === e.i && bild.plan.p;
+      if (st.gefallen[e.i] && !bild.fiel[e.i] && !(geplant && st.modus === 'sprung' && P.tau < geplant.t)) {
+        const paare = G.paare(e.h), nr = geplant ? geplant.paar : 0;
+        const X = geplant ? geplant.X : paare[nr] - G.TIEFE_X / 2;
+        bild.fiel[e.i] = { t: bild.zeit, paar: nr, x: X - e.h.x, heben: geplant ? geplant.heben : 0 };
+      }
+      const fiel = st.gefallen[e.i] ? bild.fiel[e.i] || null : null;
+      imBild(e, function (h) {
+        Hind.vorn(c, h, fiel && { paar: fiel.paar, seit: bild.zeit - fiel.t, heben: fiel.heben }, B.fest);
+        Hind.staender(c, h, false, B.fest);
+      });
+      // Berührung deutlich zeigen: Funken an der Stange
+      if (fiel && bild.zeit - fiel.t < 0.4) {
+        const q = (bild.zeit - fiel.t) / 0.4, xb = G.paare(e.h)[fiel.paar] - e.h.x;
+        const fx = e.x + fiel.x * s, fy = boden - (e.h.h + fiel.heben + Math.min(0, fiel.x - xb) * G.TIEFE_Y / G.TIEFE_X) * s;
+        c.save(); c.globalAlpha = 1 - q; c.lineCap = 'round';
+        for (let k = 0; k < 9; k++) {
+          const w = k * 2 * PI / 9 + 0.3, r1 = (0.1 + 0.3 * q) * s, r2 = (0.24 + 0.4 * q) * s;
+          c.strokeStyle = k % 2 ? '#fff6d0' : '#ffb000'; c.lineWidth = Math.max(2, 0.05 * s);
+          c.beginPath(); c.moveTo(fx + Math.cos(w) * r1, fy + Math.sin(w) * r1); c.lineTo(fx + Math.cos(w) * r2, fy + Math.sin(w) * r2); c.stroke();
+        }
+        c.restore();
+      }
+    });
+    if (vorbei) paarZeichnen();
+
+    // Staub bei Absprung, Landung und Bremsen
+    bild.staub = bild.staub.filter(function (p) { return bild.zeit - p.t < 0.6; });
+    bild.staub.forEach(function (p) {
+      const q = (bild.zeit - p.t) / 0.6;
+      for (let i = 0; i < p.n; i++) {
+        const r = rest(i * 0.618, 1), x = sx(p.x) + (r - 0.5) * (0.5 + 1.5 * q) * s;
+        oval(c, x, grund - (0.04 + rest(i * 0.37, 1) * 0.3 * q) * s, (0.07 + 0.17 * q) * s, (0.045 + 0.11 * q) * s, 'rgba(232,212,172,' + (0.6 * (1 - q)).toFixed(3) + ')');
+      }
+    });
+
     if (st.modus === 'stopp') {
-      c.fillStyle = '#7a2638'; c.font = '800 ' + Math.round(0.8 * s) + 'px system-ui, sans-serif'; c.textAlign = 'center';
-      c.fillText('!', px + 1.35 * s, boden - 2.7 * s);
+      c.fillStyle = '#8c2f45'; c.strokeStyle = '#fff8e8'; c.lineWidth = 0.14 * s; c.lineJoin = 'round';
+      c.font = '800 ' + Math.round(0.85 * s) + 'px system-ui, sans-serif'; c.textAlign = 'center';
+      c.strokeText('!', px + 1.55 * s, boden - 2.2 * s); c.fillText('!', px + 1.55 * s, boden - 2.2 * s);
     }
-    reihe(W, kam * s * 1.35, 6.5 * s, s, function (x) {                          // Grasbüschel ganz vorn
-      c.strokeStyle = '#6f9b55'; c.lineWidth = Math.max(2, 0.05 * s); c.lineCap = 'round';
-      for (let k = 0; k < 7; k++) { c.beginPath(); c.moveTo(x + k * 0.09 * s, H + 4); c.quadraticCurveTo(x + k * 0.09 * s, H - 0.18 * s, x + (k * 0.11 - 0.12) * s, H - (0.25 + rest(k * 3, 4) * 0.07) * s); c.stroke(); }
-    });
+    if (schleier > 0) box(c, 0, 0, W, H, 'rgba(247,240,224,' + Math.min(1, schleier).toFixed(3) + ')');
     return P;
   }
 
-  // Vorschau: Paar im Galopp auf der Stelle (Startbild) oder stehend (kleine Auswahlbilder).
-  function vorschau(c, W, H, paar, t, steht) {
-    const s = Math.min(W / 3.6, H / 3.35);
-    c.clearRect(0, 0, W, H);
-    const boden = H - (H - 3.1 * s) / 2 - 0.12 * s;
-    oval(c, W / 2, boden + 0.03 * s, 1.25 * s, 0.13 * s, 'rgba(90,60,30,0.22)');
-    c.save(); c.translate(W / 2 + 0.03 * s, boden); c.scale(s, s);
-    wurzel.Pferd.zeichnen(c, paar.pferd, paar.reiterin, { art: steht ? 'steht' : 'galopp', phase: rest(t * 1.45, 1), t: steht ? 0 : t });
-    c.restore();
+  // Jedes Bild einmal zeichnen, bevor der Ritt beginnt: so ruckelt nichts beim ersten Absprung.
+  function aufwaermen(c) {
+    Object.keys(B.fest).forEach(function (k) { c.drawImage(B.fest[k], 0, 0, 2, 2); });
+    const p = B.paar();
+    if (p) Object.keys(p.boegen).forEach(function (m) { c.drawImage(p.boegen[m].cv, 0, 0, 2, 2); });
   }
 
-  wurzel.Bild = { neu: neu, zeichnen: zeichnen, vorschau: vorschau, pose: pose };
+  wurzel.Bild = { neu: neu, zeichnen: zeichnen, pose: pose, bedarf: bedarf, aufwaermen: aufwaermen };
 })(this);

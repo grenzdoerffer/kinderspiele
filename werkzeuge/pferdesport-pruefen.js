@@ -180,5 +180,42 @@ sag('Streuung 0,15 s: ruhig etwa 5 Fehlerpunkte', r.fehler > 3.5 && r.fehler < 6
 sag('Streuung 0,15 s: schnell etwa 9 Fehlerpunkte', f.fehler > 7 && f.fehler < 11, komma(f.fehler));
 sag('"immer voll halten" bringt nicht die beste Zeit', f.zeit < fv.zeit - 0.5 && g2.zeit < spieler('genau, schnell, immer voll halten', { streuung: 0.03, schnell: true, hoehe: voll }, 500).zeit - 0.5);
 
+console.log('--- Bild passt zur Wertung ---');
+// Sprünge wie im Spiel: Bleibt bei einem sauberen Sprung jeder Huf über der Stange, und berührt bei einem
+// Abwurf das Bild die Stange? (Die Zeichnung steht in geometrie.js.)
+const G = require('../spiele/pferdesport/geometrie.js');
+function ansehen(nr, v, d, x0) {
+  const st = R.neu('leicht'), h = HIND[nr]; st.nr = nr; st.v = v; st.x = x0;
+  R.springen(st, 0); if (d !== Infinity) R.loslassen(st, d);
+  let drin = -9;
+  while (st.modus === 'sprung') {
+    R.schritt(st);
+    const s = st.sprung; if (!s) break;
+    const b = R.bahn(s.v, s.dauer), tau = Math.min(b.T, s.t), sb = G.sprungBild(tau / b.T);
+    drin = Math.max(drin, G.naehe(h, s.x0 + s.v * s.t, R.hoehe(b, tau), G.lage('sprung', sb.bild, sb.winkel)).d);
+  }
+  return { gefallen: st.gefallen[nr], drueber: st.nr === nr + 1, drin: drin, plan: G.abwurfPlan(R, h, x0, v, d) };
+}
+let saubere = 0, tiefste = -9, falsch = 0, abwuerfe = 0, ohne = 0, restMax = 0, senkSumme = 0, hebSumme = 0, hebMax = 0;
+HIND.forEach((h, i) => [5.5, 6.5, 7.5, 8.5].forEach(v => [0.1, 0.2, 0.3, Infinity].forEach(d => {
+  const f = R.fenster(h, R.bahn(v, d)) || [h.x - 3, h.x - 3];
+  const orte = [-0.5, -0.2, -0.08, 0.08, 0.2, 0.5].map(o => (o < 0 ? f[0] : f[1]) + o);
+  if (f[1] > f[0]) for (let k = 0; k <= 8; k++) orte.push(f[0] + 0.005 + (f[1] - f[0] - 0.01) * k / 8);
+  orte.forEach(x0 => {
+    const x = ansehen(i, v, d, x0);
+    if (x.gefallen) {
+      abwuerfe++;
+      if (!x.plan) { ohne++; return; }
+      restMax = Math.max(restMax, x.plan.rest); senkSumme += x.plan.senken; hebSumme += x.plan.heben; hebMax = Math.max(hebMax, x.plan.heben);
+    } else if (x.drueber) {
+      saubere++; tiefste = Math.max(tiefste, x.drin);
+      if (x.plan) falsch++;
+    }
+  });
+})));
+sag('sauberer Sprung: kein Huf durch die Stange', tiefste <= 0.02, saubere + ' Sprünge, engste Stelle ' + komma(-tiefste * 100) + ' cm Luft');
+sag('sauberer Sprung: im Bild fällt nichts', falsch === 0, falsch);
+sag('Abwurf: das Bild zeigt die Berührung', ohne === 0 && restMax < 0.06, abwuerfe + ' Abwürfe, ohne Berührung ' + ohne + ', größte Lücke ' + komma(restMax * 100) + ' cm; im Mittel Pferd ' + komma(100 * senkSumme / abwuerfe) + ' cm tiefer, Stange ' + komma(100 * hebSumme / abwuerfe) + ' cm höher (höchstens ' + komma(100 * hebMax) + ' cm)');
+
 console.log(alles ? 'GESAMT: OK' : 'GESAMT: FEHLER');
 process.exit(alles ? 0 : 1);
