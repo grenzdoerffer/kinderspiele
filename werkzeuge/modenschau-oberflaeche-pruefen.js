@@ -143,7 +143,7 @@ window.waechter = () => {
       });
       // Aufgesetzter Fuß: Sohlenpunkt unter dem Knöchel in Bildschirmpunkten, je Schritt verglichen.
       // Anfang und Ende des Gangs (Anlaufen, Beisetzen) zählen nicht.
-      const b = t.zeit / l.plan.sek;
+      const b = l.stellung.ph + 3; // Schlag des gezeichneten Bildes, nicht die Uhr beim Messen
       if (b >= 3.5 && b <= 10) {
         const schritt = Math.min(6, Math.floor(b - 3)), seite = schritt % 2 ? 1 : -1, m = l.knochen[seite < 0 ? 11 : 14];
         const X = 648 + seite * 50, Y = GANG.SOHLE;
