@@ -9,12 +9,14 @@
   let cv = null, g = null, himmel = null, welt = null, dpr = 1, breite = 0, hoehe = 0, m = 1, mx = 0, boden = 0;
   let funken = [], schrauben = [], rauch = [], ringe = [], schilde = [], rufe = [], deckte = [false, false];
   let ruck = 0, uhr = 0, kam = null, mass = null, hoch = 300;
+  let gleich = false, getoent = false;     // gleich gegen gleich: der Gegner bekommt eine andere Farbe
   // So weit reicht der vorgezeichnete Hintergrund (Welteinheiten)
   const WELT = { l: -900, r: 900, u: -60, o: 420 };
 
   // oben: Höhe, die die Leisten brauchen; seite: Rand links und rechts, in den kein Roboter soll
   function groesse(canvas, oben, seite, arten, welche) {
     arena = BK.ARENEN[welche] ? welche : 'dock';
+    gleich = arten[0] === arten[1];
     cv = canvas; g = cv.getContext('2d');
     dpr = Math.min(2, wurzel.devicePixelRatio || 1);
     const r = cv.getBoundingClientRect();
@@ -68,8 +70,11 @@
     g.beginPath(); g.ellipse(X(f.x), Y(0) + 2 * m, R.breite * 1.25 * m * s, 6 * m * s, 0, 0, TAU); g.fill();
     g.globalAlpha = f.schutz > 0 && Math.floor(uhr * 16) % 2 ? 0.8 : 1;
     g.save(); g.translate(X(f.x) + zittern * m, Y(f.y)); g.scale(f.richtung, 1); g.imageSmoothingQuality = 'high';
-    if (R.bild === 'boje') boje(f, R, sk, P); else kran(f, R, sk, P);
+    getoent = gleich && i === 1;
+    if (R.anlauf && f.anlauf >= R.anlauf.zeit) schwungStriche(R);
+    if (R.bild === 'boje') boje(f, R, sk, P); else if (R.bild === 'kran') kran(f, R, sk, P); else gemalt(f, R, sk);
     g.restore();
+    getoent = false;
     g.globalAlpha = 1;
   }
 
@@ -77,9 +82,9 @@
   // Jedes Teil hängt an seinen Gelenkpunkten (BK.TEILE, siehe teile.js). Gezeichnet wird nach rechts
   // schauend um den Fußpunkt des Roboters; zeichneRoboter spiegelt das Ganze.
   const VERSION = (document.currentScript && document.currentScript.src.split('?')[1]) || '';
-  const bilder = {}, dunkel = {};
-  let bereit = null, arena = 'dock';
-  const grund = {};       // je Arena: lädt gerade oder ist fertig
+  const bilder = {}, dunkel = {}, andersHell = {}, andersDunkel = {};
+  let arena = 'dock';
+  const grund = {};       // je Bild: lädt gerade oder ist fertig
   // Bricht die Verbindung kurz ab, wird jedes Bild noch bis zu dreimal geholt
   function lade(name, versuch) {
     const nr = versuch || 1;
@@ -89,26 +94,43 @@
       b.src = 'bilder/' + name + '.webp?' + (VERSION || 'v') + (nr > 1 ? '&n=' + nr : '');
     });
   }
-  function teileLaden() {
-    if (!bereit) bereit = Promise.all(Object.keys(BK.TEILE).concat('magnet').map(n => lade(n))).then(() => {
-      // Arm und Bein auf der abgewandten Seite: dieselben Bilder, abgedunkelt
-      for (const n in BK.TEILE) {
-        const b = bilder[n], c = document.createElement('canvas'); c.width = b.naturalWidth; c.height = b.naturalHeight;
-        const z = c.getContext('2d'); z.drawImage(b, 0, 0);
-        z.globalCompositeOperation = 'source-atop'; z.fillStyle = 'rgba(8,30,40,0.46)'; z.fillRect(0, 0, c.width, c.height);
-        dunkel[n] = c;
-      }
+  const einmal = name => {
+    if (!grund[name]) { grund[name] = lade(name); grund[name].catch(() => { grund[name] = null; }); }   // beim nächsten Versuch neu
+    return grund[name];
+  };
+  function flaeche(b) {
+    const c = document.createElement('canvas'); c.width = b.naturalWidth || b.width; c.height = b.naturalHeight || b.height;
+    const z = c.getContext('2d'); z.drawImage(b, 0, 0);
+    return c;
+  }
+  // Arm und Bein auf der abgewandten Seite: dieselben Bilder, abgedunkelt
+  function abdunkeln(b) {
+    const c = flaeche(b), z = c.getContext('2d');
+    z.globalCompositeOperation = 'source-atop'; z.fillStyle = 'rgba(8,30,40,0.46)'; z.fillRect(0, 0, c.width, c.height);
+    return c;
+  }
+  // Die zweite Farbe (violett) für gleich gegen gleich
+  function faerben(b) {
+    const c = flaeche(b), z = c.getContext('2d');
+    z.globalCompositeOperation = 'multiply'; z.fillStyle = '#b98cff'; z.fillRect(0, 0, c.width, c.height);
+    z.globalCompositeOperation = 'color'; z.globalAlpha = 0.45; z.fillStyle = '#7a2cff'; z.fillRect(0, 0, c.width, c.height);
+    z.globalCompositeOperation = 'destination-in'; z.globalAlpha = 1; z.drawImage(b, 0, 0);
+    return c;
+  }
+  const teileVon = art => Object.keys(BK.TEILE).filter(n => n.indexOf(art + '-') === 0);
+  // Die Teile der beiden Roboter und das Hintergrundbild der Arena
+  function laden(id, arten) {
+    const a = BK.ARENEN[id] ? id : 'dock', namen = [];
+    for (const art of arten || []) namen.push(...teileVon(art));
+    return Promise.all(namen.concat('magnet', BK.ARENEN[a].bild).map(einmal)).then(() => {
+      for (const n of namen) if (!dunkel[n]) dunkel[n] = abdunkeln(bilder[n]);
+      if (arten && arten[0] === arten[1]) for (const n of teileVon(arten[0])) if (!andersHell[n]) { andersHell[n] = faerben(bilder[n]); andersDunkel[n] = abdunkeln(andersHell[n]); }
     });
-    bereit.catch(() => { bereit = null; });   // beim nächsten Versuch neu laden
-    return bereit;
   }
-  // Teile der Roboter und das Hintergrundbild einer Arena
-  function laden(id) {
-    const a = BK.ARENEN[id] ? id : 'dock', b = BK.ARENEN[a].bild;
-    if (!grund[b]) { grund[b] = lade(b); grund[b].catch(() => { grund[b] = null; }); }
-    return Promise.all([teileLaden(), grund[b]]);
-  }
-  const istBereit = id => !!bilder[BK.ARENEN[BK.ARENEN[id] ? id : 'dock'].bild] && !!dunkel['bo-kopf'];
+  const istBereit = (id, arten) => !!bilder[BK.ARENEN[BK.ARENEN[id] ? id : 'dock'].bild] && !!bilder.magnet &&
+    (arten || []).every(art => teileVon(art).every(n => dunkel[n])) &&
+    (!arten || arten[0] !== arten[1] || teileVon(arten[0]).every(n => andersDunkel[n]));
+  const q = (name, hinten) => getoent ? (hinten ? andersDunkel : andersHell)[name] : (hinten ? dunkel : bilder)[name];
 
   // Teil zwischen zwei Gelenken: die Länge folgt den Gelenken, die Breite (in Welteinheiten) bleibt.
   function strecke(name, a, b, breit, hinten) {
@@ -116,13 +138,13 @@
     g.save(); g.translate(a.x, a.y); g.rotate(Math.atan2(b.y - a.y, b.x - a.x));
     g.scale(Math.max(0.5, Math.hypot(b.x - a.x, b.y - a.y)) / l, breit * m / T.b);
     g.rotate(-Math.atan2(vy, vx)); g.translate(-T.p[0], -T.p[1]);
-    g.drawImage((hinten ? dunkel : bilder)[name], 0, 0); g.restore();
+    g.drawImage(q(name, hinten), 0, 0); g.restore();
   }
   // Teil an einem Punkt, gedreht, mit fester Breite
   function setze(name, a, winkel, breit, hinten, danach) {
     const T = BK.TEILE[name], k = breit * m / T.b;
     g.save(); g.translate(a.x, a.y); g.rotate(winkel); g.scale(k, k); g.translate(-T.p[0], -T.p[1]);
-    g.drawImage((hinten ? dunkel : bilder)[name], 0, 0);
+    g.drawImage(q(name, hinten), 0, 0);
     if (danach) danach(T);
     g.restore();
   }
@@ -157,7 +179,7 @@
     const mitte = P({ x: (sk.huefte.x + sk.schulter.x) / 2, y: (sk.huefte.y + sk.schulter.y) / 2 + 3 });
     const hoch = Math.min(1, sk.stauchen + 0.06), T = BK.TEILE['bo-rumpf'], k = R.rumpfR * 2.04 * m / T.h;
     g.save(); g.translate(mitte.x, mitte.y); g.rotate(sk.neigung); g.scale(k * (1 + (1 - hoch) * 0.45), k * hoch);
-    g.drawImage(bilder['bo-rumpf'], -T.p[0], -T.p[1]); g.restore();
+    g.drawImage(q('bo-rumpf'), -T.p[0], -T.p[1]); g.restore();
     // Kopf
     const kp = P(sk.kopf);
     setze('bo-kopf', kp, sk.kopfKipp, 38, false, t => {
@@ -207,6 +229,34 @@
     setze('kralle-greifer', { x: e.x - Math.cos(winkel(n, e)) * 3 * m, y: e.y - Math.sin(winkel(n, e)) * 3 * m }, winkel(n, e), 37, false);
   }
 
+  // Die Roboter aus gemalten Teilen: Lage kommt aus BK.Posen.glieder, hier wird nur gezeichnet
+  function gemalt(f, R, sk) {
+    for (const teil of BK.Posen.glieder(R, f, sk)) {
+      const name = f.art + '-' + teil.n, t = teil.m;
+      g.save(); g.scale(m, m); g.transform(t[0], t[1], t[2], t[3], t[4], t[5]);
+      g.drawImage(q(name, teil.hinten), 0, 0);
+      if (teil.n === 'kopf') gesicht(f, R, BK.TEILE[name]);
+      g.restore();
+    }
+  }
+  // Augen zukneifen beim Treffer, dunkel bei leerem Akku
+  function gesicht(f, R, t) {
+    const x = t.auge[0], y = t.auge[1], r = R.auge.r;
+    if (f.akku <= 0) { g.fillStyle = 'rgba(20,25,30,0.72)'; g.beginPath(); g.ellipse(x, y, r, r * 1.1, 0, 0, TAU); g.fill(); }
+    if (benommen(f)) {
+      if (f.akku > 0) { g.fillStyle = R.auge.farbe; g.beginPath(); g.ellipse(x, y, r, r * 1.05, 0, 0, TAU); g.fill(); }
+      zugekniffen(x, y, r * 0.7, r * 0.22, '#1c2a31');
+    }
+  }
+  // Fahrtwind hinter einem Roboter, der Anlauf hat (nach rechts schauend gezeichnet)
+  function schwungStriche(R) {
+    g.strokeStyle = 'rgba(255,240,180,0.85)'; g.lineCap = 'round'; g.lineWidth = 3 * m;
+    for (let i = 0; i < 3; i++) {
+      const y = -(R.hueft * 0.7 + i * R.rumpf * 0.42) * m, k = (uhr * 3 + i * 0.37) % 1, x = -(R.breite + 8 + k * 16) * m;
+      g.beginPath(); g.moveTo(x, y); g.lineTo(x - (26 - 14 * k) * m, y); g.stroke();
+    }
+  }
+
   // ---- Effekte ----
   function zufall(a, b) { return a + Math.random() * (b - a); }
 
@@ -223,6 +273,11 @@
       for (let i = 0; i < R.schrauben; i++) schrauben.push({ x: e.x, y: e.y, vx: zufall(-220, 220), vy: zufall(150, 420), w: zufall(0, 6), dw: zufall(-14, 14), t: 0, gross: schwer ? 1.35 : 0.9 });
       ringe.push({ x: e.x, y: e.y, t: 0, farbe: '255,240,170', r: schwer ? 70 : 28 });
       ruck = R.wackeln;
+      if (e.anlauf) {
+        ringe.push({ x: e.x, y: e.y, t: 0, farbe: '255,255,255', r: 80 });
+        rufe = rufe.filter(s => s.wer !== e.wer); rufe.push({ wer: e.wer, t: 0, text: 'Mit Anlauf!', farbe: '#ffe28a' });
+        ruck = 8;
+      }
     } else if (e.typ === 'nass') {
       spritz(e.x, 40, 34, 330, e.dir * 160);
       ruck = 5;
@@ -309,12 +364,15 @@
   }
   const puls = () => 0.65 + 0.35 * Math.sin(uhr * 11);
 
-  function gefahrHinten(ge) {
+  function gefahrHinten(ge, kaempfer) {
     if (!ge || ge.phase === 'ruhe') return;
     const G = BK.GEFAHREN[ge.art], H = BK.WERTE.arenaBreite / 2, an = ge.phase === 'warnung' ? Math.min(1, ge.t / 0.3) : 1;
     if (ge.art === 'magnet') {
       const zu = ge.phase === 'warnung' ? Math.min(1, ge.t / (G.warnung * 0.55)) : 1, weg = ge.phase === 'aktiv' ? Math.max(0, (ge.t - G.halten) / (G.dauer - G.halten)) : 0;
-      const y = G.unten + 260 * (1 - zu * (2 - zu)) + 260 * weg * weg;
+      // über einem großen Roboter, der dranhängt, sitzt die Scheibe höher
+      let unten = G.unten;
+      for (const f of kaempfer) if (f.aktion === 'haengt' && BK.ROBOTER[f.art].bild === 'glieder') unten = Math.max(unten, BK.Posen.umriss(BK.ROBOTER[f.art], f).o - 14);
+      const y = unten + 260 * (1 - zu * (2 - zu)) + 260 * weg * weg;
       ge.bildY = y;
       const an2 = ge.phase === 'warnung' ? 0.18 + 0.3 * zu * puls() : weg ? 0 : 0.6;
       if (an2) {
@@ -394,7 +452,7 @@
     g.save();
     if (ruck > 0.4) g.translate(Math.sin(uhr * 90) * ruck * m, Math.cos(uhr * 117) * ruck * 0.6 * m);
     g.drawImage(welt, X(WELT.l), Y(WELT.o), (WELT.r - WELT.l) * m, (WELT.o - WELT.u) * m);
-    gefahrHinten(spiel.gefahr);
+    gefahrHinten(spiel.gefahr, spiel.kaempfer);
     // Wer gerade angreift, liegt vorne
     const vorn = spiel.kaempfer[1].aktion === 'schlag' || spiel.kaempfer[1].aktion === 'tritt' ? 1 : 0;
     zeichneRoboter(spiel.kaempfer[1 - vorn], 1 - vorn);
@@ -424,8 +482,8 @@
       g.font = '800 ' + groesse.toFixed(0) + 'px ui-rounded, system-ui, sans-serif';
       g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
       g.globalAlpha = Math.min(1, (0.8 - p.t) * 4);
-      g.strokeStyle = '#0a2533'; g.lineWidth = 5; g.strokeText('Gedeckt!', X(f.x), y);
-      g.fillStyle = '#9fdcff'; g.fillText('Gedeckt!', X(f.x), y);
+      g.strokeStyle = '#0a2533'; g.lineWidth = 5; g.strokeText(p.text || 'Gedeckt!', X(f.x), y);
+      g.fillStyle = p.farbe || '#9fdcff'; g.fillText(p.text || 'Gedeckt!', X(f.x), y);
       g.globalAlpha = 1;
     }
     g.restore();

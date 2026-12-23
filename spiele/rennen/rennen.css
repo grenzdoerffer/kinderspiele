@@ -226,14 +226,12 @@ a.gross {
 }
 .hinweis-rennen { font-weight: 700; color: #ffd84d; }
 
-/* Masseinheit des Startbilds: normal 1vmin. Auf grossen Bildschirmen (iPad) wird alles groesser, die Garage steht dann ueber der Steuerung. */
-#startschirm, #autoschirm { --e: 1vmin; }
+/* Masseinheit des Startbilds: normal 1vmin. Auf grossen Bildschirmen (iPad) wird alles groesser, die Garagen stehen dann ueber der Steuerung. */
+#startschirm { --e: 1vmin; }
 @media (min-height: 560px) and (max-aspect-ratio: 16/10) {
-  #startschirm, #autoschirm { --e: 1vmin; }
+  #startschirm { --e: 1vmin; }
   #startspalten { flex-direction: column; align-items: center; gap: calc(2 * var(--e)); }
-  #garage-spalte #garage-reihe { flex-direction: row; align-items: center; gap: calc(2.5 * var(--e)); }
-  #garage-reihe button.klein { margin-top: 0; min-height: calc(9 * var(--e)); padding: 0 calc(3 * var(--e)); }
-}
+  }
 @media (min-height: 560px) and (max-aspect-ratio: 16/10) {
   html #startschirm button.gross { min-height: calc(12 * var(--e)); min-width: calc(28 * var(--e)); font-size: calc(6 * var(--e)); }
   html #startschirm .wahl { width: calc(21 * var(--e)); }
@@ -242,23 +240,22 @@ a.gross {
   html #startschirm .wahl b { font-size: calc(2.9 * var(--e)); }
 }
 @media (pointer: coarse) { .hinweis-pc { display: none !important; } }
-@media (pointer: coarse) and (min-height: 560px) and (max-aspect-ratio: 16/10) { #startschirm, #autoschirm { --e: 1.1vmin; } }
+@media (pointer: coarse) and (min-height: 560px) and (max-aspect-ratio: 16/10) { #startschirm { --e: 1.1vmin; } }
 @media (min-height: 560px) and (min-aspect-ratio: 16/10) {
-  #startschirm, #autoschirm { --e: 1.1vmin; }
+  #startschirm { --e: 1.1vmin; }
 }
 
 /* Startbild: Garage und Steuerung (passt ohne Scrollen auch auf kleinen Geraeten, Masse in vmin) */
-#startschirm, #autoschirm { padding: calc(var(--oben) + 1.5 * var(--e)) calc(2.5 * var(--e)) calc(1.5 * var(--e)); gap: calc(1.2 * var(--e)); overflow: hidden; }
-#kopf, #auto-kopf { display: flex; align-items: center; gap: calc(4 * var(--e)); }
-#startschirm h1, #autoschirm h1 { font-size: calc(8 * var(--e)); margin: 0; }
-#startschirm button.gross, #autoschirm button.gross {
+#startschirm { padding: calc(var(--oben) + 1.5 * var(--e)) calc(2.5 * var(--e)) calc(1.5 * var(--e)); gap: calc(1.2 * var(--e)); overflow: hidden; }
+#kopf { display: flex; align-items: center; gap: calc(4 * var(--e)); }
+#startschirm h1 { font-size: calc(8 * var(--e)); margin: 0; }
+#startschirm button.gross {
   margin: 0; min-width: calc(22 * var(--e)); min-height: max(56px, calc(10 * var(--e))); padding: 0 calc(4 * var(--e)); font-size: max(18px, calc(5 * var(--e))); border-radius: calc(3 * var(--e));
 }
 #startschirm .hinweis-rennen, #startschirm .hinweis-pc { font-size: max(11px, calc(2.8 * var(--e))); margin: 0; max-width: none; }
 #startspalten { display: flex; gap: calc(4 * var(--e)); align-items: flex-start; justify-content: center; }
 #garage-spalte, #steuer-spalte { display: flex; flex-direction: column; align-items: center; }
 #startspalten h2 { font-size: max(12px, calc(3.2 * var(--e))); margin: 0 0 calc(1 * var(--e)); font-weight: 800; }
-#garage-reihe { display: flex; flex-direction: column; align-items: center; }
 #garage, #steuerwahl { display: flex; gap: calc(1.6 * var(--e)); justify-content: center; }
 
 /* Garage */
@@ -323,29 +320,6 @@ button.klein {
 #startschirm button.gross:disabled { opacity: 0.6; }
 .hinweis-status:empty { display: none; }
 
-/* Auto aendern */
-#autoschirm { display: none; z-index: 6; background: rgba(29, 42, 58, 0.97); }
-#auto-mitte { display: flex; gap: calc(5 * var(--e)); align-items: center; justify-content: center; }
-#auto-vorschau { width: calc(34 * var(--e)); height: auto; background: rgba(255,255,255,0.1); border-radius: calc(3 * var(--e)); }
-#auto-wahl { display: flex; flex-direction: column; gap: calc(1.6 * var(--e)); align-items: flex-start; }
-#formen, #farben { display: flex; gap: calc(1.6 * var(--e)); }
-.form-knopf {
-  width: calc(20 * var(--e)); padding: calc(0.8 * var(--e)); border-radius: calc(2 * var(--e)); background: rgba(255,255,255,0.1); color: #fff;
-  border: calc(0.5 * var(--e)) solid rgba(255,255,255,0.35); display: flex; flex-direction: column; align-items: center; gap: calc(0.3 * var(--e));
-}
-.form-knopf canvas { width: 100%; height: auto; display: block; }
-.form-knopf span { font-size: max(10px, calc(2.1 * var(--e))); font-weight: 700; white-space: nowrap; }
-.form-knopf.gewaehlt, .farb-knopf.gewaehlt { border-color: #ffd84d; box-shadow: 0 0 0 calc(0.5 * var(--e)) #ffd84d; background: rgba(255,255,255,0.28); }
-.farb-knopf {
-  width: max(40px, calc(9 * var(--e))); height: max(40px, calc(9 * var(--e))); border-radius: 50%;
-  border: calc(0.6 * var(--e)) solid #fff;
-}
-#zuruecksetzen-zeile { display: flex; align-items: center; gap: calc(1.4 * var(--e)); flex-wrap: wrap; min-height: max(40px, calc(8 * var(--e))); }
-#zuruecksetzen-zeile button.klein { margin-top: 0; background: rgba(255,255,255,0.18); color: #fff; font-size: max(12px, calc(2.6 * var(--e))); }
-#rueckfrage, #rueck-ok { display: none; font-size: max(12px, calc(2.8 * var(--e))); align-items: center; gap: calc(1.4 * var(--e)); }
-#rueckfrage.sichtbar { display: flex; }
-#rueck-ok.sichtbar { display: block; color: #8dff9a; font-weight: 700; }
-#rueckfrage button.klein { background: #fff; color: #3D5A80; }
 
 /* Steuerung im Rennen: Tasten, Lenkrad oder Kippen */
 #mitte, #lenkanzeige, #haltetext { display: none; }
@@ -448,7 +422,6 @@ button.klein {
 #ein-inhalt { display: flex; flex-direction: column; gap: 22px; width: 100%; max-width: 980px; margin: 0 auto; }
 #einstellfenster h2 { font-size: clamp(18px, 2.3vw, 26px); font-weight: 900; margin: 0 0 8px; color: #fff; }
 #einstellfenster section { display: block; }
-#einstellfenster #garage-reihe { display: flex; flex-direction: row; align-items: center; flex-wrap: wrap; gap: 14px; }
 #einstellfenster #garage, #einstellfenster #steuerwahl { display: flex; flex-wrap: wrap; gap: 14px; justify-content: flex-start; }
 #einstellfenster .platz { width: 190px; border-radius: 24px; padding: 8px; }
 #einstellfenster .platz span { font-size: 16px; }
@@ -463,12 +436,36 @@ button.klein {
 #einstellfenster .stufe { min-height: 56px; min-width: 110px; font-size: 18px; border-radius: 28px; }
 #einstellfenster .stufe.gewaehlt { background: rgba(255,138,43,0.22); border-color: #FF8A2B; box-shadow: 0 0 0 3px #FF8A2B; }
 #einstellfenster .hinweis-drehsperre { display: none; font-size: 15px !important; color: #B7C2E6; margin: 12px 0 0 !important; max-width: none !important; }
+/* Farben: grosse runde Knoepfe, die gewaehlte mit Ring und Haken */
+#farb-zeile { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 24px; margin-top: 20px; }
+#farben { display: flex; flex-wrap: wrap; gap: 14px; }
+.farb-knopf { position: relative; flex: none; width: 60px; height: 60px; padding: 0; border-radius: 50%; border: 3px solid #fff; }
+.farb-knopf.gewaehlt { box-shadow: 0 0 0 3px #10163A, 0 0 0 7px #fff; }
+.farb-knopf.gewaehlt::before { content: ""; position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; background: rgba(16,22,58,0.82); }
+.farb-knopf.gewaehlt::after { content: ""; position: absolute; left: 50%; top: 50%; width: 9px; height: 17px; margin: -12px 0 0 -6px; border: solid #fff; border-width: 0 4px 4px 0; transform: rotate(45deg); }
+#farb-hinweis { margin: 0 !important; max-width: none !important; font-size: 17px !important; color: #B7C2E6; }
+/* "Gegner zuruecksetzen": klein, ganz unten, weit weg von den Farben */
+#zuruecksetzen-zeile { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 10px; padding-top: 18px; border-top: 1px solid rgba(255,255,255,0.18); min-height: 63px; flex: none; }
+#einstellfenster #zuruecksetzen-zeile button.klein { min-height: 44px; padding: 0 18px; font-size: 15px; background: rgba(255,255,255,0.18); color: #fff; }
+#einstellfenster #rueckfrage button.klein { min-width: 80px; background: #fff; color: #3D5A80; }
+#rueckfrage, #rueck-ok { display: none; font-size: 16px; align-items: center; gap: 12px; }
+#rueckfrage.sichtbar { display: flex; flex-wrap: wrap; }
+#rueck-ok.sichtbar { display: block; color: #8dff9a; font-weight: 700; }
+/* iPad: etwas enger, damit das ganze Fenster ohne Wischen passt */
+@media (min-height: 700px) and (min-width: 700px) {
+  #einstellfenster { padding-bottom: 14px; }
+  #einstellfenster #ein-inhalt { gap: 14px; }
+  #einstellfenster .platz { width: 164px; }
+  #einstellfenster .wahl { width: 238px; }
+  #farb-zeile { margin-top: 14px; }
+  #zuruecksetzen-zeile { margin-top: 0; padding-top: 12px; }
+}
 #startschirm, #einstellfenster { touch-action: pan-y; }
 
 /* ===== Handy (quer niedrig oder hochkant schmal). iPad und PC bleiben unberuehrt. =====
    Der Kopf bleibt stehen, nur die Welten werden gewischt. Fenster, die nicht passen, lassen sich ebenfalls wischen. */
 @media (max-height: 500px), (max-width: 500px) {
-  #startschirm, #einstellfenster, #autoschirm {
+  #startschirm, #einstellfenster {
     padding-left: max(14px, env(safe-area-inset-left, 0px)); padding-right: max(14px, env(safe-area-inset-right, 0px));
   }
   #startschirm { overflow: hidden; padding-bottom: 0; }
@@ -485,15 +482,10 @@ button.klein {
   .welt-play { width: 32px; height: 32px; right: 6px; bottom: 6px; }
   .welt-play::after { left: 12px; top: 9px; border-width: 7px 0 7px 11px; }
   #einstellfenster { padding-bottom: calc(28px + env(safe-area-inset-bottom, 0px)); }
-  #autoschirm { overflow-y: auto; overflow-x: hidden; touch-action: pan-y; overscroll-behavior: contain; justify-content: flex-start; }
-  #autoschirm > :first-child { margin-top: auto; }
-  #autoschirm > :last-child { margin-bottom: auto; }
-  #auto-kopf, #auto-mitte { flex: none; }
-  #einstellfenster.mehr::after, #autoschirm.mehr::after {
+  #einstellfenster.mehr::after {
     content: ""; position: sticky; bottom: -28px; flex: none; align-self: stretch; height: 48px; margin-top: -48px;
     background: linear-gradient(rgba(16,22,58,0), #10163A); pointer-events: none;
   }
-  #autoschirm.mehr::after { bottom: calc(-1.5 * var(--e)); }
 }
 /* Ab etwa 800 Pixel Breite passen quer alle neun Welten auf einmal: fuenf je Reihe */
 @media (orientation: landscape) and (max-height: 500px) and (min-width: 800px) {
@@ -502,6 +494,5 @@ button.klein {
 }
 /* "Zurück" (css/zurueck.css) steht oben links; die Kopfzeilen halten die Ecke frei */
 .zurueck-knopf { --zk-farbe: #3D5A80; }
-#auto-kopf { justify-content: center; min-height: 52px; align-self: stretch; padding-left: 122px; }
 #fps { display: none; }
 #fps.messen { display: block; }

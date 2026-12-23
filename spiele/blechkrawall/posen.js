@@ -96,6 +96,7 @@
       const s = schulter(R, p);
       p.vH = P(s.x + R.unterarm * 0.7, R.hand + 2);
       p.hH = P(s.x - R.oberarm * 0.5, R.hand + 2);
+      if (R.mass) p.vH.y = p.hH.y = R.mass.hand * 0.36 + 3;
       return p;
     }
 
@@ -105,7 +106,7 @@
       p.hy = R.hueft * (0.93 + 0.08 * h); p.neigung = -0.04; p.kopfKipp = -0.15;
       const s = schulter(R, p), arm = R.oberarm + R.unterarm;
       // kurze Arme (Bo) ganz durchstrecken und weit auseinander, sonst sieht man den Jubel nicht
-      const hoch = R.wucht ? 0.5 : 1.15, weit = R.wucht ? 0.42 : 0.85;
+      const eng = R.wucht && !R.mass, hoch = eng ? 0.5 : 1.15, weit = eng ? 0.42 : 0.85;
       p.vH = P(s.x + arm * weit, s.y + arm * (hoch + 0.12 * h));
       p.hH = P(s.x - arm * weit * R.hinterArm, s.y + arm * (hoch + 0.12 * h) * R.hinterArm);
       return p;
@@ -231,6 +232,49 @@
     return { p: sk.vBein.ende, r: R.fuss };
   }
 
+  // Die Roboter aus gemalten Teilen: wo liegt welches Bild? Liste in Zeichenreihenfolge, je Teil eine Matrix
+  // [a,b,c,d,e,f] von Bildpunkten auf Welteinheiten um den Fußpunkt (y nach unten, wie auf der Zeichenfläche).
+  // Zeichnung und Umriss benutzen dieselbe Liste.
+  const mal = (m, n) => [m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1], m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3],
+    m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5]];
+  const schiebe = (x, y) => [1, 0, 0, 1, x, y];
+  const drehe = w => [Math.cos(w), Math.sin(w), -Math.sin(w), Math.cos(w), 0, 0];
+  const dehne = (x, y) => [x, 0, 0, y, 0, 0];
+
+  function glieder(R, f, sk) {
+    const M = R.mass, liste = [], U = p => ({ x: p.x, y: -p.y }), teil = n => BK.TEILE[f.art + '-' + n];
+    // Teil zwischen zwei Gelenken: die Länge folgt den Gelenken, die Breite bleibt
+    const strecke = (n, a, b, breit, hinten) => {
+      const T = teil(n), vx = T.q[0] - T.p[0], vy = T.q[1] - T.p[1], l = Math.hypot(vx, vy);
+      let m = mal(schiebe(a.x, a.y), drehe(Math.atan2(b.y - a.y, b.x - a.x)));
+      m = mal(m, dehne(Math.max(0.5, Math.hypot(b.x - a.x, b.y - a.y)) / l, breit / T.b));
+      liste.push({ n: n, hinten: hinten, m: mal(mal(m, drehe(-Math.atan2(vy, vx))), schiebe(-T.p[0], -T.p[1])) });
+    };
+    // Teil an einem Punkt, gedreht, mit fester Breite
+    const setze = (n, a, w, breit, hinten) => {
+      const T = teil(n), k = breit / T.b;
+      liste.push({ n: n, hinten: hinten, m: mal(mal(mal(schiebe(a.x, a.y), drehe(w)), dehne(k, k)), schiebe(-T.p[0], -T.p[1])) });
+    };
+    const bein = (b, hinten) => {
+      const a = U(b.start), n = U(b.knick), t = teil('fuss'), hoch = (t.q[1] - t.p[1]) * M.fuss / t.b;
+      const e = U({ x: b.ende.x - M.fuss * 0.12, y: b.ende.y - R.fuss * 0.5 + hoch });
+      const kipp = f.y > 0 || f.aktion === 'tritt' ? klemm(-(b.ende.y - R.fuss * 0.5) * 0.008, -0.7, 0.5) : 0;
+      strecke('unterschenkel', n, e, M.bein * 0.9, hinten); setze('fuss', e, kipp, M.fuss, hinten); strecke('oberschenkel', a, n, M.bein, hinten);
+    };
+    const arm = (b, hinten) => {
+      const a = U(b.start), n = U(b.knick), e = U(b.ende), w = Math.atan2(e.y - n.y, e.x - n.x);
+      strecke('oberarm', a, n, M.arm, hinten); strecke('unterarm', n, e, M.arm * 0.92, hinten);
+      setze('hand', { x: e.x - Math.cos(w) * M.hand * 0.45, y: e.y - Math.sin(w) * M.hand * 0.45 }, w, M.hand, hinten);
+    };
+    arm(sk.hArm, true); bein(sk.hBein, true); bein(sk.vBein, false);
+    const s = U(sk.schulter), h = U({ x: sk.huefte.x, y: sk.huefte.y - M.rumpfU });
+    const kopf = () => setze('kopf', U(sk.kopf), sk.kopfKipp, M.kopfB, false);
+    // beim Leuchtturm steckt der Kopf oben auf dem Turm
+    if (f.art === 'lux') { kopf(); strecke('rumpf', s, h, M.rumpfB, false); } else { strecke('rumpf', s, h, M.rumpfB, false); kopf(); }
+    arm(sk.vArm, false);
+    return liste;
+  }
+
   // Kasten um alles, was bild.js von diesem Kämpfer zeichnet (Weltkoordinaten), ohne Schatten.
   function umriss(R, f) {
     const sk = skelett(R, f.pose);
@@ -239,6 +283,15 @@
       const x = f.x + p.x * f.richtung, y = f.y + p.y;
       o.l = Math.min(o.l, x - r); o.r = Math.max(o.r, x + r); o.o = Math.max(o.o, y + r); o.u = Math.min(o.u, y - r);
     };
+    if (R.bild === 'glieder') {
+      for (const g of glieder(R, f, sk)) {
+        const T = BK.TEILE[f.art + '-' + g.n], m = g.m;
+        for (const [u, v] of [[0, 0], [T.b, 0], [0, T.h], [T.b, T.h]]) dazu(P(m[0] * u + m[2] * v + m[4], -(m[1] * u + m[3] * v + m[5])), 0);
+      }
+      o.u = Math.max(o.u, f.y - R.fuss);
+      if (f.aktion === 'getroffen') { o.l -= 4; o.r += 4; }
+      return o;
+    }
     const kran = R.bild === 'kran';
     for (const a of [sk.vArm, sk.hArm]) { dazu(a.start, 14); dazu(a.knick, 14); dazu(a.ende, R.hand * (kran ? 2.2 : 1.5)); }
     for (const b of [sk.vBein, sk.hBein]) { dazu(b.start, kran ? 14 : 10); dazu(b.knick, kran ? 14 : 10); dazu(b.ende, R.fuss * (kran ? 1.85 : 2)); }
@@ -252,6 +305,6 @@
     return o;
   }
 
-  BK.Posen = { umriss: umriss, zielPose: zielPose, skelett: skelett, koerper: koerper, schlagPunkt: schlagPunkt, mischPose: mischPose, grundPose: grundPose, klemm: klemm };
+  BK.Posen = { glieder: glieder, umriss: umriss, zielPose: zielPose, skelett: skelett, koerper: koerper, schlagPunkt: schlagPunkt, mischPose: mischPose, grundPose: grundPose, klemm: klemm };
   if (typeof module !== 'undefined') module.exports = BK;
 })(typeof window !== 'undefined' ? window : globalThis);

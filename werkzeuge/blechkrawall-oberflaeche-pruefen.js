@@ -46,7 +46,7 @@ async function foto(name) {
 async function laden(url) {
   await cdp('Page.navigate', { url });
   await warte(300);
-  await bis('document.readyState==="complete" && !!window.BlechkrawallTest && BK.Bild.bereit(localStorage.getItem("kinderspiele.blechkrawall.arena")||"dock")', 'Start ' + url);
+  await bis('document.readyState==="complete" && !!window.BlechkrawallTest && BK.Bild.bereit(localStorage.getItem("kinderspiele.blechkrawall.arena")||"dock",[localStorage.getItem("kinderspiele.blechkrawall.roboter")||"bo"])', 'Start ' + url);
 }
 
 // Finger: Liste der aufliegenden Punkte, wie ein echtes Touch-Gerät sie meldet
@@ -63,8 +63,12 @@ const E = () => js('(()=>{const e=BK.Steuerung.eingabe;return {links:e.links,rec
 const F = () => js('(()=>{const s=BlechkrawallTest.spiel();const f=s.kaempfer[0];return {x:f.x,y:f.y,aktion:f.aktion,duckt:f.duckt,an:[...document.querySelectorAll(".knopf.an")].map(k=>k.dataset.knopf)}})()');
 const nichts = e => !e.links && !e.rechts && !e.hoch && !e.runter;
 // Kampf ohne Umweg starten. geg 'still'/'schnell' ist der frühere Prüfstand (ohne Runden) für die Bedienung.
-async function starte(rob, geg) {
-  await js(`(()=>{BlechkrawallTest.beende();document.querySelector('#roboter-wahl [data-id=${rob}]').click();BlechkrawallTest.starte();
+const ARTEN = ['bo', 'kralle', 'bimmel', 'kuppel', 'lux', 'nebelhorn'];
+const alleLaden = () => js(`BK.Bild.laden('dock',${JSON.stringify(ARTEN)}).then(()=>1)`);
+async function starte(rob, geg, gegen) {
+  gegen = gegen || (rob === 'kralle' ? 'bo' : 'kralle');
+  await js(`(async()=>{BlechkrawallTest.beende();document.querySelector('#roboter-wahl [data-id=${rob}]').click();document.querySelector('#gegner-wahl [data-id=${gegen}]').click();
+    await BK.Bild.laden(localStorage.getItem('kinderspiele.blechkrawall.arena')||'dock',['${rob}','${gegen}']);BlechkrawallTest.starte();
     const s=BlechkrawallTest.spiel();s.modus='pruefstand';s.gefahr=null;s.gegner='${geg}';s.phase='kampf';s.ki=[null,null];s.autoDeckung=false;})()`);
   await warte(300);
 }
@@ -140,21 +144,22 @@ async function kampfSpielen(k, name, tatenlos) {
 
 // Beide Arten am Rand: hinsetzen, springen, jubeln - nichts darf aus dem Bild oder unter die Leisten
 async function messeRand(w, h) {
-  for (const [rob, was] of [['kralle', 'sitzen'], ['bo', 'sitzen'], ['kralle', 'sprung'], ['bo', 'sprung'], ['kralle', 'jubel']]) {
+  await alleLaden();
+  for (const [rob, was] of ARTEN.flatMap(a => [[a, 'sitzen'], [a, 'sprung'], [a, 'jubel']])) {
     for (const seite of [1, -1]) {
       await starte(rob, 'still');
       await js(`(()=>{const s=BlechkrawallTest.spiel(),[a,b]=s.kaempfer;
         if(${seite}>0){a.x=260;b.x=430;}else{a.x=-430;b.x=-260;}
         const f=${seite}>0?b:a, g=${seite}>0?a:b;
         // der gewählte Roboter gehört an den Rand
-        const art=BlechkrawallTest.spiel().kaempfer[0].art; f.art=art; g.art=art==='bo'?'kralle':'bo';
+        const art=BlechkrawallTest.spiel().kaempfer[0].art; f.art=art; g.art=art==='kralle'?'bo':'kralle';
         f.x=${seite}*(450-BK.ROBOTER[f.art].breite);
         if('${was}'==='sitzen'){f.aktion='sitzen';f.t=0;} else if('${was}'==='jubel'){f.aktion='jubel';f.t=0;} else {f.vy=BK.ROBOTER[f.art].sprung;f.y=0.01;g.vy=BK.ROBOTER[g.art].sprung;g.y=0.01;}
       })()`);
       let gut = true;
       for (let i = 0; i < 8; i++) { await warte(90); gut = gut && await imBild() && await unterLeisten(); }
       if (!gut) sag(w + 'x' + h + ': ' + rob + ' ' + was + ' am ' + (seite > 0 ? 'rechten' : 'linken') + ' Rand ganz im Bild', false);
-      if (seite > 0 && (was === 'sitzen' || rob === 'kralle')) { if (was === 'sitzen') await warte(500); await foto('rand-' + rob + '-' + was + '-' + w + 'x' + h); }
+      if (seite > 0 && was === 'sitzen') { if (was === 'sitzen') await warte(500); await foto('rand-' + rob + '-' + was + '-' + w + 'x' + h); }
     }
   }
   sag(w + 'x' + h + ': Sitzen, Springen und Jubeln am Rand ganz im Bild und unter den Leisten', true);
@@ -162,8 +167,9 @@ async function messeRand(w, h) {
 
 // Der Umriss, mit dem die Ansicht rechnet, umschließt wirklich alles Gezeichnete
 async function messeUmriss() {
-  const r = await js(`(()=>{const c=document.createElement('canvas');c.width=900;c.height=700;let schlimm=0,wo='';
-    for(const art of ['bo','kralle'])for(const richtung of [1,-1])for(const fall of ['frei','lauf','duck','sprung','schlag','tritt','decken','getroffen','sitzen','jubel','haengt']){
+  await alleLaden();
+  const r = await js(`(()=>{const c=document.createElement('canvas');c.width=900;c.height=700;let schlimm=0,wo='',tief=0,wt='';
+    for(const art of Object.keys(BK.ROBOTER))for(const richtung of [1,-1])for(const fall of ['frei','lauf','duck','sprung','schlag','tritt','decken','getroffen','sitzen','jubel','haengt']){
       const s=BK.Logik.neu(art,'still'),f=s.kaempfer[0],R=BK.ROBOTER[art];s.kaempfer[1].x=400;f.x=0;f.richtung=richtung;
       for(let t=0;t<1.2;t+=0.05){
         f.uhr=t;f.t=t;f.aktion=['schlag','tritt','getroffen','sitzen','jubel','haengt'].includes(fall)?fall:'frei';f.duckt=fall==='duck';f.decken=fall==='decken';
@@ -176,9 +182,52 @@ async function messeUmriss() {
         for(let y=0;y<700;y++)for(let x=0;x<900;x++)if(p[(y*900+x)*4+3]>60&&!(y>596&&p[(y*900+x)*4]<20)){if(x<l)l=x;if(x>re)re=x;if(y<ob)ob=y;}
         const zuviel=Math.max((450+o.l)-l,re-(450+o.r),(600-o.o)-ob);
         if(zuviel>schlimm){schlimm=zuviel;wo=art+' '+fall+' '+t.toFixed(2);}
+        // nichts im Boden: die unterste helle Zeile bei Robotern, die am Boden stehen
+        if(f.y===0){let u=0;for(let y=699;y>600&&!u;y--)for(let x=0;x<900;x++){const k=(y*900+x)*4;if(p[k+3]>150&&p[k]+p[k+1]+p[k+2]>90){u=y;break;}}
+          if(u-600>tief){tief=u-600;wt=art+' '+fall+' '+t.toFixed(2);}}
       }}
-    return {schlimm,wo}})()`);
+    return {schlimm,wo,tief,wt}})()`);
+  sag('Kein Fuß und keine Hand im Boden (alle Haltungen)', r.tief <= (r.wt.startsWith('kralle sitzen') ? 10 : 6), r.tief + ' Punkte unter der Bodenlinie ' + r.wt);
   sag('Umriss umschließt jedes gezeichnete Teil (alle Haltungen)', r.schlimm <= 2, r.schlimm.toFixed(1) + ' Punkte über den Rand ' + r.wo);
+}
+
+async function bildtafel() {
+  await alleLaden();
+  const url = await js(`(()=>{const faelle=['frei','lauf','schlag','tritt','decken','duck','sprung','getroffen','sitzen','jubel','haengt'],B=250,H=390;
+    const gross=document.createElement('canvas');gross.width=B*faelle.length;gross.height=H*6;const z=gross.getContext('2d');z.fillStyle='#3d6570';z.fillRect(0,0,gross.width,gross.height);
+    const c=document.createElement('canvas');c.width=B;c.height=H;
+    Object.keys(BK.ROBOTER).forEach((art,i)=>faelle.forEach((fall,j)=>{
+      const s=BK.Logik.neu(art,'still'),f=s.kaempfer[0],R=BK.ROBOTER[art];f.x=0;
+      const an=fall==='schlag'||fall==='tritt',d=R[fall==='tritt'?'tritt':'schlag'];
+      f.aktion=['schlag','tritt','getroffen','sitzen','jubel','haengt'].includes(fall)?fall:'frei';f.duckt=fall==='duck';f.decken=fall==='decken';
+      f.lauf=fall==='lauf'?1:0;f.phase=0.62;f.y=fall==='sprung'||fall==='haengt'?30:0;f.tHit=d.tHit;f.tEnde=d.tEnde;f.t=an?d.tHit+0.02:fall==='getroffen'?0.05:0.6;f.uhr=0.4;
+      f.pose=BK.Posen.zielPose(R,f,an?{x:d.reichweite,y:fall==='tritt'?d.hoehe:Math.max(R.zielMin||0,R.hueft+R.rumpf-10)}:null);
+      BK.Bild.figurAuf(c,f,1,B*0.42,H-30);
+      z.drawImage(c,j*B,i*H);z.fillStyle='rgba(0,0,0,0.4)';z.fillRect(j*B,i*H+H-30,B-10,2);z.fillStyle='#fff';z.font='16px sans-serif';z.fillText(art+' '+fall,j*B+6,i*H+H-8);
+    }));
+    return gross.toDataURL('image/png')})()`);
+  fs.writeFileSync(path.join(fotos, 'haltungen.png'), Buffer.from(url.split(',')[1], 'base64'));
+}
+
+// Die zwei Auswahlbilder: alles im Bild, nichts verdeckt, Zurück geht Stufe für Stufe
+async function auswahl(URL, w, h) {
+  await groesse(w, h, true);
+  await laden(URL);
+  const messen = schirm => js(`(()=>{const s=document.getElementById('${schirm}'),k=[...s.querySelectorAll('button')].map(b=>{const r=b.getBoundingClientRect();
+      const oben=[[r.left+6,r.top+6],[r.right-6,r.bottom-6],[r.left+r.width/2,r.top+r.height/2]].every(([x,y])=>{const t=document.elementFromPoint(x,y);return t===b||b.contains(t)});
+      return {n:b.id||b.dataset.id,l:r.left,t:r.top,r:r.right,b:r.bottom,w:r.width,h:r.height,oben,text:b.scrollWidth<=b.clientWidth+1}});
+    return {k,hoch:s.scrollHeight,sicht:s.clientHeight}})()`);
+  for (const [schirm, zahl] of [['start-schirm', 7], ['gegner-schirm', 16]]) {
+    if (schirm === 'gegner-schirm') { const p = await mitte('#roboter-wahl [data-id=bo]'); await auf(9, p); await ab(9); await warte(500); }
+    const m = await messen(schirm);
+    const raus = m.k.filter(k => k.l < 0 || k.t < 0 || k.r > w + 0.5 || k.b > h + 0.5 || !k.oben || !k.text || k.h < 44 || k.w < 60);
+    const ueber = []; for (let i = 0; i < m.k.length; i++) for (let j = i + 1; j < m.k.length; j++) { const p = m.k[i], q = m.k[j]; if (p.l < q.r - 1 && q.l < p.r - 1 && p.t < q.b - 1 && q.t < p.b - 1) ueber.push(p.n + '/' + q.n); }
+    sag(w + 'x' + h + ' ' + schirm + ': alle ' + zahl + ' Knöpfe ganz im Bild, frei, nicht überlappend', m.k.length === zahl && !raus.length && !ueber.length && m.hoch <= m.sicht + 1,
+      m.k.length + ' Knöpfe, ' + raus.map(k => k.n + ' ' + [k.l, k.t, k.r, k.b].map(Math.round).join(' ') + (k.text ? '' : ' Text zu breit') + (k.oben ? '' : ' verdeckt')).join('; ') + ' ' + ueber.join(' ') + ', Höhe ' + m.hoch + ' in ' + m.sicht);
+    await foto('wahl-' + schirm + '-' + w + 'x' + h);
+  }
+  let p = await mitte('#gegner-zurueck'); await auf(9, p); await ab(9); await warte(500);
+  sag(w + 'x' + h + ': Zurück von Bild 2 führt zu Bild 1', await sichtbar('start-schirm') && !(await sichtbar('gegner-schirm')));
 }
 
 async function pruefen(basis) {
@@ -189,15 +238,17 @@ async function pruefen(basis) {
   await js('localStorage.clear()');
   await laden(URL);
   await foto('start-1180x820');
-  sag('Startbild: Wer kämpft, drei Stufen, Start, Übung, Versionszeile, keine Übungsgegner mehr', await js(`document.querySelectorAll('#roboter-wahl button').length===2 && [...document.querySelectorAll('#stufen-wahl b')].map(b=>b.textContent).join()==='Leicht,Mittel,Schwer' && !!document.getElementById('start-knopf') && !!document.getElementById('uebung-knopf') && !document.getElementById('gegner-wahl') && /Version \\d+\\.\\d+/.test(document.querySelector('#start-schirm .version').textContent)`));
+  sag('Bild 1: sechs Roboter mit ihren Sätzen, Versionszeile', await js(`[...document.querySelectorAll('#roboter-wahl small')].map(b=>b.textContent).slice(2).join('|')==='Stark aus dem Anlauf|Deckt am besten|Lange Beine, starke Tritte|Riesig, langsam, bärenstark' && /Version \\d+\\.\\d+/.test(document.querySelector('#start-schirm .version').textContent)`));
+  sag('Bild 2: sieben Gegner mit "Zufall", drei Stufen, drei Arenen, Start, Übung', await js(`document.querySelectorAll('#gegner-wahl button').length===7 && document.querySelector('#gegner-wahl [data-id=zufall] b').textContent==='Zufall' && document.querySelector('#gegner-wahl .gewaehlt').dataset.id==='zufall' && [...document.querySelectorAll('#stufen-wahl b')].map(b=>b.textContent).join()==='Leicht,Mittel,Schwer' && document.querySelectorAll('#arena-wahl button').length===3`));
   const z = await mitte('#menue-knopf');
   sag('Zurück im Startbild: oben links, mindestens 112 x 52', z.w >= 112 && z.h >= 52 && z.l < 40 && z.t < 40, z.w.toFixed(0) + ' x ' + z.h.toFixed(0));
-  await js(`document.querySelector('#roboter-wahl [data-id=kralle]').click();document.querySelector('#stufen-wahl [data-id=mittel]').click()`);
+  await js(`document.querySelector('#roboter-wahl [data-id=kralle]').click();document.querySelector('#gegner-wahl [data-id=lux]').click();document.querySelector('#stufen-wahl [data-id=mittel]').click()`);
   await laden(URL);
-  sag('Wahl wird lokal gemerkt', await js(`localStorage.getItem('kinderspiele.blechkrawall.roboter')==='kralle' && localStorage.getItem('kinderspiele.blechkrawall.stufe')==='mittel' && document.querySelector('#roboter-wahl .gewaehlt').dataset.id==='kralle' && document.querySelector('#stufen-wahl .gewaehlt').dataset.id==='mittel'`));
-  await js(`document.querySelector('#roboter-wahl [data-id=bo]').click();document.querySelector('#stufen-wahl [data-id=leicht]').click()`);
+  sag('Wahl wird lokal gemerkt', await js(`localStorage.getItem('kinderspiele.blechkrawall.roboter')==='kralle' && localStorage.getItem('kinderspiele.blechkrawall.stufe')==='mittel' && document.querySelector('#roboter-wahl .gewaehlt').dataset.id==='kralle' && document.querySelector('#stufen-wahl .gewaehlt').dataset.id==='mittel' && document.querySelector('#gegner-wahl .gewaehlt').dataset.id==='lux'`));
+  await js(`document.querySelector('#roboter-wahl [data-id=bo]').click();document.querySelector('#gegner-wahl [data-id=kralle]').click();document.querySelector('#stufen-wahl [data-id=leicht]').click()`);
   sag('Kein Ton vor der ersten Berührung', await js(`BK.Ton.zustand()==='aus'`));
   const tippe = async sel => { const p = await mitte(sel); await auf(9, p); await ab(9); await warte(350); };
+  await warte(500);
 
   const k = {};
   if (!process.env.SCHNELL) {      // SCHNELL=1 überspringt Übung und ganze Kämpfe (nur beim Entwickeln)
@@ -206,7 +257,7 @@ async function pruefen(basis) {
   sag('Ton läuft nach der Berührung', await js(`BK.Ton.zustand()==='running'`));
   sag('Erster Start: zuerst die Übung, mit Überspringen', (await S()).modus === 'uebung' && await sichtbar('hinweis'));
   await tippe('#ende-knopf');
-  sag('Zurück aus der Übung führt zum Startbild', await sichtbar('start-schirm'));
+  sag('Zurück aus der Übung führt zu Bild 2', await sichtbar('gegner-schirm'));
   await tippe('#start-knopf');
   sag('Abgebrochene Übung kommt beim nächsten Start wieder', (await S()).modus === 'uebung');
   for (const n of ['links', 'rechts', 'hoch', 'runter', 'schlag', 'tritt']) k[n] = await kn(n);
@@ -241,13 +292,13 @@ async function pruefen(basis) {
   sag('Niederlage: "Knapp verloren", Rundenstand, kein Sieg gezählt', (await text('ergebnis-titel')) === 'Knapp verloren' && /Runden [01] : 2/.test(await text('ergebnis-stand')) && await js(`localStorage.getItem('kinderspiele.blechkrawall.siege.bo.schwer')===null`), await text('ergebnis-stand'));
   sag('Niederlage: immer ganz im Bild', nied.imBild && nied.leisten);
   await tippe('#fertig-knopf');
-  sag('Zurück aus dem Ergebnis führt zum Startbild', await sichtbar('start-schirm') && !(await sichtbar('ergebnis')));
+  sag('Zurück aus dem Ergebnis führt zu Bild 2', await sichtbar('gegner-schirm') && !(await sichtbar('ergebnis')));
 
   // ---- Übung über den Knopf, Überspringen mit zweitem Finger ----
   await tippe('#uebung-knopf');
   sag('"Übung" auf dem Startbild startet sie', (await S()).modus === 'uebung');
   await auf(1, k.rechts); await tippe('#weiter-knopf'); await alleAb();
-  sag('Überspringen (auch mit zweitem Finger) führt zurück zum Startbild', await sichtbar('start-schirm'));
+  sag('Überspringen (auch mit zweitem Finger) führt zurück zu Bild 2', await sichtbar('gegner-schirm'));
   }
 
   // Frische Seite: nach den vielen nachgestellten Berührungen verschluckt der Prüf-Browser sonst Wischbewegungen
@@ -315,11 +366,11 @@ async function pruefen(basis) {
 
   // Zurück mit dem Finger: nur eine Stufe
   await auf(1, ende); await ab(1); await warte(300);
-  sag('Zurück im Kampf führt zum Startbild', await js(`!document.getElementById('start-schirm').hidden && document.getElementById('kampf').hidden && location.pathname.includes('blechkrawall')`));
+  sag('Zurück im Kampf führt zu Bild 2', await js(`!document.getElementById('gegner-schirm').hidden && document.getElementById('kampf').hidden && location.pathname.includes('blechkrawall')`));
 
   await starte('bo', 'still');
   await auf(1, k.rechts); await auf(2, ende); await ab(2); await warte(200);
-  sag('Zurück geht auch, während ein zweiter Finger läuft', await js(`!document.getElementById('start-schirm').hidden`));
+  sag('Zurück geht auch, während ein zweiter Finger läuft', await js(`!document.getElementById('gegner-schirm').hidden`));
   await alleAb();
 
   // ---- Tastatur am PC ----
@@ -334,14 +385,17 @@ async function pruefen(basis) {
   await taste('keydown', 'ArrowUp', 'ArrowUp'); await warte(150); b = await F(); await taste('keyup', 'ArrowUp', 'ArrowUp');
   await foto('kampf-pc-1366x768');
   await taste('keydown', 'Escape', 'Escape'); await warte(200);
-  sag('PC: Esc im Kampf führt zum Startbild', await js(`!document.getElementById('start-schirm').hidden`));
+  sag('PC: Esc im Kampf führt zu Bild 2', await js(`!document.getElementById('gegner-schirm').hidden`));
+  await taste('keydown', 'Escape', 'Escape'); await warte(200);
+  sag('PC: Esc auf Bild 2 führt zu Bild 1', await sichtbar('start-schirm'));
   await foto('start-pc-1366x768');
 
   // ---- Handys ----
   for (const [w, h] of [[844, 390], [667, 331]]) {
     await groesse(w, h, true);
     await laden(URL);
-    await foto('start-' + w + 'x' + h);
+    await auswahl(URL, w, h);
+    await laden(URL);
     const wisch = await js(`(()=>{const s=document.getElementById('start-schirm');return {hoch:s.scrollHeight,sicht:s.clientHeight,ta:getComputedStyle(s).touchAction,ov:getComputedStyle(s).overflowY}})()`);
     if (wisch.hoch > wisch.sicht + 1) {
       // wirklich mit dem Finger wischen
@@ -380,6 +434,20 @@ async function pruefen(basis) {
   await laden(URL);
   await messeRand(1180, 820);
   await messeUmriss();
+  await bildtafel();
+  await auswahl(URL, 1180, 820);
+
+  // ---- Jeder Roboter im Kampf, dazu gleich gegen gleich ----
+  await laden(URL);
+  for (const [a, b] of ARTEN.map((a, i) => [a, ARTEN[(i + 3) % 6]]).concat([['nebelhorn', 'nebelhorn'], ['lux', 'lux'], ['kuppel', 'kuppel']])) {
+    await starte(a, 'schnell', b);
+    await js(`(()=>{const s=BlechkrawallTest.spiel();s.kaempfer[0].x=-90;s.kaempfer[1].x=90;})()`);
+    await warte(500); await foto('kampf-' + a + '-gegen-' + b);
+    let gut = true;
+    for (let i = 0; i < 10; i++) { await warte(120); gut = gut && await imBild() && await unterLeisten(); }
+    const n = await js(`[document.getElementById('name0').textContent,document.getElementById('name1').textContent].join()`);
+    sag(a + ' gegen ' + b + ': im Bild, Namen richtig', gut && (a !== b || / 2$/.test(n)), n);
+  }
 
   // ---- Startseite: zwölfte Kachel ----
   for (const [w, h] of [[1180, 820], [844, 390], [667, 331]]) {
@@ -400,8 +468,8 @@ async function pruefen(basis) {
       await js(`document.querySelector('#arena-wahl [data-id=${arena}]').click()`);
       await bis(`BK.Bild.bereit('${arena}')`, 'Bild ' + arena);
       let gut = true, gepackt = false;
-      for (const rob of ['bo', 'kralle']) {
-        await js(`(()=>{document.querySelector('#roboter-wahl [data-id=${rob}]').click();document.getElementById('start-knopf').click();const s=BlechkrawallTest.spiel();s.phase='kampf';s.ki=[null,null];s.gefahr.warte=0.1;if('${arena}'==='mole'){s.kaempfer[0].x=-400;}})()`);
+      for (const rob of (w === 1180 ? ARTEN : ['kuppel', 'nebelhorn'])) {
+        await js(`(async()=>{document.querySelector('#roboter-wahl [data-id=${rob}]').click();document.querySelector('#gegner-wahl [data-id=bo]').click();await BK.Bild.laden('${arena}',['${rob}','bo']);document.getElementById('start-knopf').click();const s=BlechkrawallTest.spiel();s.phase='kampf';s.ki=[null,null];s.gefahr.warte=0.1;if('${arena}'==='mole'){s.kaempfer[0].x=-400;}})()`);
         const ruf = await js(`BK.GEFAHREN[BK.ARENEN['${arena}'].gefahr].ruf`);
         await warte(700);
         sag(w + 'x' + h + ' ' + arena + ' ' + rob + ': Vorwarnung mit Ruf "' + ruf + '"', await js(`BlechkrawallTest.spiel().gefahr.arena==='${arena}' && BlechkrawallTest.spiel().gefahr.phase==='warnung' && document.getElementById('ansage').textContent==='${ruf}'`));
@@ -422,7 +490,7 @@ async function pruefen(basis) {
 
   await laden(URL);
   await js(`document.getElementById('menue-knopf').click()`); await warte(1200);
-  sag('Zurück im Startbild führt zur Startseite', await js(`!/blechkrawall/.test(location.pathname) && document.title==='Spiele'`), await js('location.pathname+" "+document.title'));
+  sag('Zurück auf Bild 1 führt zur Startseite', await js(`!/blechkrawall/.test(location.pathname) && document.title==='Spiele'`), await js('location.pathname+" "+document.title'));
 
   const fremd = netz.filter(u => !u.startsWith(basis) && !u.startsWith('data:'));
   sag('Keine fremden Netzwerkzugriffe', fremd.length === 0, fremd.join(' '));

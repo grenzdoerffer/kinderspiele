@@ -8,8 +8,7 @@ window.Rennen = Rennen;
 
 Rennen.Gegner = {
 
-  // Farben und Formen der Autos: siehe autos.js. Jeder Gegner bekommt eine eigene Farbe (nie die des Spielers)
-  // und eine der drei Formen.
+  // Farben und Formen der Autos: siehe autos.js. Jeder Gegner bekommt eine eigene Farbe (nie die des Spielers).
   SPURWAHL: [-0.8, -0.4, 0, 0.4, 0.8],
   ENTSCHEIDEN: 0.12,       // Sekunden zwischen zwei Entscheidungen
 
@@ -21,15 +20,14 @@ Rennen.Gegner = {
 
   neu: function (r) {
     var G = Rennen.Gegner, R = r.regeln, liste = [], i, p, g, j, tmp;
-    var A = Rennen.Autos, farben = [], formen = [];
+    var A = Rennen.Autos, farben = [];
     for (i = 0; i < A.FARBEN.length; i++) if (i !== r.auto.farbe) farben.push(i);
     for (i = farben.length - 1; i > 0; i--) { j = Math.floor(r.zufall() * (i + 1)); tmp = farben[i]; farben[i] = farben[j]; farben[j] = tmp; }
-    for (i = 0; i < R.gegnerTempo.length; i++) formen.push(i % A.FORMEN.length);
-    for (i = formen.length - 1; i > 0; i--) { j = Math.floor(r.zufall() * (i + 1)); tmp = formen[i]; formen[i] = formen[j]; formen[j] = tmp; }
+    for (i = R.gegnerTempo.length - 1; i > 0; i--) r.zufall();   // frueher Formenwahl; weiter gezogen, damit die Gegner gleich fahren
     for (i = 0; i < R.gegnerTempo.length; i++) {
       p = G.startplatz(i);
       g = {
-        id: i, istSpieler: false, farbe: farben[i], form: A.FORMEN[formen[i]].id,
+        id: i, istSpieler: false, farbe: farben[i], form: A.ERSATZ_FORM,
         weg: p.weg, x: p.x, tempo: 0, lenkung: 0, stoss: 0, bremst: false,
         vf: R.gegnerTempo[i],
         periode: 16 + r.zufall() * 22,

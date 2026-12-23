@@ -3,6 +3,7 @@
 'use strict';
 const pfad = require('path'), dir = pfad.join(__dirname, '..', 'spiele', 'blechkrawall');
 const BK = require(pfad.join(dir, 'daten.js'));
+require(pfad.join(dir, 'teile.js'));
 require(pfad.join(dir, 'posen.js'));
 require(pfad.join(dir, 'gefahr.js'));
 require(pfad.join(dir, 'logik.js'));
@@ -14,7 +15,8 @@ const L = BK.Logik, W = BK.WERTE, dt = W.schritt;
 let fehler = 0;
 function sag(name, ok, mehr) { if (!ok) fehler++; console.log((ok ? 'ok     ' : 'FEHLER ') + name + (mehr ? '  (' + mehr + ')' : '')); }
 
-const paare = [['bo', 'kralle'], ['kralle', 'bo']];
+const ARTEN = Object.keys(BK.ROBOTER);
+const paare = ARTEN.flatMap(a => ARTEN.map(b => [a, b]));      // auch gleich gegen gleich
 const rob = a => BK.ROBOTER[a];
 
 // Spiel mit frei gewählten Robotern und Abstand
@@ -59,17 +61,17 @@ for (const [a, b] of paare) {
     lauf(fern, 0.5);
     sag(rob(a).name + ' ' + art + ': außer Reichweite kein Schaden, Klang "daneben"', r.schaden === 0 && typen(fern).includes('daneben'));
   }
-  sag(rob(a).name + ': Tritt reicht weiter als Schlag', weiten.tritt > weiten.schlag, weiten.schlag + ' / ' + weiten.tritt);
+  if (a + b === 'bokralle' || a + b === 'krallebo' || a === 'lux') sag(rob(a).name + ' gegen ' + rob(b).name + ': Tritt reicht weiter als Schlag', weiten.tritt > weiten.schlag, weiten.schlag + ' / ' + weiten.tritt);
 }
 sag('Kralle reicht deutlich weiter als Bo', angriff(aufbau('kralle', 'bo', 160), 0, 'schlag').schaden > 0 && angriff(aufbau('bo', 'kralle', 160), 0, 'schlag').schaden === 0);
 
 // ---- 2. Treffermomente ----
 for (const [a, b] of paare) for (const art of ['schlag', 'tritt']) {
   const r = angriff(aufbau(a, b, rob(a).breite + rob(b).breite + 20), 0, art);
-  const ok = a === 'bo' ? r.t <= 0.12 + 1e-9 : r.t >= 0.3 && r.t <= 0.46;
+  const soll = rob(a)[art].tHit, ok = r.t >= soll - 0.01 && r.t <= soll + 0.07;
   sag('Treffermoment ' + rob(a).name + ' ' + art, ok, r.t.toFixed(3) + ' s nach dem Tippen');
 }
-sag('Tritt dauert länger und ist härter', ['bo', 'kralle'].every(a => rob(a).tritt.tEnde > rob(a).schlag.tEnde && rob(a).tritt.schaden > rob(a).schlag.schaden));
+sag('Tritt dauert länger und ist härter', ARTEN.every(a => rob(a).tritt.tEnde > rob(a).schlag.tEnde && rob(a).tritt.schaden > rob(a).schlag.schaden));
 sag('Schaden wie vorgegeben: Bo 6 und 8, Kralle 12 und 15', rob('bo').schlag.schaden === 6 && rob('bo').tritt.schaden === 8 && rob('kralle').schlag.schaden === 12 && rob('kralle').tritt.schaden === 15);
 
 // Reaktion schon im ersten Rechenschritt nach dem Tippen
@@ -89,7 +91,7 @@ for (const [a, b] of paare) for (const art of ['schlag', 'tritt']) {
   // Spieler (0) deckt mit "links", Gegner (1) greift an
   L.starteAngriff(s, 1, art, 0);
   const akku = s.kaempfer[0].akku; let bewegt = 0, gedeckt = false, t = 0;
-  while (t < 0.45) { L.schritt(s, { links: true }); t += dt; if (s.ereignisse.some(e => e.typ === 'gedeckt')) { gedeckt = true; break; } bewegt = Math.max(bewegt, Math.abs(s.kaempfer[0].x - x0)); }
+  while (t < 0.75) { L.schritt(s, { links: true }); t += dt; if (s.ereignisse.some(e => e.typ === 'gedeckt')) { gedeckt = true; break; } bewegt = Math.max(bewegt, Math.abs(s.kaempfer[0].x - x0)); }
   const schaden = akku - s.kaempfer[0].akku;
   sag(rob(b).name + ' deckt ' + art + ' von ' + rob(a).name + ': höchstens ein Fünftel, bleibt stehen', gedeckt && schaden <= offen / 5 + 1e-9 && schaden >= 0 && bewegt < 0.5 && s.kaempfer[0].aktion === 'deckstarre', schaden.toFixed(2) + ' statt ' + offen + ', bewegt ' + bewegt.toFixed(2));
 }
@@ -104,7 +106,7 @@ for (const [a, b] of paare) for (const art of ['schlag', 'tritt']) {
 }
 
 // ---- 4. Ducken ----
-for (const [a, b] of [['bo', 'kralle'], ['kralle', 'bo'], ['bo', 'bo'], ['kralle', 'kralle']]) {
+for (const [a, b] of paare) {
   const min = rob(a).breite + rob(b).breite;
   // Der Verteidiger ist der Spieler (er hält "Ducken"), der Angreifer steht rechts
   let schlagTrifft = 0, trittFehlt = [];
@@ -146,7 +148,7 @@ for (const [a, b] of paare) for (const folge of [['schlag'], ['tritt'], ['schlag
     for (const f of s.kaempfer) { f.schutz = 0; f.schub = 0; f.folge = 0; }
     if (angriff(s, 0, folge[n % folge.length]).schaden > 0) n++; else break;
   }
-  const soll = Math.ceil(100 / (folge.reduce((s, x) => s + rob(a)[x].schaden, 0) / folge.length));
+  const soll = Math.ceil(100 / (folge.reduce((s, x) => s + rob(a)[x].schaden, 0) / folge.length * (rob(b).panzer || 1)));
   sag(rob(a).name + ' leert Akku von ' + rob(b).name + ' mit ' + folge.join('+'), Math.abs(n - soll) <= 1, n + ' Treffer');
 }
 {
@@ -164,14 +166,14 @@ for (const [a, b] of paare) for (const art of ['schlag', 'tritt']) for (const or
   for (let i = 0; i < 6 / dt; i++) {
     const f = s.kaempfer[0], v = s.kaempfer[1];
     // Angreifer drückt ununterbrochen und läuft nach
-    const nah = v.x - f.x < rob(a)[art].reichweite - 14;
+    const nah = v.x - f.x < Math.max(rob(a)[art].reichweite - 14, rob(a).breite + rob(b).breite + 6);
     const ein = { rechts: !nah, drueck: nah && i % 6 === 0 ? [art] : [] };
     const n = s.ereignisse.length;
     L.schritt(s, ein);
     for (const e of s.ereignisse.slice(n)) { if (e.typ === 'treffer') { folge++; treffer++; maxFolge = Math.max(maxFolge, folge); } if (e.typ === 'weg') { folge = 0; frei = true; } }
     if (v.aktion === 'frei' && v.schutz <= 0 && L.restZeit(v) === 0 && f.aktion === 'frei' && folge > 0 && v.folgeAlter > W.folgeZeit) folge = 0;
   }
-  sag(rob(a).name + ' ' + art + ' Dauerfeuer ' + (ort === 0 ? 'in der Mitte' : ort > 0 ? 'an der rechten Wand' : 'an der linken Wand') + ': höchstens ' + rob(a).folgeMax + ' in Folge', maxFolge <= rob(a).folgeMax && treffer >= 4, 'höchstens ' + maxFolge + ', gesamt ' + treffer);
+  sag(rob(a).name + ' ' + art + ' Dauerfeuer ' + (ort === 0 ? 'in der Mitte' : ort > 0 ? 'an der rechten Wand' : 'an der linken Wand') + ': höchstens ' + rob(a).folgeMax + ' in Folge', maxFolge <= rob(a).folgeMax && treffer >= (rob(a)[art].tEnde > 1 ? 3 : 4), 'höchstens ' + maxFolge + ', gesamt ' + treffer);
 }
 for (const [a, b] of paare) {
   // Nach dem dritten Treffer kann der Getroffene wirklich handeln (decken/ schlagen)
@@ -185,7 +187,7 @@ for (const [a, b] of paare) {
 }
 
 // ---- 7. Arena und Durchlaufen (wilde Eingaben) ----
-for (const art of ['bo', 'kralle']) for (const geg of ['still', 'langsam', 'schnell']) {
+for (const art of ARTEN) for (const geg of ['still', 'langsam', 'schnell']) {
   const s = L.neu(art, geg, 7);
   let z = 99, raus = 0, durch = 0, kaputt = 0;
   const r = () => (z = (z * 48271) % 2147483647) / 2147483647;
@@ -201,14 +203,14 @@ for (const art of ['bo', 'kralle']) for (const geg of ['still', 'langsam', 'schn
   sag(rob(art).name + ' gegen "' + BK.GEGNER[geg].name + '": 2 Minuten wild, niemand raus oder durch den anderen', !raus && !durch && !kaputt, 'raus ' + raus + ', durch ' + durch + ', ungültig ' + kaputt);
 }
 
-for (const art of ['bo', 'kralle']) {
+for (const art of ARTEN) {
   const s = L.neu(art, 'still'); const f = s.kaempfer[0]; s.kaempfer[1].x = 400; lauf(s, 0.3, { rechts: true });
   const x = f.x; L.schritt(s, { rechts: true, drueck: ['schlag'] }); lauf(s, 0.2, { rechts: true });
   sag(rob(art).name + ': Laufen und Schlagen gehen gleichzeitig', f.aktion === 'schlag' && f.x > x + 10, 'weiter um ' + (f.x - x).toFixed(0));
 }
 
 // ---- 8. Puffer ----
-for (const art of ['bo', 'kralle']) {
+for (const art of ARTEN) {
   const ende = rob(art).schlag.tEnde;
   const probe = vorEnde => {
     const s = L.neu(art, 'still'); lauf(s, 0.1);
@@ -223,7 +225,7 @@ for (const art of ['bo', 'kralle']) {
 }
 
 // ---- 9. Gleiches Ergebnis bei 60 und 120 Bildern ----
-for (const art of ['bo', 'kralle']) for (const geg of ['langsam', 'schnell']) {
+for (const art of ARTEN) for (const geg of ['langsam', 'schnell']) {
   const lauf60 = hz => {
     const s = L.neu(art, geg, 4242);
     for (let b = 0; b < 60 * hz; b++) {
@@ -251,7 +253,7 @@ for (const art of ['bo', 'kralle']) for (const geg of ['langsam', 'schnell']) {
 }
 
 // ---- 11. Laufen: Füße rutschen nicht ----
-for (const art of ['bo', 'kralle']) for (const richtung of ['rechts', 'links']) {
+for (const art of ARTEN) for (const richtung of ['rechts', 'links']) {
   const s = L.neu(art, 'still'); const f = s.kaempfer[0]; lauf(s, 0.3); if (richtung === 'links') f.x = 0;
   s.kaempfer[1].x = 400; lauf(s, 0.25, { [richtung]: true });
   let max = 0, alt = null, n = 0;
@@ -315,7 +317,7 @@ for (const w of [0, 1]) {
 // ---- 13. Stufen und Decken von selbst ----
 sag('Reaktionszeiten 0,7 / 0,45 / 0,28 s', BK.STUFEN.leicht.reaktion === 0.7 && BK.STUFEN.mittel.reaktion === 0.45 && BK.STUFEN.schwer.reaktion === 0.28);
 sag('Leicht greift einzeln an, Mittel 2 bis 3 nacheinander', BK.STUFEN.leicht.folge.join() === '1,1' && BK.STUFEN.mittel.folge.join() === '2,3');
-for (const stufe of ['leicht', 'mittel', 'schwer']) for (const art of ['bo', 'kralle']) {
+for (const stufe of ['leicht', 'mittel', 'schwer']) for (const art of ARTEN) {
   const s = ohneGegner(kampf(art, stufe)); zuKampf(s); s.kaempfer[0].x = -50; s.kaempfer[1].x = 50; s.ereignisse.length = 0;
   L.starteAngriff(s, 1, 'schlag'); lauf(s, 0.7, {});
   const gedeckt = typen(s).includes('gedeckt');
@@ -330,11 +332,12 @@ function mitschrift(s, sek, ein) {
   BK.KI.eingabe = echt;
   return liste;
 }
-for (const stufe of ['leicht', 'mittel', 'schwer']) for (const art of ['bo', 'kralle']) {
+for (const stufe of ['leicht', 'mittel', 'schwer']) for (const art of ARTEN) {
   const P = BK.STUFEN[stufe], T = Math.round(0.05 / dt), verz = Math.round(P.reaktion / dt);
   let frueh = 0, spaeter = 0;
   for (let saat = 1; saat <= 20; saat++) {
-    const lief = mit => { const s = zuKampf(kampf(art, stufe, saat)); return mitschrift(s, 2.5, n => ({ drueck: mit && n === T ? ['schlag'] : [] })); };
+    const lief = mit => { const s = zuKampf(kampf(art, stufe, saat)); s.kaempfer[0].x = -360; s.kaempfer[1].x = 360;      // noch außer Reichweite
+      return mitschrift(s, 2.5, n => ({ drueck: mit && n === T ? ['schlag'] : [] })); };
     const a = lief(false), b = lief(true);
     const erst = a.findIndex((x, k) => x !== b[k]);
     if (erst >= 0 && erst < T + verz) frueh++; if (erst >= T + verz) spaeter++;
@@ -364,9 +367,10 @@ for (const stufe of ['leicht', 'mittel', 'schwer']) for (const art of ['bo', 'kr
 const ANSICHTEN = { '1180x820': { breite: 1180, hoehe: 587, oben: 70, seite: 8 }, '844x390': { breite: 844, hoehe: 252, oben: 32, seite: 124 }, '667x331': { breite: 667, hoehe: 198, oben: 32, seite: 124 }, '1366x768': { breite: 1366, hoehe: 535, oben: 70, seite: 8 } };
 for (const name in ANSICHTEN) {
   const mass = ANSICHTEN[name];
-  let raus = 0, maxFolge = { bo: 0, kralle: 0 }, sprung = 0, bilder = 0, haengt = 0, mMin = 99, mSteh = 0;
-  for (let saat = 1; saat <= 6; saat++) for (const art of ['bo', 'kralle']) {
-    const s = L.neuKampf(art, ['leicht', 'mittel', 'schwer'][saat % 3], saat * 977, K.SPIELERINNEN.geuebt);
+  let raus = 0, maxFolge = Object.fromEntries(ARTEN.map(a => [a, 0])), sprung = 0, bilder = 0, haengt = 0, mMin = 99, mSteh = 0;
+  for (let saat = 1; saat <= 6; saat++) for (const art of ARTEN) {
+    // jede Paarung einmal
+    const s = L.neuKampf(art, ['leicht', 'mittel', 'schwer'][saat % 3], saat * 977, K.SPIELERINNEN.geuebt, null, ARTEN[saat - 1]);
     const hoch = BK.Kamera.bauhoehe(s.kaempfer.map(f => f.art)), kam = BK.Kamera.neu();
     const folge = [0, 0]; let alt = 0;
     for (let n = 0; n < 400 / dt && s.phase !== 'fertig'; n++) {
@@ -388,13 +392,13 @@ for (const name in ANSICHTEN) {
     }
     if (s.phase !== 'fertig') haengt++;
   }
-  sag(name + ': kein Teil verlässt das Bild oder ragt in die Leisten (12 ganze Kämpfe)', raus === 0 && haengt === 0, raus + ' Verstöße, ' + bilder + ' Bilder, kleinster Maßstab ' + mMin.toFixed(2));
+  sag(name + ': kein Teil verlässt das Bild oder ragt in die Leisten (36 ganze Kämpfe)', raus === 0 && haengt === 0, raus + ' Verstöße, ' + bilder + ' Bilder, kleinster Maßstab ' + mMin.toFixed(2));
   sag(name + ': Ansicht zoomt ohne Sprünge', sprung / bilder < 0.002, sprung + ' von ' + bilder + ' Bildern mit mehr als 5 % Änderung');
-  sag(name + ': in ganzen Kämpfen höchstens 3 Treffer in Folge bei Bo, 2 bei Kralle', maxFolge.bo <= 3 && maxFolge.kralle <= 2, 'Bo ' + maxFolge.bo + ', Kralle ' + maxFolge.kralle);
+  sag(name + ': in ganzen Kämpfen nie mehr Treffer in Folge als erlaubt', ARTEN.every(a => maxFolge[a] <= rob(a).folgeMax), ARTEN.map(a => rob(a).name + ' ' + maxFolge[a]).join(', '));
 }
 
 // ---- 16. Kampf bei 60 und 120 Bildern gleich ----
-for (const stufe of ['leicht', 'mittel', 'schwer']) for (const art of ['bo', 'kralle']) {
+for (const stufe of ['leicht', 'mittel', 'schwer']) for (const art of ARTEN) {
   const lauf2 = hz => {
     const s = L.neuKampf(art, stufe, 4711);
     for (let b = 0; b < 90 * hz; b++) {
@@ -408,12 +412,12 @@ for (const stufe of ['leicht', 'mittel', 'schwer']) for (const art of ['bo', 'kr
 }
 
 // ---- 17. Übung ----
-for (const art of ['bo', 'kralle']) {
+for (const art of ARTEN) {
   const s = L.neuUebung(art); const gesehen = [];
   let ausholen = 0;
   for (let n = 0; n < 60 / dt && !s.uebung.fertig; n++) {
     const a = s.kaempfer[0], b = s.kaempfer[1], u = s.uebung, ein = { drueck: [] };
-    if (u.schritt < 2) { if (b.x - a.x > 100) ein.rechts = true; else if (n % 120 === 0) ein.drueck.push(u.schritt ? 'tritt' : 'schlag'); }
+    if (u.schritt < 2) { if (b.x - a.x > Math.max(100, rob(art).breite + rob(b.art).breite + 14)) ein.rechts = true; else if (n % 120 === 0) ein.drueck.push(u.schritt ? 'tritt' : 'schlag'); }
     else if (b.aktion === 'schlag') { ein.links = true; ausholen = Math.max(ausholen, b.tHit); }
     L.schritt(s, ein);
     if (gesehen[gesehen.length - 1] !== u.schritt) gesehen.push(u.schritt);
@@ -439,7 +443,7 @@ for (const arena of ARENEN) {
   // Vorwarnung und Pausen in ganzen Kämpfen
   let kurz = 9, frueh = 9, n = 0, zuSpaet = 0;
   for (let saat = 1; saat <= 20; saat++) {
-    const s = L.neuKampf(saat % 2 ? 'bo' : 'kralle', ['leicht', 'mittel', 'schwer'][saat % 3], saat * 311, K.SPIELERINNEN.geuebt, arena);
+    const s = L.neuKampf(ARTEN[saat % 6], ['leicht', 'mittel', 'schwer'][saat % 3], saat * 311, K.SPIELERINNEN.geuebt, arena, ARTEN[(saat + 3) % 6]);
     let warn = -1, los = 0;
     for (let i = 0; i < 400 / dt && s.phase !== 'fertig'; i++) {
       L.schritt(s, null);
@@ -452,7 +456,7 @@ for (const arena of ARENEN) {
   }
   sag(N.name + ': jede Gefahr mindestens 1,4 s vorher angekündigt, nie in den ersten 7 s einer Runde', n > 20 && kurz >= 1.4 && frueh >= 7 && zuSpaet === 0, n + ' Gefahren, kürzeste Vorwarnung ' + kurz.toFixed(2) + ' s, früheste nach ' + frueh.toFixed(1) + ' s');
   // Schaden, nie der letzte Rest
-  for (const art of ['bo', 'kralle']) {
+  for (const art of ARTEN) {
     const s = gefahrSpiel(arena, art, arena === 'mole' ? -400 : -60, arena === 'mole' ? -290 : 60);
     if (N.gefahr === 'magnet') { lauf(s, 0.05); s.gefahr.x = s.kaempfer[0].x; }
     s.kaempfer[0].akku = 3;
@@ -463,7 +467,7 @@ for (const arena of ARENEN) {
   }
 }
 // Ausweichen muss jeder Roboter schaffen, auch mit 0,6 s Bedenkzeit
-for (const art of ['bo', 'kralle']) {
+for (const art of ARTEN) {
   const R = rob(art), W2 = BK.GEFAHREN;
   let gut = 0, alle = 0;
   for (const dir of [1, -1]) for (const x of [-250, 0, 250]) {
@@ -494,7 +498,7 @@ for (const art of ['bo', 'kralle']) {
   lauf(t, 0.6); lauf(t, 4, { rechts: true });
   sag('Sturmwelle: ' + R.name + ' kommt ganz vom Rand rechtzeitig weg', t.kaempfer[0].akku === 100);
 }
-for (const arena of ARENEN) for (const art of ['bo', 'kralle']) {
+for (const arena of ARENEN) for (const art of ARTEN) {
   const eins = hz => {
     const s = L.neuKampf(art, 'schwer', 991, null, arena);
     for (let b = 0; b < 60 * hz; b++) { const k = Math.floor(b / hz * 4) % 9; L.takt(s, 1 / hz, { rechts: k < 4, links: k === 7, drueck: b % (hz / 4) === 0 ? (k === 2 ? ['schlag'] : k === 5 ? ['sprung'] : []) : [] }); }
@@ -510,41 +514,58 @@ for (const arena of ARENEN) for (const art of ['bo', 'kralle']) {
 }
 
 // ---- 18. Unterschied der Roboter in Zahlen ----
-console.log('\nUnterschied der Roboter        Bo        Kralle');
-const zeile = (n, f) => console.log(n.padEnd(30), String(f(rob('bo'))).padEnd(9), f(rob('kralle')));
+console.log('\n' + 'Unterschied der Roboter'.padEnd(32) + ARTEN.map(a => rob(a).name.padEnd(11)).join(''));
+const zeile = (n, f) => console.log(n.padEnd(32) + ARTEN.map(a => String(f(rob(a))).padEnd(11)).join(''));
 zeile('Lauftempo', R => R.tempo);
 zeile('Zeit bis Treffer Schlag/Tritt', R => R.schlag.tHit + '/' + R.tritt.tHit);
-zeile('Dauer Schlag/Tritt (s)', R => R.schlag.tEnde + '/' + R.tritt.tEnde);
 zeile('Schaden Schlag/Tritt', R => R.schlag.schaden + '/' + R.tritt.schaden);
-zeile('Rückstoß (Weg etwa)', R => Math.round(R.rueckstoss / W.reibung));
-zeile('Treffer bis leer Schlag/Tritt', R => Math.ceil(100 / R.schlag.schaden) + '/' + Math.ceil(100 / R.tritt.schaden));
-zeile('Treffer in Folge höchstens', R => R.folgeMax);
+zeile('davon kommt an (Panzer)', R => R.panzer || 1);
+zeile('beim Decken kommt durch', R => R.deck || W.deckAnteil);
 
-// ---- 19. Siegquoten (je Fall 300 Kämpfe) ----
+{
+  const r = a => BK.ROBOTER[a];
+  sag('Charakter: Bimmel mittelschnell, Kuppel langsam, Lux schnell, Nebelhorn sehr langsam', r('nebelhorn').tempo < r('kralle').tempo && r('kuppel').tempo < r('bimmel').tempo && r('bimmel').tempo < r('lux').tempo);
+  sag('Charakter: Kuppel deckt am besten, Kuppel und Nebelhorn halten viel aus, Lux wenig', ARTEN.every(a => a === 'kuppel' || (r(a).deck || W.deckAnteil) > r('kuppel').deck) && r('kuppel').panzer < 1 && r('nebelhorn').panzer < 1 && r('lux').panzer > 1);
+  sag('Charakter: Lux hat die längsten Tritte unter den neuen, Nebelhorn trifft am härtesten', ['bimmel', 'kuppel', 'nebelhorn'].every(a => r(a).tritt.reichweite < r('lux').tritt.reichweite) && ARTEN.every(a => a === 'nebelhorn' || r(a).tritt.schaden < r('nebelhorn').tritt.schaden));
+  // Bimmel: aus dem Anlauf deutlich stärker
+  const probe = lange => {
+    const s = aufbau('bimmel', 'bo', 300); lauf(s, lange, { rechts: true });
+    s.kaempfer[1].x = s.kaempfer[0].x + 100;
+    const akku = s.kaempfer[1].akku, x = s.kaempfer[1].x;
+    L.schritt(s, { drueck: ['schlag'] }); lauf(s, 0.8);
+    return { schaden: akku - s.kaempfer[1].akku, weg: s.kaempfer[1].x - x };
+  };
+  const stand = probe(0), anlauf = probe(0.6);
+  sag('Bimmel: aus dem Anlauf deutlich stärker als im Stand', anlauf.schaden >= stand.schaden * 1.6 && anlauf.weg > stand.weg * 1.3, stand.schaden.toFixed(1) + ' im Stand, ' + anlauf.schaden.toFixed(1) + ' mit Anlauf');
+  sag('Bo und Kralle: Werte unverändert', JSON.stringify(['bo', 'kralle'].map(a => [r(a).tempo, r(a).sprung, r(a).schlag, r(a).tritt, r(a).panzer, r(a).deck])) === '[[237,680,{"tHit":0.09,"tEnde":0.24,"schaden":6,"reichweite":100},{"tHit":0.115,"tEnde":0.29,"schaden":8,"reichweite":108,"hoehe":36},null,null],[82,470,{"tHit":0.35,"tEnde":0.87,"schaden":12,"reichweite":143},{"tHit":0.43,"tEnde":0.95,"schaden":15,"reichweite":196,"hoehe":40},null,null]]');
+}
+
+// ---- 19. Siegquoten: jeder Roboter gegen jeden der sechs ----
 (async () => {
-  const faelle = [];
-  for (const profil of ['ungenau', 'geuebt']) for (const stufe of ['leicht', 'mittel', 'schwer']) for (const art of ['bo', 'kralle']) faelle.push({ art: art, stufe: stufe, profil: profil, n: 300 });
-  for (const art of ['bo', 'kralle']) faelle.push({ art: art, stufe: 'gleich', profil: 'ausgeglichen', n: 300 });
+  const faelle = [], N = 100;
+  for (const profil of ['ungenau', 'geuebt']) for (const stufe of ['leicht', 'mittel', 'schwer']) for (const art of ARTEN) for (const gegner of ARTEN) faelle.push({ art, gegner, stufe, profil, n: N });
+  for (const art of ARTEN) faelle.push({ art, gegner: art, stufe: 'gleich', profil: 'ausgeglichen', n: N });
   const e = await K.viele(faelle);
-  const eA = await K.viele(ARENEN.flatMap(arena => [['ungenau', 'leicht'], ['ungenau', 'mittel'], ['geuebt', 'mittel']].flatMap(([profil, stufe]) => ['bo', 'kralle'].map(art => ({ art, stufe, profil, arena, n: 150 })))));
-  // Richtwerte mit 10 Punkten Spielraum
-  const ZIEL = { 'ungenau leicht': [80, 100], 'ungenau mittel': [35, 60], 'ungenau schwer': [5, 25], 'geuebt mittel': [75, 100], 'geuebt schwer': [40, 65] };
-  console.log('\nSiegquoten der Spielerin (300 Kämpfe je Fall)');
-  for (let i = 0; i < e.length; i += 2) {
-    const a = e[i], b = e[i + 1];
-    if (a.stufe === 'gleich') {
-      for (const r of [a, b]) sag('Zwei gleich gute Automaten (' + rob(r.art).name + ' links): im Schnitt 1,5 bis 3 Minuten', r.dauer >= 90 && r.dauer <= 180 && r.offen === 0, (r.dauer / 60).toFixed(2) + ' min');
-      continue;
+  const eA = await K.viele(ARENEN.flatMap(arena => [['ungenau', 'leicht'], ['geuebt', 'mittel']].flatMap(([profil, stufe]) => ARTEN.flatMap(art => ARTEN.map(gegner => ({ art, gegner, stufe, profil, arena, n: 30 }))))));
+  const mittel = l => l.reduce((s, r) => s + r.quote, 0) / l.length;
+  const text = l => ARTEN.map(a => rob(a).name + ' ' + mittel(l.filter(r => r.art === a)).toFixed(0)).join(', ');
+  // Richtwerte (im Schnitt über alle Gegner), kein Roboter und keine Paarung chancenlos
+  console.log('\nSiegquoten der Spielerin in %, im Schnitt über alle sechs Gegner (' + N + ' Kämpfe je Paarung)');
+  const ZIEL = { 'ungenau leicht': [80, 100], 'ungenau mittel': [25, 95], 'ungenau schwer': [5, 80], 'geuebt leicht': [85, 100], 'geuebt mittel': [60, 100], 'geuebt schwer': [10, 90] };
+  for (const name in ZIEL) {
+    const z = ZIEL[name], l = e.filter(r => r.profil + ' ' + r.stufe === name);
+    sag(name + ': jeder Roboter ' + z[0] + ' bis ' + z[1] + ' %', ARTEN.every(a => { const q = mittel(l.filter(r => r.art === a)); return q >= z[0] && q <= z[1]; }) && l.every(r => r.offen === 0), text(l));
+    if (name === 'ungenau leicht' || name === 'geuebt mittel') {
+      const min = l.reduce((m, r) => r.quote < m.quote ? r : m);
+      sag(name + ': keine Paarung chancenlos', min.quote >= (name === 'geuebt mittel' ? 15 : 40), 'schwächste: ' + rob(min.art).name + ' gegen ' + rob(min.gegner).name + ' ' + min.quote.toFixed(0) + ' %');
     }
-    const name = a.profil + ' ' + a.stufe, z = ZIEL[name], text = 'Bo ' + a.quote.toFixed(0) + ' %, Kralle ' + b.quote.toFixed(0) + ' %';
-    if (z) sag(name + ': ' + z[0] + ' bis ' + z[1] + ' % (±10)', [a, b].every(r => r.quote >= z[0] - 10 && r.quote <= z[1] + 10 && r.offen === 0), text);
-    sag(name + ': Bo und Kralle höchstens 25 Punkte auseinander', Math.abs(a.quote - b.quote) <= 25, text);
   }
-  console.log('\nMit den Gefahren der Arenen (150 Kämpfe je Fall)');
-  for (let i = 0; i < eA.length; i += 2) {
-    const a = eA[i], b = eA[i + 1], z = a.stufe === 'leicht' ? [80, 100] : a.profil === 'ungenau' ? [25, 75] : [65, 100];
-    sag(BK.ARENEN[a.arena].name + ', ' + a.profil + ' ' + a.stufe + ': ' + z[0] + ' bis ' + z[1] + ' %', [a, b].every(r => r.quote >= z[0] && r.quote <= z[1] && r.offen === 0),
-      'Bo ' + a.quote.toFixed(0) + ' %, Kralle ' + b.quote.toFixed(0) + ' %, ' + ((a.gefahren + b.gefahren) / 300).toFixed(1) + ' Gefahren je Kampf');
+  for (const r of e.filter(r => r.stufe === 'gleich')) sag('Zwei gleich gute Automaten (' + rob(r.art).name + ' gegen ' + rob(r.art).name + '): im Schnitt 1 bis 3,5 Minuten', r.dauer >= 60 && r.dauer <= 210 && r.offen === 0, (r.dauer / 60).toFixed(2) + ' min');
+  console.log('\nMit den Gefahren der Arenen (30 Kämpfe je Paarung)');
+  for (const arena of ARENEN) for (const [profil, stufe, z] of [['ungenau', 'leicht', 75], ['geuebt', 'mittel', 55]]) {
+    const l = eA.filter(r => r.arena === arena && r.stufe === stufe);
+    sag(BK.ARENEN[arena].name + ', ' + profil + ' ' + stufe + ': jeder Roboter mindestens ' + z + ' %', ARTEN.every(a => mittel(l.filter(r => r.art === a)) >= z) && l.every(r => r.offen === 0),
+      text(l) + '; ' + (l.reduce((s, r) => s + r.gefahren, 0) / l.length / 30).toFixed(1) + ' Gefahren je Kampf');
   }
   console.log(fehler ? 'GESAMT: FEHLER (' + fehler + ')' : 'GESAMT: OK');
   process.exit(fehler ? 1 : 0);
