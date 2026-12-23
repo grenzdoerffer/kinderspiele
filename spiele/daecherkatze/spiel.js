@@ -21,6 +21,9 @@
   let an = [];                               // wann welche Laterne anging (für die Fenster)
   const BILDER = window.KatzeBilder;
   BILDER.alleLaden(STRECKEN);
+  const TON = window.KatzeTon;
+  const SCHRITTLAENGE = 32;                  // Weg je Laufbild (wie in bild.js)
+  let musikWelt = welche, neuerStern = false;
 
   // ---------- Speichern (das Spiel läuft auch, wenn das nicht geht) ----------
   const SCHLUESSEL = 'kinderspiele.daecherkatze.';
@@ -33,6 +36,21 @@
     merk[k] = String(v);
     try { localStorage.setItem(SCHLUESSEL + k, String(v)); } catch (e) { /* nicht möglich */ }
   }
+  const musikKnopf = $('musik-knopf');
+  function musikZeigen() {
+    const an = holen('musik') !== 'aus';
+    musikKnopf.textContent = an ? 'Musik an' : 'Musik aus';
+    musikKnopf.setAttribute('aria-pressed', an);
+    TON.musikAn(an);
+  }
+  musikKnopf.addEventListener('click', () => { sichern('musik', holen('musik') === 'aus' ? 'an' : 'aus'); musikZeigen(); });
+  musikZeigen();
+  // Kleiner Klang für die Knöpfe (die Karten haben ihr eigenes Umblättern)
+  document.addEventListener('click', e => {
+    const k = e.target.closest('button, a.gross');
+    if (k && !k.closest('#karte')) TON.klang('knopf');
+  }, true);
+
   // Sterne als drei Bits: 1 = Ziel, 2 = alle Glühwürmchen, 4 = ohne Absturz
   const sterne = (w, st) => (parseInt(holen('sterne.' + w + '.' + st), 10) || 0) & 7;
   const sternText = bits => [1, 2, 4].map(b => bits & b ? '★' : '☆').join('');
@@ -125,6 +143,10 @@
     $('kurz-sterne').hidden = true;
     $('anzeige').hidden = neu !== 'spiel' && neu !== 'fest';
     if (neu === 'start') { sterneZeigen(); neuAnfangen(); ergebnisse = []; }
+    if (neu !== 'karte' && neu !== 'fest') musikWelt = welche;
+    const imLauf = neu === 'spiel' || neu === 'fest';
+    if (!imLauf) TON.fuelle(0);
+    TON.musik(musikWelt, !imLauf);
     messen();
   }
   // Eine Reihe je Strecke, aus den Streckendaten
@@ -164,8 +186,8 @@
     bereit(() => {
       laufStart = w; ergebnisse = []; stufe = st;
       const erste = holen('geschichte') ? [] : kartenVon(w, 'erste');
-      if (erste.length) return erzaehlen(erste, () => { sichern('geschichte', 1); los(w, st); });
-      erzaehlen(kartenVon(w, 'davor'), () => los(w, st));
+      if (erste.length) return erzaehlen(erste, () => { sichern('geschichte', 1); los(w, st); }, w);
+      erzaehlen(kartenVon(w, 'davor'), () => los(w, st), w);
     });
   }
   function los(w, st) {
@@ -176,14 +198,16 @@
   function nochmal() { ergebnisse = []; los(laufStart, stufe); }          // ohne Karten
 
   // ---------- Erzählkarten ----------
-  function erzaehlen(liste, danach) {
+  function erzaehlen(liste, danach, welt) {
     if (!liste.length) return danach();
+    musikWelt = welt;
     const k = { liste: liste, nr: 0, danach: danach, seit: 0 };
     zeige('karte'); karten = k; karteZeigen();
   }
   function karteZeigen() {
     const k = karten.liste[karten.nr], img = $('karte-bild'), bild = BILDER.bild(k.bild);
     karten.seit = uhr;
+    TON.klang('karte');
     img.hidden = !bild;
     if (bild) img.src = bild.src;
     img.style.animation = 'none'; void img.offsetWidth; img.style.animation = '';          // Bewegung neu beginnen
@@ -196,7 +220,7 @@
     if (++karten.nr < karten.liste.length) karteZeigen(); else karten.danach();
   }
   $('karte').addEventListener('click', e => { if (e.target.closest('#karte-ueber')) { if (karteReif()) karten.danach(); } else weiter(); });
-  $('geschichte-knopf').addEventListener('click', () => bereit(() => erzaehlen(REIHE.flatMap(w => kartenVon(w, 'erste')), () => zeige('start'))));
+  $('geschichte-knopf').addEventListener('click', () => bereit(() => erzaehlen(REIHE.flatMap(w => kartenVon(w, 'erste')), () => zeige('start'), REIHE[0])));
 
   $('nochmal-knopf').addEventListener('click', nochmal);
   $('wieder-knopf').addEventListener('click', () => los(welche, stufe));
@@ -217,6 +241,7 @@
   function geschafft() {
     const neu = 1 | (z.anzahl === strecke.gluehwuerm.length ? 2 : 0) | (z.stuerze === 0 ? 4 : 0);
     const name = welche + '.' + stufe;
+    neuerStern = (neu & ~sterne(welche, stufe)) !== 0;
     sichern('sterne.' + name, sterne(welche, stufe) | neu);
     const alt = parseFloat(holen('bestzeit.' + name));
     const best = !(alt > 0) || z.zeit < alt;
@@ -247,6 +272,9 @@
     const rein = anteil(GEHEN, HINEIN);
     a.y = a.y0 + (strecke.turmY - a.y0) * anteil(0, GEHEN) - (mass.tuer || 0) * rein;
     a.lauf += Math.abs(a.x - vx) + (t < HINEIN ? 90 * dt : 0);
+    TON.pfoten(a.lauf, SCHRITTLAENGE, t < GEHEN);
+    // durch die Tür: zur Musik der nächsten Welt überblenden
+    if (t > HINEIN && naechste() && musikWelt !== naechste()) { musikWelt = naechste(); TON.musik(musikWelt, false); }
     a.groesse = 1 - 0.45 * rein; a.alpha = 1 - rein * rein;
     fest = anteil(HINEIN, HINEIN + 1.4);
     const letzte_ = !naechste();
@@ -254,6 +282,7 @@
     hell = letzte_ ? 0 : anteil(3.2, 4.2);
     const sterneDa = t > HINEIN + 0.2 && t < 3.3;
     $('kurz-sterne').hidden = !sterneDa;
+    if (sterneDa && neuerStern) { neuerStern = false; TON.klang('stern'); }
     if (sterneDa) $('kurz-sterne').textContent = sternText(ergebnisse[ergebnisse.length - 1].sterne);
     // Kamera: Turm in die Mitte, so hoch, dass das Licht oben zu sehen ist
     if (t > GEHEN) {
@@ -263,8 +292,8 @@
     }
     if (t > 4.5) {
       const n = naechste();
-      if (n) erzaehlen(kartenVon(n, 'davor'), () => { los(n, stufe); hell = 1; blass = 0; });
-      else erzaehlen(kartenVon(welche, 'danach'), ergebnisZeigen);
+      if (n) erzaehlen(kartenVon(n, 'davor'), () => { los(n, stufe); hell = 1; blass = 0; }, n);
+      else erzaehlen(kartenVon(welche, 'danach'), ergebnisZeigen, welche);
     }
   }
 
@@ -313,8 +342,11 @@
       let neuZeigen = false;
       while (rest >= S - 1e-9 && !z.fertig && !z.verloren) {
         vorher.x = z.x; vorher.y = z.y;
+        const fall = z.vy;
         K.schritt(z, eingabe, strecke); eingabe.druck = false; rest -= S;
+        TON.ziegel(z, K.WERTE.WACKELN);
         for (const was of z.ereignisse) {
+          TON.ereignis(was, { staerke: Math.max(0, Math.min(1, (fall - 300) / 600)), glocken: !!strecke.welt && strecke.welt.turm === 'uhrturm' });
           if (was === 'feder') stoss = 1;
           if (was === 'absturz') { vorher.x = z.x; vorher.y = z.y; blass = 0; neuZeigen = true; }
           if (was === 'licht') neuZeigen = true;
@@ -323,6 +355,8 @@
         z.ereignisse.length = 0;
       }
       z.rest = rest;
+      TON.pfoten(z.lauf, SCHRITTLAENGE, z.boden && Math.abs(z.vx) > 30);
+      TON.fuelle(z.laterne + 1);
       if (neuZeigen) anzeigen();
       if (z.verloren) zeige('verloren');
       else if (z.fertig) { geschafft(); auftrittBeginnen(); festZeit = 0; zeige('fest'); }

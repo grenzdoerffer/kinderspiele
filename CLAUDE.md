@@ -45,7 +45,8 @@ Jede Sitzung (auch die lokale KI) hält für jeden Auftrag mit Änderungen eine 
 Mehrere Sitzungen arbeiten gleichzeitig, jede in ihrem Ordner, alle auf `main`, ein Repository, eine Webseite:
 | Ordner | Spiel / Zuständigkeit | Befehl für Versionen |
 |---|---|---|
-| C:\SPIELE | Rhythmus, Startseite und Gemeinsames | `rhythmus`, `start` |
+| C:\SPIELE | Startseite und Gemeinsames | `start` |
+| C:\SPIELE-RHYTHMUS | Rhythmus | `rhythmus` |
 | C:\SPIELE-RENNEN | Rennen | `rennen` |
 | C:\SPIELE-ORCA | Orca-Sprung | `orca` |
 | C:\SPIELE-SEIFENBLASEN | Seifenblasen | `seifenblasen` |
@@ -54,10 +55,14 @@ Mehrere Sitzungen arbeiten gleichzeitig, jede in ihrem Ordner, alle auf `main`, 
 | C:\SPIELE-PFERDESPORT | Pferdesport | `pferdesport` |
 | C:\SPIELE-MODENSCHAU | Modenschau | `modenschau` |
 | C:\SPIELE-KATZE | Dächerkatze | `daecherkatze` |
-- Eine Sitzung ändert nur den Ordner ihres Spiels (`spiele/<spiel>/`) und höchstens dessen Kachel auf der Startseite. Anderes (Startseite, Gemeinsames, andere Spiele) nur in C:\SPIELE und nur, wenn der Auftrag es verlangt.
+| C:\SPIELE-FRECHDACHSE | Frechdachse | `frechdachse` |
+- Eine Sitzung ändert nur den Ordner ihres Spiels (`spiele/<spiel>/`) und höchstens dessen Kachel auf der Startseite. Anderes (Startseite, Gemeinsames, andere Spiele) nur in C:\SPIELE und nur, wenn der Auftrag es verlangt. Zum Rhythmusspiel gehören fachlich auch `werkzeuge/lied-pruefen.py` und `bilder/begleiter/`; beides darf aus C:\SPIELE-RHYTHMUS geändert werden.
 - Veröffentlichen nach dem Commit mit `python werkzeuge/veroeffentlichen.py`: holt den Stand, führt neuere Veröffentlichungen anderer Sitzungen zusammen, prüft, pusht (`HEAD:main`), wiederholt bei Ablehnung. Ohne Rückfrage; angehalten wird nur bei einem echten Konflikt (es nimmt das Zusammenführen zurück und nennt die Dateien). Ein Ordner auf einem anderen Zweig (Rennen: `rennen`) führt `origin/main` zuerst hinein; das Skript tut das ebenfalls.
 - Neues Spiel: `python werkzeuge/neuer-arbeitsordner.py <name>` legt `C:\SPIELE-<NAME>` als frische Kopie auf main an. Das Spiel braucht `spiele/<name>/` mit `version.txt` und eine Kachel auf der Startseite (diese Tabelle ergänzen).
 - Bei ungespeicherten oder nicht gepushten Änderungen in einem Ordner anhalten und melden. Nie force-push.
+
+## Kacheln der Startseite
+Jedes Spiel hat auf der Startseite eine Kachel mit eigenem Bild `spiele/<spiel>/kachel.webp` (Liederheft: `liederheft/kachel.webp`): Hochformat 3:4, 720 × 960, ohne Schrift im Bild. Unten legt die Startseite einen dunklen Verlauf und den Namen darüber, also dort nichts Wichtiges zeichnen. Neues Spiel: Bild in den Spielordner, Block `<a class="kachel">` mit `<img>` und Name in `index.html` anfügen, Links mit `?v=` der Version des Spiels, Herkunft in `LIZENZEN.md`. Ein Spiel tauscht sein Bild selbst: Datei ersetzen und seine Version erhöhen. Rahmen, Größe und Schrift sind Sache der Startseite (`css/stil.css`); dort sind Spalten und Reihen (`--spalten`, `--reihen`) für bis zu 12 Kacheln eingestellt, darüber lässt sich wischen.
 
 ## Bildschirme im Rhythmusspiel
 Das Startbild zeigt nur die Liedkacheln (alle ohne Scrollen, ausgelegt für bis zu 10) sowie "Einstellungen" und "Zurück". Ein Tipp auf ein Lied startet es; werden die Klaviertöne noch geladen, erscheint "Lädt ..." und das Lied startet von selbst. Alles Wählbare (Stufe, Strophen, Text, Begleiter) und die Versionszeile mit der Klavier-Nennung stehen auf der Seite "Einstellungen"; dort gehört auch Neues hin, nicht auf das Startbild. "Zurück" aus den Einstellungen führt zu den Liedern.
@@ -105,6 +110,7 @@ Zurzeit Springreiten, Stufe Leicht (Mittel und Schwer folgen als weitere Einträ
 - Ab `w` 0,6 m stehen zwei Ständerpaare.
 - "Schneller" (links, halten) erhöht das Tempo; schneller = flacher. Ein hoher Sprung kostet Tempo. Kein Zufall, keine Verzögerung beim Absprung. Die Bodenmarkierung zeigt, wo ein voll gehaltener Sprung beim aktuellen Tempo fehlerfrei ist.
 - Nach Änderungen `node werkzeuge/pferdesport-pruefen.js` und `python werkzeuge/pferdesport-oberflaeche-pruefen.py` (Chrome); beide müssen "GESAMT: OK" melden.
+- Bilder in `bilder/` (Bildbögen für galopp, sprung, landung, stopp; Maße in `pferde.json`). Nach einem Bildertausch `python werkzeuge/pferdesport-bildmasse.py` (erzeugt `bildmasse.js`). Galopp und Landung stehen auf fester Bodenzeile, Sprung und Stopp auf der über 5 Bilder geglätteten Unterkante; nichts wird gedreht. Beim Wechsel der Bewegung gleicht `angleichen` (bild.js) die Körperlage aus, damit das Pferd nicht springt. Bei Abwurf sinkt das Pferd im Bild kurz (höchstens 0,5 m), damit die Berührung am hinteren Stangenende sichtbar ist.
 - Speicher: `kinderspiele.pferdesport.pferd`, `.reiterin`, `.rekord2.<disziplin>.<stufe>` (`rekord.` stammt von Version 1.0 und zählt nicht mehr); Stufen-, Pferde- und Reiterinnen-Kennungen nie ändern (`fuchs` heißt im Spiel "Brauner"). Die Wahl ändert nur das Aussehen.
 
 ## Orca-Sprung

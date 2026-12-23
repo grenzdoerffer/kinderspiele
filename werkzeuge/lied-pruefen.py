@@ -1,7 +1,7 @@
 # Prüfwerkzeug für Liedeinträge des Rhythmusspiels.
 # Die Zahlen und das Urteil kommen von diesem Programm, nicht von der KI, die das Lied schreibt.
 #
-# Aufruf (im Ordner C:\SPIELE):
+# Aufruf (im Ordner C:\SPIELE-RHYTHMUS):
 #   python werkzeuge/lied-pruefen.py DATEI [--soll "E4:1 E4:1 ..." | --soll-datei NOTEN.txt]
 #                                    [--lied ID] [--bericht BERICHT.md] [--ohne-automat]
 #
@@ -31,7 +31,7 @@ STROPHEN_KEY = 'kinderspiele.rhythmus.strophen'
 ERLAUBT = {'id', 'name', 'tempo', 'einzaehlen', 'zuordnung', 'begleitung', 'melodie', 'hintergrund', 'text'}
 OPTIONAL = {'hintergrund', 'text'}   # darf fehlen
 HINTERGRUENDE = {'sterne', 'winter'}   # müssen in spiele/rhythmus/hintergruende.js gezeichnet werden
-BEG_ERLAUBT = {'stil', 'akkorde', 'takt'}
+BEG_ERLAUBT = {'stil', 'akkorde', 'takt', 'auftakt'}
 STILE = {'feierlich', 'flott', 'wiegend'}   # 'wiegend' = Wiegenlied im 3/4-Takt, verlangt takt 3
 TON = re.compile(r'^([CDEFGAHB])(\d)$')
 NOTE = re.compile(r'^([CDEFGAHB]\d):(\d+(?:\.\d+)?)(?:@(\d=\d(?:,\d=\d)*))?$')
@@ -370,6 +370,10 @@ def lied_pruefen(l, args, stufen):
                 if b.get('takt') == 3: ok('Stil "wiegend" mit takt 3')
                 else: fehler('Stil "wiegend" verlangt takt 3 (hier: %r)' % (b.get('takt'),))
             if 'takt' in b and not (isinstance(b['takt'], int) and 2 <= b['takt'] <= 8): fehler('begleitung.takt muss eine ganze Zahl von 2 bis 8 sein')
+            if 'auftakt' in b:
+                au, tk = b['auftakt'], b.get('takt', 4)
+                if type(au) is int and type(tk) is int and 0 <= au < tk: ok('Auftakt %d Schläge (takt %d)' % (au, tk))
+                else: fehler('begleitung.auftakt muss eine ganze Zahl von 0 bis takt - 1 sein (hier: %r)' % (au,))
             ak = b.get('akkorde')
             if not isinstance(ak, str) or not ak.split(): fehler('begleitung.akkorde fehlt oder ist leer')
             else:

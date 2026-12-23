@@ -3,7 +3,7 @@
 (function () {
   'use strict';
 
-  const MENUE = '../../index.html?v=6.3';
+  const MENUE = '../../index.html?v=6.5';
   const SPURFARBEN = ['#EE6C4D', '#F4B942', '#5BBF8A', '#6CB4EE', '#9B5DE5']; // orange, gelb, grün, blau, violett
   // Tasten am PC (nur zum Testen) stehen je Stufe in lieder.js (stufe.tasten).
   const PUNKTE = { super: 2, gut: 1, daneben: 0 };   // je Note, kein Serienbonus
@@ -197,11 +197,43 @@
     });
   }
   // Klingende Töne je Finger (oder Maus): mehrere Berührungen sind unabhängig voneinander.
-  const stimmen = new Map();
+  const stimmen = new Map();   // Taste wird gehalten
+  let nachklang = [];          // losgelassen, klingt noch
+  // ----- Klang der Stufe Klavier: nach dem Hören hier ändern (Sekunden) -----
+  // Zeitkonstante = Zeit, in der der Ton auf gut ein Drittel leiser wird.
+  const AUSKLANG_TAU = 0.9;    // losgelassen, noch keine neue Taste: langsames Ausklingen
+  const UEBERLAPP = 0.15;      // nach der neuen Taste klingt der alte Ton noch so lange mit ...
+  const BLENDE_TAU = 0.15;     // ... und blendet dann mit dieser Zeitkonstante weich aus
+  // Fest: dieselbe Taste noch einmal, damit der neue Anschlag klar bleibt.
+  const GLEICHE_TAU = 0.03;
+  // Fest: Pause, Fensterwechsel, "Zurück", Liedende (wie bisher).
+  const SCHLUSS_TAU = 0.13;
+  // Ab dem Zeitpunkt "ab" weich ausblenden. Der Verlauf davor bleibt, deshalb springt nichts.
+  function ausblenden(s, ab, tau) {
+    try {
+      s.v.gain.cancelScheduledValues(ab);
+      s.v.gain.setTargetAtTime(0, ab, tau);
+    } catch (e) { /* ignorieren */ }
+    s.ende = ab + tau * 8;
+    try { s.q.stop(s.ende); } catch (e) { /* ältere Safari-Versionen: der erste Stopp gilt */ }
+  }
   function anschlagen(finger, nr) {
     if (phase !== 'spiel' || pausiert || !melBus) return;
     loslassen(finger);
     const jetzt = audio.currentTime;
+    // Platz für den neuen Ton: dieselbe Taste schnell weg, andere losgelassene kurz mitklingen lassen.
+    nachklang = nachklang.filter(function (s) { return s.ende > jetzt; });
+    nachklang.forEach(function (s) {
+      if (s.nr === nr) { ausblenden(s, jetzt, GLEICHE_TAU); s.blendet = true; }
+      else if (!s.blendet) { ausblenden(s, Math.max(jetzt + UEBERLAPP, s.ab), BLENDE_TAU); s.blendet = true; }
+    });
+    stimmen.forEach(function (s, f) {
+      if (s.nr !== nr) { s.ueberholt = true; return; }
+      ausblenden(s, jetzt, GLEICHE_TAU);
+      stimmen.delete(f);
+      nachklang.push(s);
+      s.blendet = true;
+    });
     const v = audio.createGain();
     let q, laut = 2.6;
     if (klavier) {
@@ -227,22 +259,31 @@
       q.start(jetzt);
       q.stop(jetzt + 6);
     }
-    stimmen.set(finger, { q: q, v: v, start: jetzt, laut: laut });
+    stimmen.set(finger, { q: q, v: v, nr: nr, start: jetzt, laut: laut });
   }
-  // Taste losgelassen: der Ton klingt natürlich aus (auch ein ganz kurzer Tipp ist gut hörbar).
+  // Taste losgelassen: der Ton klingt langsam weiter aus (auch ein ganz kurzer Tipp trägt).
+  // Kam inzwischen schon eine neue Taste, blendet er wie die anderen alten Töne aus.
   function loslassen(finger) {
     const s = stimmen.get(finger);
     if (!s) return;
     stimmen.delete(finger);
+    nachklang.push(s);
     const ab = Math.max(audio.currentTime, s.start + 0.2);
-    try {
-      if (klavier) s.v.gain.setValueAtTime(s.laut, ab);
-      s.v.gain.setTargetAtTime(0, ab, 0.13);
-      s.q.stop(ab + 1.3);
-    } catch (e) { /* ignorieren */ }
+    s.ab = ab;
+    try { if (klavier) s.v.gain.setValueAtTime(s.laut, ab); } catch (e) { /* ignorieren */ }
+    if (s.ueberholt) {
+      ausblenden(s, Math.max(audio.currentTime + UEBERLAPP, ab), BLENDE_TAU);
+      s.blendet = true;
+    } else {
+      ausblenden(s, ab, AUSKLANG_TAU);
+      s.ende = ab + AUSKLANG_TAU * 6;
+    }
   }
+  // Pause, Fensterwechsel, "Zurück", Liedende: alles rasch beenden.
   function allesLoslassen() {
     Array.from(stimmen.keys()).forEach(loslassen);
+    nachklang.forEach(function (s) { ausblenden(s, audio.currentTime, SCHLUSS_TAU); });
+    nachklang = [];
     tasten.forEach(function (t) { t.classList.remove('an'); });
   }
 

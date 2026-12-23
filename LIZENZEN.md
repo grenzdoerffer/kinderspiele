@@ -10,7 +10,7 @@
 
 ## Bilder im Pferdesport (spiele/pferdesport/bilder/)
 
-- Selbst mit KI erzeugt, Dezember 2026. Pferdevorlage mit Google Gemini, Bewegungen mit Wan 2.2 (Apache 2.0) und Umgebung mit Z-Image-Turbo (Apache 2.0) auf dem eigenen PC.
+- Selbst mit KI erzeugt, Dezember 2026. Pferd und Galopp mit Google Gemini, übrige Bewegungen mit Wan 2.2 (Apache 2.0) und Umgebung mit Z-Image-Turbo (Apache 2.0) auf dem eigenen PC.
 
 ## Liedtexte (spiele/rhythmus/lieder.js, Feld text)
 
@@ -65,6 +65,7 @@ SOFTWARE.
 - "Morgen, Kinder, wird's was geben": Lied gemeinfrei, Noten abgeglichen mit de.wikibooks (Liederbuch) und de.wikipedia.
 - "O du fröhliche": Lied gemeinfrei; Melodie nur aus de.wikipedia, Akkorde aus de.wikibooks.
 - "Jingle Bells": Lied von James Lord Pierpont, gemeinfrei; Melodie der Strophe nach dem Wikibooks-Liederbuch (https://de.wikibooks.org/wiki/Liederbuch/_Jingle_Bells, CC BY-SA).
+- "Maria durch ein Dornwald ging": Volksweise, Verfasser unbekannt, erster Druck 1850 (Haxthausen); Notenfolge abgeglichen mit wiki.jurtenland.eu und liederprojekt.org.
 
 ## Bilder der Rennwelt "Versunkene Stadt" (spiele/rennen/bilder/versunkene-stadt/)
 
@@ -119,3 +120,8 @@ SOFTWARE.
 ## Bilder der Frechdachse (spiele/frechdachse/bilder/)
 
 - Selbst erzeugt mit der lokalen Bild-KI Z-Image-Turbo (Lizenz des Modells: Apache 2.0), Dezember 2026, und nachbearbeitet (freigestellt und zusammengestellt).
+
+## Bilder der Kacheln auf der Startseite (spiele/*/kachel.webp, liederheft/kachel.webp)
+
+- Rennen, Seifenblasen und Dächerkatze: mit dem KI-Bildgenerator von Canva erzeugt (keine fertigen Canva-Grafiken), Dezember 2026.
+- Rhythmus, Würfel, Sudoku, Orca-Sprung, Pferdesport, Modenschau, Liederheft und Frechdachse: mit der Bild-KI Z-Image-Turbo auf dem eigenen PC erzeugt, Dezember 2026. Lizenz des Modells: Apache 2.0, angegeben auf der Modellseite https://huggingface.co/Tongyi-MAI/Z-Image-Turbo (geprüft am 23.12.2026).

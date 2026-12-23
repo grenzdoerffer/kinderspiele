@@ -4,14 +4,14 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Spiele</title>
-<link rel="manifest" href="manifest.json?v=6.7">
+<link rel="manifest" href="manifest.json?v=6.8">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Spiele">
-<link rel="apple-touch-icon" href="icon-180.png?v=6.7">
+<link rel="apple-touch-icon" href="icon-180.png?v=6.8">
 <meta name="theme-color" content="#3D5A80">
-<link rel="stylesheet" href="css/stil.css?v=6.7">
+<link rel="stylesheet" href="css/stil.css?v=6.8">
 </head>
 <body>
   <!-- Verzierungen: nur zum Anschauen, nicht antippbar -->
@@ -38,133 +38,56 @@
   <main id="menue">
     <h1 id="titel" aria-label="Meine Spiele"><span>M</span><span>e</span><span>i</span><span>n</span><span>e</span><span class="luecke"></span><span>S</span><span>p</span><span>i</span><span>e</span><span>l</span><span>e</span></h1>
 
-    <!-- Neues Spiel: einen weiteren <a class="kachel">-Block unten einfügen (Farben über
-         --f1 und --f2, Symbol als kleines <svg>). Es gibt nur so viele Kacheln wie Spiele. -->
+    <!-- Neue Kachel: einen weiteren <a class="kachel">-Block unten einfügen. Das Bild liegt als
+         kachel.webp (3:4) im Ordner des Spiels, der Name steht hier (nicht im Bild). -->
     <nav id="kacheln">
-      <a href="spiele/rhythmus/?v=6.3" class="kachel" style="--f1:#ff9ac4;--f2:#ff5d9e">
-        <span class="symbol">
-          <svg viewBox="0 0 100 100" aria-hidden="true">
-            <ellipse cx="30" cy="72" rx="13" ry="9.5" transform="rotate(-20 30 72)" fill="#ff5d9e"/>
-            <ellipse cx="68" cy="64" rx="13" ry="9.5" transform="rotate(-20 68 64)" fill="#ff5d9e"/>
-            <path d="M40 68 V28 L78 20 V60" stroke="#ff5d9e" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-            <path d="M40 38 L78 30" stroke="#ff5d9e" stroke-width="9" stroke-linecap="round"/>
-          </svg>
-        </span>
+      <a href="spiele/rhythmus/?v=6.5" class="kachel">
+        <img src="spiele/rhythmus/kachel.webp?v=6.5" alt="" width="3" height="4" draggable="false">
         <span class="name">Rhythmus</span>
       </a>
-      <a href="spiele/rennen/?v=6.6" class="kachel" style="--f1:#7fd6ff;--f2:#2f9bea">
-        <span class="symbol">
-          <svg viewBox="0 0 100 100" aria-hidden="true">
-            <ellipse cx="50" cy="86" rx="34" ry="6" fill="#1b6fb8" opacity=".35"/>
-            <rect x="19" y="66" width="12" height="20" rx="5" fill="#1d3557"/>
-            <rect x="69" y="66" width="12" height="20" rx="5" fill="#1d3557"/>
-            <rect x="14" y="44" width="72" height="34" rx="12" fill="#ff5d6c"/>
-            <path d="M26 46 L35 22 H65 L74 46 Z" fill="#e8434f" stroke="#e8434f" stroke-width="6" stroke-linejoin="round"/>
-            <path d="M33 44 L39 27 H61 L67 44 Z" fill="#bfe6fb"/>
-            <rect x="20" y="52" width="15" height="9" rx="4" fill="#9c1623"/>
-            <rect x="65" y="52" width="15" height="9" rx="4" fill="#9c1623"/>
-            <path d="M80 12 l3 7 7 .6 -5.3 4.6 1.7 7 -6.4 -3.8 -6.4 3.8 1.7 -7 -5.3 -4.6 7 -.6z" fill="#ffd23c"/>
-          </svg>
-        </span>
+      <a href="spiele/rennen/?v=6.6" class="kachel">
+        <img src="spiele/rennen/kachel.webp?v=6.6" alt="" width="3" height="4" draggable="false">
         <span class="name">Rennen</span>
       </a>
-      <a href="spiele/seifenblasen/?v=6.0" class="kachel" style="--f1:#8fe3c8;--f2:#2fae9a">
-        <span class="symbol">
-          <svg viewBox="0 0 100 100" aria-hidden="true">
-            <circle cx="38" cy="58" r="28" fill="#bfeee0" stroke="#2fae9a" stroke-width="5"/>
-            <circle cx="70" cy="34" r="19" fill="#d9e9ff" stroke="#3f8fe0" stroke-width="5"/>
-            <circle cx="74" cy="74" r="13" fill="#ffdcea" stroke="#f4476b" stroke-width="5"/>
-            <path d="M22 50 Q25 40 35 37" stroke="#fff" stroke-width="7" stroke-linecap="round" fill="none"/>
-            <path d="M60 29 Q62 23 68 22" stroke="#fff" stroke-width="5" stroke-linecap="round" fill="none"/>
-          </svg>
-        </span>
+      <a href="spiele/seifenblasen/?v=6.0" class="kachel">
+        <img src="spiele/seifenblasen/kachel.webp?v=6.0" alt="" width="3" height="4" draggable="false">
         <span class="name">Seifenblasen</span>
       </a>
-      <a href="spiele/wuerfel/?v=6.0" class="kachel" style="--f1:#8ed68a;--f2:#2f9a55">
-        <span class="symbol">
-          <svg viewBox="0 0 100 100" aria-hidden="true">
-            <rect x="18" y="18" width="64" height="64" rx="14" fill="#fffdf8" stroke="#2f9a55" stroke-width="6" transform="rotate(-8 50 50)"/>
-            <g fill="#1d3557" transform="rotate(-8 50 50)"><circle cx="34" cy="34" r="6.5"/><circle cx="66" cy="34" r="6.5"/><circle cx="50" cy="50" r="6.5"/><circle cx="34" cy="66" r="6.5"/><circle cx="66" cy="66" r="6.5"/></g>
-          </svg>
-        </span>
+      <a href="spiele/wuerfel/?v=6.0" class="kachel">
+        <img src="spiele/wuerfel/kachel.webp?v=6.0" alt="" width="3" height="4" draggable="false">
         <span class="name">Würfel</span>
       </a>
-      <a href="spiele/sudoku/?v=6.0" class="kachel" style="--f1:#ffc27a;--f2:#ee7d2b">
-        <span class="symbol">
-          <svg viewBox="0 0 100 100" aria-hidden="true">
-            <rect x="14" y="14" width="72" height="72" rx="10" fill="#fffdf8" stroke="#ee7d2b" stroke-width="6"/>
-            <path d="M38 16 V84 M62 16 V84 M16 38 H84 M16 62 H84" stroke="#ee7d2b" stroke-width="4"/>
-            <g fill="#1d3557" font-size="20" font-weight="800" text-anchor="middle"><text x="26" y="33">1</text><text x="50" y="57">2</text><text x="74" y="81">3</text><text x="74" y="33">4</text></g>
-          </svg>
-        </span>
+      <a href="spiele/sudoku/?v=6.0" class="kachel">
+        <img src="spiele/sudoku/kachel.webp?v=6.0" alt="" width="3" height="4" draggable="false">
         <span class="name">Sudoku</span>
       </a>
-      <a href="spiele/orca/?v=6.2" class="kachel" style="--f1:#6fc3e8;--f2:#1d5f9e">
-        <span class="symbol">
-          <svg viewBox="0 0 100 100" aria-hidden="true">
-            <path d="M12 76 Q24 68 36 76 T60 76 T88 76" stroke="#2f9bea" stroke-width="7" stroke-linecap="round" fill="none"/>
-            <path d="M16 58 C20 30 52 14 80 34 C86 38 88 44 82 46 C66 46 54 48 44 56 L26 62 L14 72 L18 60 L6 58 Z" fill="#16213a"/>
-            <path d="M82 46 C66 46 54 48 44 56 C52 40 70 40 84 41 Z" fill="#f7fbff"/>
-            <path d="M42 28 L40 10 L58 24 Z" fill="#16213a"/>
-            <ellipse cx="68" cy="33" rx="8" ry="4" transform="rotate(20 68 33)" fill="#fff"/>
-            <circle cx="75" cy="39" r="2.6" fill="#16213a"/>
-          </svg>
-        </span>
+      <a href="spiele/orca/?v=6.2" class="kachel">
+        <img src="spiele/orca/kachel.webp?v=6.2" alt="" width="3" height="4" draggable="false">
         <span class="name">Orca-Sprung</span>
       </a>
-      <a href="spiele/pferdesport/?v=2.0" class="kachel" style="--f1:#d9a066;--f2:#8a5a2b">
-        <span class="symbol">
-          <svg viewBox="0 0 100 100" aria-hidden="true">
-            <path d="M30 88 C30 66 38 56 46 50 C38 54 30 62 24 60 C14 58 14 48 20 44 L44 24 C48 20 52 18 56 17 L58 6 L68 18 C82 26 88 46 84 88 Z" fill="#a4521f"/>
-            <path d="M58 16 C76 16 90 34 88 62 C84 56 82 56 80 60 C82 46 76 38 70 38 C74 32 66 24 58 24 Z" fill="#5a2a0e"/>
-            <path d="M50 24 C46 34 36 40 26 48" stroke="#f6efe3" stroke-width="7" stroke-linecap="round" fill="none"/>
-            <circle cx="54" cy="33" r="4" fill="#1b1210"/>
-            <circle cx="22" cy="51" r="2.6" fill="#1b1210"/>
-          </svg>
-        </span>
+      <a href="spiele/pferdesport/?v=3.0" class="kachel">
+        <img src="spiele/pferdesport/kachel.webp?v=3.0" alt="" width="3" height="4" draggable="false">
         <span class="name">Pferdesport</span>
       </a>
-      <a href="spiele/modenschau/?v=1.5" class="kachel" style="--f1:#b9849f;--f2:#5c2a45">
-        <span class="symbol">
-          <svg viewBox="0 0 100 100" aria-hidden="true">
-            <path d="M50 26 V20 C50 13 62 13 60 21" stroke="#a8854a" stroke-width="5" stroke-linecap="round" fill="none"/>
-            <path d="M32 34 L50 26 L68 34" stroke="#a8854a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-            <path d="M39 34 C43 40 57 40 61 34 L58 54 L80 84 C62 92 38 92 20 84 L42 54 Z" fill="#5c2a45"/>
-            <path d="M42 54 H58" stroke="#e8cf9a" stroke-width="4" stroke-linecap="round"/>
-          </svg>
-        </span>
+      <a href="spiele/modenschau/?v=1.5" class="kachel">
+        <img src="spiele/modenschau/kachel.webp?v=1.5" alt="" width="3" height="4" draggable="false">
         <span class="name">Modenschau</span>
       </a>
-      <a href="spiele/daecherkatze/?v=4.0" class="kachel" style="--f1:#7d83cc;--f2:#283066">
-        <span class="symbol">
-          <svg viewBox="0 0 100 100" aria-hidden="true">
-            <circle cx="50" cy="50" r="44" fill="#1b2a57"/>
-            <circle cx="70" cy="30" r="12" fill="#f6efd2"/>
-            <path d="M14 72 H86 L82 82 C70 92 30 92 18 82 Z" fill="#8a4a55"/>
-            <path d="M14 72 H86" stroke="#c08a94" stroke-width="4" stroke-linecap="round"/>
-            <path d="M34 68 C20 66 16 52 24 44" stroke="#b4bac6" stroke-width="7" stroke-linecap="round" fill="none"/>
-            <path d="M32 72 C30 54 42 46 54 52 L56 72 Z" fill="#b4bac6"/>
-            <path d="M46 42 L46 24 L55 33 C58 32 62 32 64 33 L73 25 L72 43 C74 54 66 60 58 59 C50 58 45 52 46 42 Z" fill="#b4bac6"/>
-            <path d="M47 55 C54 62 64 62 70 54 L62 70 Z" fill="#d4343c"/>
-            <circle cx="55" cy="44" r="3" fill="#e8d35a"/><circle cx="66" cy="44" r="3" fill="#e8d35a"/>
-          </svg>
-        </span>
+      <a href="spiele/daecherkatze/?v=5.0" class="kachel">
+        <img src="spiele/daecherkatze/kachel.webp?v=5.0" alt="" width="3" height="4" draggable="false">
         <span class="name">Dächerkatze</span>
       </a>
-      <a href="liederheft/index.html?v=6.7" class="kachel" style="--f1:#4f9a76;--f2:#1f4d3a">
-        <span class="symbol">
-          <svg viewBox="0 0 100 100" aria-hidden="true">
-            <rect x="20" y="16" width="60" height="70" rx="8" fill="#fbf6ea" stroke="#a3262f" stroke-width="6"/>
-            <path d="M50 16 V86" stroke="#a3262f" stroke-width="4"/>
-            <path d="M34 30 l3 7 7 .6 -5.3 4.6 1.7 7 -6.4 -3.8 -6.4 3.8 1.7 -7 -5.3 -4.6 7 -.6z" fill="#c8962e" transform="translate(5 0)"/>
-            <path d="M58 40 H74 M58 52 H74 M58 64 H74" stroke="#1f4d3a" stroke-width="4" stroke-linecap="round"/>
-          </svg>
-        </span>
+      <a href="liederheft/index.html?v=6.8" class="kachel">
+        <img src="liederheft/kachel.webp?v=6.8" alt="" width="3" height="4" draggable="false">
         <span class="name">Liederheft</span>
       </a>
+      <a href="spiele/frechdachse/?v=1.1" class="kachel">
+        <img src="spiele/frechdachse/kachel.webp?v=1.1" alt="" width="3" height="4" draggable="false">
+        <span class="name">Frechdachse</span>
+      </a>
     </nav>
+    <div id="version">Version 6.8</div>
   </main>
-  <div id="version">Version 6.7</div>
   <button id="neu-laden" type="button" aria-label="Neu laden">
     <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5h-5"/></svg>
     <span>Neu laden</span>

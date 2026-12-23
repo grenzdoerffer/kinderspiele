@@ -5,13 +5,14 @@
   const M = wurzel.Masse, G = wurzel.Geometrie, B = wurzel.Bilder, Hind = wurzel.Hindernisse;
   const LINKS = 0.15;          // so weit links im Bild läuft das Pferd
   const BLENDE = 0.08;         // Überblendung beim Wechsel der Bewegung
+  const GLEITEN = 0.2;         // so lange gleicht der Körper einen Versatz zwischen zwei Bewegungen aus
   const VORBEI = 0.85;         // so viel weiter vorn läuft das Pferd beim Vorbeireiten
   // Sichtbare Strecke in Metern: je schneller, desto weiter voraus.
   function breite(R, v) { return 13.5 + 4 * (v - R.WERTE.tempoMin) / (R.WERTE.tempoMax - R.WERTE.tempoMin); }
   const rest = function (x, n) { return ((x % n) + n) % n; };
 
   function neu() {
-    return { zeit: 0, fiel: {}, tiefe: 0, breite: 13.5, versatz: 0, modus: 'galopp', zuletzt: null, blende: null, staub: [], plan: null };
+    return { zeit: 0, fiel: {}, tiefe: 0, breite: 13.5, versatz: 0, modus: 'galopp', zuletzt: null, blende: null, landung: null, koerper: null, gleit: null, staub: [], plan: null };
   }
   function massstab(W, H, meter) { return Math.min(H / 6.2, W / meter); }
   // Gerätepixel je Bildpixel, die höchstens gebraucht werden: danach werden die Pferdebilder verkleinert.
@@ -91,15 +92,28 @@
   }
 
   // Ein Bild aus den Bögen zeichnen. X = Pferdemitte in Pixeln, Y = Höhe, auf die die Zeile l.ankerY kommt.
+  // f.dx, f.dy = Ausgleich in Zellenpixeln.
   function figur(c, f, X, Y, sk, alpha) {
     const paar = B.paar(); if (!paar) return;
     const bo = paar.boegen[f.mo], l = f.lage;
-    c.save();
     c.globalAlpha = alpha;
-    c.translate(X, Y); c.scale(sk, sk); c.translate(-l.ankerX, -l.ankerY);
-    c.translate(l.px, l.py); c.rotate(l.winkel); c.translate(-l.px, -l.py);
-    c.drawImage(bo.cv, (f.i % bo.spalten) * bo.zb, Math.floor(f.i / bo.spalten) * bo.zh, bo.zb, bo.zh, 0, 0, M.zelle[0], M.zelle[1]);
-    c.restore();
+    c.drawImage(bo.cv, (f.i % bo.spalten) * bo.zb, Math.floor(f.i / bo.spalten) * bo.zh, bo.zb, bo.zh,
+      X + (f.dx - l.ankerX) * sk, Y + (f.dy - l.ankerY) * sk, M.zelle[0] * sk, M.zelle[1] * sk);
+    c.globalAlpha = 1;
+  }
+
+  // Damit das Pferd beim Wechsel der Bewegung nirgends springt: Liegt der Körper (Fellmitte) im neuen Bild
+  // woanders als im zuletzt gezeigten, wird der Unterschied mitgenommen und läuft in GLEITEN Sekunden weg.
+  function angleichen(bild, f) {
+    const k = M.bewegungen[f.mo].koerper[f.i], x = k[0] - f.lage.ankerX, y = k[1] - f.lage.ankerY;
+    if (bild.koerper && bild.koerper.mo !== f.mo) bild.gleit = { x: bild.koerper.x - x, y: bild.koerper.y - y, t: bild.zeit };
+    f.dx = 0; f.dy = 0;
+    if (bild.gleit) {
+      const q = (bild.zeit - bild.gleit.t) / GLEITEN;
+      if (q >= 1) bild.gleit = null;
+      else { const r = 1 - q * q * (3 - 2 * q); f.dx = bild.gleit.x * r; f.dy = bild.gleit.y * r; }
+    }
+    bild.koerper = { mo: f.mo, x: x + f.dx, y: y + f.dy };
   }
 
   // Ein Bild des Ritts. st = Regelstand, unten = Platz für die Knöpfe in Pixeln.
@@ -115,13 +129,19 @@
 
     // Wechsel der Bewegung
     if (st.modus !== bild.modus) {
-      if (bild.modus === 'sprung') { bild.versatz = M.weiterBild / 32 - st.phase; bild.staub.push({ x: P.x + 0.45, t: bild.zeit, n: 9 }); }
+      if (bild.modus === 'sprung') { bild.landung = { t: bild.zeit }; bild.staub.push({ x: P.x + 0.45, t: bild.zeit, n: 9 }); }
+      if (st.modus !== 'galopp') bild.landung = null;
       if (st.modus === 'sprung') bild.staub.push({ x: P.x - 0.55, t: bild.zeit, n: 8 });
       if (st.modus === 'stopp') { bild.stoppX = P.x; bild.staub.push({ x: P.x + 0.6, t: bild.zeit, n: 7 }); }
       if (st.modus === 'galopp' && (bild.modus === 'zurueck' || bild.modus === 'stopp')) bild.versatz = -st.phase;
-      if (bild.zuletzt && st.modus !== 'zurueck') bild.blende = { f: bild.zuletzt, t: bild.zeit };
       bild.modus = st.modus;
     }
+    // Die Landung läuft, während das Pferd schon weitergaloppiert. Danach geht der Galopp mit Bild 8 weiter.
+    if (bild.landung && bild.zeit - bild.landung.t >= M.landungZeit) {
+      bild.versatz = M.weiterBild / M.bewegungen.galopp.bilder - st.phase; bild.landung = null;
+      P.landete = true;
+    }
+    P.landung = !!bild.landung;
     P.phase = rest(P.phase + bild.versatz, 1);
 
     // Verweigern: erst stehen, dann kurz ausblenden und am neuen Anlauf wieder einblenden (nie rückwärts laufen).
@@ -159,14 +179,19 @@
     let f;
     if (st.modus === 'sprung') {
       const sb = G.sprungBild(P.tau / P.T);
-      f = { mo: 'sprung', i: sb.bild, lage: G.lage('sprung', sb.bild, sb.winkel) };
-    } else if (st.modus === 'stopp' || (st.modus === 'zurueck' && st.t < 0.3)) {
-      const n = M.bewegungen.stopp.bilder, i = st.modus === 'stopp' ? Math.min(n - 1, Math.floor(st.t / (R.WERTE.haltZeit * 0.85) * n)) : n - 1;
-      f = { mo: 'stopp', i: i, lage: G.lage('stopp', i, 0) };
+      f = { mo: 'sprung', i: sb.bild, lage: G.lage('sprung', sb.bild, sb.u) };
+    } else if (st.modus === 'stopp' || st.modus === 'zurueck') {       // am neuen Anlauf steht es, bis es losgaloppiert
+      const n = M.bewegungen.stopp.bilder, u = st.modus === 'stopp' ? Math.min(n - 1, st.t / (R.WERTE.haltZeit * 0.85) * n) : n - 1, i = Math.floor(u);
+      f = { mo: 'stopp', i: i, lage: G.lage('stopp', i, u) };
+    } else if (bild.landung) {
+      const n = M.bewegungen.landung.bilder, i = Math.min(n - 1, Math.floor((bild.zeit - bild.landung.t) / M.landungZeit * n));
+      f = { mo: 'landung', i: i, lage: G.lage('landung', i) };
     } else {
-      const i = st.modus === 'zurueck' ? 0 : Math.floor(P.phase * M.bewegungen.galopp.bilder) % M.bewegungen.galopp.bilder;
-      f = { mo: 'galopp', i: i, lage: G.lage('galopp', i, 0) };
+      const i = Math.floor(P.phase * M.bewegungen.galopp.bilder) % M.bewegungen.galopp.bilder;
+      f = { mo: 'galopp', i: i, lage: G.lage('galopp', i) };
     }
+    if (st.modus === 'zurueck' && st.t >= 0.3) { bild.koerper = null; bild.gleit = null; bild.blende = null; }   // neuer Anlauf, verdeckt
+    angleichen(bild, f);
 
     // Was man sieht, passt zur Wertung: Saubere Sprünge bleiben im Bild von selbst über der Stange.
     // Bei einem Abwurf berührt ein Huf sie sichtbar, und erst dann fällt sie.
@@ -180,7 +205,7 @@
     const plan = bild.plan && bild.plan.p;
     let senken = 0;
     if (plan && st.modus === 'sprung') {
-      const q = Math.max(0, 1 - Math.abs(P.tau - plan.t) / 0.25);
+      const q = Math.max(0, 1 - Math.abs(P.tau - plan.t) / 0.38);
       senken = Math.min(P.y, plan.senken * q * q * (3 - 2 * q));
     }
 
@@ -197,6 +222,8 @@
       oval(c, px, grund + 0.02 * s, 1.1 * s * klein, 0.1 * s * klein, 'rgba(95,68,38,0.3)');
       const Y = grund - (P.y - senken) * s;
       let alpha = 1;
+      if (bild.zuletzt && bild.zuletzt.mo !== f.mo) bild.blende = { f: bild.zuletzt, t: bild.zeit };
+      bild.zuletzt = f;
       if (bild.blende) {
         const q = (bild.zeit - bild.blende.t) / BLENDE;
         if (q >= 1) bild.blende = null;
@@ -204,8 +231,7 @@
       }
       figur(c, f, px, Y, sk, alpha);
     };
-    bild.zuletzt = f;
-    bild.pferd = { mo: f.mo, i: f.i, mitte: st.modus === 'zurueck' ? pferdX : P.x - zurueck, y: P.y - senken, senken: senken };
+    bild.pferd = { mo: f.mo, i: f.i, dx: f.dx, dy: f.dy, mitte: st.modus === 'zurueck' ? pferdX : P.x - zurueck, y: P.y - senken, senken: senken };
 
     const vorbei = bild.tiefe > 0.5;
     if (!vorbei) paarZeichnen();

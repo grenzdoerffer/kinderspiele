@@ -192,7 +192,7 @@ function ansehen(nr, v, d, x0) {
     R.schritt(st);
     const s = st.sprung; if (!s) break;
     const b = R.bahn(s.v, s.dauer), tau = Math.min(b.T, s.t), sb = G.sprungBild(tau / b.T);
-    drin = Math.max(drin, G.naehe(h, s.x0 + s.v * s.t, R.hoehe(b, tau), G.lage('sprung', sb.bild, sb.winkel)).d);
+    drin = Math.max(drin, G.naehe(h, s.x0 + s.v * s.t, R.hoehe(b, tau), G.lage('sprung', sb.bild, sb.u)).d);
   }
   return { gefallen: st.gefallen[nr], drueber: st.nr === nr + 1, drin: drin, plan: G.abwurfPlan(R, h, x0, v, d) };
 }
