@@ -4,14 +4,14 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Rhythmus</title>
-<link rel="manifest" href="../../manifest.json?v=6.2">
+<link rel="manifest" href="../../manifest.json?v=6.3">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Rhythmus">
-<link rel="apple-touch-icon" href="../../icon-180.png?v=6.2">
+<link rel="apple-touch-icon" href="../../icon-180.png?v=6.3">
 <meta name="theme-color" content="#3D5A80">
-<link rel="stylesheet" href="rhythmus.css?v=6.2">
+<link rel="stylesheet" href="rhythmus.css?v=6.3">
 </head>
 <body>
 <div id="spiel">
@@ -32,25 +32,36 @@
   </div>
   <div id="zaehler"></div>
 
+  <div id="klavier-hinweis" hidden>Klavier passt hier nicht. Du spielst Leicht.</div>
+
   <div id="start-schirm" class="schirm">
     <div class="inhalt">
-    <h1 id="lied-name">Rhythmus</h1>
-    <p>Tippe die Taste, wenn die Note die Linie erreicht.</p>
-    <div class="begleiter-titel">Dein Lied</div>
+    <h1>Rhythmus</h1>
     <div id="lied-wahl"></div>
+    <div class="knoepfe">
+      <button id="einstell-knopf" class="gross leise">Einstellungen</button>
+      <button id="menue-knopf" class="gross leise">Zurück</button>
+    </div>
+    </div>
+    <div id="laedt" hidden>Lädt ...</div>
+  </div>
+
+  <div id="einstell-schirm" class="schirm" hidden>
+    <div class="inhalt">
+    <h1>Einstellungen</h1>
     <div class="wahl-reihe">
       <div class="gruppe">
         <div class="begleiter-titel">Deine Stufe</div>
         <div id="stufe-wahl"></div>
-        <div id="klavier-hinweis" hidden>Klavier passt bei diesem Lied nicht auf den Bildschirm.</div>
       </div>
       <div class="gruppe">
         <div class="begleiter-titel">Strophen</div>
         <div id="strophen-wahl"></div>
       </div>
-      <div class="gruppe" id="text-gruppe" hidden>
+      <div class="gruppe">
         <div class="begleiter-titel">Text</div>
         <div id="text-wahl"></div>
+        <div class="zusatz">Nur bei Liedern mit Text.</div>
       </div>
       <div class="gruppe begleiter">
         <div class="begleiter-titel">Dein Begleiter</div>
@@ -58,13 +69,10 @@
       </div>
     </div>
     <div class="knoepfe">
-      <button id="start-knopf" class="gross">Start</button>
-      <button id="gemeinsam-knopf" class="gross leise">Gemeinsam starten</button>
-      <button id="mitsingen-knopf" class="gross leise">Mitsingen</button>
-      <button id="menue-knopf" class="gross leise">Zurück</button>
+      <button id="einstell-zurueck" class="gross leise">Zurück</button>
     </div>
     </div>
-    <div class="version">Version 6.2 · Klavier: Salamander Grand Piano von Alexander Holm (CC BY 3.0)</div>
+    <div class="version">Version 6.3 · Klavier: Salamander Grand Piano von Alexander Holm (CC BY 3.0)</div>
   </div>
 
   <div id="ergebnis-schirm" class="schirm" hidden>
@@ -85,28 +93,18 @@
       <button id="zurueck-knopf" class="gross leise">Zurück</button>
     </div>
     </div>
-    <div class="version">Version 6.2</div>
-  </div>
-
-  <div id="warte-schirm" class="schirm" hidden>
-    <div class="inhalt">
-    <div class="begleiter-titel">Start um</div>
-    <div id="warte-zeit"></div>
-    <div id="warte-rest"></div>
-    <div class="knoepfe"><button id="warte-zurueck" class="gross leise">Zurück</button></div>
-    </div>
+    <div class="version">Version 6.3</div>
   </div>
 
   <div id="quer-hinweis" hidden>Bitte das Gerät quer halten.</div>
 </div>
 
-<script src="gemeinsam.js?v=6.2"></script>
-<script src="lieder.js?v=6.2"></script>
-<script src="hintergruende.js?v=6.2"></script>
-<script src="begleitung.js?v=6.2"></script>
-<script src="begleiter.js?v=6.2"></script>
-<script src="hund.js?v=6.2"></script>
-<script src="wertung.js?v=6.2"></script>
-<script src="spiel.js?v=6.2"></script>
+<script src="lieder.js?v=6.3"></script>
+<script src="hintergruende.js?v=6.3"></script>
+<script src="begleitung.js?v=6.3"></script>
+<script src="begleiter.js?v=6.3"></script>
+<script src="hund.js?v=6.3"></script>
+<script src="wertung.js?v=6.3"></script>
+<script src="spiel.js?v=6.3"></script>
 </body>
 </html>
