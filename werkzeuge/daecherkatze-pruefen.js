@@ -204,16 +204,20 @@ function kind(s, saat) {
 }
 
 // ---------- je Stufe ----------
-const ZIELWERT = { leicht: [95, 100], mittel: [50, 70], schwer: [15, 35] };
-const daten = STRECKEN.nacht1;
-for (const stufe of STUFEN) {
+const ZIELWERT = { leicht: [95, 100], mittel: [50, 75], schwer: [20, 45] };
+const quoten = {};
+for (const [kennung, daten] of Object.entries(STRECKEN)) for (const stufe of STUFEN) {
   const s = K.bauen(daten, stufe);
-  console.log('--- ' + stufe + ': ' + (s.daecher.length - 1) + ' Häuser, ' + s.stege.filter(m => m.achse).length + ' Körbe, ' + s.stege.filter(m => m.art === 'broeckel').length + ' Bröckelziegel, Ziel bei ' + Math.round(s.zielX));
-  sag('30 Glühwürmchen, 4 Laternen', s.gluehwuerm.length === 30 && s.laternen.length === 4, s.gluehwuerm.length + ' / ' + s.laternen.length);
+  console.log('--- ' + daten.name + ', ' + stufe + ': ' + (s.daecher.length - 1) + ' Häuser, ' + s.stege.filter(m => m.achse).length + ' Körbe, ' + s.stege.filter(m => m.art === 'broeckel').length + ' Bröckelziegel, Ziel bei ' + Math.round(s.zielX));
+  sag('15 Glühwürmchen, 2 Laternen (nicht am Start, nicht vor dem Turm)', s.gluehwuerm.length === 15 && s.laternen.length === 2 && s.laternen[0].x > s.zielX * 0.15 && s.laternen[1].x < s.zielX * 0.85, s.gluehwuerm.length + ' / ' + s.laternen.length + ' bei ' + s.laternen.map(l => Math.round(100 * l.x / s.zielX) + ' %').join(', '));
   const g = geuebt(s);
   sag('Geübter Automat: ohne Absturz im Ziel', !!g.ziel && g.ziel.stuerze === 0, g.ziel ? g.ziel.zeit.toFixed(0) + ' s' : 'kommt bis x=' + Math.round(g.weit));
   const fehlt = g.ziel ? s.gluehwuerm.map((q, i) => g.ziel.gesammelt[i] ? null : (i + 1) + '@' + Math.round(q.x)).filter(Boolean) : ['?'];
-  sag('Geübter Automat: alle Glühwürmchen in einem Lauf', fehlt.length === 0, g.ziel ? g.ziel.anzahl + '/30' + (fehlt.length ? ', fehlt ' + fehlt.join(' ') : '') : '');
+  sag('Geübter Automat: alle Glühwürmchen in einem Lauf', fehlt.length === 0, g.ziel ? g.ziel.anzahl + '/15' + (fehlt.length ? ', fehlt ' + fehlt.join(' ') : '') : '');
+
+  // reine Laufzeit: schnellster fehlerfreier Lauf ohne Rücksicht auf Glühwürmchen
+  const ohne = geuebt(Object.assign({}, s, { gluehwuerm: [], raum: Object.fromEntries(Object.entries(s.raum).map(([k, n]) => [k, Object.assign({}, n, { g: [] })])) }));
+  sag('Reine Laufzeit 35 bis 45 Sekunden', !!ohne.ziel && ohne.ziel.zeit >= 35 && ohne.ziel.zeit <= 45, ohne.ziel ? ohne.ziel.zeit.toFixed(1) + ' s' : '-');
 
   const N = 300, orte = {};
   let an = 0, stuerze = 0, zeit = 0, licht = 0;
@@ -230,6 +234,8 @@ for (const stufe of STUFEN) {
   sag('Kind-Automat: Quote ' + ZIELWERT[stufe].join(' bis ') + ' %', quote >= ZIELWERT[stufe][0] && quote <= ZIELWERT[stufe][1],
     quote.toFixed(0) + ' % im Ziel, ' + (stuerze / N).toFixed(1) + ' Abstürze je Lauf, ' + (an ? (zeit / an).toFixed(0) + ' s, ' + (licht / an).toFixed(0) + ' Glühwürmchen' : '-'));
   console.log('       häufigste Absturzstellen: ' + (oft.join('; ') || 'keine'));
+
+  quoten[kennung + '.' + stufe] = quote;
 
   // Doppelsprung-Mauern
   const mauern = s.daecher.map((d, i) => i).filter(i => i > 1 && s.daecher[i].x - (s.daecher[i - 1].x + s.daecher[i - 1].b) < 1 && s.daecher[i - 1].y - s.daecher[i].y > 100);
@@ -274,7 +280,17 @@ for (const stufe of STUFEN) {
     for (let n = 0; n < 40; n++) K.schritt(z, e, s);
     if (z.stuerze || !z.boden) schlecht.push(i);
   });
-  sag('Nach einem Absturz steht die Katze sicher (Start und 4 Laternen)', schlecht.length === 0, schlecht.join());
+  sag('Nach einem Absturz steht die Katze sicher (Start und 2 Laternen)', schlecht.length === 0, schlecht.join());
+  const falsch = [];
+  for (let x = s.startX + 100; x < s.zielX - 100; x += 400) {
+    const z = K.neuerZustand(s), e = eing();
+    z.x = x; z.y = 3000; z.boden = false; z.leben = 0;
+    z.laterne = s.laternen.filter(l => l.x <= x).length - 1;
+    const soll = z.laterne < 0 ? s.startX : s.laternen[z.laterne].x;
+    K.schritt(z, e, Object.assign({}, s, { leben: 0 }));
+    if (Math.abs(z.x - soll) > 1) falsch.push(Math.round(x));
+  }
+  sag('Nach jedem Absturz an der richtigen Laterne weiter', falsch.length === 0, falsch.slice(0, 5).join());
   // Festhängen: nach wildem Drücken muss der geübte Automat noch weiterkommen
   let fest = 0, proben = 0;
   for (let i = 1; i <= 24; i++) {
