@@ -1,0 +1,227 @@
+// Spielt die Modenschau in der echten Oberfläche (Edge ohne Fenster): Mittel und Schwer perfekt, Leicht ohne
+// Tippen, dazu Zurück, Pause, Lookbook und alte Looks. Für alle acht Mottos auf iPad quer, Handy quer und PC:
+// Knöpfe verdecken die Figur nicht, nichts ragt aus dem Bild. Braucht Node ab 22 und Edge.
+// Aufruf:  node werkzeuge/modenschau-oberflaeche-pruefen.js [Ordner für Bildschirmfotos] -> "GESAMT: OK"
+// Live prüfen: Umgebungsvariable LIVE=https://…/ setzen (der Vergleich mit 1.4 bleibt lokal gezeichnet).
+'use strict';
+const fs = require('fs'), path = require('path'), http = require('http'), os = require('os');
+const { spawn, execFileSync } = require('child_process');
+const wurzel = path.join(__dirname, '..');
+const fotos = process.argv[2] || fs.mkdtempSync(path.join(os.tmpdir(), 'ms-fotos-'));
+fs.mkdirSync(fotos, { recursive: true });
+const EDGE = ['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe'].find(fs.existsSync);
+// Stand vor dem Spiel (Version 1.4) zum Vergleich alter Looks
+const ALT = '836b620';
+const TYP = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css', webp: 'image/webp', jpg: 'image/jpeg', png: 'image/png', json: 'application/json' };
+const server = http.createServer((q, a) => {
+  let p = decodeURIComponent(q.url.split('?')[0]).slice(1);
+  if (p.endsWith('/')) p += 'index.html';
+  let daten;
+  try {
+    if (p.startsWith('alt/')) daten = execFileSync('git', ['show', ALT + ':' + p.slice(4)], { cwd: wurzel, maxBuffer: 3e7 });
+    else daten = fs.readFileSync(path.join(wurzel, p));
+  } catch (e) { a.writeHead(404); return a.end(); }
+  a.writeHead(200, { 'Content-Type': TYP[p.split('.').pop()] || 'application/octet-stream' });
+  a.end(daten);
+});
+
+let ws, nr = 0, fehler = 0;
+const offen = new Map(), konsole = [];
+const sag = (name, ok, mehr) => { if (!ok) fehler++; console.log((ok ? 'ok     ' : 'FEHLER ') + name + (mehr ? '  (' + mehr + ')' : '')); };
+const cdp = (method, params) => new Promise((gut, schlecht) => { const id = ++nr; offen.set(id, { gut, schlecht }); ws.send(JSON.stringify({ id, method, params: params || {} })); });
+const warte = ms => new Promise(r => setTimeout(r, ms));
+async function js(ausdruck) {
+  const r = await cdp('Runtime.evaluate', { expression: ausdruck, awaitPromise: true, returnByValue: true, userGesture: true });
+  if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception.description + ' in ' + ausdruck.slice(0, 80));
+  return r.result.value;
+}
+async function bis(ausdruck, was, ms) {
+  for (const ende = Date.now() + (ms || 20000); Date.now() < ende; await warte(100)) if (await js(ausdruck)) return;
+  throw new Error('Zeit abgelaufen: ' + was);
+}
+async function groesse(w, h) { await cdp('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false }); await warte(350); }
+async function foto(name) {
+  const r = await cdp('Page.captureScreenshot', { format: 'jpeg', quality: 80 });
+  fs.writeFileSync(path.join(fotos, name + '.jpg'), Buffer.from(r.data, 'base64'));
+}
+async function laden(url) {
+  await cdp('Page.navigate', { url });
+  await warte(300);
+  await bis('document.readyState==="complete" && !!document.getElementById("zu-gestalten") && !document.getElementById("zu-gestalten").disabled', 'Start ' + url);
+}
+const klick = id => js(`document.getElementById('${id}').click()`);
+
+// Zieht den Look in der Oberfläche an, wie es ein Kind tun würde: Reiter, Kachel, Farbpunkt.
+const ANZIEHEN = `window.anziehen = z => {
+  const L = ATELIER.L, knopf = (wo, text) => [...document.querySelectorAll(wo)].find(k => k.textContent === text);
+  const REITER = { frisur: 'Frisur', kopfschmuck: 'Kopf', oberteil: 'Oberteil', unterteil: 'Unterteil', kleid: 'Kleid', schuhe: 'Schuhe', brille: 'Extras', kette: 'Extras', tasche: 'Extras' };
+  document.querySelector('[data-bereich=anziehen]').click();
+  L.GRUPPEN.forEach(g => {
+    if (!z[g]) return;
+    const T = L.teilVon[z[g]];
+    knopf('#reiter button', REITER[g]).click();
+    const k = [...document.querySelectorAll('.teil[data-gruppe=' + g + ']')].find(k => k.textContent === T.name);
+    if (k.getAttribute('aria-pressed') !== 'true') k.click();
+    const f = knopf('#farbreihe .farbe', L.farbe[z[g]]);
+    if (f) f.click();
+  });
+  document.querySelector('[data-bereich=schminken]').click();
+  L.ARTEN.forEach(a => {
+    if (!z[a].farbe) return;
+    knopf('#reiter button', SCHMINKE.ARTEN[a].name).click();
+    knopf('#auswahl .farbe', SCHMINKE.farbe(a, z[a].farbe)[1]).click();
+    knopf('#staerken button', ['zart', 'mittel', 'kräftig'][z[a].staerke]).click();
+  });
+  document.querySelector('[data-bereich=anziehen]').click();
+};
+window.musterFuer = () => { const r = SCHAU.test().runde, L = ATELIER.L;
+  for (let i = 0; i < 4000; i++) { const a = L.aufgabe(r.motto, r.stufe);
+    if (r.wuensche.every(w => L.erfuellt(w, a.muster))) return a.muster; }
+  return null; };
+// Tippt jede Pose genau im Takt
+window.spielen = () => { const erledigt = new Set(); const tick = () => {
+  const t = SCHAU.test(); if (!t.lauf) return; if (!t.lauf.plan) return requestAnimationFrame(tick);
+  t.lauf.plan.posen.forEach((p, i) => {
+    const k = t.lauf.knoepfe[p.spur], e = typ => k.dispatchEvent(new PointerEvent(typ, { pointerId: 1, bubbles: true, cancelable: true }));
+    if (!erledigt.has(i) && t.zeit >= p.zeit - 0.012) { erledigt.add(i); e('pointerdown'); if (!p.halten) e('pointerup'); }
+    if (p.halten && !erledigt.has('l' + i) && t.zeit >= p.zeit + p.halten) { erledigt.add('l' + i); e('pointerup'); }
+  });
+  requestAnimationFrame(tick); }; tick(); };
+window.ausserhalb = wo => [...document.querySelectorAll(wo)].filter(e => { const r = e.getBoundingClientRect(); return r.width && (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1); }).map(e => e.id || e.className || e.tagName);
+// Springt im Lauf an die Stelle t (Sekunden)
+window.springen = t => { const l = SCHAU.test().lauf; l.t0 -= t - SCHAU.test().zeit; };`;
+
+const GROESSEN = [['ipad', 1180, 820], ['handy', 844, 390], ['pc', 1920, 1080]];
+const zumLaufsteg = async () => { await klick('fertig'); await bis('!!(SCHAU.test().lauf && SCHAU.test().lauf.plan)', 'Lauf startet'); };
+const bilderDa = () => bis('[...document.images].every(i => !i.getAttribute("src") || (i.complete && i.naturalWidth))', 'Hintergrund');
+
+async function lauf() {
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  const basis = 'http://127.0.0.1:' + server.address().port + '/';
+  const seite = process.env.LIVE || basis;
+  const profil = fs.mkdtempSync(path.join(os.tmpdir(), 'ms-edge-'));
+  const edge = spawn(EDGE, ['--headless=new', '--remote-debugging-port=0', '--user-data-dir=' + profil, '--autoplay-policy=no-user-gesture-required', '--mute-audio', '--no-first-run', 'about:blank']);
+  try {
+    const portDatei = path.join(profil, 'DevToolsActivePort');
+    for (let i = 0; i < 100 && !fs.existsSync(portDatei); i++) await warte(100);
+    await warte(300);
+    const port = fs.readFileSync(portDatei, 'utf8').split('\n')[0];
+    const ziele = await (await fetch('http://127.0.0.1:' + port + '/json/list')).json();
+    ws = new WebSocket(ziele.find(z => z.type === 'page').webSocketDebuggerUrl);
+    await new Promise(r => ws.addEventListener('open', r));
+    ws.addEventListener('message', e => {
+      const m = JSON.parse(e.data);
+      if (m.id) { const o = offen.get(m.id); offen.delete(m.id); if (m.error) o.schlecht(new Error(m.error.message)); else o.gut(m.result); }
+      else if (m.method === 'Runtime.exceptionThrown') konsole.push(m.params.exceptionDetails.exception.description);
+    });
+    await cdp('Runtime.enable'); await cdp('Page.enable');
+    await groesse(1180, 820);
+
+    // ---- Alte Looks: mit Version 1.4 und jetzt gleich gezeichnet ----
+    const ALTE = [{ nr: 1, look: { kleid: 'kleid-gala-rot.webp', frisur: 'frisur-locken-rot--blond.webp', schuhe: 'schuhe-pumps-rot--gold.webp', lippen: { farbe: 'kirschrot', staerke: 2 } } },
+      { nr: 2, look: { oberteil: 'oberteil-lederjacke--rosa.webp', unterteil: 'unterteil-jeans-blau.webp', schuhe: 'schuhe-cowboystiefel-braun.webp', kopfschmuck: 'kopf-cowboyhut-braun.webp', tasche: 'acc-handtasche-rot.webp', frisur: 'frisur-flechtzoepfe-braun.webp', lid: { farbe: 'smaragd', staerke: 1 } } }];
+    const zeichnung = async url => {
+      await laden(url);
+      await js(`localStorage.setItem('kinderspiele.modenschau.looks', ${JSON.stringify(JSON.stringify(ALTE))})`);
+      await klick('zu-lookbook'); await warte(2500);
+      return js('[...document.querySelectorAll("#kacheln canvas")].map(c => c.toDataURL())');
+    };
+    const alt = await zeichnung(basis + 'alt/spiele/modenschau/index.html');
+    const neu = await zeichnung(seite + 'spiele/modenschau/index.html');
+    sag('alte Looks sehen genauso aus wie in 1.4', alt.length === 2 && alt.join() === neu.join() && alt[0].length > 20000);
+    await js('localStorage.clear()');
+
+    await laden(seite + 'spiele/modenschau/index.html');
+    await js(ANZIEHEN);
+    for (const [n, w, h] of GROESSEN) { await groesse(w, h); await warte(500); await foto('start-' + n); sag(n + ': Startbild passt', !(await js('ausserhalb("#start button")')).length); }
+    await groesse(1180, 820);
+    sag('kein Hintergrund geladen, bevor ein Motto feststeht', !(await js('performance.getEntriesByType("resource").some(e => e.name.includes("laufsteg/"))')));
+
+    // Freies Gestalten merken
+    await klick('zu-gestalten');
+    await js('anziehen(Object.assign(ATELIER.L.leer(), { kleid: "kleid-sommer-koralle.webp" }))');
+    await js('document.querySelector("#gestalten .zurueck").click()');
+    const freiVorher = await js('JSON.stringify(ATELIER.look())');
+
+    // ---- Alle acht Mottos auf allen Größen ----
+    await klick('zu-schau'); await js('document.querySelector("[data-stufe=leicht]").click()');
+    const ids = await js('ATELIER.L.MOTTOS.map(m => m.id)');
+    for (const [i, id] of ids.entries()) {
+      await groesse(1180, 820);
+      if (i) await klick('neues-motto');
+      await js(`document.querySelectorAll('#motto-liste button')[${i}].click()`);
+      await js(`(() => { const L = ATELIER.L; let a; const bunt = ${i}; for (let k = 0; k < 300; k++) { a = L.aufgabe('${id}', 'schwer'); if (L.getragen(a.muster).length >= 5) break; } anziehen(a.muster); })()`);
+      await zumLaufsteg(); await bilderDa();
+      await js('springen(14)');
+      for (const [n, w, h] of GROESSEN) {
+        await groesse(w, h); await warte(500);
+        const r = await js(`(() => { const f = document.getElementById('lauf-huelle').getBoundingClientRect();
+          const k = [...document.querySelectorAll('.takt')].map(e => e.getBoundingClientRect());
+          return { frei: k.every(b => b.right <= f.left + 2 || b.left >= f.right - 2), drin: !ausserhalb('.takt, #lauf .leiste .knopf').length, kopf: f.top, h: f.height }; })()`);
+        sag(n + ' ' + id + ': Knöpfe neben der Figur, alles im Bild', r.frei && r.drin && r.kopf >= 0 && r.h > h * 0.55, Math.round(r.h / h * 100) + ' % Höhe');
+        await foto(n + '-' + id);
+      }
+      await js('springen(SCHAU.test().lauf.plan.dauer + 1)');
+      await bis('!document.getElementById("jury").hidden', 'Applaus');
+    }
+    await groesse(1180, 820); await warte(1200); await foto('applaus');
+    sag('Leicht: Applaus statt Jury', await js('document.getElementById("jury-titel").textContent === "Bravo!" && !document.querySelector(".juror")'));
+    await js('document.querySelector("#jury .zum-start").click()');
+    sag('Zurück aus dem Ergebnis: Startbild, freies Gestalten unverändert', await js('!document.getElementById("start").hidden && JSON.stringify(ATELIER.look())') === freiVorher);
+
+    // ---- Mittel und Schwer perfekt, in echter Zeit ----
+    for (const stufe of ['mittel', 'schwer']) {
+      await groesse(1180, 820);
+      await klick('zu-schau'); await js(`document.querySelector('[data-stufe=${stufe}]').click()`);
+      await bilderDa(); await foto('motto-' + stufe);
+      if (stufe === 'mittel') {
+        const a = await js('SCHAU.test().runde.motto'); await klick('motto-ziehen');
+        sag('Mittel: einmal neu ziehen', await js(`SCHAU.test().runde.motto !== '${a}' && document.getElementById('motto-ziehen').hidden`));
+      } else sag('Schwer: kein Neuziehen, 4 Wünsche', await js('document.getElementById("motto-ziehen").hidden && document.querySelectorAll("#motto-wuensche li").length === 4'));
+      await klick('motto-los');
+      sag(stufe + ': Wünsche beim Gestalten sichtbar, Zufall ausgeblendet', await js('!document.getElementById("aufgabe").hidden && document.getElementById("zufall").hidden && !document.querySelector("#aufgabe .ok")'));
+      await js('anziehen(musterFuer())');
+      sag(stufe + ': alle Wünsche abgehakt', await js('document.querySelectorAll("#aufgabe .ok").length === SCHAU.test().runde.wuensche.length'));
+      for (const [n, w, h] of GROESSEN) { await groesse(w, h); await warte(400); await foto('gestalten-' + stufe + '-' + n); sag(n + ' ' + stufe + ': Gestalten passt', !(await js('ausserhalb("#gestalten .leiste button, #aufgabe span, .tafel")')).length); }
+      await groesse(1180, 820);
+      await zumLaufsteg(); await js('spielen()');
+      await warte(12000); await foto('lauf-' + stufe);
+      await bis('!document.getElementById("jury").hidden', 'Jury', 45000);
+      await warte(5000);
+      const e = await js('({ e: SCHAU.test().runde.ergebnis, s: SCHAU.test().runde.stand })');
+      sag(stufe + ': perfekter Lauf gibt 30 von 30', e.e.summe === 30, JSON.stringify(e.e.punkte) + ' ' + JSON.stringify(e.s));
+      sag(stufe + ': Krone und Bestwert', await js(`document.querySelector('.krone').textContent === '♛' && localStorage.getItem('kinderspiele.modenschau.rekord.${stufe}') === '30'`));
+      for (const [n, w, h] of GROESSEN) { await groesse(w, h); await warte(600); await foto('jury-' + stufe + '-' + n); const a = await js('ausserhalb(".juror, .juror p, .jury-knoepfe button, #jury-fazit")'); sag(n + ' ' + stufe + ': Jury passt', !a.length, a.join()); }
+      await klick('speichern-spiel');
+      sag(stufe + ': Ins Lookbook', await js('document.getElementById("spiel-meldung").textContent === "Gespeichert!"'));
+      // Nochmal laufen, dann Pause und Zurück
+      await groesse(1180, 820);
+      await klick('nochmal'); await bis('!!(SCHAU.test().lauf && SCHAU.test().lauf.plan)', 'nochmal');
+      await warte(1500);
+      await js(`Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange'))`);
+      await warte(300); const t1 = await js('SCHAU.test().zeit'); await warte(1500); const t2 = await js('SCHAU.test().zeit');
+      await js(`delete document.hidden; document.dispatchEvent(new Event('visibilitychange'))`);
+      sag(stufe + ': im Hintergrund steht der Takt', Math.abs(t2 - t1) < 0.05 && await js('!document.getElementById("pause").hidden'), (t2 - t1).toFixed(2) + ' s');
+      await klick('pause-weiter'); await warte(1200);
+      sag(stufe + ': Weiter läuft', await js('SCHAU.test().zeit') > t2 + 0.6);
+      await js('document.querySelector("#lauf .zum-start").click()');
+      sag(stufe + ': Zurück aus dem Lauf -> Startbild', await js('!SCHAU.test().lauf && !document.getElementById("start").hidden'));
+    }
+    // Zufälliger Look ohne Treffer
+    await klick('zu-schau'); await js('document.querySelector("[data-stufe=schwer]").click()'); await klick('motto-los');
+    await zumLaufsteg(); await js('springen(SCHAU.test().lauf.plan.dauer + 1)'); await bis('!document.getElementById("jury").hidden', 'Jury'); await warte(4600);
+    sag('leerer Look ohne Treffer bleibt unter 15', await js('SCHAU.test().runde.ergebnis.summe') < 15);
+    await foto('jury-wenig');
+    await js('document.querySelector("#jury .zum-start").click()');
+    await klick('zu-lookbook'); await warte(1500); await foto('lookbook');
+    sag('Lookbook zeigt die gespeicherten Looks', await js('document.querySelectorAll("#kacheln .kachel").length') === 2);
+    sag('keine Netzzugriffe nach außen, keine Skriptfehler', !konsole.length && !(await js('performance.getEntriesByType("resource").some(e => !e.name.startsWith(location.origin))')), konsole.join(' | '));
+  } catch (e) { sag('Ablauf', false, e.message); }
+  finally {
+    edge.kill(); server.close();
+    console.log('Bildschirmfotos: ' + fotos);
+    console.log(fehler ? 'GESAMT: ' + fehler + ' Fehler' : 'GESAMT: OK');
+    setTimeout(() => process.exit(fehler ? 1 : 0), 500);
+  }
+}
+lauf();

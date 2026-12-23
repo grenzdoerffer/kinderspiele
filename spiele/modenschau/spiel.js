@@ -1,6 +1,6 @@
 (function () {
   'use strict';
-  var ANHANG = '?v=1.4';
+  var ANHANG = '?v=1.5';
   var SPEICHER = 'kinderspiele.modenschau.looks';
   var HOECHSTENS = 30;
   var REITER = [['frisur', 'Frisur'], ['kopfschmuck', 'Kopf'], ['oberteil', 'Oberteil'], ['unterteil', 'Unterteil'], ['kleid', 'Kleid'],
@@ -87,6 +87,10 @@
     zeigen();
   }
 
+  var L = MODE(TEILE, FARBEN, SCHMINKE.ARTEN);
+  // Läuft eine Runde der Modenschau, ist das freie Gestalten hier geparkt und bleibt unverändert.
+  var runde = null, frei = null;
+
   // ---------- Bilder ----------
   // Kleine Bilder (klein/, für Vorschau und Lookbook): beim Start nur die Grundfarben, Farbvarianten erst
   // bei Bedarf. Große Bilder kommen erst, wenn ein Teil getragen wird; nur die zuletzt benutzten bleiben.
@@ -121,7 +125,7 @@
     });
     einsDa(true);
   }
-  function ladefehler() { $('zu-gestalten').textContent = 'Bitte neu laden'; }
+  function ladefehler() { $('zu-schau').textContent = 'Bitte neu laden'; }
 
   function holen(n, fertig) {
     var e = gross[n];
@@ -233,10 +237,11 @@
     g.clearRect(0, 0, c.width, c.height);
     g.drawImage(blatt, FIGUR[0] / teiler, FIGUR[1] / teiler, FIGUR[2] / teiler, FIGUR[3] / teiler, 0, 0, c.width, c.height);
   }
-  function figurMalen(c, z) {
+  function figurMalen(c, z, fertig) {
     z = kopie(z); // der Look darf sich während des Ladens weiter ändern
     wennDa(c, namenVon(z), function () {
       ausschneiden(c, zusammensetzen(blattGross, z, function (n) { return gross[n].bild; }, SCHMINKE.KLEIN), 1);
+      if (fertig) fertig();
     });
   }
   // Lookbook-Kachel: nur aus den kleinen Bildern
@@ -403,37 +408,26 @@
     $('rueckgaengig').disabled = !verlauf.length;
     kleinHolen(namenVon(look));
     tafelBauen();
+    wuenscheZeigen();
+  }
+
+  function wuenscheZeigen() {
+    var box = $('aufgabe');
+    box.hidden = !runde;
+    if (!runde) return;
+    box.textContent = '';
+    box.appendChild(neu('strong', '', runde.name));
+    runde.wuensche.forEach(function (w) {
+      var ok = L.erfuellt(w, look);
+      box.appendChild(neu('span', ok ? 'ok' : '', (ok ? '✓ ' : '○ ') + L.wunschText(w)));
+    });
   }
 
   function zufallsWahl(liste) { return liste[Math.floor(Math.random() * liste.length)]; }
 
-  // Farbfamilien für den Zufall: höchstens KRAEFTIG_HOECHSTENS je Look. Was hier fehlt (Schwarz, Weiß,
-  // Creme, Perlweiß, Pastell, Gold, Silber und unauffällige Schminke), passt immer. Neuer Farbname: hier einordnen.
-  var KRAEFTIG_HOECHSTENS = 3;
-  var FAMILIEN = {
-    bunt: ['Bunt'],
-    rot: ['Rot', 'Weinrot', 'Bordeaux', 'kirschrot', 'klassikrot'],
-    rosa: ['Rosa', 'Pink', 'Pink-Gelb', 'Altrosa', 'Roségold', 'rose', 'pink', 'himbeere'],
-    orange: ['Koralle', 'Kupfer', 'koralle', 'kupfer', 'pfirsich', 'apricot', 'terrakotta'],
-    gelb: ['Gelb', 'Senfgelb', 'Sonnengelb'],
-    gruen: ['Grün', 'Dunkelgrün', 'Smaragd', 'Tannengrün', 'Mint', 'smaragd'],
-    blau: ['Blau', 'Dunkelblau', 'Hellblau', 'Himmelblau', 'Marine', 'Nachtblau', 'Saphir', 'Petrol', 'Türkis', 'nachtblau', 'Jeansblau', 'Meer'],
-    lila: ['Violett', 'Beeren', 'Flieder', 'Lavendel', 'Lila', 'pflaume', 'beere'],
-    braun: ['Braun', 'Beige', 'Champagner', 'bronze', 'zimt']
-  };
-  var familie = {};
-  Object.keys(FAMILIEN).forEach(function (f) { FAMILIEN[f].forEach(function (n) { familie[n] = f; }); });
-  // Diese Haarfarben sind natürlich: häufiger, und sie zählen nicht als kräftige Farbe.
-  var NATUR_HAAR = ['Braun', 'Schwarz', 'Blond', 'Kupfer'], BUNT_ANTEIL = 0.2;
+  // Farbregeln für den Zufall stehen in logik.js (auch die Jury benutzt sie).
+  var passt = L.passt, merken = L.merken, NATUR_HAAR = L.NATUR_HAAR, BUNT_ANTEIL = 0.2;
 
-  function passt(name, benutzt) {
-    var f = familie[name];
-    return !f || benutzt.indexOf(f) >= 0 || benutzt.length < KRAEFTIG_HOECHSTENS;
-  }
-  function merken(name, benutzt) {
-    var f = familie[name];
-    if (f && benutzt.indexOf(f) < 0) benutzt.push(f);
-  }
   function teileVon(g) { return TEILE.filter(function (t) { return t[0] === g; }); }
   function ausfuehrungen(t) { return FARBEN[t[2]] || [['', '', t[2]]]; }
   // Erst ein Teil, das in einer passenden Farbe zu haben ist, dann eine dieser Farben.
@@ -503,8 +497,27 @@
     $('frage').hidden = true;
     $('meldung').textContent = '';
   }
-  function zumStart() { bild('start'); leeren($('start-figur')); figurMalen($('start-figur'), look); }
-  function zumGestalten() { bild('gestalten'); leeren($('figur')); zeigen(); }
+  function freiesGestalten() {
+    if (!frei) return;
+    look = frei.look; verlauf = frei.verlauf;
+    bereich = frei.bereich;
+    frei = runde = null;
+  }
+  function zumStart() { freiesGestalten(); bild('start'); leeren($('start-figur')); figurMalen($('start-figur'), look); }
+  function zumGestalten() {
+    bild('gestalten');
+    $('fertig').textContent = runde ? 'Zum Laufsteg' : 'Fertig';
+    // Mit Wertung wählt man selbst: kein "Zufall".
+    $('zufall').hidden = !!(runde && runde.wertung);
+    leeren($('figur'));
+    zeigen();
+  }
+  // Neue Runde: mit leerer Figur anfangen, das freie Gestalten merken.
+  function neueRunde() {
+    if (!frei) frei = { look: look, verlauf: verlauf, bereich: bereich };
+    look = leer(); verlauf = []; bereich = 'anziehen'; gruppe = 'frisur'; art = 'lippen';
+    runde = null;
+  }
   function zurSchau(z, nummer) {
     offen = nummer;
     bild('schau');
@@ -536,28 +549,23 @@
     box.scrollTop = 0;
   }
 
-  function speichern() {
-    var l = lesen(), jetzt = JSON.stringify(pruefen(look));
-    var knopf = $('speichern'), text = $('meldung');
-    if (l.some(function (e) { return JSON.stringify(pruefen(e.look)) === jetzt; })) {
-      text.textContent = 'Dieser Look ist schon im Lookbook.';
-      return;
-    }
-    if (l.length >= HOECHSTENS) {
-      text.textContent = 'Dein Lookbook ist voll. Lösche einen alten Look, dann passt der neue hinein.';
-      return;
-    }
+  function lookSpeichern(z) {
+    var l = lesen(), jetzt = JSON.stringify(pruefen(z));
+    if (l.some(function (e) { return JSON.stringify(pruefen(e.look)) === jetzt; })) return { ok: false, text: 'Dieser Look ist schon im Lookbook.' };
+    if (l.length >= HOECHSTENS) return { ok: false, text: 'Dein Lookbook ist voll. Lösche einen alten Look, dann passt der neue hinein.' };
     var nr = l.reduce(function (m, e) { return Math.max(m, e.nr); }, 0) + 1;
-    l.push({ nr: nr, look: kopie(look) });
-    if (!schreiben(l)) { text.textContent = 'Speichern geht gerade nicht.'; return; }
-    text.textContent = 'Gespeichert!';
-    knopf.textContent = 'Im Lookbook ✓';
-    knopf.disabled = true;
+    l.push({ nr: nr, look: kopie(z) });
+    return schreiben(l) ? { ok: true, text: 'Gespeichert!' } : { ok: false, text: 'Speichern geht gerade nicht.' };
+  }
+  function speichern() {
+    var r = lookSpeichern(look);
+    $('meldung').textContent = r.text;
+    if (r.ok) { $('speichern').textContent = 'Im Lookbook ✓'; $('speichern').disabled = true; }
   }
 
   function start() {
-    $('zu-gestalten').textContent = 'Gestalten';
-    $('zu-gestalten').disabled = $('zu-lookbook').disabled = false;
+    $('zu-schau').textContent = 'Modenschau';
+    $('zu-gestalten').disabled = $('zu-lookbook').disabled = $('zu-schau').disabled = false;
     $('zu-gestalten').onclick = zumGestalten;
     $('zu-lookbook').onclick = zumLookbook;
     alle('#gestalten .zurueck, #lookbook .zurueck').forEach(function (k) { k.onclick = zumStart; });
@@ -577,7 +585,7 @@
       zeigen();
     };
     $('zufall').onclick = zufall;
-    $('fertig').onclick = function () { zurSchau(look, null); };
+    $('fertig').onclick = function () { if (runde) SCHAU.laufen(); else zurSchau(look, null); };
     $('speichern').onclick = speichern;
     $('weiter').onclick = function () {
       if (offen !== null) {
@@ -595,6 +603,15 @@
       schreiben(lesen().filter(function (e) { return e.nr !== offen; }));
       zumLookbook();
     };
+    window.ATELIER = {
+      L: L, $: $, neu: neu, ANHANG: ANHANG, bild: bild, figurMalen: figurMalen, zumStart: zumStart, lookSpeichern: lookSpeichern,
+      neueRunde: neueRunde, look: function () { return kopie(look); },
+      gestaltenSpiel: function (r) { runde = r; zumGestalten(); }
+    };
+    var s = document.createElement('script');
+    s.src = 'schau.js' + ANHANG;
+    s.onerror = ladefehler;
+    document.body.appendChild(s);
     figurMalen($('start-figur'), pruefen({ kleid: 'kleid-winterball.webp', frisur: 'frisur-wellen-braun.webp', schuhe: 'schuhe-sandalen-gold.webp',
       lippen: { farbe: 'klassikrot', staerke: 1 }, rouge: { farbe: 'rose', staerke: 0 } }));
   }

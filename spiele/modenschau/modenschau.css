@@ -147,3 +147,125 @@ button { font-family: var(--ohne); color: inherit; cursor: pointer; }
   .portraet { display: none; }
   .schau-knoepfe { flex: none; }
 }
+
+/* ---------- Spiel: Stufe, Motto, Laufsteg, Jury ---------- */
+.mitte { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 0 16px 16px; position: relative; }
+.mitte h2 { margin: 0; font: 400 clamp(2rem, 6vmin, 3.6rem) var(--serif); text-align: center; }
+.stufe { display: flex; flex-direction: column; align-items: center; gap: 2px; width: min(360px, 100%); min-height: 72px; justify-content: center;
+  border: 1px solid var(--gold); border-radius: 999px; background: #fffdf9; }
+.stufe b { font: 400 1.5rem var(--serif); }
+.stufe small { font-size: .85rem; opacity: .75; }
+.hintergrund { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 50%; pointer-events: none; }
+.hintergrund:not([src]) { display: none; }
+#motto:not(.mit-bild) .hintergrund { display: none; }
+#motto .leiste, #jury .leiste { z-index: 2; }
+.motto-liste { display: grid; grid-template-columns: repeat(2, minmax(0, 300px)); gap: 12px; justify-content: center; width: 100%; }
+.motto-liste .knopf { min-width: 0; }
+.karte { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 18px 40px; max-height: 100%; overflow-y: auto;
+  background: rgba(255,250,243,.94); border: 1px solid var(--gold); border-radius: 24px; box-shadow: 0 14px 44px rgba(20,10,30,.4); }
+.karte ul { list-style: none; margin: 0; padding: 0; text-align: center; font: 400 1.35rem/1.6 var(--serif); }
+.karte ul li::before { content: '○  '; color: var(--gold); }
+
+.aufgabe { flex: none; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px 10px; padding: 0 12px 8px; font-size: 1rem; }
+.aufgabe strong { font: 400 1.3rem var(--serif); margin-right: 6px; color: var(--wein); }
+.aufgabe span { padding: 4px 12px; border: 1px solid var(--linie); border-radius: 999px; background: #fffdf9; white-space: nowrap; }
+.aufgabe span.ok { background: #e5f2e3; border-color: #5c8f55; color: #2e5c28; }
+
+#lauf { background: #1d1220; }
+#lauf .leiste { position: absolute; top: env(safe-area-inset-top, 0px); left: env(safe-area-inset-left, 0px); z-index: 4; }
+#lauf-huelle { position: absolute; left: 50%; bottom: 0; transform-origin: 50% 100%; pointer-events: none; will-change: transform; }
+#lauf-huelle canvas { position: relative; display: block; width: 100%; height: 100%; transform-origin: 50% 100%; will-change: transform; }
+.schatten { position: absolute; left: 24%; right: 24%; bottom: -1%; height: 4%; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(10,4,12,.6), rgba(10,4,12,0)); }
+#lauf-wort { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 12px); right: 16px; margin: 0; max-width: 30%; text-align: right;
+  font: 400 clamp(1.3rem, 4.5vmin, 2.4rem) var(--serif); color: #fff8ef; text-shadow: 0 2px 10px #000, 0 0 4px #000; pointer-events: none; }
+#lauf-wort.perfekt { color: #ffe39a; }
+#lauf-wort.neu { animation: wort .3s ease-out; }
+@keyframes wort { from { transform: scale(.7); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+#blitze { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+#blitze i { position: absolute; width: 26vmin; height: 26vmin; margin: -13vmin; opacity: 0; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255,255,255,.95), rgba(255,250,230,.35) 35%, rgba(255,250,230,0)); animation: blitz .45s ease-out; }
+@keyframes blitz { 0% { opacity: 0; transform: scale(.4); } 20% { opacity: .9; } 100% { opacity: 0; transform: scale(1.1); } }
+
+#knoepfe { --knopf: 110px; position: absolute; inset: 0; pointer-events: none; }
+.takt { position: absolute; bottom: calc(env(safe-area-inset-bottom, 0px) + 26px); width: var(--knopf); height: var(--knopf); border-radius: 50%;
+  pointer-events: auto; touch-action: none; border: 4px solid #fff8ef; background: rgba(92,42,69,.92); color: #fff8ef; padding: 0;
+  font-size: calc(var(--knopf) * .42); box-shadow: 0 8px 24px rgba(0,0,0,.45); }
+.takt:active { transform: none; }
+.takt.gedrueckt { filter: brightness(1.45); }
+.takt.blitz { animation: treffer .3s ease-out; }
+@keyframes treffer { 30% { box-shadow: 0 0 0 14px rgba(255,227,154,.75); } }
+.takt1 { background: rgba(31,88,110,.92); }
+.takt2 { background: rgba(132,92,30,.92); }
+.takt0 { left: calc(env(safe-area-inset-left, 0px) + 12px); }
+.n1 .takt0 { left: auto; right: calc(env(safe-area-inset-right, 0px) + 28px); }
+.n2 .takt1 { right: calc(env(safe-area-inset-right, 0px) + 12px); }
+.n3 .takt1 { left: calc(env(safe-area-inset-left, 0px) + 26px + var(--knopf)); }
+.n3 .takt2 { right: calc(env(safe-area-inset-right, 0px) + 12px); }
+.takt em { position: absolute; left: 0; right: 0; bottom: -22px; font: 600 .95rem var(--ohne); text-shadow: 0 1px 4px #000; }
+.ring { position: absolute; inset: -4px; border-radius: 50%; border: 5px solid #ffe39a; box-shadow: 0 0 10px rgba(0,0,0,.6); pointer-events: none; }
+.ring.halten { border-style: double; border-width: 12px; border-color: #9be8ff; }
+.ring.laeuft { border: 0; box-shadow: none; inset: -16px; background: conic-gradient(#9be8ff var(--anteil, 0%), rgba(255,255,255,.3) 0);
+  -webkit-mask: radial-gradient(closest-side, transparent 78%, #000 80%); mask: radial-gradient(closest-side, transparent 78%, #000 80%); }
+
+.jury-mitte { flex: 1; min-height: 0; position: relative; display: flex; gap: 12px; padding: 0 12px 10px; }
+.jury-mitte .figur { flex: none; width: 24%; height: 100%; filter: drop-shadow(0 8px 14px rgba(0,0,0,.5)); object-position: 50% 100%; }
+.jury-rechts { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 8px; }
+#jury-reihe { display: flex; gap: 10px; width: 100%; justify-content: center; align-items: stretch; min-height: 0; }
+.juror { flex: 1 1 0; min-width: 0; max-width: 250px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px;
+  background: rgba(255,250,243,.95); border: 1px solid var(--gold); border-radius: 18px; text-align: center; }
+.juror svg { width: clamp(52px, 15vh, 130px); height: clamp(52px, 15vh, 130px); flex: none; }
+.juror strong { font: 400 1.05rem var(--serif); }
+.juror small { color: var(--gold); letter-spacing: .15em; text-transform: uppercase; font-size: .7rem; }
+.juror p { margin: 4px 0 0; font-size: .95rem; line-height: 1.3; }
+.tafelchen { width: clamp(52px, 13vh, 100px); height: clamp(40px, 10vh, 76px); display: flex; align-items: center; justify-content: center; flex: none;
+  background: var(--wein); color: #fff8ef; border: 3px solid #d8b878; border-radius: 12px; font: 400 clamp(1.7rem, 7vh, 3.2rem) var(--serif); }
+.juror .tafelchen, .juror p { opacity: 0; }
+.juror .tafelchen { transform: translateY(40px); transition: transform .4s cubic-bezier(.3,1.6,.6,1), opacity .2s; }
+.juror p { transition: opacity .5s .2s; }
+.juror.da .tafelchen { transform: none; opacity: 1; }
+.juror.da p { opacity: 1; }
+#jury-fazit { margin: 0; min-height: 2.6rem; display: flex; align-items: center; justify-content: center; gap: 12px; padding: 2px 18px; border-radius: 999px;
+  background: rgba(30,16,30,.78); color: #fff8ef; font: 400 1.25rem var(--serif); text-align: center; }
+#jury-fazit:empty { visibility: hidden; }
+.sterne { color: #ffd66b; font-size: 2rem; letter-spacing: .1em; }
+.krone { color: #ffd66b; font-size: 2.6rem; line-height: 1; }
+.krone:empty { display: none; }
+#spiel-meldung { margin: 0; padding: 2px 14px; border-radius: 999px; background: #fffdf9; font-size: .95rem; }
+#spiel-meldung:empty { display: none; }
+.jury-knoepfe { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+#jury h2 { color: #fff8ef; text-shadow: 0 2px 10px #000; }
+.applaus .jury-mitte { flex-direction: column; align-items: center; }
+.applaus .jury-mitte .figur { flex: 1; min-height: 0; width: auto; height: auto; max-width: 100%; aspect-ratio: 1116 / 1650; }
+.applaus .jury-rechts { flex: none; }
+.applaus #jury-reihe { display: none; }
+.applaus h2 { font-size: 2.6rem; }
+#konfetti { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 3; }
+#konfetti i { position: absolute; top: -20px; width: 9px; height: 15px; animation: fallen 3s linear forwards; }
+@keyframes fallen { to { transform: translateY(105vh) rotate(700deg); } }
+
+@media (max-height: 520px) {
+  .mitte { gap: 7px; }
+  .stufe { min-height: 54px; }
+  .stufe b { font-size: 1.2rem; }
+  .motto-liste { gap: 8px; }
+  .karte { gap: 6px; padding: 10px 30px; }
+  .karte h2 { font-size: 1.8rem; }
+  .karte ul { font-size: 1.05rem; line-height: 1.4; }
+  .karte .klein { display: none; }
+  .aufgabe { gap: 4px 6px; padding-bottom: 4px; font-size: .8rem; }
+  .aufgabe strong { font-size: 1rem; }
+  .aufgabe span { padding: 2px 8px; }
+  .takt { bottom: calc(env(safe-area-inset-bottom, 0px) + 22px); }
+  .juror { padding: 4px 6px; border-radius: 12px; }
+  .juror svg { width: 46px; height: 46px; }
+  .juror strong { font-size: .85rem; }
+  .juror small { display: none; }
+  .juror p { font-size: .74rem; }
+  .tafelchen { width: 50px; height: 36px; font-size: 1.5rem; }
+  #jury-fazit { font-size: 1rem; min-height: 2rem; }
+  .sterne { font-size: 1.4rem; }
+  .krone { font-size: 1.8rem; }
+  .jury-rechts { gap: 5px; }
+  #jury .leiste { padding-top: 3px; padding-bottom: 3px; }
+}

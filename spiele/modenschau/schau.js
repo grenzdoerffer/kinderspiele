@@ -1,0 +1,419 @@
+// Das Spiel "Modenschau": Stufe → Motto → Gestalten (in spiel.js) → Laufsteg → Jury oder Applaus.
+(function () {
+  'use strict';
+  var A = window.ATELIER, L = A.L, $ = A.$, neu = A.neu;
+  var REKORD = 'kinderspiele.modenschau.rekord.';
+  var runde = null;   // { stufe, motto, wuensche, gezogen, look, ergebnis }
+  var lauf = null;    // der laufende Lauf
+
+  // ---------- Stufe und Motto ----------
+  function stufenWahl() { stopp(); A.bild('stufen'); }
+
+  function hintergrundVon(id) { return 'bilder/laufsteg/' + id + '.jpg' + A.ANHANG; }
+  function hintergrundSetzen(id) { Array.prototype.forEach.call(document.querySelectorAll('.hintergrund'), function (i) { i.src = hintergrundVon(id); }); }
+
+  function zufallsMotto(ausser) {
+    var l = L.MOTTOS.filter(function (m) { return m.id !== ausser && (!runde || m.id !== runde.letztes); });
+    return l[Math.floor(Math.random() * l.length)].id;
+  }
+  function stellen(id) {
+    var a = L.aufgabe(id, runde.stufe);
+    runde.motto = id;
+    runde.wuensche = a.wuensche;
+    hintergrundSetzen(id);
+  }
+  function stufeGewaehlt(stufe) {
+    runde = { stufe: stufe, gezogen: 0, letztes: runde && runde.motto };
+    neuesMotto();
+  }
+  function neuesMotto() {
+    stopp();
+    runde.letztes = runde.motto || runde.letztes;
+    runde.motto = null;
+    runde.gezogen = 0;
+    A.neueRunde();
+    if (runde.stufe === 'leicht') return mottoListe();
+    stellen(zufallsMotto());
+    mottoZeigen();
+  }
+  function mottoListe() {
+    A.bild('motto');
+    $('motto').classList.remove('mit-bild');
+    $('motto-karte').hidden = true;
+    $('motto-liste').hidden = false;
+  }
+  function mottoZeigen() {
+    var m = L.motto(runde.motto), ul = $('motto-wuensche');
+    A.bild('motto');
+    $('motto').classList.add('mit-bild');
+    $('motto-liste').hidden = true;
+    $('motto-karte').hidden = false;
+    $('motto-name').textContent = m.name;
+    ul.textContent = '';
+    runde.wuensche.forEach(function (w) { ul.appendChild(neu('li', '', L.wunschText(w))); });
+    $('motto-ziehen').hidden = runde.gezogen >= L.STUFEN[runde.stufe].ziehen;
+  }
+  function gestalten() {
+    A.gestaltenSpiel({ motto: runde.motto, name: L.motto(runde.motto).name, wuensche: runde.wuensche, wertung: L.STUFEN[runde.stufe].wertung });
+  }
+
+  // ---------- Laufsteg ----------
+  var figur = $('lauf-figur'), huelle = $('lauf-huelle');
+
+  function stopp() {
+    if (lauf) { cancelAnimationFrame(lauf.bild); lauf.weg = true; lauf = null; }
+    if (runde && runde.uhren) runde.uhren.forEach(clearTimeout);
+    if (runde) runde.uhren = [];
+    MUSIK.stoppen();
+    $('pause').hidden = true;
+  }
+
+  // Aus einer Berührung heraus: Ton wecken, Figur zeichnen, dann läuft die Schau.
+  function laufen() {
+    stopp();
+    var ctx = MUSIK.wecken();
+    runde.look = A.look();
+    A.bild('lauf');
+    huelle.style.visibility = 'hidden';
+    $('knoepfe').textContent = '';
+    $('lauf-wort').textContent = 'Gleich geht’s los …';
+    var jetzt = lauf = { weg: false };
+    A.figurMalen(figur, runde.look, function () {
+      if (jetzt.weg) return;
+      loslegen(jetzt, ctx);
+    });
+  }
+
+  function loslegen(l, ctx) {
+    var stufe = runde.stufe, S = L.STUFEN[stufe], m = L.motto(runde.motto);
+    l.plan = L.ablauf(stufe, m.musik);
+    l.wertung = L.Laufsteg(l.plan, stufe);
+    l.ctx = ctx;
+    l.ersatz = performance.now(); // ohne Web Audio zählt die normale Uhr
+    l.t0 = ctx ? ctx.currentTime + 0.5 : 0.5;
+    l.blick = { kipp: 0, seite: 1 };
+    l.ziel = { kipp: 0, seite: 1 };
+    l.posen = 0; l.huepf = -9; l.letzte = null;
+    if (ctx) MUSIK.spielen(m.musik, l.plan.bpm, l.plan.schlaege, l.t0);
+    l.knoepfe = knoepfeBauen(S.knoepfe);
+    l.ringe = l.plan.posen.map(function (p) {
+      var r = neu('i', p.halten ? 'ring halten' : 'ring');
+      r.hidden = true;
+      l.knoepfe[p.spur].appendChild(r);
+      return r;
+    });
+    huelle.style.visibility = '';
+    $('lauf-wort').textContent = '';
+    messen(l);
+    pauseAktualisieren();
+    zeichnen();
+  }
+
+  // Zeit im Lauf wie im Rhythmusspiel: Audio-Uhr minus Ausgabeverzögerung. ereignis: Zeitpunkt der Berührung.
+  function zeit(l, ereignis) {
+    var t = l.ctx ? l.ctx.currentTime - (l.ctx.outputLatency || l.ctx.baseLatency || 0) - l.t0 : (performance.now() - l.ersatz) / 1000 - l.t0;
+    if (ereignis && ereignis.timeStamp) t -= Math.max(0, Math.min(0.2, (performance.now() - ereignis.timeStamp) / 1000));
+    return t;
+  }
+
+  function knoepfeBauen(n) {
+    var box = $('knoepfe'), l = [];
+    box.textContent = '';
+    box.className = 'n' + n;
+    for (var i = 0; i < n; i++) (function (spur) {
+      var k = neu('button', 'takt takt' + spur);
+      k.setAttribute('aria-label', 'Pose ' + (spur + 1));
+      k.appendChild(neu('span', '', ['★', '♥', '◆'][spur]));
+      k.appendChild(neu('em'));
+      var druecken = function (e) {
+        e.preventDefault();
+        if (!lauf || !lauf.wertung || !$('pause').hidden) return;
+        try { k.setPointerCapture(e.pointerId); } catch (x) { /* ohne Zeiger */ }
+        k.classList.add('gedrueckt');
+        var r = lauf.wertung.tippen(spur, zeit(lauf, e));
+        if (r) getroffen(lauf, r.pose, r.wert);
+      };
+      var lassen = function (e) {
+        k.classList.remove('gedrueckt');
+        if (!lauf || !lauf.wertung) return;
+        melden(lauf, lauf.wertung.loslassen(spur, zeit(lauf, e)));
+      };
+      k.addEventListener('pointerdown', druecken);
+      k.addEventListener('pointerup', lassen);
+      k.addEventListener('pointercancel', lassen);
+      k.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+      box.appendChild(k);
+      l.push(k);
+    })(i);
+    return l;
+  }
+
+  // Maße: Die Figur ist vorn so groß, dass neben ihr Platz für die Knöpfe bleibt.
+  function messen(l) {
+    var r = $('lauf').getBoundingClientRect(), W = r.width, H = r.height;
+    var knopf = Math.round(Math.max(72, Math.min(132, H * 0.17, W * 0.11)));
+    var links = L.STUFEN[runde.stufe].knoepfe === 3 ? 2 : 1;
+    var platz = links * knopf + (links - 1) * 14 + 24;
+    var breite = Math.min(H * 0.92 * 1116 / 1650, W - 2 * platz);
+    l.H = H; l.W = W;
+    l.hoehe = breite * 1650 / 1116;
+    huelle.style.width = breite + 'px';
+    huelle.style.height = l.hoehe + 'px';
+    $('knoepfe').style.setProperty('--knopf', knopf + 'px');
+  }
+
+  var WORTE = { perfekt: 'Perfekt!', gut: 'Schön!' };
+  function wort(text, art) {
+    var w = $('lauf-wort');
+    w.textContent = text;
+    w.className = art || '';
+    void w.offsetWidth; // Einblendung neu starten
+    w.classList.add('neu');
+  }
+  function getroffen(l, p, wert) {
+    var t = zeit(l);
+    MUSIK.glanz(wert === 'perfekt');
+    wort(p.halten ? 'Halten …' : WORTE[wert], wert);
+    l.knoepfe[p.spur].classList.remove('blitz'); void l.knoepfe[p.spur].offsetWidth; l.knoepfe[p.spur].classList.add('blitz');
+    // Vier ruhige Posen im Wechsel: neigen, spiegeln, andere Seite neigen, kleiner Hüpfer
+    var art = l.posen++ % 4;
+    if (art === 0) l.ziel.kipp = 4;
+    else if (art === 1) { l.ziel.kipp = 0; l.ziel.seite = -l.ziel.seite; }
+    else if (art === 2) l.ziel.kipp = -4;
+    else { l.ziel.kipp = 0; l.huepf = t; }
+    if (p.halten) l.halte = p;
+    blitze(wert === 'perfekt' ? 4 : 2);
+  }
+  function melden(l, liste) {
+    liste.forEach(function (e) {
+      if (e.pose.halten) { if (l.halte === e.pose) l.halte = null; if (e.wert) { wort(WORTE[e.wert], e.wert); blitze(4); } else wort('Länger halten!'); }
+    });
+  }
+  function blitze(n) {
+    var box = $('blitze');
+    for (var i = 0; i < n; i++) {
+      var b = neu('i');
+      b.style.left = (Math.random() < 0.5 ? 4 + Math.random() * 26 : 70 + Math.random() * 26) + '%';
+      b.style.top = 20 + Math.random() * 45 + '%';
+      b.style.animationDelay = (i * 0.08) + 's';
+      b.addEventListener('animationend', function (e) { e.target.remove(); });
+      box.appendChild(b);
+    }
+  }
+
+  function glatt(x) { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); }
+
+  // Stellung der Figur zur Zeit t. weg 0 = hinten, 1 = vorn.
+  function figurStellen(l, t, dt) {
+    var P = l.plan, b = t / P.sek;
+    var weg = t < P.vorn ? glatt(t / P.vorn) : t < P.zurueck ? 1 : 1 - glatt((t - P.zurueck) / (P.dauer - P.zurueck));
+    var horizont = l.H * 0.53, unten = l.H * 0.975, fuss = l.H * 0.70 + (unten - l.H * 0.70) * weg;
+    var s = (fuss - horizont) / (unten - horizont);
+    var gehen = t < P.vorn || t >= P.zurueck;
+    var wippe = Math.abs(Math.sin(Math.PI * b)) * l.hoehe * (gehen ? 0.012 : 0.004);
+    var schwung = Math.sin(Math.PI * b) * (gehen ? 1.4 : 0.5);
+    var k = Math.min(1, dt * 9);
+    l.blick.kipp += (l.ziel.kipp - l.blick.kipp) * k;
+    l.blick.seite += (l.ziel.seite - l.blick.seite) * Math.min(1, dt * 7);
+    var seite = l.blick.seite;
+    // Halte-Pose: eine langsame Drehung. Kehrtwende vor dem Rückweg.
+    if (l.halte && l.halte.zustand === 'haelt') seite *= Math.cos(2 * Math.PI * glatt((t - l.halte.zeit) / l.halte.halten));
+    if (t > P.zurueck && t < P.zurueck + 2 * P.sek) seite *= Math.cos(2 * Math.PI * glatt((t - P.zurueck) / (2 * P.sek)));
+    var h = (t - l.huepf) / 0.4, hupf = h > 0 && h < 1 ? Math.sin(Math.PI * h) * l.hoehe * 0.025 : 0;
+    huelle.style.transform = 'translate(-50%,' + (fuss - l.H - (wippe + hupf) * s).toFixed(1) + 'px) scale(' + s.toFixed(4) + ')';
+    figur.style.transform = 'rotate(' + (schwung + l.blick.kipp).toFixed(2) + 'deg) scaleX(' + seite.toFixed(3) + ')';
+  }
+
+  function zeichnen() {
+    var l = lauf;
+    if (!l || l.weg) return;
+    var t = zeit(l), dt = l.letzte === null ? 0.016 : Math.max(0, Math.min(0.05, t - l.letzte));
+    l.letzte = t;
+    var S = L.STUFEN[runde.stufe];
+    melden(l, l.wertung.ticken(t));
+    figurStellen(l, Math.max(0, t), dt);
+    l.plan.posen.forEach(function (p, i) {
+      var r = l.ringe[i], bis = p.zeit - t;
+      var zu = p.zustand === 'haelt' || (p.zustand === 'offen' && bis <= L.VORLAUF && bis >= -S.fenster);
+      r.hidden = !zu;
+      if (zu) {
+        var g = 1 + 1.5 * Math.max(0, bis) / L.VORLAUF;
+        r.style.transform = 'scale(' + g.toFixed(3) + ')';
+        r.style.opacity = Math.min(1, 1.2 - bis / L.VORLAUF).toFixed(2);
+        if (p.zustand === 'haelt') r.style.setProperty('--anteil', Math.max(0, Math.min(1, (t - p.zeit) / p.halten)) * 100 + '%');
+        r.classList.toggle('laeuft', p.zustand === 'haelt');
+      }
+    });
+    // "Halten" unter dem Knopf, solange eine Halte-Pose kommt oder läuft
+    l.knoepfe.forEach(function (k, spur) {
+      var halten = l.plan.posen.some(function (p) { return p.spur === spur && p.halten && p.zustand !== 'fertig' && p.zeit - t <= L.VORLAUF; });
+      k.querySelector('em').textContent = halten ? 'halten' : '';
+    });
+    if (t > 0 && t < l.plan.sek * 4 && !l.angesagt) { l.angesagt = true; wort(S.knoepfe === 1 ? 'Tippe, wenn der Ring ankommt!' : 'Tippe im Takt!'); }
+    if (t >= l.plan.dauer + 0.8) return ende(l);
+    l.bild = requestAnimationFrame(zeichnen);
+  }
+
+  // ---------- Pause: App im Hintergrund, Gerät gesperrt oder Handy hochkant ----------
+  function hochkant() { return window.innerHeight > window.innerWidth && window.innerWidth < 600; }
+  function anhalten() {
+    if (!lauf || !lauf.plan || !$('pause').hidden) return;
+    lauf.halt = performance.now();
+    cancelAnimationFrame(lauf.bild);
+    if (lauf.ctx) lauf.ctx.suspend();
+    $('pause').hidden = false;
+  }
+  function weiter() {
+    if (!lauf || $('pause').hidden || hochkant()) return;
+    $('pause').hidden = true;
+    if (lauf.ctx) lauf.ctx.resume(); else lauf.ersatz += performance.now() - lauf.halt;
+    lauf.letzte = null;
+    zeichnen();
+  }
+  function pauseAktualisieren() {
+    $('pause-text').textContent = hochkant() ? 'Bitte quer halten' : 'Pause';
+    if (document.hidden || hochkant()) anhalten();
+    if (lauf && lauf.plan) messen(lauf);
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) { anhalten(); if (!lauf) MUSIK.stoppen(); }
+  });
+  window.addEventListener('pagehide', anhalten);
+  window.addEventListener('resize', pauseAktualisieren);
+
+  // ---------- Jury und Applaus ----------
+  function ende(l) {
+    var stand = l.wertung.stand;
+    cancelAnimationFrame(l.bild);
+    lauf = null;
+    runde.stand = stand;
+    ergebnis(stand);
+  }
+
+  // Drei erfundene Jurymitglieder, gezeichnet als einfache Büsten.
+  function buste(haar, haut, kleid, extra) {
+    return '<svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="58" fill="#f6ece0" stroke="#d8b878" stroke-width="2"/>' +
+      '<path d="M22 112c3-24 19-34 38-34s35 10 38 34a58 58 0 0 1-76 0z" fill="' + kleid + '"/>' +
+      '<path d="M52 66h16v14q-8 8-16 0z" fill="' + haut + '"/>' + haar[0] +
+      '<ellipse cx="60" cy="52" rx="21" ry="24" fill="' + haut + '"/>' + haar[1] +
+      '<g fill="#3a2630"><circle cx="52" cy="53" r="2.4"/><circle cx="68" cy="53" r="2.4"/></g>' +
+      '<path d="M46 47q6-4 11 0M63 47q5-4 11 0" fill="none" stroke="#3a2630" stroke-width="1.6" stroke-linecap="round"/>' +
+      '<path d="M52 64q8 7 16 0" fill="none" stroke="#a3384c" stroke-width="2.4" stroke-linecap="round"/>' + extra + '</svg>';
+  }
+  var JURY = [
+    { name: 'Madame Colette', fach: 'Motto', bild: buste(['<circle cx="60" cy="20" r="13" fill="#b9b3bd"/>', '<path d="M38 52q-3-28 22-29 25 1 22 29-6-18-22-18t-22 18z" fill="#b9b3bd"/>'], '#f1c9a8', '#5c2a45',
+      '<g fill="none" stroke="#8a6a2c" stroke-width="1.8"><circle cx="52" cy="53" r="7.5"/><circle cx="68" cy="53" r="7.5"/><path d="M59.5 53h1"/></g><circle cx="60" cy="88" r="4" fill="#d8b878"/>') },
+    { name: 'Monsieur Basile', fach: 'Farben', bild: buste(['', '<path d="M38 48q-4-26 24-26 14 0 19 9 4 7 1 17-5-13-14-15-16 8-30 15z" fill="#3b2a22"/>'], '#c8916b', '#23445c',
+      '<path d="M50 61q5-4 10 0 5-4 10 0-5 3-10 1-5 2-10-1z" fill="#3b2a22"/><path d="M48 84l12 6 12-6v12l-12-6-12 6z" fill="#c2453f"/>') },
+    { name: 'Signora Ines', fach: 'Laufsteg', bild: buste(['<path d="M34 80q-10-56 26-58 36 2 26 58-8 6-14 0l-24 0q-6 6-14 0z" fill="#8c3b1c"/>', '<path d="M39 50q0-26 21-26t21 26q-12-4-18-17-8 14-24 17z" fill="#8c3b1c"/>'], '#e8b48c', '#1f6b60',
+      '<g fill="#d8b878"><circle cx="38" cy="64" r="3.2"/><circle cx="82" cy="64" r="3.2"/></g>') }
+  ];
+
+  function saetze(z, p) {
+    var m = L.motto(runde.motto), teile = L.getragen(z);
+    var passend = teile.filter(function (e) { return e.teil.merkmale.some(function (x) { return m.merkmale.indexOf(x) >= 0; }); });
+    var offen = runde.wuensche.filter(function (w) { return !L.erfuellt(w, z); });
+    // Am liebsten ein Kleidungsstück nennen
+    var RANG = ['kleid', 'oberteil', 'unterteil', 'schuhe', 'kopfschmuck', 'frisur', 'kette', 'brille', 'tasche'];
+    passend.sort(function (a, b) { return RANG.indexOf(a.gruppe) - RANG.indexOf(b.gruppe); });
+    var bestes = passend.length ? passend[0].teil.name : '';
+    var mottoSatz = p[0] >= 9 ? bestes + ': wie gemacht für „' + m.name + '“!'
+      : offen.length ? (p[0] >= 6 ? 'Schon schön! ' : '') + 'Tipp: Mir fehlt noch „' + L.wunschText(offen[0]) + '“.'
+      : p[0] >= 6 ? bestes + ' passt wunderbar zum Motto.' : 'Tipp: Such mehr Teile aus, die nach „' + m.name + '“ aussehen.';
+    var fehlt = L.fehlt(z), WAS = { kleidung: 'ein ganzes Outfit', schuhe: 'Schuhe', frisur: 'eine Frisur', schminke: 'etwas Schminke' };
+    var farben = L.familienIm(z).length;
+    var farbSatz = fehlt.length ? (p[1] >= 6 && teile.length >= 3 ? 'Schöne Farben! ' : '') + 'Tipp: Noch ' + WAS[fehlt[0]] + ', dann ist der Look fertig.'
+      : farben > 3 ? 'Mutig und bunt! Tipp: Mit drei Farben wirkt es noch edler.'
+      : farben ? 'Diese Farben passen traumhaft zusammen!' : 'Ganz edel, sehr stilvoll!';
+    var laufSatz = p[2] >= 9 ? 'Jede Pose genau im Takt. Ein Star!' : p[2] >= 7 ? 'Toller Gang, du spürst die Musik!'
+      : p[2] >= 4 ? 'Schöne Posen! Tipp: Tippe, wenn der Ring den Knopf berührt.' : 'Du hast Stil! Tipp: Zähl leise mit der Musik mit.';
+    return [mottoSatz, farbSatz, laufSatz];
+  }
+
+  function rekordLesen(stufe) { try { return +localStorage.getItem(REKORD + stufe) || 0; } catch (e) { return 0; } }
+
+  function ergebnis(stand) {
+    var z = runde.look, S = L.STUFEN[runde.stufe];
+    A.bild('jury');
+    A.figurMalen($('jury-figur'), z, null);
+    $('speichern-spiel').disabled = false;
+    $('speichern-spiel').textContent = 'Ins Lookbook';
+    $('spiel-meldung').textContent = '';
+    $('jury').classList.toggle('applaus', !S.wertung);
+    var box = $('jury-reihe'), fazit = $('jury-fazit');
+    box.textContent = ''; fazit.textContent = '';
+    $('konfetti').textContent = '';
+    if (!S.wertung) {
+      MUSIK.klatschen(3.5);
+      $('jury-titel').textContent = 'Bravo!';
+      fazit.textContent = 'Alle klatschen für deinen ' + L.motto(runde.motto).name + '-Look.';
+      konfetti();
+      return;
+    }
+    $('jury-titel').textContent = 'Die Jury';
+    var p = [L.mottopunkte(z, runde.motto, runde.wuensche), L.farbpunkte(z), L.laufpunkte(stand)], s = saetze(z, p);
+    var summe = p[0] + p[1] + p[2], alt = rekordLesen(runde.stufe);
+    if (summe > alt) try { localStorage.setItem(REKORD + runde.stufe, summe); } catch (e) { /* dann ohne Bestwert */ }
+    runde.ergebnis = { punkte: p, summe: summe };
+    var karten = JURY.map(function (j, i) {
+      var k = neu('div', 'juror');
+      k.innerHTML = '<div class="tafelchen"><b>' + p[i] + '</b></div>' + j.bild;
+      k.appendChild(neu('strong', '', j.name));
+      k.appendChild(neu('small', '', j.fach));
+      k.appendChild(neu('p', '', s[i]));
+      box.appendChild(k);
+      return k;
+    });
+    karten.forEach(function (k, i) {
+      runde.uhren.push(setTimeout(function () { k.classList.add('da'); MUSIK.glocke(p[i]); }, 600 + i * 1100));
+    });
+    runde.uhren.push(setTimeout(function () {
+      var n = L.sterne(summe);
+      var sterne = neu('span', 'sterne', '★★★'.slice(0, n) + '☆☆☆'.slice(0, 3 - n));
+      fazit.appendChild(neu('span', 'krone', summe === 30 ? '♛' : ''));
+      fazit.appendChild(sterne);
+      fazit.appendChild(neu('span', '', summe + ' von 30 Punkten' + (summe > alt && alt ? ' – neuer Bestwert!' : ' · Bestwert ' + Math.max(alt, summe))));
+      if (n === 3) konfetti();
+      MUSIK.klatschen(n ? 1 + n * 0.6 : 1);
+    }, 600 + 3 * 1100));
+  }
+  function konfetti() {
+    var box = $('konfetti'), farben = ['#d8b878', '#e8718d', '#8fb8e8', '#f6e7c8', '#b07cc6'];
+    for (var i = 0; i < 70; i++) {
+      var k = neu('i');
+      k.style.left = Math.random() * 100 + '%';
+      k.style.background = farben[i % farben.length];
+      k.style.animationDelay = Math.random() * 1.8 + 's';
+      k.style.animationDuration = 2.6 + Math.random() * 1.8 + 's';
+      box.appendChild(k);
+    }
+  }
+
+  // ---------- Knöpfe ----------
+  $('zu-schau').onclick = function () { runde = null; stufenWahl(); };
+  Array.prototype.forEach.call(document.querySelectorAll('[data-stufe]'), function (k) {
+    var best = rekordLesen(k.getAttribute('data-stufe'));
+    k.onclick = function () { stufeGewaehlt(k.getAttribute('data-stufe')); };
+    if (best) k.querySelector('small').textContent += ' · Bestwert ' + best;
+  });
+  L.MOTTOS.forEach(function (m) {
+    var k = neu('button', 'knopf gross', m.name);
+    k.onclick = function () { stellen(m.id); gestalten(); };
+    $('motto-liste').appendChild(k);
+  });
+  $('motto-los').onclick = gestalten;
+  $('motto-ziehen').onclick = function () { runde.gezogen++; stellen(zufallsMotto(runde.motto)); mottoZeigen(); };
+  $('speichern-spiel').onclick = function () {
+    var r = A.lookSpeichern(runde.look);
+    $('spiel-meldung').textContent = r.text;
+    if (r.ok) { $('speichern-spiel').textContent = 'Im Lookbook ✓'; $('speichern-spiel').disabled = true; }
+  };
+  $('nochmal').onclick = laufen;
+  $('neues-motto').onclick = neuesMotto;
+  $('pause-weiter').onclick = weiter;
+  // "Zurück" geht eine Stufe: aus Runde und Ergebnis zum Startbild des Spiels.
+  Array.prototype.forEach.call(document.querySelectorAll('.zum-start'), function (k) { k.onclick = function () { stopp(); A.zumStart(); }; });
+
+  // test() ist nur für werkzeuge/modenschau-oberflaeche-pruefen.js
+  window.SCHAU = { laufen: laufen, test: function () { return { runde: runde, lauf: lauf, zeit: lauf && lauf.plan ? zeit(lauf) : null }; } };
+})();
