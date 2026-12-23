@@ -19,22 +19,25 @@ for i, (q, l) in enumerate(zip(frei, lieder)):
     for k in ('titel', 'id', 'art', 'von', 'strophen'):
         if q[k] != l[k]: fehler.append('Abweichung bei Lied %d (%s) im Feld %s' % (i + 1, q['titel'], k))
 print('Vergleich: %d Lieder, %d Abweichungen' % (len(lieder), len(fehler)))
-# Suche nach Titeln, Kennungen und Textzeilen der nicht freien Einträge in allen versionierten und neuen Dateien
-dat = subprocess.run(['git', 'ls-files', '-co', '--exclude-standard'], cwd=wurzel, capture_output=True, text=True, encoding='utf-8').stdout.split('\n')
-suchen = []
-for e in nein:
-    suchen += [e['titel'], e['id']] + [z for s in e['strophen'] for z in s if len(z) > 12]
+# Suche nach Spuren der nicht freien Einträge in allen versionierten und neuen Dateien:
+# Textzeilen überall, Titel und Kennungen nur in liederheft/ (dieselben Lieder dürfen z. B. im Rhythmusspiel vorkommen)
+dat = subprocess.run(['git', '-c', 'core.quotepath=off', 'ls-files', '-co', '--exclude-standard'], cwd=wurzel, capture_output=True, text=True, encoding='utf-8').stdout.split('\n')
 freitexte = {z for e in frei for s in e['strophen'] for z in s}
-suchen = [s for s in dict.fromkeys(suchen) if s not in freitexte]
+namen, zeilen = [], []
+for e in nein:
+    namen += [e['titel'], e['id']]
+    zeilen += [z for s in e['strophen'] for z in s if len(z) > 12]
+namen = [s for s in dict.fromkeys(namen) if s not in freitexte]
+zeilen = [s for s in dict.fromkeys(zeilen) if s not in freitexte]
 treffer = 0
 for d in dat:
     p = wurzel / d
     if not d or not p.is_file() or p.suffix in ('.png', '.mp3', '.ogg', '.wav', '.jpg', '.webp'): continue
     try: t = p.read_text(encoding='utf-8')
     except Exception: continue
-    for s in suchen:
+    for s in zeilen + (namen if d.startswith('liederheft/') else []):
         if s in t:
             treffer += 1; fehler.append('Treffer in %s' % d)  # Text des Treffers bewusst nicht ausgeben
-print('Suche nach %d Titeln/Zeilen der anderen Einträge: %d Treffer' % (len(suchen), treffer))
+print('Suche nach %d Textzeilen (alle Dateien) und %d Titeln/Kennungen (nur liederheft/): %d Treffer' % (len(zeilen), len(namen), treffer))
 print('GESAMT: ' + ('OK' if not fehler else 'FEHLER\n' + '\n'.join(fehler)))
 sys.exit(1 if fehler else 0)
