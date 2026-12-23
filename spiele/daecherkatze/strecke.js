@@ -1,40 +1,69 @@
 // Die Strecken als Daten, getrennt vom Programm. Weitere Strecken = weiterer Eintrag.
-// Je Dach: luecke = Abstand zum Dach davor, breite, hoehe (nach oben; 0 = Starthöhe).
-// markise (liegt in der Lücke davor): ab = Abstand vom Ende des vorigen Dachs, breite, hoehe.
-// zielAb: Lage des Uhrturms auf dem letzten Dach.
+// Werte dürfen [leicht, mittel, schwer] sein.
+// Je Teil: l = Lücke zum Dach davor, b = Breite, dh = Höhenunterschied zum Dach davor (nach oben).
+// gw: Glühwürmchen auf dem Dach [Anteil der Breite, Höhe darüber]; lg: in der Lücke davor [Anteil, Höhe über dem Dach davor].
+// laterne: Anteil der Breite. markise: ab = Abstand vom vorigen Dach (liegt 140 tiefer).
+// korb: bewegte Plattform in der Lücke (achse 'x' oder 'y', weg = Ausschlag, periode in Sekunden).
+// broeckel: 1 = Ziegel, die nach dem Betreten wackeln und fallen. name 'turm' = Dach mit dem Uhrturm.
 (function (ziel) {
   'use strict';
   const STRECKEN = {
-    test: {
-      name: 'Teststrecke',
+    nacht1: {
+      name: 'Zum Uhrturm',
       zielAb: 640,
       teile: [
-        { breite: 760, hoehe: 0 },                                   // Anlauf
-        { luecke: 90, breite: 520, hoehe: 0 },                       // schmale Lücke
-        { breite: 380, hoehe: 50 },                                  // Stufe hoch
-        { breite: 320, hoehe: 100 },                                 // noch eine Stufe
-        { luecke: 120, breite: 460, hoehe: 60 },                     // Stufe runter
-        { luecke: 150, breite: 400, hoehe: 60 },
-        { breite: 360, hoehe: -20 },
-        { luecke: 130, breite: 420, hoehe: 30 },
-        { luecke: 180, breite: 460, hoehe: 30 },
-        { breite: 380, hoehe: 100 },
-        { luecke: 210, breite: 520, hoehe: 40 },                     // breite Lücke
-        { breite: 540, hoehe: 240, name: 'doppel' },                 // nur mit Doppelsprung
-        { luecke: 120, breite: 380, hoehe: 140 },
-        { breite: 380, hoehe: 60 },
-        { luecke: 170, breite: 340, hoehe: 60 },
-        { luecke: 100, breite: 330, hoehe: 110 },
-        { luecke: 360, breite: 560, hoehe: 80, markise: { ab: 80, breite: 210, hoehe: -30 }, name: 'nachMarkise' },
-        { luecke: 160, breite: 340, hoehe: 40 },
-        { luecke: 190, breite: 360, hoehe: 40 },
-        { breite: 260, hoehe: 90 },
-        { breite: 260, hoehe: 140 },
-        { luecke: 150, breite: 400, hoehe: 80 },
-        { luecke: 230, breite: 480, hoehe: 20 },                     // breiteste Lücke, abwärts
-        { luecke: 120, breite: 320, hoehe: 70 },
-        { luecke: 150, breite: 320, hoehe: 20 },
-        { luecke: 140, breite: 1100, hoehe: 40, name: 'turm' }       // Ziel am Uhrturm
+        // leichter Anfang
+        { b: 900, gw: [[0.6, 25], [0.85, 25]] },
+        { l: [80, 135, 145], b: [520, 375, 325], lg: [[0.5, 90]] },
+        { b: [400, 275, 240], dh: 45, gw: [[0.5, 25]] },
+        { b: [380, 260, 220], dh: 45 },
+        { l: [110, 200, 205], b: [500, 340, 270], dh: -40, lg: [[0.5, 100]] },
+        { l: [130, 225, 230], b: [460, 310, 255], gw: [[0.5, 230]] },
+        { l: [100, 185, 190], b: [560, 405, 375], dh: -50, laterne: 0.35, gw: [[0.8, 25]] },
+        { b: 460, dh: 45 },
+        { b: 440, dh: -45 },
+        { l: [130, 225, 240], b: [420, 275, 220], lg: [[0.5, 110]] },
+        // erste Doppelsprung-Mauer
+        { b: [600, 405, 355], dh: [172, 182, 192], name: 'doppel', gw: [[0.1, 45], [0.6, 25]] },
+        { l: [100, 200, 205], b: [420, 285, 240], dh: -90, lg: [[0.5, 80]] },
+        { l: [110, 200, 205], b: [320, 145, 130], broeckel: [0, 0, 1], gw: [[0.5, 25]] },
+        { l: [110, 200, 205], b: [480, 325, 270], dh: 20, gw: [[0.7, 130]] },
+        { l: [130, 420, 440], b: [520, 355, 305], lg: [[0.5, 120]],
+          korb: [null, { ab: 135, b: 160, achse: 'x', weg: 85, periode: 3.6 }, { ab: 160, b: 130, achse: 'x', weg: 100, periode: 3.2 }] },
+        { l: [110, 200, 215], b: [560, 405, 375], dh: 30, laterne: 0.3, gw: [[0.75, 25]] },
+        { b: 460, dh: 45 },
+        { b: 440, dh: -45 },
+        { b: [440, 310, 270], dh: [172, 182, 194], name: 'doppel', gw: [[0.5, 25]] },
+        { l: [140, 240, 250], b: [420, 275, 220], dh: -100, lg: [[0.5, 60]] },
+        { l: [120, 215, 230], b: [420, 275, 220], dh: -60, gw: [[0.5, 230]] },
+        { l: [110, 0, 0], b: [360, 265, 245], dh: [60, 176, 186], name: 'stufe', gw: [[0.3, 25]] },
+        { l: [100, 185, 190], b: [420, 290, 255], dh: -30 },
+        // Markise
+        { l: [360, 370, 380], b: [620, 420, 375], dh: -30, markise: { ab: 80, b: [220, 155, 145] }, lg: [[0.45, 60], [0.75, 120]] },
+        { l: [120, 215, 215], b: [560, 405, 375], laterne: 0.3, gw: [[0.8, 25]] },
+        { b: 460, dh: 45 },
+        { b: 440, dh: -45 },
+        { l: [150, 255, 265], b: [380, 245, 205], lg: [[0.5, 120]] },
+        { l: [140, 300, 320], b: [420, 275, 240], gw: [[0.5, 25]],
+          korb: [null, { ab: 85, b: 140, achse: 'y', weg: 55, periode: 3 }, { ab: 100, b: 120, achse: 'y', weg: 70, periode: 2.8 }] },
+        { b: [420, 290, 255], dh: [172, 184, 194], name: 'doppel', gw: [[0.6, 25]] },
+        // schwererer Schluss
+        { l: [150, 255, 265], b: [360, 225, 185], dh: -70, lg: [[0.5, 90]] },
+        { l: [110, 200, 205], b: [300, 145, 130], dh: -40, broeckel: [0, 0, 1] },
+        { l: [100, 185, 180], b: [300, 145, 130], broeckel: [0, 0, 1], gw: [[0.5, 130]] },
+        { l: [120, 225, 230], b: [560, 390, 355], dh: 20, laterne: 0.3 },
+        { b: 460, dh: 45 },
+        { b: 440, dh: -45 },
+        { l: [160, 265, 275], b: [360, 225, 195], lg: [[0.5, 120]] },
+        { b: [300, 200, 180], dh: 55 },
+        { b: [300, 200, 180], dh: 55, gw: [[0.5, 230]] },
+        { l: [170, 280, 290], b: [420, 275, 220], dh: -120, lg: [[0.5, 40]] },
+        { l: [150, 430, 450], b: [420, 290, 255],
+          korb: [null, { ab: 140, b: 150, achse: 'x', weg: 90, periode: 3 }, { ab: 165, b: 130, achse: 'x', weg: 105, periode: 2.8 }] },
+        { l: [180, 280, 275], b: [380, 245, 205], dh: -30 },
+        { b: 460, dh: 45 },
+        { b: 440, dh: -45 },
+        { l: [150, 240, 240], b: 1100, name: 'turm' }
       ]
     }
   };

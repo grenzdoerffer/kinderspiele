@@ -1,4 +1,4 @@
-// Zeichnet Nachthimmel, ferne Stadt, Dächer, Markise, Uhrturm und die Katze (alles Platzhalter per Code).
+// Zeichnet Nachthimmel, ferne Stadt, Dächer, Körbe, Ziegel, Laternen, Glühwürmchen, Uhrturm und die Katze (alles per Code).
 (function (ziel) {
   'use strict';
   const TAU = Math.PI * 2;
@@ -29,7 +29,7 @@
   }
 
   // Zwei Reihen ferner Giebel und Türmchen, die langsamer mitziehen
-  function ferne(c, b, h, kx, ky, tiefe, breite, grund, farbe, licht) {
+  function ferne(c, b, h, kx, ky, tiefe, breite, grund, farbe, licht, fest) {
     const versatz = kx * tiefe, erstes = Math.floor(versatz / breite) - 1;
     for (let i = erstes; i * breite - versatz < b + breite; i++) {
       const r = wahl(i + tiefe * 1000), x = i * breite - versatz;
@@ -43,10 +43,17 @@
       }
       c.fillStyle = licht;
       if (wahl(i + 9) > 0.55) c.fillRect(x + breite * (0.2 + wahl(i + 2) * 0.5), oben + 24 + wahl(i + 4) * 40, 5, 8);
+      if (fest > 0) {
+        c.fillStyle = '#ffd27a';
+        for (let k = 0; k < 9; k++) {
+          if (wahl(i * 13 + k) > fest) continue;
+          c.fillRect(x + 12 + (k % 3) * (breite - 32) / 2, oben + 14 + Math.floor(k / 3) * 30, 7, 11);
+        }
+      }
     }
   }
 
-  function haus(c, d, nr, unten, links, rechts) {
+  function haus(c, d, nr, unten, links, rechts, hell) {
     const x = d.x, y = d.y, b = d.b;
     const fassade = ['#2a2745', '#2d2a41', '#262c48', '#31283f'][nr % 4];
     c.fillStyle = fassade; c.fillRect(x, y + 10, b, unten - y);
@@ -55,7 +62,7 @@
       if (fx + 30 < links || fx > rechts) continue;
       for (let fy = y + 70, j = 0; fy < Math.min(unten, y + 520); fy += 92, j++) {
         const r = wahl(nr * 31 + i * 7 + j);
-        c.fillStyle = r > 0.83 ? '#d9a954' : '#171a33';
+        c.fillStyle = r > 0.83 - hell(fx) * 0.85 ? (hell(fx) > 0.3 ? '#f2c163' : '#d9a954') : '#171a33';
         c.beginPath(); c.moveTo(fx, fy + 40); c.lineTo(fx, fy + 9); c.quadraticCurveTo(fx + 12, fy - 7, fx + 24, fy + 9); c.lineTo(fx + 24, fy + 40); c.closePath(); c.fill();
         c.fillStyle = fassade; c.fillRect(fx + 11, fy, 2, 40);
       }
@@ -100,6 +107,60 @@
     c.lineCap = 'butt';
     c.fillStyle = '#e0b25a';                              // offene Tür
     c.beginPath(); c.moveTo(x - 30, y); c.lineTo(x - 30, y - 55); c.quadraticCurveTo(x, y - 100, x + 30, y - 55); c.lineTo(x + 30, y); c.closePath(); c.fill();
+  }
+
+  // Lastkorb an Seilen: oben ist die Trittfläche
+  function korb(c, p, hochHinaus) {
+    c.strokeStyle = '#8a7a58'; c.lineWidth = 3;
+    c.beginPath(); c.moveTo(p.x + 8, p.y); c.lineTo(p.x + p.b / 2, p.y - 190); c.lineTo(p.x + p.b - 8, p.y);
+    c.moveTo(p.x + p.b / 2, p.y - 190); c.lineTo(p.x + p.b / 2, hochHinaus); c.stroke();
+    c.fillStyle = '#8a5f36';
+    c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(p.x + p.b, p.y); c.lineTo(p.x + p.b - 14, p.y + 46); c.lineTo(p.x + 14, p.y + 46); c.closePath(); c.fill();
+    c.strokeStyle = '#6a4526'; c.lineWidth = 3; c.beginPath();
+    for (let i = 1; i * 18 < p.b - 14; i++) { c.moveTo(p.x + i * 18, p.y + 6); c.lineTo(p.x + i * 18 + 3, p.y + 44); }
+    c.moveTo(p.x + 7, p.y + 24); c.lineTo(p.x + p.b - 7, p.y + 24); c.stroke();
+    c.fillStyle = '#c9a066'; c.fillRect(p.x - 3, p.y, p.b + 6, 7);
+  }
+
+  // Lose Ziegel auf einem Balken: erst wackeln, dann fallen
+  function ziegel(c, m, seit, wackeln) {
+    const faellt = seit >= wackeln, weg = faellt ? (seit - wackeln) : 0;
+    if (weg > 1.2) return;
+    const n = Math.max(3, Math.round(m.b / 34)), w = m.b / n;
+    for (let i = 0; i < n; i++) {
+      const zittern = seit >= 0 && !faellt ? Math.sin(seit * 55 + i * 2) * (1 + 4 * seit / wackeln) : 0;
+      const tief = faellt ? 900 * weg * weg * (0.6 + wahl(i) * 0.5) : 0;
+      c.save(); c.translate(m.x + i * w + w / 2 + zittern, m.y + tief); c.rotate(faellt ? weg * (wahl(i + 4) - 0.5) * 5 : zittern * 0.01);
+      c.fillStyle = i % 2 ? '#a35546' : '#8f473c'; c.fillRect(-w / 2 + 1, 0, w - 2, 18);
+      c.fillStyle = '#d08a70'; c.fillRect(-w / 2 + 1, 0, w - 2, 4);
+      c.restore();
+    }
+    if (!faellt) {
+      c.fillStyle = '#4a3a3a'; c.fillRect(m.x + 6, m.y + 20, m.b - 12, 7);
+      c.fillRect(m.x + 14, m.y + 27, 6, 22); c.fillRect(m.x + m.b - 20, m.y + 27, 6, 22);
+    }
+  }
+
+  function schein(c, x, y, r, staerke) {
+    const g = c.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, 'rgba(255,190,90,' + staerke + ')'); g.addColorStop(1, 'rgba(255,160,60,0)');
+    c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+
+  function laterne(c, l, an) {
+    c.fillStyle = '#171a2e'; c.fillRect(l.x - 3, l.y - 92, 6, 92); c.fillRect(l.x - 12, l.y - 6, 24, 6);
+    c.fillStyle = an ? '#ffe7a3' : '#3b4266'; c.fillRect(l.x - 11, l.y - 118, 22, 28);
+    form(c, [l.x - 17, l.y - 116, l.x, l.y - 132, l.x + 17, l.y - 116], '#171a2e');
+    c.fillStyle = '#171a2e'; c.fillRect(l.x - 13, l.y - 92, 26, 5); c.fillRect(l.x - 1, l.y - 118, 2, 28);
+    if (an) { c.save(); c.globalCompositeOperation = 'lighter'; schein(c, l.x, l.y - 104, 330, 0.3); schein(c, l.x, l.y - 104, 60, 0.6); c.restore(); }
+  }
+
+  function gluehwurm(c, x, y, zeit, nr) {
+    const dx = Math.sin(zeit * 1.7 + nr) * 3, dy = Math.cos(zeit * 2.3 + nr * 2) * 4, puls = 0.75 + 0.25 * Math.sin(zeit * 5 + nr * 3);
+    const g = c.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, 20);
+    g.addColorStop(0, 'rgba(220,255,130,' + 0.75 * puls + ')'); g.addColorStop(1, 'rgba(180,255,90,0)');
+    c.fillStyle = g; c.fillRect(x + dx - 20, y + dy - 20, 40, 40);
+    c.fillStyle = '#f6ffc8'; oval(c, x + dx, y + dy, 4, 4);
   }
 
   // Die Katze, nach rechts gezeichnet, Ursprung zwischen den Pfoten
@@ -158,17 +219,31 @@
   }
 
   function welt(c, o) {
-    const s = o.strecke, z = o.zustand, kx = o.kx, ky = o.ky, b = o.b, h = o.h;
+    const s = o.strecke, z = o.zustand, kx = o.kx, ky = o.ky, b = o.b, h = o.h, fest = o.fest || 0, K = window.Katze;
     himmel(c, b, h, kx);
-    const grund = h * 0.66 + (s.startY - ky - h * 0.66) * 0.3;
-    ferne(c, b, h, kx, 0, 0.12, 110, grund - 40, '#1d2751', 'rgba(230,190,110,0.45)');
-    ferne(c, b, h, kx, 0, 0.3, 150, grund + 40, '#182041', 'rgba(240,195,100,0.6)');
+    if (fest > 0) { c.fillStyle = 'rgba(255,170,90,' + 0.16 * fest + ')'; c.fillRect(0, 0, b, h); }
+    const grund = h * 0.66 + (s.startY - ky - h * 0.66) * 0.12;
+    const am = Math.max(-80, Math.min(140, grund - h * 0.66));
+    ferne(c, b, h, kx, 0, 0.12, 110, h * 0.66 - 40 + am * 0.3, '#1d2751', 'rgba(230,190,110,0.45)', fest);
+    ferne(c, b, h, kx, 0, 0.3, 150, h * 0.66 + 40 + am * 0.5, '#182041', 'rgba(240,195,100,0.6)', fest);
     c.save(); c.translate(-kx, -ky);
-    const links = kx - 20, rechts = kx + b + 20, unten = ky + h + 20;
-    const turmDach = s.daecher[s.daecher.length - 1];
-    if (s.zielX + 120 > links && s.zielX - 120 < rechts) uhrturm(c, s.zielX + 45, turmDach.y);
-    s.daecher.forEach((d, i) => { if (d.x + d.b > links && d.x < rechts) haus(c, d, i, unten, links, rechts); });
-    s.markisen.forEach(m => { if (m.x + m.b > links && m.x < rechts) markise(c, m, o.stoss); });
+    const links = kx - 340, rechts = kx + b + 340, unten = ky + h + 20;
+    const nahe = [];
+    s.laternen.forEach((l, i) => { if (i <= z.laterne && l.x > links - 400 && l.x < rechts + 400) nahe.push(l.x); });
+    const hell = x => fest > 0 ? fest : nahe.some(lx => Math.abs(lx - x) < 320) ? 0.6 : 0;
+    if (s.zielX + 120 > links && s.zielX - 120 < rechts) {
+      uhrturm(c, s.zielX + 45, s.turmY);
+      if (fest > 0) { c.save(); c.globalCompositeOperation = 'lighter'; schein(c, s.zielX + 45, s.turmY - 260, 420, 0.45 * fest); c.restore(); }
+    }
+    s.daecher.forEach((d, i) => { if (d.x + d.b > links && d.x < rechts) haus(c, d, i, unten, links, rechts, hell); });
+    s.stege.forEach((m, i) => {
+      if (m.x + m.b + 150 < links || m.x - 150 > rechts) return;
+      if (m.art === 'markise') markise(c, m, o.stoss);
+      else if (m.art === 'korb') korb(c, K.lage(m, z.zeit), ky - 20);
+      else ziegel(c, m, z.bruch[i] === undefined ? -1 : z.zeit - z.bruch[i], K.WERTE.WACKELN);
+    });
+    s.laternen.forEach((l, i) => { if (l.x > links && l.x < rechts) laterne(c, l, i <= z.laterne || fest > 0); });
+    s.gluehwuerm.forEach((g, i) => { if (!z.gesammelt[i] && g.x > links && g.x < rechts) gluehwurm(c, g.x, g.y, o.zeit, i); });
     const haltung = !z.boden ? (z.vy < 0 ? 'springen' : 'fallen') : Math.abs(z.vx) > 30 ? 'laufen' : 'stehen';
     c.globalAlpha = o.blass;
     katze(c, o.x, o.y, z.richtung, haltung, z.lauf, o.zeit);

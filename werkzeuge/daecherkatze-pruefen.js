@@ -1,25 +1,25 @@
-// Prüft die Dächerkatze mit den echten Spielregeln: Testautomat bis ins Ziel (auch mit ungenauem Timing),
-// Sprunghöhen bei 60/120 Bildern und Rucklern, Kantengnade, Sprungpuffer, Doppelsprung-Stelle, Festhängen.
-// Aufruf:  node werkzeuge/daecherkatze-pruefen.js        -> muss "GESAMT: OK" melden
+// Prüft die Dächerkatze mit den echten Spielregeln: Sprung, 60/120 Bilder, geübter Automat (mit allen Glühwürmchen),
+// Automat wie ein Kind (Quoten je Stufe), Doppelsprung-Mauern, Festhängen und Rücksetzpunkte.
+// Aufruf:  node werkzeuge/daecherkatze-pruefen.js        -> muss "GESAMT: OK" melden (unter 1 Minute)
 const path = require('path');
 const K = require(path.join(__dirname, '..', 'spiele', 'daecherkatze', 'logik.js'));
 const STRECKEN = require(path.join(__dirname, '..', 'spiele', 'daecherkatze', 'strecke.js'));
-const W = K.WERTE, DT = W.SCHRITT;
+const W = K.WERTE, DT = W.SCHRITT, STUFEN = Object.keys(K.STUFEN);
+const beginn = Date.now();
 let fehler = 0;
 const sag = (name, ok, mehr) => { if (!ok) fehler++; console.log((ok ? 'ok     ' : 'FEHLER ') + name + (mehr ? '  (' + mehr + ')' : '')); };
 const zufall = saat => () => (saat = (saat * 48271) % 2147483647) / 2147483647;
 const eing = () => ({ links: false, rechts: false, sprung: false, druck: false });
 
-const flach = K.bauen({ name: 'flach', zielAb: 90000, teile: [{ breite: 100000, hoehe: 0 }] });
-
-// Sprunghöhe: Knopf "halten" Sekunden drücken, Bilder mit der Länge bild()
-function hoehe(bild, halten, doppelNach) {
+// ---------- Sprung und Bildraten ----------
+const flach = K.bauen({ name: 'flach', zielAb: 90000, teile: [{ b: 100000 }] });
+function hoehe(bild, halten, doppelNach, halten2) {
   const z = K.neuerZustand(flach), e = eing();
   let t = 0, oben = 0, doppelt = false;
   e.sprung = e.druck = true;
   while (t < 2) {
     const dt = bild();
-    e.sprung = t < halten - 1e-9 || (doppelt && t < doppelNach + 0.6);
+    e.sprung = t < halten - 1e-9 || (doppelt && t < doppelNach + halten2);
     if (doppelNach && !doppelt && t >= doppelNach - 1e-9) { doppelt = true; e.sprung = e.druck = true; }
     K.vorlaufen(z, dt, e, flach);
     t += dt;
@@ -29,211 +29,278 @@ function hoehe(bild, halten, doppelNach) {
 }
 const B60 = () => 1 / 60, B120 = () => 1 / 120;
 const ruckel = saat => { const r = zufall(saat); return () => r() < 0.1 ? 0.05 + r() * 0.07 : 1 / 60; };
+const g60 = hoehe(B60, 0.6), k60 = hoehe(B60, 0.1);
+sag('Erster Sprung unverändert: lang 152, 0,1 s deutlich kleiner', Math.abs(g60 - 152) < 0.5 && g60 / k60 > 1.6, 'lang ' + g60.toFixed(0) + ', kurz ' + k60.toFixed(0));
+sag('Sprunghöhe gleich bei 60, 120 Bildern und Rucklern', Math.abs(g60 - hoehe(B120, 0.6)) < 0.5 && Math.abs(g60 - hoehe(ruckel(7), 0.6)) < 0.5 && Math.abs(k60 - hoehe(B120, 0.1)) < 0.5);
+const dk = hoehe(B60, 0.1, 0.25, 0.02), dl = hoehe(B60, 0.1, 0.25, 0.8);
+sag('Doppelsprung geht immer voll hoch, egal wie kurz gedrückt', Math.abs(dk - dl) < 0.5, 'kurz ' + dk.toFixed(0) + ' / lang ' + dl.toFixed(0));
 
-const g60 = hoehe(B60, 0.6), g120 = hoehe(B120, 0.6), gr = hoehe(ruckel(7), 0.6);
-sag('Langer Sprung: gleiche Höhe bei 60 und 120 Bildern', Math.abs(g60 - g120) < 0.5, g60.toFixed(1) + ' / ' + g120.toFixed(1));
-sag('Langer Sprung: gleiche Höhe bei Rucklern', Math.abs(g60 - gr) < 0.5, gr.toFixed(1));
-const k60 = hoehe(B60, 0.1), k120 = hoehe(B120, 0.1);
-sag('Kurzer Sprung: gleiche Höhe bei 60 und 120 Bildern', Math.abs(k60 - k120) < 0.5, k60.toFixed(1) + ' / ' + k120.toFixed(1));
-const winzig = hoehe(B60, 0.001);
-sag('Kurz und lang deutlich verschieden', g60 / k60 > 1.6 && g60 / winzig > 2, 'ganz kurz ' + winzig.toFixed(0) + ', 0,1 s ' + k60.toFixed(0) + ', lang ' + g60.toFixed(0));
-const d = hoehe(B60, 0.6, 0.4);
-sag('Doppelsprung kommt höher', d > g60 + 80, d.toFixed(0));
-
-// Kantengnade und Puffer auf einem einzelnen Dach mit Kante
-const kante = K.bauen({ name: 'kante', zielAb: 9000, teile: [{ breite: 500, hoehe: 0 }, { luecke: 3000, breite: 500, hoehe: 0 }] });
-function nachKante(wartezeit) {
-  const z = K.neuerZustand(kante), e = eing();
-  e.rechts = true;
-  while (z.boden) K.schritt(z, e, kante);
-  for (let i = 1; i < Math.round(wartezeit / DT); i++) K.schritt(z, e, kante);
-  z.ereignisse.length = 0;
-  e.druck = e.sprung = true;
-  K.schritt(z, e, kante);
-  return z.ereignisse[0];
-}
-sag('Sprung 0,09 s nach der Kante zählt', nachKante(0.09) === 'sprung', nachKante(0.09));
-sag('Sprung 0,14 s nach der Kante ist der Doppelsprung', nachKante(0.14) === 'doppel', nachKante(0.14));
-function vorLandung(vorher, verbraucht) {
-  const lauf = (druckBei) => {
-    const z = K.neuerZustand(flach), e = eing();
-    e.sprung = e.druck = true;
-    let n = 0, landung = 0;
-    for (; n < 400; n++) {
-      if (verbraucht && n === 30) { e.druck = true; }
-      if (n === druckBei) { e.druck = true; e.sprung = true; }
-      K.schritt(z, e, flach); e.druck = false;
-      if (n === druckBei - 1) e.sprung = false;
-      if (z.ereignisse.includes('landung') && !landung) landung = n;
-      if (landung && n > landung + 3) break;
-    }
-    return { landung: landung, z: z };
-  };
-  const L = lauf(-9).landung;
-  const r = lauf(L - Math.round(vorher / DT));
-  return r.z.ereignisse.filter(x => x === 'sprung').length === 2;
-}
-sag('Druck 0,10 s vor der Landung zählt (ohne Doppelsprung-Rest)', vorLandung(0.1, true));
-sag('Druck 0,10 s vor der Landung zählt (Doppelsprung noch frei)', vorLandung(0.1, false));
-sag('Druck 0,20 s vor der Landung zählt nicht', !vorLandung(0.2, true));
-
-// Laufen und Bremsen
+// Bewegte Plattformen: gleiche Eingaben bei 60 und 120 Bildern
 {
-  const z = K.neuerZustand(flach), e = eing();
-  e.rechts = true;
-  let n = 0; while (z.vx < W.TEMPO && n < 999) { K.schritt(z, e, flach); n++; }
-  const x = z.x; e.rechts = false; while (z.vx > 0) K.schritt(z, e, flach);
-  sag('Zügig beschleunigen, kaum nachrutschen', n * DT < 0.2 && z.x - x < 25, 'volles Tempo nach ' + (n * DT).toFixed(2) + ' s, Nachrutschen ' + (z.x - x).toFixed(0));
+  const s = K.bauen({ name: 'korb', zielAb: 9000, teile: [{ b: 300 }, { l: 600, b: 600, korb: { ab: 120, b: 200, achse: 'x', weg: 80, periode: 3 } }] });
+  const sy = K.bauen({ name: 'korb2', zielAb: 9000, teile: [{ b: 300 }, { l: 600, b: 600, korb: { ab: 20, b: 200, achse: 'y', weg: 60, periode: 3 } }] });
+  const lauf = (st, hz) => {
+    const z = K.neuerZustand(st), e = eing(), spur = [];
+    z.x = st.stege[0].x + 100; z.y = K.lage(st.stege[0], 0).y; z.auf = 0;
+    for (let i = 1; i <= hz * 4; i++) {
+      K.vorlaufen(z, 1 / hz, e, st);
+      if (i % (hz / 2) === 0) spur.push([z.x.toFixed(2), z.y.toFixed(2), z.boden].join());
+    }
+    return { spur: spur.join(';'), z: z };
+  };
+  for (const [name, st] of [['seitlich', s], ['auf und ab', sy]]) {
+    const a = lauf(st, 60), b = lauf(st, 120), m = st.stege[0], p = K.lage(m, a.z.zeit);
+    sag('Plattform ' + name + ': trägt die Katze mit, gleich bei 60 und 120 Bildern', a.spur === b.spur && a.z.boden && a.z.auf === 0 && Math.abs(a.z.y - p.y) < 0.01 && Math.abs((a.z.x - p.x) - 100) < 0.5 && a.z.stuerze === 0);
+  }
 }
 
-// Testautomat: läuft nach rechts, springt vor Kanten und Mauern, nutzt den Doppelsprung nur, wenn er sonst nicht ankäme
-function automat(s, stil) {
-  let halten = 0, warten = -1, plan = null, planDach = null;
-  return function (z) {
-    const e = eing();
-    e.rechts = true;
-    const dach = z.boden ? s.daecher.find(f => z.x + 22 > f.x && z.x - 22 < f.x + f.b && Math.abs(f.y - z.y) < 0.01 && f.art !== 'mauer') : null;
-    if (dach) { if (dach !== planDach) { planDach = dach; plan = null; } warten = -1; }
-    let druck = false;
-    if (planDach && z.gnade > 0) {
-      const i = s.daecher.indexOf(planDach), naechstes = s.daecher[i + 1];
-      if (naechstes) {
-        if (!plan) plan = stil.plan();
-        const mauer = naechstes.x - planDach.x - planDach.b < 1 && naechstes.y < planDach.y - 10;
-        const luecke = naechstes.x - planDach.x - planDach.b > 1;
-        if (mauer && planDach.x + planDach.b - (z.x + 22) <= plan.wand) druck = true;
-        if (luecke && z.x >= planDach.x + planDach.b - plan.vorKante) druck = true;
+// ---------- Geübter Automat: sucht je Standplatz passende Sprünge ----------
+const platz = (s, z) => {
+  if (z.auf >= 0) return { id: 's' + z.auf, x: s.stege[z.auf].x, f: K.lage(s.stege[z.auf], z.zeit) };
+  for (let i = 1; i < s.daecher.length; i++) {
+    const d = s.daecher[i];
+    if (Math.abs(d.y - z.y) < 0.01 && z.x + 22 > d.x && z.x - 22 < d.x + d.b) return { id: 'd' + i, x: d.x, f: d, i: i };
+  }
+  return null;
+};
+// Abstand bis zur Kante oder bis zu einer Mauer davor
+function voraus(s, z) {
+  const p = platz(s, z);
+  if (!p) return 1e9;
+  if (p.i) {
+    const n = s.daecher[p.i + 1];
+    if (n && n.x - (p.f.x + p.f.b) < 1 && n.y < p.f.y - 10) return n.x - (z.x + 22);
+    if (n && n.x - (p.f.x + p.f.b) < 1) return 1e9;          // Stufe hinunter
+  }
+  return p.f.x + p.f.b - (z.x - 22) - 44;
+}
+function versuch(s, z0, m) {
+  const z = K.klon(z0), e = eing(), stuerze = z.stuerze;
+  for (let n = Math.round(m.warten / DT); n > 0; n--) { K.schritt(z, e, s); if (z.stuerze > stuerze) return null; }
+  e.rechts = true;
+  let t = -1, weg = false, n = 0;
+  while (n++ < 700) {
+    if (t < 0 && m.ab !== null && (z.boden || z.gnade > 0) && voraus(s, z) <= m.ab) { t = 0; e.druck = true; }
+    if (t >= 0) {
+      e.sprung = t < m.halten;
+      if (m.doppel && t >= m.doppel && t < m.doppel + DT) e.druck = true;
+      if (m.doppel && t >= m.doppel && t < m.doppel + 0.08) e.sprung = true;
+      t += DT;
+    }
+    K.schritt(z, e, s); e.druck = false;
+    z.ereignisse.length = 0;
+    if (z.stuerze > stuerze || z.verloren) return null;
+    if (z.fertig) return z;
+    if (!z.boden) weg = true;
+    else if (weg) return z;
+    if (!weg && n > 420) return null;
+  }
+  return null;
+}
+const MANOEVER = [];
+for (const ab of [null, 9999, 420, 300, 220, 150, 90, 45, 10, -15])
+  for (const halten of ab === null ? [0] : [0.09, 0.45])
+    for (const doppel of ab === null ? [0] : [0, 0.18, 0.3, 0.45]) MANOEVER.push({ ab, halten, doppel });
+const WARTEN = [0, 0.3, 0.6, 0.9, 1.2, 1.5, 1.8, 2.1, 2.4, 2.7, 3.0, 3.3];
+const bewegtNah = (s, x) => s.stege.some(m => m.achse && m.x > x - 400 && m.x < x + 800);
+
+function geuebt(s, start, breite) {
+  breite = breite || 3;
+  const offen = new Map(), lege = (p, z) => {
+    let l = offen.get(p.id);
+    if (!l) offen.set(p.id, l = { x: p.x, z: [], gesehen: new Set() });
+    const k = Math.round(z.x / 60) + ':' + z.gesammelt.map(Number).join('') + ':' + (p.id[0] === 's' ? Math.round(z.zeit * 2) : 0);
+    if (!l.gesehen.has(k)) { l.gesehen.add(k); l.z.push(z); }
+  };
+  const z0 = start || K.neuerZustand(s);
+  lege(platz(s, z0), z0);
+  let ziel = null, fertigBis = -1e9;
+  for (;;) {
+    let naechst = null;
+    for (const [id, l] of offen) if (l.x > fertigBis && (!naechst || l.x < naechst[1].x)) naechst = [id, l];
+    if (!naechst) break;
+    const [id, l] = naechst;
+    fertigBis = l.x;
+    for (let runde = 0; runde < 3 && l.z.length; runde++) {
+      const beste = l.z.sort((a, b) => b.anzahl - a.anzahl || a.zeit - b.zeit).splice(0, runde ? 2 : breite);
+      l.z = [];
+      for (const z of beste) {
+        const warten = (id[0] === 's' || bewegtNah(s, z.x)) ? WARTEN : [0];
+        for (const wa of warten) for (const m of MANOEVER) {
+          const r = versuch(s, z, { warten: wa, ab: m.ab, halten: m.halten, doppel: m.doppel });
+          if (!r) continue;
+          if (r.fertig) { if (!ziel || r.anzahl > ziel.anzahl || (r.anzahl === ziel.anzahl && r.zeit < ziel.zeit)) ziel = r; continue; }
+          const p = platz(s, r);
+          if (!p || p.x < l.x) continue;
+          if (p.id === id && r.anzahl <= z.anzahl && r.x <= z.x + 40) continue;
+          lege(p, r);
+        }
       }
     }
-    if (!z.boden && z.gnade <= 0 && z.luftsprung && z.vy > -150) {
-      if (warten < 0 && !kommtAn(z, s, halten > 0, planDach)) warten = stil.doppelWarten();
-      if (warten >= 0) { warten -= DT; if (warten < 0) druck = true; }
-    }
-    if (druck && halten < stil.minHalten() - 0.05) { e.druck = true; halten = stil.halten(); }
-    e.sprung = halten > 0;
-    halten -= DT;
-    return e;
-  };
+  }
+  const weit = [...offen.values()].reduce((a, l) => l.z.length || l.gesehen.size ? Math.max(a, l.x) : a, 0);
+  return { ziel: ziel, weit: weit };
 }
-function kommtAn(z, s, haelt, von) {
-  const c = Object.assign({}, z, { ereignisse: [], puffer: 0 }), e = eing();
-  e.rechts = true; e.sprung = haelt;
-  const i = von ? s.daecher.indexOf(von) : 0;
-  for (let n = 0; n < 360; n++) {
-    K.schritt(c, e, s);
-    if (c.stuerze > z.stuerze) return false;
-    if (c.fertig || c.ereignisse.includes('feder')) return true;
-    if (c.boden) return s.daecher.some((f, j) => j > i && c.x + 22 > f.x && c.x - 22 < f.x + f.b && Math.abs(f.y - c.y) < 0.01);
+
+// ---------- Automat wie ein Kind: oft nur kurz, mal zu früh, mal zu spät ----------
+function kommtAn(s, z, halten) {              // schafft es die Katze ohne weiteren Druck auf ein Dach weiter vorn?
+  const c = K.klon(z), e = eing(), von = c.x, stuerze = c.stuerze;
+  e.rechts = true; e.sprung = halten; c.puffer = 0;
+  for (let n = 0; n < 300; n++) {
+    K.schritt(c, e, s); c.ereignisse.length = 0;
+    if (c.stuerze > stuerze || c.verloren) return false;
+    if (c.fertig) return true;
+    if (c.boden && c.x > von + 20) return true;
   }
   return false;
 }
-const genau = { plan: () => ({ wand: 50, vorKante: 20 }), halten: () => 0.45, minHalten: () => 0.1, doppelWarten: () => 0 };
-function ungenau(saat) {
-  const r = zufall(saat);
-  return {
-    plan: () => ({ wand: 5 + r() * 85, vorKante: -24 + r() * 100 }),   // bis 0,08 s zu spät oder 0,25 s zu früh
-    halten: () => 0.12 + r() * 0.35, minHalten: () => 0.1,
-    doppelWarten: () => r() * 0.12
-  };
-}
-function fahren(s, stil, z, maxSek) {
-  const bot = automat(s, stil);
-  z = z || K.neuerZustand(s);
-  const ende = z.zeit + (maxSek || 200);
-  while (!z.fertig && z.zeit < ende) { K.schritt(z, bot(z), s); z.ereignisse.length = 0; }
-  return z;
-}
-
-for (const key of Object.keys(STRECKEN)) {
-  const s = K.bauen(STRECKEN[key]);
-  console.log('--- Strecke ' + s.name + ': ' + (s.daecher.length - 1) + ' Dächer, ' + s.markisen.length + ' Markise(n), Ziel bei ' + s.zielX);
-  const a = fahren(s, genau);
-  sag('Automat (genau) erreicht das Ziel ohne Absturz', a.fertig && a.stuerze === 0, a.zeit.toFixed(1) + ' s, ' + a.stuerze + ' Abstürze, x=' + a.x.toFixed(0));
-  sag('Dauer 45 bis 60 Sekunden', a.zeit >= 45 && a.zeit <= 60, a.zeit.toFixed(1) + ' s');
-  let an = 0, stuerze = 0, schlimm = 0, orte = {};
-  for (let i = 1; i <= 300; i++) {
-    const z = fahren(s, ungenau(i * 7919));
-    if (z.fertig) an++; else orte[Math.round(z.x)] = 1;
-    stuerze += z.stuerze; schlimm = Math.max(schlimm, z.stuerze);
-  }
-  sag('Automat (ungenau) erreicht in 300 Läufen immer das Ziel', an === 300, an + '/300, im Mittel ' + (stuerze / 300).toFixed(2) + ' Abstürze, höchstens ' + schlimm + (an < 300 ? ', stecken bei ' + Object.keys(orte).slice(0, 8) : ''));
-
-  // Festhängen: von jedem Dach aus und nach wildem Drücken muss es weitergehen
-  let haengt = [];
-  s.daecher.slice(1).forEach((f, i) => {
-    for (const x of [f.x + 24, f.x + f.b / 2, f.x + f.b - 24]) {
-      const z = K.neuerZustand(s); z.x = x; z.y = f.y; z.sicher = { x: x, y: f.y };
-      if (x >= s.zielX) continue;
-      if (!fahren(s, genau, z).fertig) haengt.push((i + 1) + '@' + Math.round(x));
+function kind(s, saat) {
+  const r = zufall(saat * 7919 + 13), gauss = () => Math.sqrt(-2 * Math.log(r())) * Math.cos(2 * Math.PI * r());
+  const z = K.neuerZustand(s), e = eing(), orte = [], gelernt = {};
+  let halten = 0, ort = null, plan = null, doppelIn = -1, entschieden = false, warte = 0, pruefIn = 0, inLuft = false;
+  while (!z.fertig && !z.verloren && z.zeit < 600) {
+    let druck = false, rechts = true;
+    const p = z.boden ? platz(s, z) : null;
+    if (p && (p.id !== ort || !plan || inLuft)) {
+      inLuft = false;
+      ort = p.id;
+      const u = Math.pow(0.75, gelernt[p.id] || 0);   // nach einem Absturz passt das Kind besser auf
+      plan = { vor: 42 + gauss() * 34 * u, wand: 8 + r() * 80, kurz: r() < 0.55, doppel: r() < 1 - 0.14 * u, spaet: r() * 0.16 };
+      warte = 0;
     }
+    if (p) { doppelIn = -1; entschieden = false; }
+    if (!z.boden) inLuft = true;
+    if (ort && (z.boden || z.gnade > 0) && plan) {
+      const d = voraus(s, z), n = ort[0] === 'd' ? s.daecher[+ort.slice(1) + 1] : null;
+      const mauer = n && p && p.i && n.x - (p.f.x + p.f.b) < 1 && n.y < p.f.y - 10;
+      // Vor einem Korb (oder auf ihm) bleibt das Kind stehen und wartet auf einen guten Augenblick
+      const korbVoraus = ort[0] === 's' ? s.stege[+ort.slice(1)].achse : s.stege.some(m => m.achse && m.x > z.x && m.x < z.x + 420);
+      if (korbVoraus && d < 70) {
+        pruefIn -= DT;
+        if (warte <= 0 && pruefIn <= 0) {
+          pruefIn = 0.1;
+          const c = { warten: 0, ab: 9999, halten: 0.45, doppel: 0.3 };
+          if (versuch(s, z, c)) warte = 0.04 + r() * r() * 0.45;   // Reaktionszeit
+        }
+        rechts = false;
+        if (warte > 0) { warte -= DT; if (warte <= 0) { druck = true; plan.kurz = false; plan.doppel = true; rechts = true; warte = 0; } }
+      } else if (p && (mauer ? d <= plan.wand : d <= plan.vor && d < 1e8)) druck = true;
+      else if (!p && d <= plan.vor) druck = true;
+      if (druck) halten = plan.kurz ? 0.08 + r() * 0.05 : 0.3 + r() * 0.2;
+    } else if (!z.boden && z.luftsprung && plan) {
+      if (!entschieden && z.vy > -120) {
+        if (!kommtAn(s, z, halten > 0)) { entschieden = true; if (plan.doppel) doppelIn = plan.spaet; }
+      }
+      if (doppelIn >= 0) { doppelIn -= DT; if (doppelIn < 0) { druck = true; halten = 0.08 + r() * 0.2; } }
+    }
+    e.rechts = rechts; e.druck = druck; e.sprung = halten > 0 || druck;
+    halten -= DT;
+    const vorher = z.stuerze;
+    K.schritt(z, e, s);
+    z.ereignisse.length = 0;
+    if (z.stuerze > vorher) { orte.push(ort); gelernt[ort] = (gelernt[ort] || 0) + 1; ort = null; plan = null; halten = 0; }
+  }
+  return { z: z, orte: orte };
+}
+
+// ---------- je Stufe ----------
+const ZIELWERT = { leicht: [95, 100], mittel: [50, 70], schwer: [15, 35] };
+const daten = STRECKEN.nacht1;
+for (const stufe of STUFEN) {
+  const s = K.bauen(daten, stufe);
+  console.log('--- ' + stufe + ': ' + (s.daecher.length - 1) + ' Häuser, ' + s.stege.filter(m => m.achse).length + ' Körbe, ' + s.stege.filter(m => m.art === 'broeckel').length + ' Bröckelziegel, Ziel bei ' + Math.round(s.zielX));
+  sag('30 Glühwürmchen, 4 Laternen', s.gluehwuerm.length === 30 && s.laternen.length === 4, s.gluehwuerm.length + ' / ' + s.laternen.length);
+  const g = geuebt(s);
+  sag('Geübter Automat: ohne Absturz im Ziel', !!g.ziel && g.ziel.stuerze === 0, g.ziel ? g.ziel.zeit.toFixed(0) + ' s' : 'kommt bis x=' + Math.round(g.weit));
+  const fehlt = g.ziel ? s.gluehwuerm.map((q, i) => g.ziel.gesammelt[i] ? null : (i + 1) + '@' + Math.round(q.x)).filter(Boolean) : ['?'];
+  sag('Geübter Automat: alle Glühwürmchen in einem Lauf', fehlt.length === 0, g.ziel ? g.ziel.anzahl + '/30' + (fehlt.length ? ', fehlt ' + fehlt.join(' ') : '') : '');
+
+  const N = 300, orte = {};
+  let an = 0, stuerze = 0, zeit = 0, licht = 0;
+  for (let i = 1; i <= N; i++) {
+    const k = kind(s, i);
+    if (k.z.fertig) { an++; zeit += k.z.zeit; licht += k.z.anzahl; }
+    stuerze += k.z.stuerze;
+    k.orte.forEach(o => orte[o] = (orte[o] || 0) + 1);
+  }
+  const quote = 100 * an / N, oft = Object.entries(orte).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([o, n]) => {
+    const f = o[0] === 'd' ? s.daecher[+o.slice(1)] : s.stege[+o.slice(1)];
+    return 'ab ' + (f.name || f.art) + ' bei ' + Math.round(100 * (f.x + f.b) / s.zielX) + ' % der Strecke: ' + n + 'x';
   });
-  sag('Von jedem Dach aus (Anfang, Mitte, Ende) kommt man ins Ziel', haengt.length === 0, haengt.slice(0, 6).join(' '));
-  let fest = 0;
-  for (let i = 1; i <= 150; i++) {
-    const r = zufall(i * 104729), z = K.neuerZustand(s), e = eing();
-    let richtung = 1;
-    const bis = 10 + r() * 60;
-    while (z.zeit < bis && !z.fertig) {
-      if (r() < 0.01) richtung = r() < 0.75 ? 1 : r() < 0.5 ? -1 : 0;
-      if (r() < 0.02) { e.sprung = !e.sprung; e.druck = e.sprung; }
-      e.rechts = richtung === 1; e.links = richtung === -1;
-      K.schritt(z, e, s); e.druck = false; z.ereignisse.length = 0;
-    }
-    if (!z.fertig && !fahren(s, genau, z).fertig) fest++;
-  }
-  sag('Nach 150 Läufen mit wildem Drücken hängt die Katze nirgends', fest === 0, fest + ' hängen');
+  sag('Kind-Automat: Quote ' + ZIELWERT[stufe].join(' bis ') + ' %', quote >= ZIELWERT[stufe][0] && quote <= ZIELWERT[stufe][1],
+    quote.toFixed(0) + ' % im Ziel, ' + (stuerze / N).toFixed(1) + ' Abstürze je Lauf, ' + (an ? (zeit / an).toFixed(0) + ' s, ' + (licht / an).toFixed(0) + ' Glühwürmchen' : '-'));
+  console.log('       häufigste Absturzstellen: ' + (oft.join('; ') || 'keine'));
 
-  // Doppelsprung-Stelle: mit nur einem Sprung auf keine Weise zu schaffen
-  const j = s.daecher.findIndex(f => f.name === 'doppel');
-  if (j > 0) {
-    const ziel = s.daecher[j], davor = s.daecher[j - 1];
-    const versuch = (abstand, halten, doppelNach) => {
+  // Doppelsprung-Mauern
+  const mauern = s.daecher.map((d, i) => i).filter(i => i > 1 && s.daecher[i].x - (s.daecher[i - 1].x + s.daecher[i - 1].b) < 1 && s.daecher[i - 1].y - s.daecher[i].y > 100);
+  let einfach = 0, kurzFenster = 9;
+  for (const i of mauern) {
+    const von = s.daecher[i - 1], oben = s.daecher[i];
+    const probe = (ab, halten, zweiter, halten2) => {
       const z = K.neuerZustand(s), e = eing();
-      z.x = davor.x + 30; z.y = davor.y; z.sicher = { x: z.x, y: z.y };
-      e.rechts = true;
+      z.x = von.x + von.b - 22 - 200; z.y = von.y; e.rechts = true;
       let t = -1;
-      for (let n = 0; n < 700; n++) {
-        if (t < 0 && davor.x + davor.b - (z.x + 22) <= abstand) { t = 0; e.druck = true; }
+      for (let n = 0; n < 400; n++) {
+        if (t < 0 && von.x + von.b - (z.x + 22) <= ab) { t = 0; e.druck = true; }
         if (t >= 0) {
           e.sprung = t < halten;
-          if (doppelNach && Math.abs(t - doppelNach) < DT / 2) e.druck = true;
-          if (doppelNach && t >= doppelNach) e.sprung = true;
+          if (zweiter && t >= zweiter && t < zweiter + DT) e.druck = true;
+          if (zweiter && t >= zweiter && t < zweiter + halten2) e.sprung = true;
           t += DT;
         }
         K.schritt(z, e, s); e.druck = false;
-        if (z.boden && Math.abs(z.y - ziel.y) < 0.01 && z.x + 22 > ziel.x) return true;
+        if (z.boden && Math.abs(z.y - oben.y) < 0.01 && z.x + 22 > oben.x) return true;
       }
       return false;
     };
-    let einfach = 0, doppelt = 0, proben = 0;
-    for (let ab = -4; ab <= Math.min(360, davor.b - 80); ab += 4) {
-      for (const h of [0.05, 0.15, 0.3, 0.6, 1.5]) if (versuch(ab, h, 0)) einfach++;
-      if (ab >= 0 && ab <= 80) for (const n of [0.2, 0.3, 0.4, 0.5]) { proben++; if (versuch(ab, 0.45, n)) doppelt++; }
-    }
-    sag('Doppelsprung-Stelle: mit einfachem Sprung nicht zu schaffen', einfach === 0, einfach + ' Treffer');
-    sag('Doppelsprung-Stelle: mit Doppelsprung gut zu schaffen', doppelt / proben > 0.9, doppelt + '/' + proben);
-  } else sag('Doppelsprung-Stelle vorhanden', false);
+    for (let ab = -4; ab <= 200; ab += 6) for (const h of [0.05, 0.1, 0.2, 0.45, 1.5]) if (probe(ab, h, 0, 0)) einfach++;
+    // zweimal kurz tippen (0,08 s): wie lang ist das Zeitfenster für den zweiten Druck?
+    let best = 0, lauf = 0;
+    for (let t = 0.09; t < 0.7; t += DT) { if (probe(20, 0.08, t, 0.08)) { lauf += DT; best = Math.max(best, lauf); } else lauf = 0; }
+    kurzFenster = Math.min(kurzFenster, best);
+  }
+  sag(mauern.length + ' Doppelsprung-Mauern: mit einfachem Sprung unerreichbar', einfach === 0, einfach + ' Treffer');
+  if (stufe === 'leicht') sag('Leicht: zweimal kurz tippen reicht, Zeitfenster mindestens 0,25 s', kurzFenster >= 0.25, kurzFenster.toFixed(2) + ' s');
+  else console.log('       Zeitfenster bei zweimal kurzem Tippen: ' + kurzFenster.toFixed(2) + ' s');
 
-  // Absturz: ohne zu springen in die erste Lücke laufen, dann geht es auf dem Dach davor weiter
-  {
+  // Rücksetzpunkte: stehen bleiben ist sicher, und von dort geht es weiter
+  const punkte = [{ x: s.startX, y: s.startY }].concat(s.laternen);
+  let schlecht = [];
+  punkte.forEach((l, i) => {
     const z = K.neuerZustand(s), e = eing();
+    z.x = l.x; z.y = l.y; z.laterne = i - 1;
+    for (let n = 0; n < 600; n++) K.schritt(z, e, s);
     e.rechts = true;
-    let n = 0; while (!z.stuerze && n < 1200) { K.schritt(z, e, s); n++; }
-    const dach = s.daecher[1];
-    sag('Absturz: sofort zurück aufs letzte sichere Dach', z.stuerze === 1 && z.boden && z.y === dach.y && z.x > dach.x && z.x < dach.x + dach.b - 100, 'x=' + z.x.toFixed(0) + ' nach ' + z.zeit.toFixed(1) + ' s');
+    for (let n = 0; n < 40; n++) K.schritt(z, e, s);
+    if (z.stuerze || !z.boden) schlecht.push(i);
+  });
+  sag('Nach einem Absturz steht die Katze sicher (Start und 4 Laternen)', schlecht.length === 0, schlecht.join());
+  // Festhängen: nach wildem Drücken muss der geübte Automat noch weiterkommen
+  let fest = 0, proben = 0;
+  for (let i = 1; i <= 24; i++) {
+    const r = zufall(i * 104729), z = K.neuerZustand(s), e = eing();
+    z.leben = 0;
+    const frei = Object.assign({}, s, { leben: 0 });
+    let dir = 1;
+    const bis = 3 + r() * 60;
+    while (z.zeit < bis && !z.fertig) {
+      if (r() < 0.01) dir = r() < 0.75 ? 1 : r() < 0.5 ? -1 : 0;
+      if (r() < 0.02) { e.sprung = !e.sprung; e.druck = e.sprung; }
+      e.rechts = dir === 1; e.links = dir === -1;
+      K.schritt(z, e, frei); e.druck = false; z.ereignisse.length = 0;
+    }
+    // zur Ruhe kommen
+    Object.assign(e, eing());
+    for (let n = 0; n < 400 && !(z.boden && z.vx === 0); n++) K.schritt(z, e, frei);
+    if (z.fertig || !platz(s, z)) continue;
+    proben++;
+    const p = platz(s, z);
+    const weiter = WARTEN.some(wa => MANOEVER.some(m => { const q = versuch(frei, z, Object.assign({ warten: wa }, m)); return q && (q.fertig || q.x > z.x + 60); }));
+    if (!weiter) fest++;
   }
-
-  // Markise: federt hoch
-  const m = s.markisen[0];
-  if (m) {
-    const z = K.neuerZustand(s), davor = s.daecher.filter(f => f.x + f.b <= m.x).pop(), e = eing();
-    z.x = davor.x + davor.b - 80; z.y = davor.y; z.sicher = { x: z.x, y: z.y };
-    e.rechts = true;
-    let gefedert = false;
-    for (let n = 0; n < 600 && !(gefedert && z.boden); n++) { K.schritt(z, e, s); if (z.ereignisse.includes('feder')) gefedert = true; }
-    sag('Markise: ohne Springen hinablaufen, abfedern, nächstes Dach erreicht', gefedert && z.boden && z.stuerze === 0 && z.x > m.x + m.b);
-  }
+  sag('Nach wildem Drücken hängt die Katze nirgends', fest === 0, proben + ' Stellen geprüft, ' + fest + ' hängen');
 }
-
+const dauer = (Date.now() - beginn) / 1000;
+sag('Prüfung unter einer Minute', dauer < 60, dauer.toFixed(0) + ' s auf diesem Rechner');
 console.log(fehler ? 'GESAMT: FEHLER (' + fehler + ')' : 'GESAMT: OK');
 process.exit(fehler ? 1 : 0);
