@@ -354,6 +354,38 @@
     c.restore();
   }
 
+  // Dampfrohr mit Säule: beim Warnen nur ein paar Wölkchen, beim Stoßen hoch hinauf
+  function wolke(c, x, y, r, a) {
+    const g = c.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, 'rgba(240,240,255,' + a + ')'); g.addColorStop(1, 'rgba(220,220,245,0)');
+    c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  function dampfBild(c, d, t, zeit) {
+    const img = bi('dampfrohr'), m = B().MASSE.dampfrohr, K = window.Katze, oben = d.y - m.h;
+    if (img) c.drawImage(img, d.x - m.b / 2, d.y + 1 - m.h, m.b, m.h);
+    else { c.fillStyle = '#b9973f'; c.fillRect(d.x - 8, oben, 16, m.h); }
+    const phase = K.dampfPhase(d, t);
+    if (phase === 'ruhe') return;
+    const stark = phase === 'stoesst', n = stark ? 14 : 4, hoch = stark ? K.WERTE.DAMPF_HOCH - m.h : 34;
+    for (let i = 0; i < n; i++) {
+      const a = (zeit * (stark ? 2.6 : 1.1) + i / n) % 1;
+      wolke(c, d.x + Math.sin(i * 2.4 + zeit * 7) * (3 + a * 12), oben - a * hoch, (stark ? 24 : 9) + a * (stark ? 14 : 7), (stark ? 0.75 : 0.5) * (1 - a * 0.6));
+    }
+    if (stark) wolke(c, d.x, oben + 14, 30, 0.7);                 // reicht bis auf Katzenhöhe
+  }
+  function taubenBild(c, f, i, seit, zeit) {
+    const img = bi('taube'), m = B().MASSE.taube, K = window.Katze;
+    if (!img) return;
+    const z = img.height;
+    for (let k = 0; k < f.n; k++) {
+      const p = K.taube(f, k, seit);
+      if (seit > 3) return;
+      const nr = p.lage === 'fliegt' ? 3 + Math.floor(zeit * 11 + k) % 2 : p.lage === 'schreck' ? 2 : (zeit * 0.9 + k * 0.37 + i) % 1 < 0.35 ? 1 : 0;
+      const x = p.x - m.zelle / 2, y = p.y - (p.lage === 'fliegt' ? m.mitte[1] + 18 : m.boden);
+      c.drawImage(img, nr * z, 0, z, z, x, y, m.zelle, m.zelle);
+    }
+  }
+
   function laterneBild(c, l, name, an) {
     const img = bi(name), m = B().MASSE[name];
     c.drawImage(img, l.x - m.b / 2, l.y + 2 - m.h, m.b, m.h);
@@ -427,6 +459,8 @@
       const an = i <= z.laterne || fest > 0, name = w && w.laterne[an ? 1 : 0];
       if (name && bi(name)) laterneBild(c, l, name, an); else laterne(c, l, an);
     });
+    s.dampf.forEach(d => { if (d.x > links && d.x < rechts) dampfBild(c, d, z.zeit, o.zeit); });
+    s.tauben.forEach((f, i) => { if (f.x > links - 200 && f.x < rechts + 200) taubenBild(c, f, i, z.aufgeflogen[i] === undefined ? -1 : z.zeit - z.aufgeflogen[i], o.zeit); });
     s.gluehwuerm.forEach((g, i) => { if (!z.gesammelt[i] && g.x > links && g.x < rechts) gluehwurm(c, g.x, g.y, o.zeit, i); });
     if (o.strahl > 0) strahlen(c, turmMitte(s), s.turmY - (w && B().MASSE[w.turm] ? B().MASSE[w.turm].lampe : 260), o.zeit, o.strahl);
     const k = o.auftritt;                       // das Spiel führt die Katze (in die Tür)

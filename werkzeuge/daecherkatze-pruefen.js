@@ -101,6 +101,7 @@ const MANOEVER = [];
 for (const ab of [null, 9999, 420, 300, 220, 150, 90, 45, 10, -15])
   for (const halten of ab === null ? [0] : [0.09, 0.45])
     for (const doppel of ab === null ? [0] : [0, 0.18, 0.3, 0.45]) MANOEVER.push({ ab, halten, doppel });
+const WARTEN_DAMPF = s => z => s.dampf.some(d => d.x > z.x - 100 && d.x < z.x + 700);
 const WARTEN = [0, 0.3, 0.6, 0.9, 1.2, 1.5, 1.8, 2.1, 2.4, 2.7, 3.0, 3.3];
 const bewegtNah = (s, x) => s.stege.some(m => m.achse && m.x > x - 400 && m.x < x + 800);
 
@@ -125,7 +126,7 @@ function geuebt(s, start, breite) {
       const beste = l.z.sort((a, b) => b.anzahl - a.anzahl || a.zeit - b.zeit).splice(0, runde ? 2 : breite);
       l.z = [];
       for (const z of beste) {
-        const warten = (id[0] === 's' || bewegtNah(s, z.x)) ? WARTEN : [0];
+        const warten = (id[0] === 's' || bewegtNah(s, z.x) || WARTEN_DAMPF(s)(z)) ? WARTEN : [0];
         for (const wa of warten) for (const m of MANOEVER) {
           const r = versuch(s, z, { warten: wa, ab: m.ab, halten: m.halten, doppel: m.doppel });
           if (!r) continue;
@@ -156,7 +157,7 @@ function kommtAn(s, z, halten) {              // schafft es die Katze ohne weite
 }
 function kind(s, saat) {
   const r = zufall(saat * 7919 + 13), gauss = () => Math.sqrt(-2 * Math.log(r())) * Math.cos(2 * Math.PI * r());
-  const z = K.neuerZustand(s), e = eing(), orte = [], gelernt = {};
+  const z = K.neuerZustand(s), e = eing(), orte = [], gelernt = {}, achtet = {};
   let halten = 0, ort = null, plan = null, doppelIn = -1, entschieden = false, warte = 0, pruefIn = 0, inLuft = false;
   while (!z.fertig && !z.verloren && z.zeit < 600) {
     let druck = false, rechts = true;
@@ -192,6 +193,13 @@ function kind(s, saat) {
         if (!kommtAn(s, z, halten > 0)) { entschieden = true; if (plan.doppel) doppelIn = plan.spaet; }
       }
       if (doppelIn >= 0) { doppelIn -= DT; if (doppelIn < 0) { druck = true; halten = 0.08 + r() * 0.2; } }
+    }
+    // Vor einem Dampfrohr bleibt das Kind meistens stehen, bis Ruhe ist
+    const rohr = z.boden ? s.dampf.findIndex(d => Math.abs(d.y - z.y) < 1 && d.x - z.x > 40 && d.x - z.x < 110) : -1;
+    if (rohr >= 0) {
+      if (achtet[rohr] === undefined) achtet[rohr] = r() < 0.75;
+      const d = s.dampf[rohr];
+      if (achtet[rohr] && [0, 0.2, 0.4].some(v => K.dampfPhase(d, z.zeit + v) !== 'ruhe')) { rechts = false; druck = false; halten = 0; }
     }
     e.rechts = rechts; e.druck = druck; e.sprung = halten > 0 || druck;
     halten -= DT;
@@ -239,6 +247,51 @@ for (const [kennung, daten] of Object.entries(STRECKEN).filter(e => !nur || e[0]
   console.log('       häufigste Absturzstellen: ' + (oft.join('; ') || 'keine'));
 
   quoten[kennung + '.' + stufe] = quote;
+
+  // Dampf und Tauben: nie ein Treffer, dem man nicht ausweichen kann
+  if (s.dampf.length || s.tauben.length) {
+    const soll3 = { leicht: 1, mittel: 2, schwer: 3 }[stufe];
+    sag(soll3 + ' Dampfrohr(e), 2 bis 3 Taubenschwärme mit 2 bis 3 Tauben', s.dampf.length === soll3 && s.tauben.length >= 2 && s.tauben.length <= 3 && s.tauben.every(f => f.n >= 2 && f.n <= 3), s.dampf.length + ' Rohre');
+    const eng = s.dampf.filter(d => {
+      const dach = s.daecher.find(h => h.y === d.y && d.x > h.x && d.x < h.x + h.b);
+      return !dach || d.x - dach.x < 230 || dach.x + dach.b - d.x < 130 || [{ x: s.startX }].concat(s.laternen).some(l => Math.abs(d.x - l.x) < 500);
+    });
+    sag('Rohre mit Platz davor und dahinter, weit weg von Start und Laternen', eng.length === 0, eng.map(d => Math.round(d.x)).join());
+    // Stehen bleiben im Dampf: geschubst, aber nicht abgestürzt; danach warten und durchlaufen
+    let ok = true, durch = true;
+    for (const d of s.dampf) for (const rechts of [false, true]) {
+      const z = K.neuerZustand(s), e = eing();
+      z.x = d.x; z.y = d.y; z.leben = s.leben; e.rechts = rechts;
+      z.zeit = 5 * d.periode - d.phase + W.DAMPF_WARNT - 0.03;            // gleich stößt es, die Katze ist mittendrin
+      let geschubst = false;
+      for (let n = 0; n < 900 && !geschubst; n++) { K.schritt(z, e, s); geschubst = z.schub > 0; }
+      let links = z.x;
+      for (let n = 0; n < 100; n++) { K.schritt(z, e, s); links = Math.min(links, z.x); }
+      if (!geschubst || z.stuerze || (!rechts && !(links < d.x - 40))) ok = false;
+    }
+    for (const d of s.dampf) for (let v = 0; v < d.periode; v += 0.45) {
+      const z = K.neuerZustand(s), e = eing();
+      z.x = d.x - 100; z.y = d.y; z.zeit = 20 + v;
+      let los = false, getroffen = false;
+      for (let n = 0; n < 1400 && z.x < d.x + 90; n++) {
+        if (!los && K.dampfPhase(d, z.zeit) === 'ruhe' && K.dampfPhase(d, z.zeit - 0.02) !== 'ruhe') los = true;
+        e.rechts = los; K.schritt(z, e, s); if (z.schub > 0) getroffen = true;
+      }
+      if (getroffen || z.stuerze || z.x < d.x + 90) durch = false;
+    }
+    sag('Treffer kostet kein Leben und wirft nicht vom Dach', ok);
+    sag('Nach dem Stoß kommt man immer trocken vorbei (auch gerade neu gestartet)', durch);
+    // Einfach durch die Tauben laufen: höchstens kurz gebremst, nie ein Absturz
+    let gebremst = 0, sturz = 0;
+    for (const f of s.tauben) {
+      const z = K.neuerZustand(s), e = eing();
+      z.x = f.x - 450; z.y = f.y; e.rechts = true;
+      if (!s.daecher.some(h => h.y === f.y && z.x >= h.x - 1 && z.x < h.x + h.b)) z.x = s.daecher.find(h => h.y === f.y && f.x > h.x && f.x < h.x + h.b).x + 20;
+      for (let n = 0; n < 600 && z.x < f.x + 60; n++) { K.schritt(z, e, s); if (z.bremse > 0.34) gebremst++; }
+      sturz += z.stuerze;
+    }
+    sag(stufe === 'leicht' ? 'Leicht: die Tauben fliegen immer rechtzeitig weg' : 'Tauben bremsen höchstens kurz, kein Sturz', sturz === 0 && (stufe === 'leicht' ? gebremst === 0 : gebremst > 0), gebremst + ' x gebremst');
+  }
 
   // Doppelsprung-Mauern
   const mauern = s.daecher.map((d, i) => i).filter(i => i > 1 && s.daecher[i].x - (s.daecher[i - 1].x + s.daecher[i - 1].b) < 1 && s.daecher[i - 1].y - s.daecher[i].y > 100);

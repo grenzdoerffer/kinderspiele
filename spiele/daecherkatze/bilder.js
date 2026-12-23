@@ -1,7 +1,7 @@
 // Bilder der Dächerkatze: Maße (in Spiel-Einheiten) und Laden. Fehlt ein Bild, zeichnet bild.js wie bisher per Code.
 (function (ziel) {
   'use strict';
-  const V = '?v=6.0';
+  const V = '?v=7.0';
   // b/h = Größe in Spiel-Einheiten. tuer: Höhe des Türbodens über der Unterkante, lampe: Höhe des Leuchtfeuers.
   const MASSE = {
     'katze': { zelle: [130, 100], anker: [76, 92] },
@@ -17,6 +17,7 @@
     'trampolin': { b: 220, h: 40.8, tritt: 7 }, 'gondel': { b: 160, h: 67.3, tritt: 9 },
     // Ziel im Rummel: Station mit Tür (versatz: Türmitte gegen Bildmitte), dahinter das Riesenrad
     'station': { b: 200.4, h: 190, tuer: 0, lampe: 480, versatz: -2 },
+    'dampfrohr': { b: 20, h: 61.9 }, 'taube': { zelle: 80, boden: 76, mitte: [40, 50] },
     'riesenrad-aus': { b: 560, h: 554.2, nabe: [283, 244], kranz: 272 }, 'riesenrad-an': { b: 560, h: 554.2 }
   };
   const bilder = {};
@@ -39,7 +40,7 @@
     welten.set(strecke, e = { ganz: false });
     const w = strecke.welt, liste = [laden('katze')];
     if (w) {
-      [w.hintergrund, w.kante, w.kanteAn, w.korb, w.feder, w.turm].concat(w.laterne, w.rad || []).forEach(n => { if (n) liste.push(laden(n)); });
+      [w.hintergrund, w.kante, w.kanteAn, w.korb, w.feder, w.turm].concat(w.laterne, w.rad || [], w.dinge || []).forEach(n => { if (n) liste.push(laden(n)); });
       w.waende.forEach(n => liste.push(laden(n), laden(n + '-licht')));
       Object.values(w.karten || {}).forEach(k => k.forEach(karte => liste.push(laden(karte.bild))));
     }

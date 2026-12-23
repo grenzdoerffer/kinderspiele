@@ -25,7 +25,19 @@
     KATZE_H: 38,
     ABSTURZ: 170,              // so tief unter den Dächern ringsum geht es zurück
     WACKELN: 0.7,              // so lange wackelt ein Ziegel, bevor er fällt
-    FANG: 14                   // Fangweite für Glühwürmchen
+    FANG: 14,                  // Fangweite für Glühwürmchen
+    // Dampfrohr: erst zischt es, dann stößt es, dann ist Ruhe
+    DAMPF_WARNT: 0.7,
+    DAMPF_STOSST: 0.7,
+    DAMPF_BREIT: 24,           // halbe Breite der Säule
+    DAMPF_HOCH: 230,           // Höhe der Säule über dem Dach
+    SCHUB_HOCH: 620,
+    SCHUB_ZURUECK: 260,
+    SCHUB_DAUER: 0.35,         // so lange lässt sich nicht lenken
+    // Tauben: berührt am Boden, bremsen sie kurz
+    TAUBE_SCHRECK: 0.25,
+    TAUBE_BREMSE: 0.35,
+    TAUBE_TEMPO: 150
   };
   const E = 1e-6;
   const STUFEN = { leicht: { nr: 0, leben: 0 }, mittel: { nr: 1, leben: 3 }, schwer: { nr: 2, leben: 2 } };   // leben 0 = unbegrenzt
@@ -35,7 +47,7 @@
   function bauen(daten, stufe) {
     stufe = STUFEN[stufe] ? stufe : 'leicht';
     const nr = STUFEN[stufe].nr, w = v => Array.isArray(v) ? v[nr] : v;
-    const daecher = [], stege = [], gluehwuerm = [], laternen = [];
+    const daecher = [], stege = [], gluehwuerm = [], laternen = [], dampf = [], tauben = [];
     let x = 0, y = 0, turmY = 0;
     daecher.push({ x: -700, b: 700, y: -420, art: 'mauer' });    // hohe Mauer links vom Start
     daten.teile.forEach(t => {
@@ -54,13 +66,19 @@
       (bruch ? stege : daecher).push(teil);
       (t.gw || []).forEach(g => gluehwuerm.push({ x: x + g[0] * b, y: y - g[1] }));
       if (t.laterne !== undefined) laternen.push({ x: x + t.laterne * b, y: y });
+      // Dampfrohr und Tauben auf diesem Dach
+      const rohr = t.dampf && w(t.dampf);
+      if (rohr) dampf.push({ x: x + rohr.at * b, y: y, periode: rohr.periode, phase: rohr.phase || 0 });
+      const schwarm = t.tauben && w(t.tauben);
+      if (schwarm) tauben.push({ x: x + schwarm.at * b, y: y, n: schwarm.n, nah: nr ? 170 : 430 });
       if (t.name === 'turm') turmY = y;
       x += b;
     });
     const letztes = daecher[daecher.length - 1];
     const s = {
       name: daten.name, welt: daten.welt, stufe: stufe, leben: STUFEN[stufe].leben,
-      daecher: daecher, stege: stege, gluehwuerm: gluehwuerm, laternen: laternen,
+      daecher: daecher, stege: stege, gluehwuerm: gluehwuerm, laternen: laternen, dampf: dampf, tauben: tauben,
+      taubenZier: nr === 0,                     // Leicht: die Tauben sind nur Zierde
       startX: 160, startY: daecher[1].y, turmY: turmY,
       zielX: letztes.x + daten.zielAb, ende: letztes.x + letztes.b, raum: {}
     };
@@ -93,13 +111,57 @@
       x: s.startX, y: s.startY, vx: 0, vy: 0, boden: true, richtung: 1,
       gnade: WERTE.KANTEN_GNADE, puffer: 0, luftsprung: true, steigt: false, seitSprung: 0,
       zeit: 0, rest: 0, fertig: false, verloren: false, stuerze: 0, leben: s.leben, lauf: 0,
-      laterne: -1, auf: -1, bruch: {}, gesammelt: s.gluehwuerm.map(() => false), anzahl: 0, ereignisse: []
+      laterne: -1, auf: -1, bruch: {}, schub: 0, bremse: 0, dampfNr: {}, aufgeflogen: {}, angestossen: {}, gesammelt: s.gluehwuerm.map(() => false), anzahl: 0, ereignisse: []
     };
   }
   function klon(z) {
     const c = Object.assign({}, z);
-    c.bruch = Object.assign({}, z.bruch); c.gesammelt = z.gesammelt.slice(); c.ereignisse = [];
+    for (const k of ['bruch', 'dampfNr', 'aufgeflogen', 'angestossen']) c[k] = Object.assign({}, z[k]);
+    c.gesammelt = z.gesammelt.slice(); c.ereignisse = [];
     return c;
+  }
+
+  // Zustand eines Dampfrohrs zur Zeit t: 'warnt', 'stoesst' oder 'ruhe'; dazu die Nummer des Stoßes
+  const dampfTakt = (d, t) => Math.floor((t + d.phase) / d.periode);
+  function dampfPhase(d, t) {
+    const u = ((t + d.phase) % d.periode + d.periode) % d.periode;
+    return u < WERTE.DAMPF_WARNT ? 'warnt' : u < WERTE.DAMPF_WARNT + WERTE.DAMPF_STOSST ? 'stoesst' : 'ruhe';
+  }
+  // Taube k eines Schwarms, "seit" Sekunden nach dem Aufschrecken (seit < 0: sitzt). Sie fliegt schräg nach oben links.
+  function taube(f, k, seit) {
+    const x = f.x + (k - (f.n - 1) / 2) * 34;
+    if (seit < 0) return { x: x, y: f.y, lage: 'sitzt' };
+    const u = seit - WERTE.TAUBE_SCHRECK - k * 0.05;
+    if (u <= 0) return { x: x, y: f.y, lage: 'schreck' };
+    return { x: x - (90 + k * 25) * u, y: f.y - (130 - k * 8) * u - 220 * u * u, lage: 'fliegt' };
+  }
+
+  // Dampf und Tauben: nur auf Strecken, die welche haben
+  function hindernisse(z, s, dt) {
+    const W = WERTE;
+    s.dampf.forEach((d, i) => {
+      const jetzt = dampfPhase(d, z.zeit);
+      if (Math.abs(d.x - z.x) < 700 && jetzt !== dampfPhase(d, z.zeit - dt)) {
+        if (jetzt === 'warnt') z.ereignisse.push('zisch'); else if (jetzt === 'stoesst') z.ereignisse.push('dampf');
+      }
+      if (jetzt !== 'stoesst' || z.dampfNr[i] === dampfTakt(d, z.zeit)) return;
+      if (Math.abs(z.x - d.x) >= W.DAMPF_BREIT || z.y > d.y + 2 || z.y < d.y - W.DAMPF_HOCH) return;
+      z.dampfNr[i] = dampfTakt(d, z.zeit);                // jeder Stoß trifft höchstens einmal
+      z.vy = -W.SCHUB_HOCH; z.vx = -W.SCHUB_ZURUECK; z.schub = W.SCHUB_DAUER;
+      z.boden = false; z.auf = -1; z.gnade = 0; z.steigt = false; z.luftsprung = true;
+    });
+    s.tauben.forEach((f, i) => {
+      if (z.aufgeflogen[i] === undefined) {
+        const vor = f.x - z.x;
+        if (vor < f.nah && vor > -60 && z.y < f.y + 60 && z.y > f.y - 250) { z.aufgeflogen[i] = z.zeit; z.ereignisse.push('tauben'); }
+        return;
+      }
+      if (s.taubenZier || z.angestossen[i] || !z.boden) return;      // nur am Boden: nie mitten im Sprung
+      for (let k = 0; k < f.n; k++) {
+        const p = taube(f, k, z.zeit - z.aufgeflogen[i]);
+        if (p.lage === 'fliegt' && Math.abs(p.x - z.x) < 34 && p.y > z.y - 52 && p.y < z.y + 10) { z.angestossen[i] = true; z.bremse = W.TAUBE_BREMSE; }
+      }
+    });
   }
 
   const ueber = (x, f) => x + WERTE.KATZE_B / 2 > f.x + E && x - WERTE.KATZE_B / 2 < f.x + f.b - E;
@@ -141,6 +203,7 @@
     z.x = l.x; z.y = l.y; z.vx = 0; z.vy = 0;
     z.boden = true; z.steigt = false; z.luftsprung = true; z.puffer = 0;
     z.gnade = WERTE.KANTEN_GNADE; z.richtung = 1; z.auf = -1; z.bruch = {};
+    z.schub = 0; z.bremse = 0; z.aufgeflogen = {}; z.angestossen = {};
   }
 
   // Ein Rechenschritt. eingabe: { links, rechts, sprung (gehalten), druck (neu gedrückt) }
@@ -157,13 +220,20 @@
     }
 
     const dir = (eingabe.rechts ? 1 : 0) - (eingabe.links ? 1 : 0);
-    if (dir) {
+    if (z.schub > 0) {                       // vom Dampf geschubst: kurz nicht lenkbar
+      z.schub -= dt;
+    } else if (dir) {
       let a = z.boden ? W.BESCHLEUNIGEN : W.LUFT_BESCHLEUNIGEN;
       if (z.vx * dir < 0) a += z.boden ? W.BREMSEN : W.LUFT_BREMSEN;
       z.vx = naehern(z.vx, dir * W.TEMPO, a * dt);
       z.richtung = dir;
     } else {
       z.vx = naehern(z.vx, 0, (z.boden ? W.BREMSEN : W.LUFT_BREMSEN) * dt);
+    }
+
+    if (z.bremse > 0) {
+      z.bremse -= dt;
+      if (z.boden) z.vx = Math.max(-W.TAUBE_TEMPO, Math.min(W.TAUBE_TEMPO, z.vx));
     }
 
     if (z.puffer > E) {
@@ -239,6 +309,8 @@
     }
     while (z.laterne + 1 < s.laternen.length && z.x >= s.laternen[z.laterne + 1].x) { z.laterne++; z.ereignisse.push('laterne'); }
 
+    if (s.dampf.length || s.tauben.length) hindernisse(z, s, dt);
+
     if (!z.boden && z.y > nah(s, z.x).linie) {
       z.stuerze++;
       z.ereignisse.push('absturz');
@@ -262,6 +334,6 @@
     return n;
   }
 
-  const api = { WERTE: WERTE, STUFEN: STUFEN, bauen: bauen, neuerZustand: neuerZustand, klon: klon, schritt: schritt, vorlaufen: vorlaufen, lage: lage, da: da, traeger: traeger };
+  const api = { WERTE: WERTE, STUFEN: STUFEN, bauen: bauen, neuerZustand: neuerZustand, klon: klon, schritt: schritt, vorlaufen: vorlaufen, lage: lage, da: da, traeger: traeger, dampfPhase: dampfPhase, taube: taube };
   if (typeof module !== 'undefined') module.exports = api; else ziel.Katze = api;
 })(typeof window !== 'undefined' ? window : globalThis);

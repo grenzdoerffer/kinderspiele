@@ -7,7 +7,7 @@
   const VORAUS = 1.2;                               // so weit wird die Musik im Voraus geplant (Sekunden)
   // Welcher Klang zu welchem Spielereignis gehört: genau einer je Ereignis
   const EREIGNIS = { sprung: 'sprung', doppel: 'doppel', landung: 'landung', feder: 'boing', licht: 'gluehwurm', laterne: 'laterne',
-    wackeln: 'klappern', absturz: 'absturz', ziel: 'tuer' };
+    wackeln: 'klappern', absturz: 'absturz', ziel: 'tuer', zisch: 'zischen', dampf: 'fffsch', tauben: 'flattern' };
   const LEITER = [72, 74, 76, 79, 81, 84, 86, 88, 91, 93];      // Fünftonleiter
 
   // Ein Tonwerk auf einem Audio-Kontext (auch ein Offline-Kontext für die Prüfung)
@@ -81,6 +81,9 @@
         [48, 55, 60, 64, 67, 72].forEach((n, i) => ton(t + 0.5 + i * 0.12, hz(n), hz(n), 1.6, 0.055, 'triangle', 0.1));
         if (o.glocken) [0.2, 1.3].forEach(v => { glocke(t + v, hz(55), 1.4, 0.13); ton(t + v, hz(55) * 2.4, hz(55) * 2.4, 0.5, 0.03); });
       },
+      zischen: t => zisch(t, 'highpass', 3800, 4600, 0.65, 0.07, 0.3),
+      fffsch: t => zisch(t, 'bandpass', 1400, 700, 0.7, 0.22, 0.09, 0.7),
+      flattern: t => [0, 0.07, 0.15, 0.22, 0.31, 0.4, 0.5].forEach((v, i) => zisch(t + v, 'bandpass', 900 + (i % 3) * 250, 600, 0.05, 0.2 - i * 0.02, 0.012, 1.5)),
       stern: t => [79, 84, 88].forEach((n, i) => glocke(t + i * 0.09, hz(n), 0.5, 0.08)),
       knopf: t => ton(t, 660, 880, 0.07, 0.09, 'sine', 0.008),
       karte: t => { zisch(t, 'highpass', 2500, 4000, 0.18, 0.05, 0.07); zisch(t + 0.1, 'bandpass', 1800, 900, 0.14, 0.045, 0.05); }

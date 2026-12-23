@@ -49,7 +49,7 @@ async function starten() {
   await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `window.__t=0;window.__f=null;window.requestAnimationFrame=f=>{window.__f=f};
     window.__bild=n=>{for(let i=0;i<n;i++){__t+=1000/60;__f(__t)}};
     // Eingaben aus einer Liste statt von den Knöpfen
-    window.__spiele=liste=>{const echt=window.__echt||(window.__echt=Katze.schritt);let i=0;Katze.schritt=(z,e,s)=>{const w=liste[i++]||0;echt(z,{links:!!(w&1),rechts:!!(w&2),sprung:!!(w&4),druck:!!(w&8)},s)}};` });
+    window.__spiele=liste=>{KatzeTest.zustand().zeit=0;const echt=window.__echt||(window.__echt=Katze.schritt);let i=0;Katze.schritt=(z,e,s)=>{const w=liste[i++]||0;echt(z,{links:!!(w&1),rechts:!!(w&2),sprung:!!(w&4),druck:!!(w&8)},s)}};` });
   const lies = async js => { const r = await cdp('Runtime.evaluate', { expression: js, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception.description); return r.result.value; };
   return {
     lies, fehler,
@@ -144,6 +144,17 @@ async function durchlauf(b, stufe, spur, fotos) {
   await klick(b, 'ende-knopf');
 }
 
+// Gestellte Fotos: die Katze vor dem Dampfrohr (mitten im Stoß) und bei den auffliegenden Tauben
+async function szenen(b, fotos) {
+  await b.lade(); await b.lies("localStorage.clear();localStorage.setItem('kinderspiele.daecherkatze.geschichte','1')");
+  await klick(b, 'k-strecke3-mittel'); await klick(b, 'karte-weiter');
+  await b.lies("(()=>{const z=KatzeTest.zustand(),d=KatzeTest.strecke().dampf[0];z.x=d.x-130;z.y=d.y;__bild(120);z.zeit=8*d.periode-d.phase+1.0;__bild(4)})()");
+  await b.foto(fotos('dampf'));
+  await b.lies("(()=>{const z=KatzeTest.zustand(),f=KatzeTest.strecke().tauben[1];z.x=f.x-260;z.y=f.y;z.zeit=1;z.aufgeflogen={};__bild(90);z.x=f.x-160;z.y=f.y;__bild(34)})()");
+  await b.foto(fotos('tauben'));
+  await klick(b, 'ende-knopf');
+}
+
 (async () => {
   const fotoOrdner = process.argv[2] === 'fotos' ? path.resolve(process.argv[3] || 'fotos') : null;
   if (fotoOrdner) fs.mkdirSync(fotoOrdner, { recursive: true });
@@ -154,6 +165,7 @@ async function durchlauf(b, stufe, spur, fotos) {
       for (const [g, m] of Object.entries(GROESSEN)) {
         await b.groesse(...m);
         await durchlauf(b, 'mittel', spur, name => path.join(fotoOrdner, g + '-' + name + '.png'));
+        await szenen(b, name => path.join(fotoOrdner, g + '-' + name + '.png'));
       }
       // Zeichenzeit: jedes Bild des Spiels, mit Abholen eines Bildpunkts, damit wirklich gezeichnet ist
       for (const [g, m] of Object.entries(GROESSEN)) {
