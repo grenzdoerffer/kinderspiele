@@ -37,10 +37,30 @@
     // Tauben: berührt am Boden, bremsen sie kurz
     TAUBE_SCHRECK: 0.25,
     TAUBE_BREMSE: 0.35,
-    TAUBE_TEMPO: 150
+    TAUBE_TEMPO: 150,
+    // Wasser (nur Strecken mit "wasser")
+    SCHWIMM_TEMPO: 130,
+    SCHWIMM_ZUG: 900,          // Beschleunigen im Wasser
+    TIEF: 26,                  // so weit liegen die Pfoten beim Schwimmen unter der Oberfläche
+    TAUCHEN: 0.45,             // kurz untergetaucht nach dem Platsch
+    KLETTERN: 0.4,             // so lange braucht sie zum Hinaufklettern
+    WASSER_SPRUNG: 540,        // kleiner Hüpfer aus dem Wasser, danach Doppelsprung
+    SCHUETTELN: 0.6,
+    STROEMUNG_WARNT: 1.5,      // so lange vorher kündigt sich die Strömung an
+    GRIFF_WEITE: 5,            // so nah muss sie an einem Halt sein
+    PFUETZEN_NASS: 4,          // so lange hinterlässt sie nasse Pfotenspuren
+    // Seerose: sinkt, bleibt unten, taucht wieder auf
+    ROSE_SINKT: 0.6,
+    ROSE_UNTEN: 2.4,
+    ROSE_AUF: 0.5,
+    ROSE_TIEF: 60
   };
   const E = 1e-6;
-  const STUFEN = { leicht: { nr: 0, leben: 0 }, mittel: { nr: 1, leben: 3 }, schwer: { nr: 2, leben: 2 } };   // leben 0 = unbegrenzt
+  // leben 0 = unbegrenzt; stroemung: so viele Sekunden am Stück im Wasser, dann zieht sie die Katze weg (0 = nie)
+  const STUFEN = { leicht: { nr: 0, leben: 0, stroemung: 0 }, mittel: { nr: 1, leben: 3, stroemung: 5 }, schwer: { nr: 2, leben: 2, stroemung: 3 } };
+  // So hoch liegt die Trittfläche über dem Wasser (Teile mit "art")
+  const UEBER = { stein: 28, rose: 14, stamm: 22, boot: 25, floss: 21, hausboot: 88, steg: 40 };
+  const SEGEL_HOCH = 80;       // das Sprungtuch über dem Floß
   const EIMER = 500;
 
   // Aus den Streckendaten werden für eine Stufe feste Lagen. Werte dürfen [leicht, mittel, schwer] sein.
@@ -50,8 +70,24 @@
     const daecher = [], stege = [], gluehwuerm = [], laternen = [], dampf = [], tauben = [];
     let x = 0, y = 0, turmY = 0;
     daecher.push({ x: -700, b: 700, y: -420, art: 'mauer' });    // hohe Mauer links vom Start
+    const wasser = daten.wasser === undefined ? null : daten.wasser, pfuetzen = [];
     daten.teile.forEach(t => {
       const luecke = w(t.l) || 0, b = w(t.b), vorY = y;
+      // Teile im Fluss (art) liegen fest über dem Wasser; das Ufer danach behält seine Höhe
+      if (t.art) {
+        (t.lg || []).forEach(g => gluehwuerm.push({ x: x + g[0] * luecke, y: wasser - g[1] }));
+        x += luecke;
+        const beweg = w(t.beweg), oben = wasser - UEBER[t.art];
+        const teil = { art: t.art, x: x, b: b, y: oben };
+        if (beweg) Object.assign(teil, { achse: beweg.weg ? 'x' : undefined, weg: beweg.weg || 0, periode: beweg.periode || 3, phase: beweg.phase || 0, wippe: beweg.wippe || 0 });
+        if (t.art === 'stamm') teil.roll = w(t.roll);
+        if (t.art === 'rose') teil.warte = w(t.warte);
+        stege.push(teil);
+        if (t.segel) stege.push(Object.assign({}, teil, { art: 'markise', segel: true, x: x + (b - w(t.segel)) / 2, b: w(t.segel), y: oben - SEGEL_HOCH }));
+        (t.gw || []).forEach(g => gluehwuerm.push({ x: x + g[0] * b, y: oben - g[1] }));
+        x += b;
+        return;
+      }
       y = vorY - (w(t.dh) || 0);
       // markise2 / korb2: eine zweite Sprungfläche oder Plattform in derselben Lücke
       for (const m of [t.markise, t.markise2]) if (m) stege.push({ art: 'markise', x: x + w(m.ab), b: w(m.b), y: vorY + 140 });
@@ -62,8 +98,9 @@
       (t.lg || []).forEach(g => gluehwuerm.push({ x: x + g[0] * luecke, y: vorY - g[1] }));
       x += luecke;
       const bruch = w(t.broeckel);
-      const teil = { x: x, b: b, y: y, art: bruch ? 'broeckel' : 'dach', name: t.name };
+      const teil = { x: x, b: b, y: y, art: bruch ? 'broeckel' : wasser === null ? 'dach' : 'ufer', name: t.name };
       (bruch ? stege : daecher).push(teil);
+      (t.pf || []).forEach(p => pfuetzen.push({ x: x + p[0] * b, b: p[1], y: y }));
       (t.gw || []).forEach(g => gluehwuerm.push({ x: x + g[0] * b, y: y - g[1] }));
       if (t.laterne !== undefined) laternen.push({ x: x + t.laterne * b, y: y });
       // Dampfrohr und Tauben auf diesem Dach
@@ -79,6 +116,7 @@
       name: daten.name, welt: daten.welt, stufe: stufe, leben: STUFEN[stufe].leben,
       daecher: daecher, stege: stege, gluehwuerm: gluehwuerm, laternen: laternen, dampf: dampf, tauben: tauben,
       taubenZier: nr === 0,                     // Leicht: die Tauben sind nur Zierde
+      wasser: wasser, stroemung: wasser === null ? 0 : STUFEN[stufe].stroemung, pfuetzen: pfuetzen,
       startX: 160, startY: daecher[1].y, turmY: turmY,
       zielX: letztes.x + daten.zielAb, ende: letztes.x + letztes.b, raum: {}
     };
@@ -88,6 +126,7 @@
       const n = s.raum[k] = { d: daecher.filter(drin), st: [], g: [] };
       stege.forEach((f, i) => { if (drin(f)) n.st.push(i); });
       gluehwuerm.forEach((f, i) => { if (drin(f)) n.g.push(i); });
+      if (wasser !== null) { n.linie = 1e9; continue; }       // im Fluss stürzt niemand ab
       let tief = -1e9;
       n.d.forEach(f => { if (f.art !== 'mauer' && f.y > tief) tief = f.y; });
       n.st.forEach(i => { const f = stege[i], u = f.y + (f.achse === 'y' ? f.weg : 0); if (u > tief) tief = u; });
@@ -100,23 +139,39 @@
 
   // Wo ein Steg zur Zeit t ist
   function lage(m, t) {
-    if (!m.achse) return m;
-    const v = m.weg * Math.sin(2 * Math.PI * (t / m.periode + m.phase));
-    return m.achse === 'x' ? { x: m.x + v, y: m.y, b: m.b } : { x: m.x, y: m.y + v, b: m.b };
+    if (!m.achse && !m.wippe) return m;
+    const v = m.achse ? m.weg * Math.sin(2 * Math.PI * (t / m.periode + m.phase)) : 0;
+    const w = m.wippe ? m.wippe * Math.sin(2 * Math.PI * (t / 2.3 + (m.phase || 0) + m.x / 700)) : 0;
+    return m.achse === 'y' ? { x: m.x, y: m.y + v + w, b: m.b } : { x: m.x + v, y: m.y + w, b: m.b };
   }
-  const da = (z, i) => z.bruch[i] === undefined || z.zeit - z.bruch[i] < WERTE.WACKELN;
+  // Wie tief eine Seerose gerade gesunken ist (0 = oben)
+  function gesunken(z, i, t) {
+    const seit = z.sink[i];
+    if (seit === undefined) return 0;
+    const W = WERTE, u = t - seit;
+    if (u < W.ROSE_SINKT) return W.ROSE_TIEF * u / W.ROSE_SINKT;
+    if (u < W.ROSE_SINKT + W.ROSE_UNTEN) return W.ROSE_TIEF;
+    return Math.max(0, W.ROSE_TIEF * (1 - (u - W.ROSE_SINKT - W.ROSE_UNTEN) / W.ROSE_AUF));
+  }
+  // Lage eines Stegs im laufenden Spiel (mit gesunkener Seerose)
+  function ort(z, s, i, t) {
+    const p = lage(s.stege[i], t), tief = gesunken(z, i, t);
+    return tief ? { x: p.x, y: p.y + tief, b: p.b } : p;
+  }
+  const da = (z, i) => (z.bruch[i] === undefined || z.zeit - z.bruch[i] < WERTE.WACKELN) && gesunken(z, i, z.zeit) < 22;
 
   function neuerZustand(s) {
     return {
       x: s.startX, y: s.startY, vx: 0, vy: 0, boden: true, richtung: 1,
       gnade: WERTE.KANTEN_GNADE, puffer: 0, luftsprung: true, steigt: false, seitSprung: 0,
       zeit: 0, rest: 0, fertig: false, verloren: false, stuerze: 0, leben: s.leben, lauf: 0,
+      wasser: false, wasserZeit: 0, nass: false, tauch: 0, griff: null, griffZeit: 0, griffSeite: 0, baeder: 0, schuettel: 0, nassBis: 0, pfWeg: 0, paddel: 0, warnt: 0, steh: {}, sink: {},
       laterne: -1, auf: -1, bruch: {}, schub: 0, bremse: 0, dampfNr: {}, aufgeflogen: {}, angestossen: {}, gesammelt: s.gluehwuerm.map(() => false), anzahl: 0, ereignisse: []
     };
   }
   function klon(z) {
     const c = Object.assign({}, z);
-    for (const k of ['bruch', 'dampfNr', 'aufgeflogen', 'angestossen']) c[k] = Object.assign({}, z[k]);
+    for (const k of ['bruch', 'dampfNr', 'aufgeflogen', 'angestossen', 'steh', 'sink']) c[k] = Object.assign({}, z[k]);
     c.gesammelt = z.gesammelt.slice(); c.ereignisse = [];
     return c;
   }
@@ -173,7 +228,7 @@
     const weg = z.vy * t + 0.5 * WERTE.SCHWERKRAFT * t * t;
     const x = z.x + z.vx * t / 2, n = nah(s, x);
     const trifft = f => ueber(x, f) && f.y >= z.y - E && f.y - z.y <= weg;
-    return n.d.some(trifft) || n.st.some(i => da(z, i) && trifft(lage(s.stege[i], z.zeit)));
+    return n.d.some(trifft) || n.st.some(i => da(z, i) && trifft(ort(z, s, i, z.zeit)));
   }
 
   function springe(z, tempo, art) {
@@ -192,7 +247,7 @@
     for (const d of n.d) if (Math.abs(d.y - z.y) < 0.01 && ueber(z.x, d)) return -2;
     for (const i of n.st) {
       if (s.stege[i].art === 'markise' || !da(z, i)) continue;
-      const p = lage(s.stege[i], z.zeit);
+      const p = ort(z, s, i, z.zeit);
       if (Math.abs(p.y - z.y) < 0.01 && ueber(z.x, p)) return i;
     }
     return -1;
@@ -204,6 +259,124 @@
     z.boden = true; z.steigt = false; z.luftsprung = true; z.puffer = 0;
     z.gnade = WERTE.KANTEN_GNADE; z.richtung = 1; z.auf = -1; z.bruch = {};
     z.schub = 0; z.bremse = 0; z.aufgeflogen = {}; z.angestossen = {};
+    z.wasser = false; z.wasserZeit = 0; z.nass = false; z.tauch = 0; z.griff = null; z.griffZeit = 0; z.schuettel = 0; z.nassBis = 0; z.warnt = 0; z.steh = {}; z.sink = {};
+  }
+
+  function sammeln(z, s, n) {
+    // Glühwürmchen und Laternen
+    for (const i of n.g) {
+      if (z.gesammelt[i]) continue;
+      const g = s.gluehwuerm[i];
+      if (Math.abs(g.x - z.x) < WERTE.KATZE_B / 2 + WERTE.FANG && g.y > z.y - WERTE.KATZE_H - WERTE.FANG && g.y < z.y + WERTE.FANG) {
+        z.gesammelt[i] = true; z.anzahl++; z.ereignisse.push('licht');
+      }
+    }
+    while (z.laterne + 1 < s.laternen.length && z.x >= s.laternen[z.laterne + 1].x) { z.laterne++; z.ereignisse.push('laterne'); }
+  }
+
+  // ---------- Wasser ----------
+  const unterWasser = y => y + WERTE.TIEF;
+  function eintauchen(z, s) {
+    z.wasser = true; z.boden = false; z.steigt = false; z.auf = -1; z.gnade = 0; z.griff = null;
+    z.y = unterWasser(s.wasser); z.vy = 0; z.vx *= 0.4; z.tauch = WERTE.TAUCHEN; z.paddel = 0; z.luftsprung = false; z.puffer = 0;
+    if (!z.nass) { z.nass = true; z.baeder++; }      // ein Hüpfer zurück ins Wasser zählt nicht noch einmal
+    z.ereignisse.push('platsch');
+  }
+  function trocken(z) {
+    z.nass = false; z.wasserZeit = 0; z.warnt = 0; z.schuettel = WERTE.SCHUETTELN;
+    z.ereignisse.push('schuettel');
+  }
+  // Der Halt, an dem die schwimmende Katze gerade ist: Ufer (nr < 0) oder Steg
+  function halt(z, s, nr, t) { return nr < 0 ? s.daecher[-nr - 1] : ort(z, s, nr, t); }
+  function beruehrt(z, f) {
+    const h = WERTE.KATZE_B / 2 + WERTE.GRIFF_WEITE;
+    return z.x + h > f.x && z.x - h < f.x + f.b;
+  }
+  function greifen(z, s, n) {
+    for (const i of n.st) {
+      const m = s.stege[i];
+      if (m.art !== 'markise' && da(z, i) && beruehrt(z, ort(z, s, i, z.zeit))) return i;
+    }
+    for (const d of n.d) if (d.art === 'ufer' && d.y < s.wasser && beruehrt(z, d)) return -s.daecher.indexOf(d) - 1;
+    return null;
+  }
+
+  function schwimmen(z, eingabe, s, dt) {
+    const W = WERTE, dir = (eingabe.rechts ? 1 : 0) - (eingabe.links ? 1 : 0);
+    z.tauch = Math.max(0, z.tauch - dt);
+    z.wasserZeit += dt;
+    z.vx = naehern(z.vx, dir * W.SCHWIMM_TEMPO, W.SCHWIMM_ZUG * dt);
+    if (dir) z.richtung = dir;
+    let nx = z.x + z.vx * dt;
+    const n = nah(s, nx);
+    for (const d of n.d) {                   // Ufer und Mauern halten auf
+      if (z.y <= d.y + E || !ueber(nx, d)) continue;
+      nx = nx < d.x + d.b / 2 ? d.x - W.KATZE_B / 2 : d.x + d.b + W.KATZE_B / 2;
+      z.vx = 0;
+    }
+    z.lauf += Math.abs(nx - z.x);
+    z.x = nx;
+    z.y = unterWasser(s.wasser);
+
+    // Halt greifen; wer wegschwimmt, lässt wieder los
+    if (z.griff !== null) {
+      const nr = z.griff;
+      if ((nr >= 0 && !da(z, nr)) || (dir && z.griffSeite && dir !== z.griffSeite)) z.griff = null;
+      else if (nr >= 0) {                     // ein Boot nimmt sie mit
+        const p0 = ort(z, s, nr, z.zeit - dt), p1 = ort(z, s, nr, z.zeit);
+        z.x += p1.x - p0.x;
+      }
+    }
+    if (z.griff === null) {
+      const nr = greifen(z, s, n);
+      if (nr !== null) {
+        const f = halt(z, s, nr, z.zeit);
+        const seite = z.x < f.x ? 1 : z.x > f.x + f.b ? -1 : 0;
+        if (!(dir && seite && dir !== seite)) { z.griff = nr; z.griffSeite = seite; z.griffZeit = 0; z.ereignisse.push('halt'); }
+      }
+    }
+    if (z.puffer > E && z.tauch < W.TAUCHEN - 0.15) {          // Hüpfer aus dem Wasser
+      z.wasser = false; z.griff = null;
+      springe(z, W.WASSER_SPRUNG, 'sprung');
+      z.steigt = false; z.luftsprung = true;
+      return;
+    }
+    z.puffer = Math.max(0, z.puffer - dt);
+    if (z.griff !== null) {
+      z.griffZeit += dt;
+      if (z.griffZeit >= W.KLETTERN - E) {
+        const nr = z.griff, f = halt(z, s, nr, z.zeit);
+        z.x = Math.max(f.x, Math.min(f.x + f.b, z.x));
+        z.y = f.y; z.vx = 0; z.vy = 0; z.wasser = false; z.boden = true; z.luftsprung = true; z.gnade = W.KANTEN_GNADE;
+        z.auf = nr >= 0 ? nr : -1; z.griff = null;
+        trocken(z);
+        return;
+      }
+    }
+    // Paddeln, Strudel und Strömung
+    const eng = s.stroemung && z.wasserZeit > s.stroemung - W.STROEMUNG_WARNT;
+    z.paddel -= dt;
+    if (z.paddel <= 0) { z.paddel = eng ? 0.18 : 0.42; if (Math.abs(z.vx) > 20 || eng) z.ereignisse.push('paddeln'); }
+    if (eng) { z.warnt -= dt; if (z.warnt <= 0) { z.warnt = 0.6; z.ereignisse.push('strudel'); } }
+    if (s.stroemung && z.wasserZeit >= s.stroemung && z.griff === null) {      // wer sich festhält, ist gerettet
+      z.stuerze++;
+      z.ereignisse.push('stroemung');
+      if (s.leben && --z.leben <= 0) { z.verloren = true; return; }
+      zurueck(z, s);
+    }
+  }
+
+  // Pfützen auf den Wiesen: spritzen und machen die Pfoten nass, sonst nichts
+  function pfuetze(z, s, landung, dt) {
+    if (!z.boden) return;
+    for (const p of s.pfuetzen) {
+      if (z.x < p.x || z.x > p.x + p.b || Math.abs(z.y - p.y) > 0.01) continue;
+      z.nassBis = z.zeit + WERTE.PFUETZEN_NASS;
+      if (landung) z.ereignisse.push('klatsch');
+      z.pfWeg += Math.abs(z.vx) * dt;
+      if (z.pfWeg > 45) { z.pfWeg = 0; z.ereignisse.push('patsch'); }
+      return;
+    }
   }
 
   // Ein Rechenschritt. eingabe: { links, rechts, sprung (gehalten), druck (neu gedrückt) }
@@ -213,11 +386,24 @@
     z.zeit += dt;
     if (eingabe.druck) z.puffer = W.SPRUNG_PUFFER;
 
-    // Bewegte Plattformen tragen die Katze mit
-    if (z.auf >= 0 && s.stege[z.auf].achse) {
-      const p0 = lage(s.stege[z.auf], z.zeit - dt), p1 = lage(s.stege[z.auf], z.zeit);
-      z.x += p1.x - p0.x; z.y = p1.y;
+    if (z.schuettel > 0) z.schuettel -= dt;
+    for (const i in z.sink) if (z.zeit - z.sink[i] > W.ROSE_SINKT + W.ROSE_UNTEN + W.ROSE_AUF) delete z.sink[i];
+    if (z.wasser) {
+      schwimmen(z, eingabe, s, dt);
+      if (z.verloren) return;
+      sammeln(z, s, nah(s, z.x));
+      if (z.x >= s.zielX && !z.wasser) { z.fertig = true; z.ereignisse.push('ziel'); }
+      return;
     }
+    if (z.nass) z.wasserZeit += dt;          // auch in der Luft nach einem Hüpfer aus dem Wasser
+
+    // Bewegte Plattformen tragen die Katze mit
+    if (z.auf >= 0 && (s.stege[z.auf].achse || s.stege[z.auf].wippe || z.sink[z.auf] !== undefined)) {
+      const p0 = ort(z, s, z.auf, z.zeit - dt), p1 = ort(z, s, z.auf, z.zeit);
+      z.x += p1.x - p0.x; z.y = p1.y;
+      if (s.wasser !== null && z.y > s.wasser + 6) { eintauchen(z, s); return; }
+    }
+    if (z.boden && z.auf >= 0 && s.stege[z.auf].art === 'stamm') z.x += s.stege[z.auf].roll * dt;      // der Stamm rollt
 
     const dir = (eingabe.rechts ? 1 : 0) - (eingabe.links ? 1 : 0);
     if (z.schub > 0) {                       // vom Dampf geschubst: kurz nicht lenkbar
@@ -261,6 +447,7 @@
     z.x = nx;
 
     // senkrecht
+    const stand = z.boden;
     if (z.boden) {
       const t = traeger(z, s);
       if (t === -1) { z.boden = false; z.vy = 0; z.auf = -1; } else z.auf = t >= 0 ? t : -1;
@@ -278,7 +465,8 @@
         for (const i of n.st) {
           const m = s.stege[i];
           if (!da(z, i)) continue;
-          const vor = m.achse ? lage(m, z.zeit - dt) : m, p = m.achse ? lage(m, z.zeit) : m;
+          const bewegt = m.achse || m.wippe || z.sink[i] !== undefined;
+          const vor = bewegt ? ort(z, s, i, z.zeit - dt) : m, p = bewegt ? ort(z, s, i, z.zeit) : m;
           if (z.y <= vor.y + E && ny >= p.y && ueber(z.x, p)) {
             if (m.art === 'markise') feder = p.y; else if (auf === null || p.y < auf) { auf = p.y; steg = i; }
           }
@@ -293,21 +481,26 @@
         z.ereignisse.push('feder');
       } else {
         z.y = ny;
+        if (s.wasser !== null && z.vy >= 0 && ny >= s.wasser + 8) { eintauchen(z, s); return; }
       }
+    }
+    if (s.wasser !== null) {
+      if (z.boden && z.nass) trocken(z);      // wieder auf festem Grund
+      // Seerose: wer zu lange darauf steht, bringt sie zum Sinken
+      const auf = z.boden && z.auf >= 0 && s.stege[z.auf].art === 'rose' ? String(z.auf) : null;
+      for (const i in z.steh) if (i !== auf) delete z.steh[i];
+      if (auf !== null && z.sink[auf] === undefined) {
+        z.steh[auf] = (z.steh[auf] || 0) + dt;
+        if (z.steh[auf] >= s.stege[auf].warte) { z.sink[auf] = z.zeit; delete z.steh[auf]; z.ereignisse.push('sinkt'); }
+      }
+      if (z.boden && !stand && z.auf >= 0 && /boot|floss/.test(s.stege[z.auf].art)) z.ereignisse.push('knarren');
+      pfuetze(z, s, z.boden && !stand, dt);
     }
     if (z.boden && z.auf >= 0 && s.stege[z.auf].art === 'broeckel' && z.bruch[z.auf] === undefined) {
       z.bruch[z.auf] = z.zeit; z.ereignisse.push('wackeln');
     }
 
-    // Glühwürmchen und Laternen
-    for (const i of n.g) {
-      if (z.gesammelt[i]) continue;
-      const g = s.gluehwuerm[i];
-      if (Math.abs(g.x - z.x) < W.KATZE_B / 2 + W.FANG && g.y > z.y - W.KATZE_H - W.FANG && g.y < z.y + W.FANG) {
-        z.gesammelt[i] = true; z.anzahl++; z.ereignisse.push('licht');
-      }
-    }
-    while (z.laterne + 1 < s.laternen.length && z.x >= s.laternen[z.laterne + 1].x) { z.laterne++; z.ereignisse.push('laterne'); }
+    sammeln(z, s, n);
 
     if (s.dampf.length || s.tauben.length) hindernisse(z, s, dt);
 
@@ -334,6 +527,6 @@
     return n;
   }
 
-  const api = { WERTE: WERTE, STUFEN: STUFEN, bauen: bauen, neuerZustand: neuerZustand, klon: klon, schritt: schritt, vorlaufen: vorlaufen, lage: lage, da: da, traeger: traeger, dampfPhase: dampfPhase, taube: taube };
+  const api = { WERTE: WERTE, STUFEN: STUFEN, bauen: bauen, neuerZustand: neuerZustand, klon: klon, schritt: schritt, vorlaufen: vorlaufen, lage: lage, ort: ort, gesunken: gesunken, da: da, traeger: traeger, dampfPhase: dampfPhase, taube: taube };
   if (typeof module !== 'undefined') module.exports = api; else ziel.Katze = api;
 })(typeof window !== 'undefined' ? window : globalThis);

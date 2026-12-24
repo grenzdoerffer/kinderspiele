@@ -5,9 +5,16 @@
 // laterne: Anteil der Breite. markise: ab = Abstand vom vorigen Dach (liegt 140 tiefer).
 // welt: Name und Bilder der Welt (Ordner bilder/), siehe bilder.js. Neue Welt = neuer Eintrag mit eigenen Bildern.
 // korb: bewegte Plattform in der Lücke (achse 'x' oder 'y', weg = Ausschlag, periode in Sekunden).
+// Fluss (wasser = Höhe der Wasseroberfläche, Ufer bei 0): art = 'stein' | 'rose' (sinkt nach "warte" s) | 'stamm' (rollt mit "roll"/s)
+//   | 'boot' | 'floss' | 'hausboot' | 'steg', mit beweg = { weg, periode, phase, wippe }, segel = Breite eines Sprungtuchs.
+//   Ohne art ist das Teil ein Stück Ufer (pf: Pfützen [Anteil, Breite]). lg zählt hier als Höhe über dem Wasser.
 // broeckel: 1 = Ziegel, die nach dem Betreten wackeln und fallen. name 'turm' = Dach mit dem Uhrturm.
 (function (ziel) {
   'use strict';
+  // Boote und Flöße: [leicht, mittel, schwer]
+  const boot = (phase, weg) => [{ weg: 14, periode: 4.8, phase: phase, wippe: 2 }, { weg: weg || 55, periode: 3.8, phase: phase, wippe: 4 }, { weg: (weg || 55) + 25, periode: 3.3, phase: phase, wippe: 5 }];
+  const ROSE = [1.5, 1.15, 1];
+  const roll = dir => [dir * 40, dir * 70, dir * 95];
   const STRECKEN = {
     strecke1: {
       name: 'Altstadt',
@@ -125,6 +132,47 @@
         { l: [130, 454, 450], b: [420, 252, 255], lg: [[0.5, 120]],
           korb: [null, { ab: 140, b: 150, achse: 'x', weg: 90, periode: 3 }, { ab: 165, b: 130, achse: 'x', weg: 105, periode: 2.8 }] },
         { l: [150, 264, 240], b: 1100, name: 'turm', dampf: [null, { at: 0.3, periode: 4.2, phase: 2 }, { at: 0.3, periode: 3.3, phase: 0.8 }] }
+      ]
+    },
+    strecke4: {
+      name: 'Am Fluss',
+      wasser: 60,
+      nurStart: true,
+      welt: { hintergrund: 'hintergrund-fluss-nacht', tag: 'hintergrund-fluss-tag', grund: '#1b2c50', waende: ['wand-erde'], kante: 'graskante',
+        laterne: ['lampion-aus', 'lampion-an'], feder: 'segel', turm: 'muehle', fluss: true,
+        dinge: ['stein-a', 'stein-b', 'seerose', 'baumstamm', 'floss', 'ruderboot', 'hausboot', 'steg', 'schilf', 'muehlrad'] },
+      zielAb: 330,
+      teile: [
+        // 1. Ufer: Wiese mit Pfützen
+        { b: 900, pf: [[0.62, 120]], gw: [[0.85, 30]] },
+        { l: [90, 145, 120], b: [620, 520, 480], pf: [[0.3, 140]], lg: [[0.5, 150]] },
+        // 2. Überquerung: Steine, Seerosen, Baumstämme
+        { art: 'stein', l: [95, 180, 185], b: [210, 160, 140], lg: [[0.5, 140]] },
+        { art: 'stein', l: [100, 195, 195], b: [210, 155, 135] },
+        { art: 'rose', l: [95, 185, 185], b: [200, 150, 130], warte: ROSE, lg: [[0.8, 24]] },
+        { art: 'stein', l: [100, 195, 200], b: [210, 160, 140], gw: [[0.5, 130]] },
+        { art: 'stamm', l: [110, 185, 190], b: [300, 250, 230], roll: roll(1) },
+        { art: 'rose', l: [95, 185, 190], b: [200, 150, 130], warte: ROSE },
+        { art: 'rose', l: [95, 180, 180], b: [200, 150, 130], warte: ROSE },
+        { art: 'stein', l: [100, 195, 200], b: [220, 170, 150], lg: [[0.5, 150]] },
+        { b: [560, 460, 420], l: [100, 195, 195], laterne: 0.45, pf: [[0.78, 100]] },
+        { art: 'stamm', l: [100, 195, 200], b: [300, 250, 230], roll: roll(-1), gw: [[0.6, 40]] },
+        { art: 'rose', l: [95, 180, 185], b: [200, 150, 135], warte: ROSE },
+        { art: 'stein', l: [100, 195, 205], b: [210, 160, 135], lg: [[0.8, 24]] },
+        // 3. Boote und Flöße
+        { art: 'boot', l: [100, 195, 195], b: [280, 240, 220], beweg: boot(0) },
+        { art: 'floss', l: [100, 190, 190], b: [280, 240, 215], beweg: boot(0.45), gw: [[0.5, 30]] },
+        { art: 'boot', l: [100, 200, 200], b: [270, 230, 210], beweg: boot(0.2, 65), lg: [[0.5, 160]] },
+        { art: 'floss', l: [100, 195, 195], b: [300, 260, 240], beweg: boot(0.7, 30), segel: [190, 175, 120], gw: [[0.5, 280]] },
+        { art: 'hausboot', l: [100, 215, 215], b: [520, 460, 430], gw: [[0.75, 30]] },
+        { art: 'boot', l: [100, 195, 200], b: [280, 240, 220], beweg: boot(0.55) },
+        { b: [520, 430, 400], l: [100, 195, 190], laterne: 0.45, gw: [[0.8, 30]] },
+        { art: 'floss', l: [100, 200, 195], b: [280, 235, 215], beweg: boot(0.1, 65), lg: [[0.5, 150]] },
+        { art: 'boot', l: [110, 205, 205], b: [270, 230, 210], beweg: boot(0.6) },
+        { art: 'hausboot', l: [100, 215, 215], b: [500, 440, 420], gw: [[0.35, 30]] },
+        { art: 'floss', l: [100, 195, 195], b: [280, 240, 220], beweg: boot(0.35, 60) },
+        { art: 'steg', l: [90, 185, 185], b: [420, 340, 320] },
+        { b: 1000, l: [80, 165, 150], name: 'turm' }
       ]
     }
   };

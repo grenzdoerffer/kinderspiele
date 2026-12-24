@@ -1,7 +1,7 @@
 // Bilder der Dächerkatze: Maße (in Spiel-Einheiten) und Laden. Fehlt ein Bild, zeichnet bild.js wie bisher per Code.
 (function (ziel) {
   'use strict';
-  const V = '?v=7.2';
+  const V = '?v=8.0';
   // b/h = Größe in Spiel-Einheiten. tuer: Höhe des Türbodens über der Unterkante, lampe: Höhe des Leuchtfeuers.
   const MASSE = {
     'katze': { zelle: [130, 100], anker: [76, 92] },
@@ -18,6 +18,13 @@
     // Ziel im Rummel: Station mit Tür (versatz: Türmitte gegen Bildmitte), dahinter das Riesenrad
     'station': { b: 200.4, h: 190, tuer: 0, lampe: 480, versatz: -2 },
     'dampfrohr': { b: 20, h: 61.9 }, 'taube': { zelle: 80, boden: 76, mitte: [40, 50] },
+    // Am Fluss (tritt: Trittfläche unter der Bildoberkante)
+    'graskante': { b: 242.7, h: 43.8, ueber: 9 }, 'wand-erde': { b: 270, h: 300 },
+    'lampion-aus': { b: 73.8, h: 150 }, 'lampion-an': { b: 73.8, h: 150, licht: [58.9, 31.9] },
+    'stein-a': { b: 150, h: 44.2, tritt: 6 }, 'stein-b': { b: 150, h: 38.5, tritt: 5 }, 'seerose': { b: 130, h: 20.8, tritt: 9 },
+    'baumstamm': { b: 230, h: 29.2, tritt: 5 }, 'ruderboot': { b: 240, h: 41.2, tritt: 9 }, 'floss': { b: 230, h: 31.5, tritt: 6 },
+    'hausboot': { b: 560, h: 103.8, tritt: 6 }, 'steg': { b: 520, h: 60.8, tritt: 5 }, 'schilf': { b: 165.8, h: 120 },
+    'muehle': { b: 370.4, h: 330, tuer: 0, lampe: 300, versatz: 9.5 }, 'muehlrad': { b: 300, h: 300 },
     'riesenrad-aus': { b: 560, h: 554.2, nabe: [283, 244], kranz: 272 }, 'riesenrad-an': { b: 560, h: 554.2 }
   };
   const bilder = {};
@@ -41,7 +48,8 @@
     const w = strecke.welt, liste = [laden('katze')];
     if (w) {
       [w.hintergrund, w.kante, w.kanteAn, w.korb, w.feder, w.turm].concat(w.laterne, w.rad || [], w.dinge || []).forEach(n => { if (n) liste.push(laden(n)); });
-      w.waende.forEach(n => liste.push(laden(n), laden(n + '-licht')));
+      w.waende.forEach(n => { liste.push(laden(n)); if (!w.fluss) liste.push(laden(n + '-licht')); });
+      if (w.tag) liste.push(laden(w.tag));
       Object.values(w.karten || {}).forEach(k => k.forEach(karte => liste.push(laden(karte.bild))));
     }
     const alles = Promise.all(liste);

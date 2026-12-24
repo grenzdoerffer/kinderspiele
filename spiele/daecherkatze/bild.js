@@ -225,20 +225,23 @@
   const rund = v => Math.round(v * px) / px;                 // auf ganze Bildpunkte: keine Nähte
 
   // Bild aus dem Ausschnitt (ax, ay, ab, ah) in Einheiten; nur was in [x0, x1] x [y0, y1] liegt
+  let dunkel = 0;                                            // nur am Fluss: Abdunkeln vor Sonnenaufgang
+  const F = () => ziel.KatzeFluss;
   function stueck(c, img, f, ax, ay, x, y, b, h, x0, y0, x1, y1) {
     const l = Math.max(x, x0), o = Math.max(y, y0), r = Math.min(x + b, x1), u = Math.min(y + h, y1);
     if (r <= l || u <= o) return;
     const zl = rund(l), zo = rund(o), zr = rund(r), zu = rund(u);
     if (zr <= zl || zu <= zo) return;
-    c.drawImage(img, (ax + l - x) * f, (ay + o - y) * f, (r - l) * f, (u - o) * f, zl, zo, zr - zl, zu - zo);
+    if (dunkel > 0) F().male(c, img, dunkel, (ax + l - x) * f, (ay + o - y) * f, (r - l) * f, (u - o) * f, zl, zo, zr - zl, zu - zo);
+    else c.drawImage(img, (ax + l - x) * f, (ay + o - y) * f, (r - l) * f, (u - o) * f, zl, zo, zr - zl, zu - zo);
   }
 
-  function hintergrundBild(c, img, o) {
+  function hintergrundBild(c, img, o, nurBild) {
     const s = o.strecke, b = o.b, h = o.h;
     const H = Math.max(h * 1.1, b * 0.55), W = H * img.width / img.height;
     const teil = Math.max(0, Math.min(1, (o.kx + b * 0.35) / s.ende));
     const y = Math.min(0, Math.max(h - H, -(H - h) * 0.5 - (o.ky - (s.startY - h * 0.66)) * 0.05));
-    c.fillStyle = s.welt.grund; c.fillRect(0, 0, b, h);
+    if (!nurBild) { c.fillStyle = s.welt.grund; c.fillRect(0, 0, b, h); }
     c.drawImage(img, -Math.max(0, W - b) * teil, y, W, H);
   }
 
@@ -337,6 +340,7 @@
   const turmMitte = s => s.zielX + 45;
   function turmBild(c, s, img) {
     const m = B().MASSE[s.welt.turm];
+    if (dunkel > 0) return F().male(c, img, dunkel, turmMitte(s) - m.b / 2, s.turmY + 2 - m.h, m.b, m.h);
     c.drawImage(img, turmMitte(s) - m.b / 2, s.turmY + 2 - m.h, m.b, m.h);
   }
   // Riesenrad hinter der Station: beim Ziel gehen die Lichter an, ein Lichtpunkt läuft um den Kranz
@@ -386,8 +390,13 @@
     }
   }
 
-  function laterneBild(c, l, name, an) {
+  function laterneBild(c, l, name, an, hell) {
     const img = bi(name), m = B().MASSE[name];
+    if (m.licht || name === 'lampion-aus') {                    // Lampion am Fluss: das Licht verblasst mit dem Tag
+      F().male(c, img, dunkel, l.x - m.b / 2, l.y + 2 - m.h, m.b, m.h);
+      if (an) { const x = l.x + 22, y = l.y - 116; c.save(); c.globalCompositeOperation = 'lighter'; schein(c, x, y, 260, 0.3 * hell); schein(c, x, y, 48, 0.55 * hell); c.restore(); }
+      return;
+    }
     c.drawImage(img, l.x - m.b / 2, l.y + 2 - m.h, m.b, m.h);
     if (an) { c.save(); c.globalCompositeOperation = 'lighter'; schein(c, l.x, l.y - 115, 260, 0.26); schein(c, l.x, l.y - 115, 48, 0.45); c.restore(); }
   }
@@ -395,11 +404,12 @@
   // Die Katze als Bilderfolge: 4 Laufbilder, 2 im Stand, Sprung, Fall. (x, y) = Mitte der Pfoten.
   const PFOTEN = [5.3, 2, 7.3, 0, 0, 0, 0, 0];       // so weit werden die Bilder gesenkt, damit die Pfoten auf der Linie stehen
   const SCHRITTLAENGE = 32;                          // Weg je Laufbild
-  function katzeBild(c, img, x, y, richtung, haltung, lauf, zeit) {
-    const nr = haltung === 'laufen' ? Math.floor(lauf / SCHRITTLAENGE) % 4 : haltung === 'springen' ? 6 : haltung === 'fallen' ? 7 : zeit % 7 > 4.5 ? 5 : 4;
+  function katzeBild(c, img, x, y, richtung, haltung, lauf, zeit, bildNr) {
+    const nr = bildNr !== undefined ? bildNr : haltung === 'laufen' ? Math.floor(lauf / SCHRITTLAENGE) % 4 : haltung === 'springen' ? 6 : haltung === 'fallen' ? 7 : zeit % 7 > 4.5 ? 5 : 4;
     const zw = img.width / 4, zh = img.height / 2;
     c.save(); c.translate(x, y); c.scale(richtung, haltung === 'stehen' ? 1 + 0.014 * Math.sin(zeit * 2.4) : 1);
-    c.drawImage(img, (nr % 4) * zw, Math.floor(nr / 4) * zh, zw, zh, -76, -92 + PFOTEN[nr], 130, 100);
+    if (dunkel > 0) F().male(c, img, dunkel * 0.8, (nr % 4) * zw, Math.floor(nr / 4) * zh, zw, zh, -76, -92 + PFOTEN[nr], 130, 100);
+    else c.drawImage(img, (nr % 4) * zw, Math.floor(nr / 4) * zh, zw, zh, -76, -92 + PFOTEN[nr], 130, 100);
     c.restore();
   }
 
@@ -417,12 +427,42 @@
     c.restore();
   }
 
+  // Schwimmende Katze: das Standbild, an der Wasseroberfläche abgeschnitten und wippend.
+  // Beim Klettern hebt sie sich auf den Halt; kurz nach dem Platsch ist sie untergetaucht.
+  function schwimmend(c, o, x) {
+    const s = o.strecke, z = o.zustand, K = window.Katze, W = K.WERTE, wy = s.wasser;
+    const eng = s.stroemung && z.wasserZeit > s.stroemung - W.STROEMUNG_WARNT && z.griff === null;
+    const tauchen = Math.sin(Math.PI * Math.min(1, z.tauch / W.TAUCHEN)) * 40;
+    let y = wy + W.TIEF + Math.sin(o.zeit * (eng ? 13 : 5)) * (eng ? 3.5 : 2.2) + tauchen, hoch = 0;
+    if (z.griff !== null) {
+      const f = z.griff < 0 ? s.daecher[-z.griff - 1] : K.ort(z, s, z.griff, z.zeit);
+      hoch = Math.min(1, z.griffZeit / W.KLETTERN);
+      y += (f.y - y) * hoch * hoch;
+      x += (Math.max(f.x, Math.min(f.x + f.b, x)) - x) * hoch;
+    }
+    c.save(); c.beginPath(); c.rect(x - 90, y - 140, 180, Math.max(0, (hoch > 0.5 ? y + 8 : wy + 2) - (y - 140))); c.clip();
+    if (bi('katze')) katzeBild(c, bi('katze'), x, y, z.richtung, 'stehen', 0, o.zeit, 5);
+    else katze(c, x, y, z.richtung, 'stehen', 0, o.zeit);
+    c.restore();
+    c.strokeStyle = 'rgba(225,240,255,0.75)'; c.lineWidth = 2.5;            // Kräuseln um die Katze
+    c.beginPath(); c.ellipse(x - z.richtung * 3, wy + 1, 34 + Math.sin(o.zeit * 9) * 3, 5, 0, 0.15, Math.PI - 0.15); c.stroke();
+    if (eng) F().strudel(c, x, wy, o.zeit, Math.min(1, (z.wasserZeit - s.stroemung + W.STROEMUNG_WARNT) * 1.5));
+  }
+
   function welt(c, o) {
     const s = o.strecke, z = o.zustand, w = s.welt, b = o.b, h = o.h, fest = o.fest || 0, K = window.Katze;
     px = o.px || 1;
+    const fluss = s.wasser !== null, morgen = o.morgen || 0;
+    dunkel = fluss ? Math.max(0, 1 - morgen * 1.15) : 0;
     const kx = rund(o.kx), ky = rund(o.ky);
     const hg = w && bi(w.hintergrund);
     if (hg) hintergrundBild(c, hg, o);
+    if (hg && fluss) {
+      const tag = w.tag && bi(w.tag);
+      if (tag && morgen > 0) { c.globalAlpha = Math.min(1, morgen); hintergrundBild(c, tag, o, true); c.globalAlpha = 1; }
+      F().sonne(c, b, h, s.wasser - ky, o.aufgang || 0);
+    }
+    if (hg) { /* gezeichnet */ }
     else {
       himmel(c, b, h, kx);
       const grund = h * 0.66 + (s.startY - ky - h * 0.66) * 0.12;
@@ -430,7 +470,7 @@
       ferne(c, b, h, kx, 0, 0.12, 110, h * 0.66 - 40 + am * 0.3, '#1d2751', 'rgba(230,190,110,0.45)', fest);
       ferne(c, b, h, kx, 0, 0.3, 150, h * 0.66 + 40 + am * 0.5, '#182041', 'rgba(240,195,100,0.6)', fest);
     }
-    if (fest > 0) { c.fillStyle = 'rgba(255,170,90,' + 0.16 * fest + ')'; c.fillRect(0, 0, b, h); }
+    if (fest > 0 && !fluss) { c.fillStyle = 'rgba(255,170,90,' + 0.16 * fest + ')'; c.fillRect(0, 0, b, h); }
     c.save(); c.translate(-kx, -ky);
     const links = kx - 340, rechts = kx + b + 340, unten = ky + h + 20;
     const nahe = [];
@@ -440,7 +480,7 @@
       if (w && w.rad) radBild(c, s, fest, o.zeit);
       const turm = w && bi(w.turm), lampe = turm ? B().MASSE[w.turm].lampe : 260;
       if (turm) turmBild(c, s, turm); else uhrturm(c, turmMitte(s), s.turmY);
-      if (fest > 0 && !(w && w.rad)) { c.save(); c.globalCompositeOperation = 'lighter'; schein(c, turmMitte(s), s.turmY - lampe, 420, 0.45 * fest); c.restore(); }
+      if (fest > 0 && !(w && w.rad) && !fluss) { c.save(); c.globalCompositeOperation = 'lighter'; schein(c, turmMitte(s), s.turmY - lampe, 420, 0.45 * fest); c.restore(); }
     }
     s.daecher.forEach((d, i) => {
       if (d.x + d.b <= links || d.x >= rechts) return;
@@ -448,8 +488,24 @@
       if (w && bi(wandName) && bi(w.kante)) hausBild(c, o, d, i, wandName, kx - 2, kx + b + 2, unten);
       else haus(c, d, i, unten, links, rechts, hell);
     });
+    if (fluss) {
+      F().schilf(c, s, links, rechts, dunkel);
+      F().pfuetzen(c, s, links, rechts, o.zeit, morgen);
+      if (o.spuren) F().spuren(c, o.spuren, z.zeit);
+    }
     s.stege.forEach((m, i) => {
       if (m.x + m.b + 150 < links || m.x - 150 > rechts) return;
+      if (fluss) {
+        if (m.art === 'markise') {                          // Sprungtuch auf dem Floß, unten am Deck abgeschnitten
+          const img = bi('segel'), p = K.lage(m, z.zeit);
+          if (!img) return markise(c, p, o.stoss);
+          const k = p.b / 171;
+          c.save(); c.beginPath(); c.rect(p.x - 60, p.y - 60, p.b + 120, s.wasser - p.y + 46); c.clip();
+          F().male(c, img, dunkel, p.x - 27 * k, p.y - 19 * k + o.stoss * 9, 220 * k, 207.4 * k);
+          c.restore();
+        } else F().teil(c, m, K.ort(z, s, i, z.zeit), i, z.zeit, dunkel);
+        return;
+      }
       if (m.art === 'markise') { const img = w && bi(w.feder); if (img) federBild(c, w.feder, img, m, o.stoss, unten); else markise(c, m, o.stoss); }
       else if (m.art === 'korb') { const img = w && bi(w.korb); if (img) korbBild(c, w.korb, img, K.lage(m, z.zeit), ky - 20); else korb(c, K.lage(m, z.zeit), ky - 20); }
       else (w && bi(w.kante) ? (seit, wk) => ziegelBild(c, o, m, seit, wk) : (seit, wk) => ziegel(c, m, seit, wk))(z.bruch[i] === undefined ? -1 : z.zeit - z.bruch[i], K.WERTE.WACKELN);
@@ -457,8 +513,12 @@
     s.laternen.forEach((l, i) => {
       if (l.x <= links || l.x >= rechts) return;
       const an = i <= z.laterne || fest > 0, name = w && w.laterne[an ? 1 : 0];
-      if (name && bi(name)) laterneBild(c, l, name, an); else laterne(c, l, an);
+      if (name && bi(name)) laterneBild(c, l, name, an, 1 - morgen * 0.85); else laterne(c, l, an);
     });
+    if (fluss) {
+      F().muehlrad(c, s, o.rad || 0, dunkel);
+      F().wasser(c, s, kx - 2, kx + b + 2, unten, o.zeit, morgen);
+    }
     s.dampf.forEach(d => { if (d.x > links && d.x < rechts) dampfBild(c, d, z.zeit, o.zeit); });
     s.tauben.forEach((f, i) => { if (f.x > links - 200 && f.x < rechts + 200) taubenBild(c, f, i, z.aufgeflogen[i] === undefined ? -1 : z.zeit - z.aufgeflogen[i], o.zeit); });
     s.gluehwuerm.forEach((g, i) => { if (!z.gesammelt[i] && g.x > links && g.x < rechts) gluehwurm(c, g.x, g.y, o.zeit, i); });
@@ -469,11 +529,17 @@
     c.globalAlpha = o.blass * (k ? k.alpha : 1);
     if (c.globalAlpha > 0.01) {
       c.save(); c.translate(x, y); if (k) c.scale(k.groesse, k.groesse); c.translate(-x, -y);
-      if (bi('katze')) katzeBild(c, bi('katze'), x, y, richtung, haltung, lauf, o.zeit);
-      else katze(c, x, y, richtung, haltung, lauf, o.zeit);
+      if (!k && z.wasser) schwimmend(c, o, x);
+      else {
+        // nach dem Klettern schüttelt sie sich
+        const ruettel = fluss && z.schuettel > 0 && z.boden ? Math.sin(o.zeit * 55) * 2.2 : 0;
+        if (bi('katze')) katzeBild(c, bi('katze'), x + ruettel, y, richtung, haltung, lauf, o.zeit);
+        else katze(c, x + ruettel, y, richtung, haltung, lauf, o.zeit);
+      }
       c.restore();
     }
     c.globalAlpha = 1;
+    if (fluss) F().spritzer(c, o.tropfen || [], o.ringe || []);
     c.restore();
     if (o.hell > 0) { c.fillStyle = 'rgba(255,229,166,' + o.hell + ')'; c.fillRect(0, 0, b, h); }
   }

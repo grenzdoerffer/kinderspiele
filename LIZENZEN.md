@@ -126,6 +126,7 @@ SOFTWARE.
 
 - Selbst erzeugt mit dem Bildgenerator von Canva (KI-generiert), Dezember 2026, und danach ausgeschnitten. Keine fertigen Canva-Grafiken.
 - Welt Rummelplatz (Hintergrund, Wände, Dachkante, Lampen, Trampolin, Gondel, Station, Riesenrad, Dampfrohr, Tauben, Karten 6 und 7): selbst erzeugt mit der lokalen Bild-KI Z-Image-Turbo (KI-generiert), Dezember 2026, und danach ausgeschnitten.
+- Welt Am Fluss (Hintergründe Nacht und Morgen, Ufer, Steine, Seerose, Baumstamm, Floß, Boote, Steg, Schilf, Lampions, Mühle, Mühlrad, Karten 8 und 9): selbst erzeugt mit der lokalen Bild-KI Z-Image-Turbo (KI-generiert), Dezember 2026, und danach ausgeschnitten.
 
 ## Bilder der Frechdachse (spiele/frechdachse/bilder/)
 
