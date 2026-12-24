@@ -20,6 +20,10 @@
     anspielTempo: 0.55,      // der Ball kommt langsam ins Spiel
     proSchlag: 0.05,         // Zuwachs je Schlag im Ballwechsel
     hoechstTempo: 1.6,
+    schrumpfAb: 14,          // ab diesem Schlag eines Ballwechsels werden beide Schläger kleiner
+    schrumpfJe: 0.04,        // Anteil der vollen Größe je Schlag
+    kleinste: 0.5,           // Untergrenze (Anteil der vollen Größe)
+    weich: 0.12,             // Sekunden: so sanft geht die Größe zum neuen Wert
     pause: 1.1,              // nach einem Punkt
     warten: 0.6              // Ball liegt sichtbar in der Mitte
   };
@@ -33,6 +37,8 @@
       breite: opt.breite, rand: opt.rand,
       stufe: { links: opt.links, rechts: opt.rechts },
       y: { links: 50, rechts: 50 },
+      soll: { links: 50, rechts: 50 },   // wo der Finger den Schläger haben will
+      groesse: 1,                         // Anteil der vollen Schlägergröße, für beide gleich
       punkte: { links: 0, rechts: 0 },
       ball: { x: opt.breite / 2, y: 50, vx: 0, vy: 0 },
       phase: 'warten', uhr: WERTE.warten + WERTE.pause, rest: 0,
@@ -44,7 +50,8 @@
     return z;
   }
 
-  const halb = (z, seite) => STUFEN[z.stufe[seite]].halb;
+  const halb = (z, seite) => STUFEN[z.stufe[seite]].halb * z.groesse;
+  const zielGroesse = n => Math.max(WERTE.kleinste, 1 - WERTE.schrumpfJe * Math.max(0, n - WERTE.schrumpfAb + 1));
   const mitteX = (z, seite) => seite === 'links' ? z.rand : z.breite - z.rand;
   // Vorderkante des Schlägers (zur Feldmitte hin)
   const kante = (z, seite) => seite === 'links' ? z.rand + WERTE.breit / 2 : z.breite - z.rand - WERTE.breit / 2;
@@ -59,8 +66,18 @@
 
   // Schläger setzen (Mitte), wirkt sofort und bleibt im Feld
   function setze(z, seite, y) {
+    z.soll[seite] = klemme(y, 0, 100);
     const h = halb(z, seite);
-    z.y[seite] = klemme(y, h, 100 - h);
+    z.y[seite] = klemme(z.soll[seite], h, 100 - h);
+  }
+
+  // Größe weich nachführen; die Schlägermitte bleibt dabei am Finger (und der Schläger im Feld)
+  function wachsen(z) {
+    const ziel = zielGroesse(z.schlaege);
+    if (z.groesse === ziel) return;
+    z.groesse += (ziel - z.groesse) * (1 - Math.exp(-WERTE.schritt / WERTE.weich));
+    if (Math.abs(ziel - z.groesse) < 0.0005) z.groesse = ziel;
+    setze(z, 'links', z.soll.links); setze(z, 'rechts', z.soll.rechts);
   }
 
   function andereBreite(z, breite, rand) {
@@ -96,6 +113,7 @@
     const dt = WERTE.schritt, b = z.ball, r = WERTE.radius;
     if (z.phase === 'ende') return;
     z.zeit += dt;
+    wachsen(z);
     if (z.phase === 'pause') {
       z.uhr -= dt;
       if (z.uhr <= 0) { mitteBall(z); z.phase = 'warten'; z.uhr = WERTE.warten; }
@@ -134,6 +152,6 @@
     while (z.rest >= WERTE.schritt - 1e-9) { z.rest -= WERTE.schritt; schritt(z); }
   }
 
-  const api = { STUFEN, WERTE, neu, weiter, setze, halb, mitteX, kante, faktor, tempo, andereBreite, andere };
+  const api = { STUFEN, WERTE, neu, weiter, setze, halb, zielGroesse, mitteX, kante, faktor, tempo, andereBreite, andere };
   if (typeof module !== 'undefined') module.exports = api; else wurzel.Duell = api;
 })(this);

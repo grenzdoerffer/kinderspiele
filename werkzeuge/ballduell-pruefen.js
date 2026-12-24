@@ -127,5 +127,52 @@ for (const stufe of STUFEN) {
   sag('gleich stark, ' + stufe + ': beide gewinnen etwa gleich oft', ende === N && Math.abs(links / N - 0.5) < 0.05, 'links ' + (100 * links / N).toFixed(1) + ' %, ' + ende + ' von ' + N + ' beendet');
 }
 
+// 6. Lange Ballwechsel: Die Schläger schrumpfen ab dem 14. Schlag
+for (const stufe of STUFEN) {
+  const z = D.neu({ breite: 143.9, rand: 21.6, links: stufe, rechts: stufe, zufall: saat(5) });
+  const voll = D.STUFEN[stufe].halb, vor = [];
+  let letzte = 0, sprung = 0, alt = 1;
+  // Beide Schläger stehen immer genau am Ball: ein Ballwechsel ohne Ende
+  for (let i = 0; i < 60 * 600 && z.schlaege <= 40; i++) {
+    D.setze(z, 'links', z.ball.y); D.setze(z, 'rechts', z.ball.y);
+    D.weiter(z, 1 / 60);
+    sprung = Math.max(sprung, Math.abs(z.groesse - alt)); alt = z.groesse;
+    if (z.schlaege !== letzte) letzte = z.schlaege;
+    else vor[z.schlaege] = [D.halb(z, 'links') / voll, D.halb(z, 'rechts') / voll];
+  }
+  const soll = n => n < 14 ? 1 : Math.max(0.5, 1 - 0.04 * (n - 13));
+  const passt = (von, bis) => { for (let n = von; n <= bis; n++) if (!vor[n] || vor[n].some(g => Math.abs(g - soll(n)) > 1e-9)) return false; return true; };
+  sag(stufe + ': volle Größe bis Schlag 13', passt(1, 13));
+  sag(stufe + ': ab Schlag 14 je Schlag 4 % kleiner, beide gleich', passt(14, 25), 'Schlag 14: ' + (100 * vor[14][0]).toFixed(0) + ' %, Schlag 20: ' + (100 * vor[20][0]).toFixed(0) + ' %');
+  sag(stufe + ': nie kleiner als die Hälfte', passt(26, 40), 'Schlag 40: ' + (100 * vor[40][0]).toFixed(0) + ' %');
+  sag(stufe + ': weich, kein Sprung in der Größe', sprung < 0.01, 'höchstens ' + (100 * sprung).toFixed(2) + ' % je Bild');
+
+  // Trefferfläche = gezeigte Größe (spiel.js zeichnet mit D.halb)
+  const treffer = abstand => {
+    const k = D.neu({ breite: 143.9, rand: 21.6, links: stufe, rechts: stufe, zufall: saat(1) });
+    k.phase = 'flug'; k.schlaege = 30; k.groesse = 0.5; k.ball = { x: 40, y: 50, vx: -50, vy: 0 };
+    D.setze(k, 'links', 50 - abstand);
+    for (let n = 0; n < 400 && k.ball.vx < 0; n++) D.weiter(k, D.WERTE.schritt);
+    return k.ball.vx > 0;
+  };
+  const rand = voll * 0.5 + D.WERTE.radius;
+  sag(stufe + ': kleiner Schläger trifft genau so weit, wie er reicht', treffer(rand - 0.1) && !treffer(rand + 0.1));
+
+  // Finger am Rand: Der Schläger bleibt beim Schrumpfen und Wachsen am Finger
+  const f = D.neu({ breite: 143.9, rand: 21.6, links: stufe, rechts: stufe, zufall: saat(2) });
+  D.setze(f, 'links', 0); D.setze(f, 'rechts', 40);
+  f.phase = 'pause'; f.uhr = 99; f.schlaege = 30; D.weiter(f, 2);
+  const klein = f.y.links === voll * 0.5 && f.y.rechts === 40 && f.groesse === 0.5;
+  f.schlaege = 0; D.weiter(f, 2);
+  sag(stufe + ': Finger behält den Schläger (auch am Rand)', klein && f.y.links === voll && f.y.rechts === 40);
+
+  // Nach einem Punkt wieder volle Größe
+  const q = D.neu({ breite: 143.9, rand: 21.6, links: stufe, rechts: stufe, zufall: saat(3) });
+  q.phase = 'flug'; q.schlaege = 30; q.groesse = 0.5; q.ball = { x: 1, y: 90, vx: -80, vy: 0 };
+  D.setze(q, 'links', 10);
+  for (let n = 0; n < 2000 && !(q.phase === 'flug' && q.punkte.rechts === 1); n++) D.weiter(q, 1 / 240);
+  sag(stufe + ': nach einem Punkt beim Anspiel wieder volle Größe', q.punkte.rechts === 1 && q.groesse === 1 && D.halb(q, 'links') === voll && D.halb(q, 'rechts') === voll);
+}
+
 console.log(fehler ? 'GESAMT: ' + fehler + ' Fehler' : 'GESAMT: OK');
 process.exit(fehler ? 1 : 0);
