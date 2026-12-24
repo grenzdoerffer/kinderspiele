@@ -160,6 +160,18 @@ async function lauf() {
     await zieh([[5, 500, 65 * m]]); await zieh([[5, 900, 20 * m]]);
     y = await lage(); sag('Finger über die Mitte führt weiter nur seinen Schläger', nah(y.l, 20) && nah(y.r, 25));
     await ab(4); await ab(5); await ab(2);
+    // Schrumpfen: gezeichnete Höhe = Trefferhöhe, bei voller und halber Größe
+    const MESSE = `(() => { const z = DuellTest.zustand(), m = DuellTest.mass(), c = document.getElementById('buehne');
+      const d = c.getContext('2d').getImageData(Math.round(Duell.mitteX(z, 'links') * m * c.width / innerWidth), 0, 1, c.height).data, rot = [];
+      for (let i = 0; i < c.height; i++) if (Math.abs(d[4 * i] - 232) < 8 && Math.abs(d[4 * i + 1] - 85) < 8 && Math.abs(d[4 * i + 2] - 47) < 8) rot.push(i * innerHeight / c.height);
+      return { bild: rot[rot.length - 1] - rot[0] + 1 + 3, treffer: 2 * Duell.halb(z, 'links') * m, groesse: z.groesse }; })()`;
+    for (const [schlaege, soll, name] of [[0, 1, 'voll'], [30, 0.5, 'halb']]) {
+      await js(`(() => { const z = DuellTest.zustand(); z.phase = 'pause'; z.uhr = 99; z.schlaege = ${schlaege}; bilder(150); })()`);
+      const g = await js(MESSE);
+      sag('Schläger ' + name + ': gezeichnet so groß wie die Trefferfläche', g.groesse === soll && Math.abs(g.bild - g.treffer) <= 3, g.bild.toFixed(0) + ' / ' + g.treffer.toFixed(0) + ' Pixel');
+      await foto('schlaeger-' + name);
+    }
+    await js(`(() => { const z = DuellTest.zustand(); z.schlaege = 0; z.uhr = 1; bilder(150); })()`);
     // Zurück-Knopf beim Ziehen
     const k = await rechteck('#ende-knopf');
     await auf(1, 150, 60 * m); await zieh([[1, k.x, k.y]]); await ab(1);
