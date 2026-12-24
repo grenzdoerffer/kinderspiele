@@ -71,7 +71,7 @@ html, body {
    aber nie kleiner als 88px (dann wird lieber gewischt).
    --spalten, --reihen: Raster; --rand: Abstand links und rechts; --platz: Höhe für alles außer den Kacheln. */
 #kacheln {
-  --spalten: 6; --reihen: 2; --rand: 2.5rem; --luecke: clamp(0.5rem, 1.6vw, 1.2rem); --platz: 300px;
+  --spalten: 7; --reihen: 2; --rand: 2.5rem; --luecke: clamp(0.5rem, 1.6vw, 1.2rem); --platz: 300px;
   --breite: calc((100vw - 2 * var(--rand) - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px) - (var(--spalten) - 1) * var(--luecke)) / var(--spalten));
   --hoehe: calc((100vh - var(--platz)) / var(--reihen) * 0.75);
   --hoehe: calc((100dvh - var(--platz) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)) / var(--reihen) * 0.75);
@@ -120,10 +120,10 @@ html, body {
 @media (orientation: portrait) {
   #menue { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 76px); }
   #titel { font-size: clamp(2.6rem, 11vw, 7rem); }
-  #kacheln { --spalten: 3; --reihen: 4; --rand: 1rem; --platz: 260px; }
+  #kacheln { --spalten: 3; --reihen: 5; --rand: 1rem; --platz: 260px; }
 }
 @media (orientation: portrait) and (min-width: 700px) {
-  #kacheln { --spalten: 4; --reihen: 3; --rand: 2rem; --platz: 320px; }
+  #kacheln { --spalten: 4; --reihen: 4; --rand: 2rem; --platz: 320px; }
 }
 
 /* Niedrig und quer (Handy): kleiner Titel, "Neu laden" oben rechts, damit es keine Kachel verdeckt */

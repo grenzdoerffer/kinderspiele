@@ -141,3 +141,7 @@ SOFTWARE.
 
 - Rennen, Seifenblasen und Dächerkatze: mit dem KI-Bildgenerator von Canva erzeugt (keine fertigen Canva-Grafiken), Dezember 2026.
 - Rhythmus, Würfel, Sudoku, Orca-Sprung, Pferdesport, Modenschau, Liederheft und Frechdachse: mit der Bild-KI Z-Image-Turbo auf dem eigenen PC erzeugt, Dezember 2026. Lizenz des Modells: Apache 2.0, angegeben auf der Modellseite https://huggingface.co/Tongyi-MAI/Z-Image-Turbo (geprüft am 23.12.2026).
+
+## Kacheln "Zu zweit" und Ballduell (zuzweit/kachel.webp, spiele/ballduell/kachel.webp)
+
+- Platzhalterbilder, im Code gezeichnet (werkzeuge/ballduell-kacheln.py). Die Töne in Ballduell werden ebenfalls im Code erzeugt.
