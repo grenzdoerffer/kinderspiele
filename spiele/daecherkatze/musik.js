@@ -27,6 +27,15 @@
         'A5:2 E5:1 | F#5:1.5 E5:0.5 D#5:1 | E5:3 | G5:2 D5:1 | F#5:2 A5:1 |' +
         'G5:1 F#5:1 E5:1 | D#5:3 | E5:2 G5:1 | D5:1 H4:1 D5:1 | H4:1 D#5:1 F#5:1 |' +
         'E5:3'
+    },
+    // Am Fluss: 4/4, 96 Viertel je Minute, hell und ruhig, Länge in Vierteln (H als Akkord = H-Dur)
+    strecke4: {
+      proTakt: 4, einheit: 60 / 96,
+      akkorde: 'G D Em C G D C G Em H C G Am D C G',
+      melodie: 'D5:1 H4:1 G4:1 H4:1 | A4:2 D5:2 | E5:1.5 D5:0.5 H4:2 | C5:1 E5:1 G5:2 |' +
+        'G5:1 F#5:1 D5:2 | A4:1 D5:1 F#5:2 | E5:1.5 D5:0.5 C5:1 E5:1 | D5:4 |' +
+        'G5:1.5 F#5:0.5 E5:2 | D#5:1 F#5:1 H4:2 | E5:1 G5:1 E5:1 C5:1 | D5:2 H4:2 |' +
+        'C5:1 E5:1 A5:2 | F#5:1.5 E5:0.5 D5:2 | E5:1 D5:1 C5:1 E5:1 | G5:4'
     }
   };
   // Halbtöne über C; H = 11, B = 10

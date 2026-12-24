@@ -170,8 +170,7 @@
   function sterneZeigen() {
     for (const w of REIHE) for (const st of Object.keys(NAMEN)) $('sterne-' + w + '-' + st).textContent = sternText(sterne(w, st));
   }
-  // die Welt danach (Welten "nurStart" gehören noch nicht zur Reihe)
-  const naechste = () => { const w = REIHE[REIHE.indexOf(welche) + 1]; return w && !STRECKEN[w].nurStart ? w : undefined; };
+  const naechste = () => REIHE[REIHE.indexOf(welche) + 1];
   function flussLeeren() { tropfen = []; ringe = []; spuren = []; aufgang = 0; radWinkel = 0; radTempo = 0; }
   function neuAnfangen() {
     flussLeeren(); morgen = 0;
@@ -271,6 +270,30 @@
     zeige('ziel');
   }
 
+  // ---------- Vom Nachthimmel zum Morgen ----------
+  // folgt dem Fortschritt weich (auch zurück und nach einem Neustart an der Lampe)
+  function tagSchritt(dt) {
+    const soll = Math.max(0, Math.min(1, (z.x - strecke.startX) / (strecke.zielX - strecke.startX))) * 0.82;
+    morgen += (soll - morgen) * (1 - Math.exp(-dt * 1.5));
+    vogel -= dt;
+    if (morgen > 0.6 && vogel <= 0) { TON.klang('vogel'); vogel = 6 - morgen * 4 + Math.random() * 3; }
+  }
+  // Am Ziel: das Mühlrad läuft an und spritzt, die Sonne geht auf
+  function muehleSchritt(dt, t) {
+    morgen = Math.min(1, morgen + dt * 0.12);
+    aufgang = Math.max(aufgang, Math.min(1, (t - GEHEN) / 3.8));
+    if (t > HINEIN) radTempo = Math.min(1.1, radTempo + dt * 0.6);
+    vogel -= dt;
+    if (t > 2 && vogel <= 0) { TON.klang('vogel'); vogel = 0.7 + Math.random(); }
+    radTropf -= dt;
+    if (radTempo > 0.4 && radTropf <= 0) {
+      radTropf = 0.08;
+      const p = window.KatzeFluss.radLage(strecke);
+      spritz(p.x - 110, strecke.wasser - 4, 3, 330, 190); spritz(p.x - 142, p.y, 1, 90, 60);
+      if (Math.random() < 0.25) ring(p.x - 110, strecke.wasser);
+    }
+  }
+
   // ---------- Spritzer und Spuren ----------
   function spritz(x, y, n, hoch, breit) {
     for (let i = 0; i < n && tropfen.length < 160; i++) {
@@ -333,11 +356,12 @@
     // Kamera: Turm in die Mitte, so hoch, dass das Licht oben zu sehen ist
     if (t > GEHEN) {
       const k = 1 - Math.exp(-dt * 2.5);
-      kamera.x += (turmX - sicht.b / 2 - kamera.x) * k;
+      kamera.x += (turmX - sicht.b * (welt.fluss ? 0.66 : 0.5) - kamera.x) * k;    // an der Mühle bleibt links Platz für die Sonne
       kamera.y += (Math.min(kamera.y, strecke.turmY - (mass.lampe || 260) - 70) - kamera.y) * k;
     }
     // Leuchtturm kürzer, das Riesenrad etwas länger
-    if (t > (welt.rad ? 6 : welt.strahl ? 3.8 : 4.5)) {
+    if (welt.fluss) muehleSchritt(dt, t);
+    if (t > (welt.fluss ? 6.8 : welt.rad ? 6 : welt.strahl ? 3.8 : 4.5)) {
       const danach = kartenVon(welche, 'danach');
       if (n) bereit(n, () => erzaehlen(danach.concat(kartenVon(n, 'davor')), () => { los(n, stufe); hell = 1; blass = 0; }, n));
       else erzaehlen(danach, ergebnisZeigen, welche);
@@ -405,8 +429,9 @@
       }
       z.rest = rest;
       nassSchritt(dt);
+      if (strecke.wasser !== null) tagSchritt(dt);
       TON.pfoten(z.lauf, SCHRITTLAENGE, z.boden && Math.abs(z.vx) > 30);
-      TON.fuelle(z.laterne + 1);
+      TON.fuelle(strecke.wasser === null ? z.laterne + 1 : morgen < 0.25 ? 0 : morgen < 0.55 ? 1 : 2);     // mit dem Licht voller
       if (neuZeigen) anzeigen();
       if (z.verloren) ausZeigen();
       else if (z.fertig) { geschafft(); tropfen = []; auftrittBeginnen(); festZeit = 0; zeige('fest'); }
@@ -414,6 +439,8 @@
     if (phase === 'fest') auftrittSchritt(dt);
     else hell = Math.max(0, hell - dt / 1.3);
     if (phase === 'karte') return;                // die Karte deckt alles zu
+    radWinkel += radTempo * dt;
+    if (phase === 'fest') nassSchritt(dt);
     stoss = Math.max(0, stoss - dt * 4);
     blass = Math.min(1, blass + dt * 3);
     // zwischen den Rechenschritten weich zeichnen

@@ -91,10 +91,11 @@
       strudel: t => { ton(t, 330, 180, 0.28, 0.13, 'triangle', 0.04); ton(t + 0.28, 330, 180, 0.28, 0.13, 'triangle', 0.04); zisch(t, 'bandpass', 500, 900, 0.55, 0.12, 0.2, 2); },
       weggespuelt: t => { zisch(t, 'lowpass', 1500, 200, 0.6, 0.24, 0.05); ton(t, 440, 190, 0.5, 0.12, 'sine', 0.04); },
       schuetteln: t => [0, 0.07, 0.14, 0.21, 0.28].forEach((v, i) => zisch(t + v, 'highpass', 2200 + i % 2 * 700, 2600, 0.05, 0.14 - i * 0.015, 0.008)),
-      patsch: t => { zisch(t, 'lowpass', 1400, 500, 0.08, 0.13, 0.006); zisch(t + 0.02, 'highpass', 3000, 3000, 0.05, 0.05, 0.01); },
+      patsch: t => { zisch(t, 'lowpass', 1400, 500, 0.08, 0.13, 0.006); ton(t, 900, 500, 0.05, 0.03, 'sine', 0.008); },
       klatsch: t => { zisch(t, 'lowpass', 2200, 400, 0.22, 0.27, 0.006); ton(t, 150, 70, 0.1, 0.1, 'sine', 0.008); },
       knarren: t => { ton(t, 190, 150, 0.14, 0.07, 'sawtooth', 0.04); ton(t + 0.13, 140, 175, 0.16, 0.06, 'sawtooth', 0.05); },
       blubb: t => [0, 0.12, 0.26].forEach((v, i) => ton(t + v, 180 + i * 50, 420 + i * 60, 0.09, 0.1, 'sine', 0.02)),
+      vogel: t => { const g = 2400 + Math.random() * 700; [0, 0.11, 0.2].forEach((v, i) => ton(t + v, g - i * 90, g + 500 + i * 120, 0.07, 0.028, 'sine', 0.012)); },
       stern: t => [79, 84, 88].forEach((n, i) => glocke(t + i * 0.09, hz(n), 0.5, 0.08)),
       knopf: t => ton(t, 660, 880, 0.07, 0.09, 'sine', 0.008),
       karte: t => { zisch(t, 'highpass', 2500, 4000, 0.18, 0.05, 0.07); zisch(t + 0.1, 'bandpass', 1800, 900, 0.14, 0.045, 0.05); }

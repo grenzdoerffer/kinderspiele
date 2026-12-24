@@ -236,12 +236,13 @@
     else c.drawImage(img, (ax + l - x) * f, (ay + o - y) * f, (r - l) * f, (u - o) * f, zl, zo, zr - zl, zu - zo);
   }
 
-  function hintergrundBild(c, img, o, nurBild) {
+  function hintergrundBild(c, img, o, tag) {
     const s = o.strecke, b = o.b, h = o.h;
     const H = Math.max(h * 1.1, b * 0.55), W = H * img.width / img.height;
     const teil = Math.max(0, Math.min(1, (o.kx + b * 0.35) / s.ende));
     const y = Math.min(0, Math.max(h - H, -(H - h) * 0.5 - (o.ky - (s.startY - h * 0.66)) * 0.05));
-    if (!nurBild) { c.fillStyle = s.welt.grund; c.fillRect(0, 0, b, h); }
+    if (tag) return F().himmel(c, img, tag, o.morgen || 0, -Math.max(0, W - b) * teil, y, W, H, o.px || 1);   // deckt alles
+    c.fillStyle = s.welt.grund; c.fillRect(0, 0, b, h);
     c.drawImage(img, -Math.max(0, W - b) * teil, y, W, H);
   }
 
@@ -456,13 +457,10 @@
     dunkel = fluss ? Math.max(0, 1 - morgen * 1.15) : 0;
     const kx = rund(o.kx), ky = rund(o.ky);
     const hg = w && bi(w.hintergrund);
-    if (hg) hintergrundBild(c, hg, o);
-    if (hg && fluss) {
-      const tag = w.tag && bi(w.tag);
-      if (tag && morgen > 0) { c.globalAlpha = Math.min(1, morgen); hintergrundBild(c, tag, o, true); c.globalAlpha = 1; }
-      F().sonne(c, b, h, s.wasser - ky, o.aufgang || 0);
+    if (hg) {
+      hintergrundBild(c, hg, o, fluss && w.tag && bi(w.tag));
+      if (fluss) F().sonne(c, b, h, s.wasser - ky, o.aufgang || 0);
     }
-    if (hg) { /* gezeichnet */ }
     else {
       himmel(c, b, h, kx);
       const grund = h * 0.66 + (s.startY - ky - h * 0.66) * 0.12;
