@@ -382,7 +382,7 @@
   klick('werkstatt-knopf', () => { werk = roboter; zeige('werk-schirm'); });
   klick('uebung-knopf', () => { kontext = 'uebung'; starteUebung(null, $('uebung-knopf')); });
   // Zurück: immer genau eine Stufe
-  klick('menue-knopf', () => { location.href = '../../index.html?v=7.0'; });
+  klick('menue-knopf', () => { location.href = '../../index.html?v=7.1'; });
   klick('wahl-zurueck', () => zeige('start-schirm'));
   klick('gegner-zurueck', () => zeige('wahl-schirm'));
   klick('liga-zurueck', () => zeige('start-schirm'));
