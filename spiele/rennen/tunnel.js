@@ -263,12 +263,10 @@ Rennen.Tunnel = {
       u = sp[1] * (0.7 + 0.3 * (((index >> 1) + i) % 3) / 2);
       quad(sp[0] - u, 0, sp[0] + u, 0, sp[2]);
     }
-    quad(-0.977, 0, -0.953, 0, f(hs.randlinie[0]));
-    quad(0.953, 0, 0.977, 0, f(hs.randlinie[1]));
-    if (t.hell && a < 90) {
-      var spuren = Rennen.Technik.spuren;
-      for (i = 1; i < spuren; i++) { u = -1 + 2 * i / spuren; quad(u - 0.016, 0, u + 0.016, 0, f(sf.linie)); }
-    }
+    // Neonlinien wie draussen (hochstrasse.js), damit sie an Ein- und Ausfahrt ohne Sprung weiterlaufen
+    var HR = Rennen.Hochstrasse;
+    HR.rand(ctx, P.x, P.y, P.w, Q.x, Q.y, Q.w, hs.neon);
+    if (t.hell && a < 90) HR.spuren(ctx, P.x, P.y, P.w, Q.x, Q.y, Q.w, hs.neon);
     // Waende: Betonsockel, Metall darueber
     for (k = -1; k <= 1; k += 2) {
       quad(k * H, 0, k * H, 0.34, f(F.sockel[wechsel]));

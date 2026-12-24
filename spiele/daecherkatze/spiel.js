@@ -19,6 +19,8 @@
   let karten = null;                         // { liste, nr, danach, seit }
   let vorher = { x: z.x, y: z.y }, letzte = null, uhr = 0, stoss = 0, blass = 1;
   let an = [];                               // wann welche Laterne anging (für die Fenster)
+  // Am Fluss: Tropfen, Wellenringe, nasse Pfotenspuren, Morgenlicht und Mühlrad
+  let tropfen = [], ringe = [], spuren = [], spurX = 0, morgen = 0, aufgang = 0, radWinkel = 0, radTempo = 0, radTropf = 0, vogel = 3;
   const BILDER = window.KatzeBilder;
   BILDER.fertig = BILDER.lade(STRECKEN[welche]);
   const TON = window.KatzeTon;
@@ -154,22 +156,25 @@
   for (const w of REIHE) {
     const reihe = document.createElement('div');
     reihe.className = 'reihe';
-    reihe.innerHTML = '<span class="reihe-name"></span>';
+    reihe.innerHTML = '<span class="reihe-name"></span><div class="reihe-knoepfe"></div>';
     reihe.firstChild.textContent = STRECKEN[w].name;
     for (const st of Object.keys(NAMEN)) {
       const knopf = document.createElement('button');
       knopf.id = 'k-' + w + '-' + st; knopf.className = 'stufe ' + st;
       knopf.innerHTML = NAMEN[st] + '<small id="sterne-' + w + '-' + st + '">☆☆☆</small>';
       knopf.addEventListener('click', () => starten(w, st));
-      reihe.appendChild(knopf);
+      reihe.lastChild.appendChild(knopf);
     }
     $('strecken').appendChild(reihe);
   }
   function sterneZeigen() {
     for (const w of REIHE) for (const st of Object.keys(NAMEN)) $('sterne-' + w + '-' + st).textContent = sternText(sterne(w, st));
   }
-  const naechste = () => REIHE[REIHE.indexOf(welche) + 1];
+  // die Welt danach (Welten "nurStart" gehören noch nicht zur Reihe)
+  const naechste = () => { const w = REIHE[REIHE.indexOf(welche) + 1]; return w && !STRECKEN[w].nurStart ? w : undefined; };
+  function flussLeeren() { tropfen = []; ringe = []; spuren = []; aufgang = 0; radWinkel = 0; radTempo = 0; }
   function neuAnfangen() {
+    flussLeeren(); morgen = 0;
     z = K.neuerZustand(strecke); vorher = { x: z.x, y: z.y }; stoss = 0; blass = 1; fest = 0; letzte = null; an = []; auftritt = null; strahl = 0; hell = 0; festZeit = 0;
     kameraSetzen(); anzeigen();
   }
@@ -241,7 +246,8 @@
     return min ? min + ' min ' + sek + ' s' : sek + ' s';
   }
   function geschafft() {
-    const neu = 1 | (z.anzahl === strecke.gluehwuerm.length ? 2 : 0) | (z.stuerze === 0 ? 4 : 0);
+    const fluss = strecke.wasser !== null;          // dort heißt der dritte Stern "Trocken geblieben"
+    const neu = 1 | (z.anzahl === strecke.gluehwuerm.length ? 2 : 0) | (z.stuerze === 0 && !(fluss && z.baeder) ? 4 : 0);
     const name = welche + '.' + stufe;
     neuerStern = (neu & ~sterne(welche, stufe)) !== 0;
     sichern('sterne.' + name, sterne(welche, stufe) | neu);
@@ -249,14 +255,50 @@
     const best = !(alt > 0) || z.zeit < alt;
     if (best) sichern('bestzeit.' + name, z.zeit.toFixed(2));
     ergebnisse = ergebnisse.filter(e => e.welche !== welche);
-    ergebnisse.push({ welche: welche, sterne: neu, licht: z.anzahl + '/' + strecke.gluehwuerm.length, stuerze: z.stuerze, zeit: zeitText(z.zeit), best: best ? 'neu!' : zeitText(alt) });
+    ergebnisse.push({ welche: welche, sterne: neu, licht: z.anzahl + '/' + strecke.gluehwuerm.length, stuerze: z.stuerze, baeder: fluss ? z.baeder : null, zeit: zeitText(z.zeit), best: best ? 'neu!' : zeitText(alt) });
+  }
+  function ausZeigen() {
+    const fluss = strecke.wasser !== null;
+    $('aus-titel').textContent = fluss ? 'Die Strömung war stark' : 'Leider abgestürzt';
+    $('aus-text').textContent = fluss ? 'Die Katze ist schon wieder trocken. Gleich noch einmal?' : 'Die Katze ruht sich kurz aus. Gleich noch einmal?';
+    zeige('verloren');
   }
   function ergebnisZeigen() {
     $('e-stufe').textContent = 'Stufe ' + NAMEN[stufe];
     $('e-welten').innerHTML = ergebnisse.map(e => '<div class="e-welt" data-welt="' + e.welche + '"><h2>' + STRECKEN[e.welche].name + '</h2>' +
       '<div class="gross-sterne">' + sternText(e.sterne) + '</div>' +
-      '<p>Glühwürmchen <b class="e-licht">' + e.licht + '</b> · Abstürze <b class="e-stuerze">' + e.stuerze + '</b><br>Zeit <b class="e-zeit">' + e.zeit + '</b> · Bestzeit <b class="e-best">' + e.best + '</b></p></div>').join('');
+      '<p>Glühwürmchen <b class="e-licht">' + e.licht + '</b> · ' + (e.baeder === null ? 'Abstürze <b class="e-stuerze">' + e.stuerze + '</b>' : 'Im Wasser: <b class="e-baeder">' + e.baeder + ' ×</b>') + '<br>Zeit <b class="e-zeit">' + e.zeit + '</b> · Bestzeit <b class="e-best">' + e.best + '</b></p></div>').join('');
     zeige('ziel');
+  }
+
+  // ---------- Spritzer und Spuren ----------
+  function spritz(x, y, n, hoch, breit) {
+    for (let i = 0; i < n && tropfen.length < 160; i++) {
+      tropfen.push({ x: x + (Math.random() - 0.5) * 30, y: y, vx: (Math.random() - 0.5) * breit, vy: -hoch * (0.35 + Math.random() * 0.65), r: 1.5 + Math.random() * 2.5, rest: 0.5 + Math.random() * 0.4 });
+    }
+  }
+  function ring(x, y) { if (ringe.length < 12) ringe.push({ x: x, y: y, t: 0 }); }
+  function nassEreignis(was) {
+    const wy = strecke.wasser;
+    if (was === 'platsch') { spritz(z.x, wy, 30, 460, 260); ring(z.x, wy); }
+    else if (was === 'paddeln') { spritz(z.x - z.richtung * 24, wy, 3, 150, 80); ring(z.x - z.richtung * 16, wy); }
+    else if (was === 'schuettel') spritz(z.x, z.y - 30, 18, 240, 260);
+    else if (was === 'patsch') spritz(z.x, z.y, 6, 170, 140);
+    else if (was === 'klatsch') spritz(z.x, z.y, 18, 300, 260);
+  }
+  function nassSchritt(dt) {
+    for (let i = tropfen.length - 1; i >= 0; i--) {
+      const t = tropfen[i];
+      t.rest -= dt; t.vy += 1200 * dt; t.x += t.vx * dt; t.y += t.vy * dt;
+      if (t.rest <= 0) tropfen.splice(i, 1);
+    }
+    for (let i = ringe.length - 1; i >= 0; i--) { ringe[i].t += dt * 1.4; if (ringe[i].t >= 1) ringe.splice(i, 1); }
+    // nasse Pfoten hinterlassen für ein paar Sekunden Spuren
+    if (strecke.wasser !== null && z.boden && z.nassBis > z.zeit && Math.abs(z.x - spurX) > 34 && !strecke.pfuetzen.some(p => z.x >= p.x && z.x <= p.x + p.b && z.y === p.y)) {
+      spurX = z.x;
+      if (z.auf < 0) spuren.push({ x: z.x, y: z.y, t: z.zeit });
+      if (spuren.length > 40) spuren.shift();
+    }
   }
 
   // ---------- Am Ziel: in die Tür, Lichter an, dann weiter ----------
@@ -328,7 +370,7 @@
     kamera.x += (zx - kamera.x) * (1 - Math.exp(-dt * 3));
     kamera.x = Math.min(x - sicht.b * 0.3, Math.max(x - sicht.b * 0.7, kamera.x));
     if (z.boden) standY = y;
-    const grund = z.boden ? y : standY;
+    const grund = z.wasser ? strecke.wasser - 24 : z.boden ? y : standY;
     kamera.y += (grund - fussSoll() - kamera.y) * (1 - Math.exp(-dt * 3.5));
     // nie hinter den Knöpfen und nie oben hinaus
     kamera.y = Math.min(y - 80, Math.max(y - sicht.maxFuss, kamera.y));
@@ -353,6 +395,8 @@
         for (const was of z.ereignisse) {
           TON.ereignis(was, { staerke: Math.max(0, Math.min(1, (fall - 300) / 600)), glocken: !!strecke.welt && strecke.welt.turm === 'uhrturm' });
           if (was === 'feder') stoss = 1;
+          if (strecke.wasser !== null) nassEreignis(was);
+          if (was === 'stroemung') { vorher.x = z.x; vorher.y = z.y; blass = 0; neuZeigen = true; tropfen = []; ringe = []; spuren = []; }
           if (was === 'absturz') { vorher.x = z.x; vorher.y = z.y; blass = 0; neuZeigen = true; }
           if (was === 'licht') neuZeigen = true;
           if (was === 'laterne') an[z.laterne] = uhr;
@@ -360,11 +404,12 @@
         z.ereignisse.length = 0;
       }
       z.rest = rest;
+      nassSchritt(dt);
       TON.pfoten(z.lauf, SCHRITTLAENGE, z.boden && Math.abs(z.vx) > 30);
       TON.fuelle(z.laterne + 1);
       if (neuZeigen) anzeigen();
-      if (z.verloren) zeige('verloren');
-      else if (z.fertig) { geschafft(); auftrittBeginnen(); festZeit = 0; zeige('fest'); }
+      if (z.verloren) ausZeigen();
+      else if (z.fertig) { geschafft(); tropfen = []; auftrittBeginnen(); festZeit = 0; zeige('fest'); }
     }
     if (phase === 'fest') auftrittSchritt(dt);
     else hell = Math.max(0, hell - dt / 1.3);
@@ -376,7 +421,8 @@
     const x = vorher.x + (z.x - vorher.x) * a, y = vorher.y + (z.y - vorher.y) * a;
     if (phase === 'spiel') kameraFolgen(dt, x, y); else if (phase === 'start') kameraSetzen();
     c.setTransform(sicht.px, 0, 0, sicht.px, 0, 0);
-    window.KatzeBild.welt(c, { strecke: strecke, zustand: z, kx: kamera.x, ky: kamera.y, b: sicht.b, h: sicht.h, x: x, y: y, zeit: uhr, stoss: stoss, blass: blass, fest: fest, px: sicht.px, an: an, auftritt: auftritt, strahl: strahl, hell: hell });
+    window.KatzeBild.welt(c, { strecke: strecke, zustand: z, kx: kamera.x, ky: kamera.y, b: sicht.b, h: sicht.h, x: x, y: y, zeit: uhr, stoss: stoss, blass: blass, fest: fest, px: sicht.px, an: an, auftritt: auftritt, strahl: strahl, hell: hell,
+      morgen: morgen, aufgang: aufgang, rad: radWinkel, tropfen: tropfen, ringe: ringe, spuren: spuren });
   }
 
   zeige('start');

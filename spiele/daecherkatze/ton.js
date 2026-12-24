@@ -7,7 +7,9 @@
   const VORAUS = 1.2;                               // so weit wird die Musik im Voraus geplant (Sekunden)
   // Welcher Klang zu welchem Spielereignis gehört: genau einer je Ereignis
   const EREIGNIS = { sprung: 'sprung', doppel: 'doppel', landung: 'landung', feder: 'boing', licht: 'gluehwurm', laterne: 'laterne',
-    wackeln: 'klappern', absturz: 'absturz', ziel: 'tuer', zisch: 'zischen', dampf: 'fffsch', tauben: 'flattern' };
+    wackeln: 'klappern', absturz: 'absturz', ziel: 'tuer', zisch: 'zischen', dampf: 'fffsch', tauben: 'flattern',
+    // Am Fluss
+    platsch: 'platsch', paddeln: 'paddel', strudel: 'strudel', stroemung: 'weggespuelt', schuettel: 'schuetteln', patsch: 'patsch', klatsch: 'klatsch', knarren: 'knarren', sinkt: 'blubb' };
   const LEITER = [72, 74, 76, 79, 81, 84, 86, 88, 91, 93];      // Fünftonleiter
 
   // Ein Tonwerk auf einem Audio-Kontext (auch ein Offline-Kontext für die Prüfung)
@@ -84,6 +86,15 @@
       zischen: t => zisch(t, 'highpass', 3800, 4600, 0.65, 0.07, 0.3),
       fffsch: t => zisch(t, 'bandpass', 1400, 700, 0.7, 0.22, 0.09, 0.7),
       flattern: t => [0, 0.07, 0.15, 0.22, 0.31, 0.4, 0.5].forEach((v, i) => zisch(t + v, 'bandpass', 900 + (i % 3) * 250, 600, 0.05, 0.2 - i * 0.02, 0.012, 1.5)),
+      platsch: t => { zisch(t, 'lowpass', 2600, 350, 0.42, 0.34, 0.008); zisch(t + 0.07, 'bandpass', 1800, 900, 0.3, 0.16, 0.02, 0.8); ton(t, 220, 70, 0.18, 0.16, 'sine', 0.008); },
+      paddel: t => zisch(t, 'bandpass', 700, 350, 0.11, 0.11, 0.025, 1.4),
+      strudel: t => { ton(t, 330, 180, 0.28, 0.13, 'triangle', 0.04); ton(t + 0.28, 330, 180, 0.28, 0.13, 'triangle', 0.04); zisch(t, 'bandpass', 500, 900, 0.55, 0.12, 0.2, 2); },
+      weggespuelt: t => { zisch(t, 'lowpass', 1500, 200, 0.6, 0.24, 0.05); ton(t, 440, 190, 0.5, 0.12, 'sine', 0.04); },
+      schuetteln: t => [0, 0.07, 0.14, 0.21, 0.28].forEach((v, i) => zisch(t + v, 'highpass', 2200 + i % 2 * 700, 2600, 0.05, 0.14 - i * 0.015, 0.008)),
+      patsch: t => { zisch(t, 'lowpass', 1400, 500, 0.08, 0.13, 0.006); zisch(t + 0.02, 'highpass', 3000, 3000, 0.05, 0.05, 0.01); },
+      klatsch: t => { zisch(t, 'lowpass', 2200, 400, 0.22, 0.27, 0.006); ton(t, 150, 70, 0.1, 0.1, 'sine', 0.008); },
+      knarren: t => { ton(t, 190, 150, 0.14, 0.07, 'sawtooth', 0.04); ton(t + 0.13, 140, 175, 0.16, 0.06, 'sawtooth', 0.05); },
+      blubb: t => [0, 0.12, 0.26].forEach((v, i) => ton(t + v, 180 + i * 50, 420 + i * 60, 0.09, 0.1, 'sine', 0.02)),
       stern: t => [79, 84, 88].forEach((n, i) => glocke(t + i * 0.09, hz(n), 0.5, 0.08)),
       knopf: t => ton(t, 660, 880, 0.07, 0.09, 'sine', 0.008),
       karte: t => { zisch(t, 'highpass', 2500, 4000, 0.18, 0.05, 0.07); zisch(t + 0.1, 'bandpass', 1800, 900, 0.14, 0.045, 0.05); }

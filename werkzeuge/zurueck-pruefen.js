@@ -3,7 +3,7 @@
 // Vier Fenstergrößen, jeweils ohne und mit nachgestelltem Geräterand.
 // Aufruf:  node werkzeuge/zurueck-pruefen.js [seite,seite] [Ordner für Bildschirmfotos]   -> "GESAMT: OK"
 // Seiten: seifenblasen sudoku orca frechdachse pferdesport rhythmus daecherkatze wuerfel rennen modenschau
-//         blechkrawall liederheft. Neues Spiel: unten bei SEITEN eintragen.
+//         blechkrawall ballduell zuzweit liederheft. Neues Spiel: unten bei SEITEN eintragen.
 'use strict';
 const fs = require('fs'), path = require('path'), http = require('http'), os = require('os');
 const { spawn } = require('child_process');
@@ -48,6 +48,9 @@ const SEITEN = {
     ['jury', zeig(['jury'], ['lauf', 'pause'])], ['schau', zeig(['schau'], ['jury'])], ['lookbook', zeig(['lookbook'], ['schau'])],
     ['gestalten', zeig(['gestalten'], ['lookbook'])]]],
   blechkrawall: ['spiele/blechkrawall/', [['start', '', 1500]]],
+  ballduell: ['spiele/ballduell/', [['start', ''], ['spiel', klick('#start-knopf'), 500],
+    ['ergebnis', zeig(['ergebnis-schirm'], ['ende-knopf'])]]],
+  zuzweit: ['zuzweit/', [['auswahl', '']]],
   liederheft: ['liederheft/', [['verzeichnis', '', 500], ['verzeichnis-unten', 'scrollTo(0,1e5)', 300],
     ['lied', 'scrollTo(0,0);' + klick('#liste a'), 500], ['lied-unten', 'scrollTo(0,1e5)', 300],
     ['druck', 'location.href="druck.html"', 900], ['druck-unten', 'scrollTo(0,1e5)', 300]]],
@@ -156,7 +159,7 @@ async function lauf() {
     // Streifen gegen die iPadOS-Unschärfe (css/leiste.css): auf jeder Seite, im Browser unsichtbar, als App 12 px,
     // volle Breite, deckende Farbe, nicht antippbar. Die iOS-Bedingung wird hier nachgestellt.
     if (!nur.length) {
-      const seiten = ['index.html', 'liederheft/index.html', 'liederheft/druck.html', ...fs.readdirSync(path.join(wurzel, 'spiele')).map(n => 'spiele/' + n + '/index.html')];
+      const seiten = ['index.html', 'liederheft/index.html', 'liederheft/druck.html', 'zuzweit/index.html', ...fs.readdirSync(path.join(wurzel, 'spiele')).map(n => 'spiele/' + n + '/index.html')];
       const css = fs.readFileSync(path.join(wurzel, 'css/leiste.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
       const alsApp = css.match(/\.ios-leiste \{\s*display: block;[^}]*\}/)[0];
       await cdp('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, bottom: 0, left: 0, right: 0 } });

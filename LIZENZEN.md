@@ -126,6 +126,7 @@ SOFTWARE.
 
 - Selbst erzeugt mit dem Bildgenerator von Canva (KI-generiert), Dezember 2026, und danach ausgeschnitten. Keine fertigen Canva-Grafiken.
 - Welt Rummelplatz (Hintergrund, Wände, Dachkante, Lampen, Trampolin, Gondel, Station, Riesenrad, Dampfrohr, Tauben, Karten 6 und 7): selbst erzeugt mit der lokalen Bild-KI Z-Image-Turbo (KI-generiert), Dezember 2026, und danach ausgeschnitten.
+- Welt Am Fluss (Hintergründe Nacht und Morgen, Ufer, Steine, Seerose, Baumstamm, Floß, Boote, Steg, Schilf, Lampions, Mühle, Mühlrad, Karten 8 und 9): selbst erzeugt mit der lokalen Bild-KI Z-Image-Turbo (KI-generiert), Dezember 2026, und danach ausgeschnitten.
 
 ## Bilder der Frechdachse (spiele/frechdachse/bilder/)
 
@@ -142,3 +143,7 @@ SOFTWARE.
 
 - Rennen, Seifenblasen und Dächerkatze: mit dem KI-Bildgenerator von Canva erzeugt (keine fertigen Canva-Grafiken), Dezember 2026.
 - Rhythmus, Würfel, Sudoku, Orca-Sprung, Pferdesport, Modenschau, Liederheft und Frechdachse: mit der Bild-KI Z-Image-Turbo auf dem eigenen PC erzeugt, Dezember 2026. Lizenz des Modells: Apache 2.0, angegeben auf der Modellseite https://huggingface.co/Tongyi-MAI/Z-Image-Turbo (geprüft am 23.12.2026).
+
+## Kacheln "Zu zweit" und Ballduell (zuzweit/kachel.webp, spiele/ballduell/kachel.webp)
+
+- Platzhalterbilder, im Code gezeichnet (werkzeuge/ballduell-kacheln.py). Die Töne in Ballduell werden ebenfalls im Code erzeugt.

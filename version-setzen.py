@@ -79,7 +79,6 @@ def main():
         versionsdatei(ziel_b).write_text(neu + '\n', encoding='utf-8')
 
     fehler = []
-    start_index = wurzel / 'index.html'
 
     def ersetze_anhang(p, text):
         def f(m):
@@ -94,7 +93,7 @@ def main():
         text = alt = p.read_bytes().decode('utf-8')
         rel = p.relative_to(wurzel).as_posix()
         if neu:
-            if b == ziel_b or (p == start_index and ziel_b != 'start'):
+            if b == ziel_b or (b == 'start' and ziel_b != 'start'):   # auch zuzweit/ verlinkt Spiele
                 text = ersetze_anhang(p, text)
                 if b == ziel_b:
                     text = re.sub(r'Version ' + NUM, 'Version ' + neu, text)
