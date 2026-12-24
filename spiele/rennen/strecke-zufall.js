@@ -105,8 +105,9 @@ Rennen.Zufallsstrecke = {
   },
 
   nummerGueltig: function (n) {
-    var Z = Rennen.Zufallsstrecke.ZAHLEN;
-    return typeof n === 'number' && n === Math.floor(n) && n >= Z.nummerVon && (n <= Z.nummerBis || (n >= 10000 && n <= Z.zusatzBis));
+    var Z = Rennen.Zufallsstrecke.ZAHLEN, B = Rennen.LandschaftWahl && Rennen.LandschaftWahl.bereiche.bergpass;
+    return typeof n === 'number' && n === Math.floor(n) && n >= Z.nummerVon &&
+      (n <= Z.nummerBis || (n >= 10000 && n <= Z.zusatzBis) || (!!B && n >= B[0] && n <= B[1]));
   },
 
   // Aus der Nummer (und einem Zusatz) eine Zahl fuer eine Zufallsfolge machen.
@@ -126,6 +127,7 @@ Rennen.Zufallsstrecke = {
   erzeuge: function (nummer, landschaft, basis) {
     var Z0 = Rennen.Zufallsstrecke, Z = Z0.ZAHLEN;
     basis = basis || Rennen.Daten.sommer;
+    if (landschaft && landschaft.fuehrungFuer) return landschaft.fuehrungFuer(nummer, basis);   // eigene Streckenfuehrung (Bergpass)
     var b = Z0.basisWerte(basis, landschaft);
     var versuch, abschnitte, ergebnis = null, grund = '';
     for (versuch = 0; versuch < Z.versucheMax; versuch++) {

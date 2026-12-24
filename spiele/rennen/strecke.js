@@ -21,6 +21,7 @@ Rennen.Strecke = {
   // daten: z. B. Rennen.Daten.sommer, technik: Rennen.Technik
   bauen: function (daten, technik) {
     var W = Rennen.Werkzeug;
+    if (technik.weltSetzen) technik.weltSetzen(daten);     // Breite und Spuren dieser Welt
     var laenge = technik.segmentLaenge;
     var teile = [];
     var strecke = { daten: daten, teile: teile, segLaenge: laenge, laenge: 0, ziellinie: 0 };
@@ -82,6 +83,7 @@ Rennen.Strecke = {
 
     Rennen.Strecke.objekteSetzen(strecke, daten);
     if (daten.stadt) Rennen.Strecke.stadtSetzen(strecke, daten);
+    if (daten.wandHoehen) daten.wandHoehen(strecke, daten);
     if (Rennen.Schilder) Rennen.Schilder.setzen(strecke, daten);   // Kurvenschilder (schilder.js)
     return strecke;
   },

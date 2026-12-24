@@ -28,7 +28,7 @@ Rennen.Rennlauf = {
       ergebnis: null,
       letzteRunde: 1
     };
-    var platz = G.startplatz(regeln.gegnerTempo.length);
+    var platz = G.startplatz(regeln.gegnerTempo.length, strecke.daten);
     r.spieler = Rennen.Fahren.neu(strecke, regeln, platz.weg, platz.x);
     r.spieler.id = regeln.gegnerTempo.length;
     r.gegner = G.neu(r);
@@ -66,7 +66,9 @@ Rennen.Rennlauf = {
       return;
     }
     if (r.phase !== 'rennen') return;
-    var anzahl = Math.max(1, Math.ceil(dt * 60 - 0.001)), teil = dt / anzahl, i;
+    // an Waenden in festen 1/120-Schritten: so ist das Verhalten bei 30, 60 und 120 Bildern je Sekunde gleich
+    var takt = r.strecke.daten.wand ? 120 : 60;
+    var anzahl = Math.max(1, Math.ceil(dt * takt - 0.001)), teil = dt / anzahl, i;
     for (i = 0; i < anzahl && r.phase === 'rennen'; i++) RL.schritt(r, eingabe, teil);
   },
 
@@ -86,6 +88,10 @@ Rennen.Rennlauf = {
     RL.sterne(r, sp);
     for (i = 0; i < r.autos.length; i++)
       for (j = i + 1; j < r.autos.length; j++) RL.autoKontakt(r, r.autos[i], r.autos[j]);
+    if (r.strecke.daten.wand) {       // auch ein Stoss schiebt niemanden durch die Wand
+      var wandMax = r.strecke.daten.wand.abstand - Rennen.Technik.autoHalb;
+      for (i = 0; i < r.autos.length; i++) r.autos[i].x = Rennen.Werkzeug.begrenze(r.autos[i].x, -wandMax, wandMax);
+    }
     for (i = 0; i < r.gegner.length; i++) Rennen.Gegner.herausschieben(r.gegner[i], r);     // letzte Sicherung: nie in einem harten Hindernis (auch nicht nach einem Stoss)
     sp.position = Rennen.Werkzeug.schleife(sp.zielZ - Rennen.Technik.autoZ, sp.weg, r.strecke.laenge);
 

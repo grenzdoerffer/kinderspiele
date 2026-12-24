@@ -13,9 +13,10 @@ Rennen.Gegner = {
   ENTSCHEIDEN: 0.12,       // Sekunden zwischen zwei Entscheidungen
 
   // Startplatz i (0 = vorne): zwei Spalten, versetzt. Der Spieler hat Platz 7 (hinten).
-  startplatz: function (i) {
-    var reihe = Math.floor(i / 2), spalte = i % 2;
-    return { weg: -(300 + reihe * 1000 + spalte * 400), x: spalte === 0 ? -0.45 : 0.45 };
+  // Welten mit zwei Spuren (daten.spurMitten) stellen jede Spalte in eine Spur.
+  startplatz: function (i, daten) {
+    var reihe = Math.floor(i / 2), spalte = i % 2, spuren = daten && daten.spurMitten;
+    return { weg: -(300 + reihe * 1000 + spalte * 400), x: spuren ? spuren[spalte] : (spalte === 0 ? -0.45 : 0.45) };
   },
 
   neu: function (r) {
@@ -25,7 +26,7 @@ Rennen.Gegner = {
     for (i = farben.length - 1; i > 0; i--) { j = Math.floor(r.zufall() * (i + 1)); tmp = farben[i]; farben[i] = farben[j]; farben[j] = tmp; }
     for (i = R.gegnerTempo.length - 1; i > 0; i--) r.zufall();   // frueher Formenwahl; weiter gezogen, damit die Gegner gleich fahren
     for (i = 0; i < R.gegnerTempo.length; i++) {
-      p = G.startplatz(i);
+      p = G.startplatz(i, r.strecke.daten);
       g = {
         id: i, istSpieler: false, farbe: farben[i], form: A.ERSATZ_FORM,
         weg: p.weg, x: p.x, tempo: 0, lenkung: 0, stoss: 0, bremst: false,
@@ -50,7 +51,8 @@ Rennen.Gegner = {
   // Beste Spur fuer das Auto g. opt: { sicht, uebersehen (Wahrscheinlichkeit oder undefined), sterne (true/false) }
   waehleSpur: function (r, g, opt) {
     var T = Rennen.Technik, W = Rennen.Werkzeug, S = r.strecke, teile = S.teile, N = teile.length, L = S.segLaenge;
-    var kand = Rennen.Gegner.SPURWAHL, kosten = [], c, k, i, t, o, w, d, a, s;
+    var kand = S.daten.spurMitten || Rennen.Gegner.SPURWAHL, kosten = [], c, k, i, t, o, w, d, a, s;
+    var breit = T.breitenFaktor;      // schmale Strasse: Abstaende zwischen Autos in x groesser
     var n0 = Math.floor(W.schleife(S.ziellinie * L, g.weg, S.laenge) / L);
     for (c = 0; c < kand.length; c++)
       kosten.push(Math.abs(kand[c] - g.vorliebe) * 0.5 + Math.abs(kand[c] - g.x) * 0.9 + (Math.abs(kand[c]) > 0.7 ? 0.4 : 0));
@@ -82,10 +84,10 @@ Rennen.Gegner = {
       d = a.weg - g.weg;
       if (d > 0 && d < 3200) {
         for (c = 0; c < kand.length; c++)
-          if (Math.abs(a.x - kand[c]) < 0.30) kosten[c] += 40 * (1 - d / 3200) + (a.tempo < g.tempo ? 15 : 0);
+          if (Math.abs(a.x - kand[c]) < 0.30 * breit) kosten[c] += 40 * (1 - d / 3200) + (a.tempo < g.tempo ? 15 : 0);
       } else if (Math.abs(d) <= 300) {
         for (c = 0; c < kand.length; c++)
-          if (Math.abs(a.x - kand[c]) < 0.26) kosten[c] += 30;
+          if (Math.abs(a.x - kand[c]) < 0.26 * breit) kosten[c] += 30;
       }
     }
     // Verkehr (langsamere Autos in Fahrtrichtung): wie ein hartes Hindernis, auch die Spur, in die ein blinkendes Auto wechselt
@@ -137,13 +139,14 @@ Rennen.Gegner = {
     gap = (g.weg - r.spieler.weg) / r.strecke.segLaenge;
     if (gap > B.innen) { f = Math.min(1, (gap - B.innen) / (B.aussen - B.innen)); cruise *= 1 - B.bremsen * f; }
     else if (gap < -B.innen) { f = Math.min(1, (-gap - B.innen) / (B.aussen - B.innen)); cruise *= 1 + B.aufholen * f; }
-    var ziel = Math.min(cruise, Rennen.Gegner.kurvenTempo(r, g, 22, R.gegnerKurve));
+    // Kehren: weit genug vorausschauen, um rechtzeitig zu bremsen
+    var ziel = Math.min(cruise, Rennen.Gegner.kurvenTempo(r, g, r.strecke.daten.wand ? 70 : 22, R.gegnerKurve));
     // Auto direkt davor: nicht auffahren
     for (i = 0; i < r.autos.length; i++) {
       a = r.autos[i];
       if (a === g) continue;
       d = a.weg - g.weg;
-      if (d > 0 && d < 900 && Math.abs(a.x - g.x) < 0.28) ziel = Math.min(ziel, a.tempo * 0.92);
+      if (d > 0 && d < 900 && Math.abs(a.x - g.x) < 0.28 * T.breitenFaktor) ziel = Math.min(ziel, a.tempo * 0.92);
     }
     // Verkehrsauto direkt davor (oder in der Spur, in die es wechselt): nicht auffahren
     var V = r.verkehr, laenge = r.strecke.laenge;
@@ -296,7 +299,8 @@ Rennen.Gegner = {
     } else g.lenkung *= Math.max(0, 1 - 4 * dt);
     g.x += g.stoss * dt;
     g.stoss *= Math.exp(-5 * dt);
-    g.x = W.begrenze(g.x, -1.3, 1.3);
+    var rand = r.strecke.daten.wand ? r.strecke.daten.wand.abstand - T.autoHalb : 1.3;
+    g.x = W.begrenze(g.x, -rand, rand);
     Rennen.Gegner.herausschieben(g, r);
 
     if (g.schleudern > 0) {

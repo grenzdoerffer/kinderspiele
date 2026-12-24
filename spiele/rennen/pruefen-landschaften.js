@@ -25,6 +25,7 @@ WAHL.reihenfolge.forEach(k => {
   pruefe(!!L, k + ' fehlt');
   teile.forEach(t => pruefe(L && L[t] !== undefined, k + ': ' + t + ' fehlt'));
   const a = L.hindernisse.arten;
+  if (L.eng) return;      // Bergpass: nichts auf der Strasse, eigene Pruefung in pruefen-bergpass.js
   pruefe(a.pfuetze && a.pfuetze.treffer === 0.28 && a.pfuetze.wirkung === 'rutschen', k + ': Rutschflaeche (pfuetze) falsch');
   Object.keys(a).forEach(n => {
     if (n === 'pfuetze') return;
@@ -52,7 +53,7 @@ const lauf = [
   ['pruefen-niveau.js', []],
   ['pruefen-gras.js', []]
 ];
-WAHL.reihenfolge.filter(k => !process.env.NUR || process.env.NUR === k).forEach(k => {
+WAHL.reihenfolge.filter(k => !R.Landschaften[k].eng && (!process.env.NUR || process.env.NUR === k)).forEach(k => {
   lauf.forEach(l => {
     const t0 = Date.now();
     const r = cp.spawnSync(process.execPath, [path.join(__dirname, l[0])].concat(l[1]), { env: Object.assign({}, process.env, { LANDSCHAFT: k, ZEITLIMIT: '570' }), timeout: 600000, encoding: 'utf8' });

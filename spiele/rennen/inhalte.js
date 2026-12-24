@@ -21,6 +21,18 @@ Rennen.Inhalte = {
     strecke.sterne = [];
     strecke.ereignisse = [];
 
+    // Enge Welt (Bergpass): keine Hindernisse, Rampen oder Verkehr, nur eigene Sterne
+    if (daten.eng) {
+      daten.sterneSetzen(strecke, daten, regeln);
+      strecke.sterneProRunde = strecke.sterne.length;
+      strecke.erlaubt = [];
+      strecke.rampen = [];
+      for (n = 0; n < N; n++) teile[n].rampe = null;
+      strecke.verkehr = [];
+      strecke.verkehrPlan = null;
+      return strecke;
+    }
+
     var H = daten.hindernisse, R = H.regeln;
     var erlaubt = I.erlaubteStellen(strecke, R);
     strecke.erlaubt = erlaubt;

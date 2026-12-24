@@ -49,6 +49,17 @@ Rennen.Technik = (function () {
   t.autoLaenge = 260;      // Laenge des Autos in Welteinheiten (fuer Zusammenstoesse)
   t.strassenRand = 1.05;   // ab hier zaehlt das Auto als neben der Strasse
   t.seitenGrenze = 1.45;   // weiter hinaus kommt das Auto nicht
+  // Breite und Spurenzahl sind Eigenschaften der Welt (Landschaft mit "strassenBreite" und "spuren"). Alle Fahrzeuge
+  // bleiben dabei gleich gross: x zaehlt in halben Strassenbreiten, deshalb wachsen ihre x-Masse auf schmalen Strassen.
+  t.normalBreite = t.strassenBreite;
+  t.normalSpuren = t.spuren;
+  t.breitenFaktor = 1;
+  t.weltSetzen = function (daten) {
+    t.strassenBreite = daten && daten.strassenBreite || t.normalBreite;
+    t.spuren = daten && daten.spuren || t.normalSpuren;
+    t.breitenFaktor = t.normalBreite / t.strassenBreite;
+    t.autoMassSetzen(t.autoMass);
+  };
   // Flache Bildschirme (Handy quer): Autos kleiner zeichnen und die Trefferflaeche gleich mitnehmen. Der Zeichner setzt den
   // Faktor (1 = Normalfall: iPad, PC, alle Pruefprogramme). Fuer das Bauen der Strecken gelten immer die Grundwerte.
   t.autoBreiteBasis = 0.21;
@@ -57,8 +68,8 @@ Rennen.Technik = (function () {
   t.autoMass = 1;
   t.autoMassSetzen = function (k) {
     t.autoMass = k;
-    t.autoBreite = t.autoBreiteBasis * k;
-    t.autoHalb = t.autoHalbBasis * k;
+    t.autoBreite = t.autoBreiteBasis * k * t.breitenFaktor;
+    t.autoHalb = t.autoHalbBasis * k * t.breitenFaktor;
     t.autoLaenge = t.autoLaengeBasis * k;
   };
   return t;
@@ -78,6 +89,8 @@ Rennen.Fahren = {
       x: startX,         // -1 bis 1 ist die Strasse
       lenkung: 0,        // geglaettete Lenkung, -1 bis 1
       stoss: 0,          // seitlicher Schub durch Beruehrung
+      // Waende (Landschaft mit "wand"): so lange schleift das Auto schon, so lange ist es frei, Funken (Sekunden und Seite)
+      wandKontakt: 0, wandFrei: 9, wandNach: 0, funken: 0, funkSeite: 0,
       bremst: false,
       nebenStrasse: false,
       grasZeit: 0,       // gezaehlte Sekunden neben der Strasse (bestimmt die Bremswirkung)
@@ -117,6 +130,7 @@ Rennen.Fahren = {
     var grenze = hoechst * (z.turbo > 0 ? R.turbo.faktor : 1);
     var tempoAnteil = z.tempo / hoechst;
     var n;
+    var xVorher = z.x;
     var inLuft = !!z.flug, wegVorher = z.weg;     // Sprung (rampen.js): in der Luft wenig lenken, Tempo bleibt
     if (Rennen.Rampen) Rennen.Rampen.zeit(z, dt);
     // Frische Druecke fuer Kunststuecke (steuerung.js) wirken in der Luft; auf der Rampe warten sie (unten)
@@ -161,7 +175,7 @@ Rennen.Fahren = {
     else if (eingabe.bremse)
       z.tempo += T.bremsen * dt;
     else if (eingabe.gas)
-      z.tempo += T.beschleunigung * (z.turbo > 0 ? 2.4 : 1) * (z.nebenStrasse ? T.grasBeschleunigung : (z.grasNach > 0 ? T.grasNachFaktor : 1)) * dt;
+      z.tempo += T.beschleunigung * (z.turbo > 0 ? 2.4 : 1) * (z.nebenStrasse ? T.grasBeschleunigung : (z.grasNach > 0 ? T.grasNachFaktor : 1)) * (z.wandNach > 0 && z.tempo > hoechst * strecke.daten.wand.nachAb ? strecke.daten.wand.nachFaktor : 1) * dt;
     else
       z.tempo += T.ausrollen * dt;
 
@@ -180,6 +194,7 @@ Rennen.Fahren = {
     }
 
     z.x = W.begrenze(z.x, -T.seitenGrenze, T.seitenGrenze);
+    if (strecke.daten.wand) Rennen.Fahren.wand(z, strecke.daten.wand, xVorher, dt);
     if (z.tempo > grenze) z.tempo = Math.max(grenze, z.tempo - hoechst * 0.5 * dt);
     z.tempo = W.begrenze(z.tempo, 0, Math.max(grenze, z.tempo));
     if (z.tempo < 0) z.tempo = 0;
@@ -212,6 +227,40 @@ Rennen.Fahren = {
       z.huegel[n] = W.schleife(z.huegel[n], h[n].tempo * teil.kurve * teile, 1);
 
     z.zeitGesamt += dt;
+  },
+
+  // Wand direkt neben der Fahrbahn: das Auto kommt nie hindurch. Beim Aufprall ein Tempoverlust, der mit der Querfahrt
+  // waechst (flach wenig, steil viel), und ein leichtes Abprallen zur Strasse. Wer weiter anliegt, wird laufend gebremst,
+  // aber nie unter das Mindesttempo (kein Haengenbleiben).
+  wand: function (z, D, xVorher, dt) {
+    var T = Rennen.Technik, hoechst = T.hoechstTempo;
+    var grenze = D.abstand - T.autoHalb;
+    if (z.funken > 0) z.funken = Math.max(0, z.funken - dt);
+    if (z.wandNach > 0) z.wandNach = Math.max(0, z.wandNach - dt);      // nach der Beruehrung zieht der Wagen kurz schwaecher
+    var mindest = hoechst * D.mindestTempo;
+    function schleift(bremse) { if (z.tempo > mindest) z.tempo = Math.max(mindest, z.tempo - hoechst * bremse * dt); }
+    if (Math.abs(z.x) < grenze) {
+      // kurze Luecken beim Abprallen zaehlen noch als Schleifen, sonst bremste eine Wand in der Kehre kaum
+      z.wandFrei += dt;
+      if (z.wandFrei < D.schleifenLuecke) schleift(D.schleifen * (z.wandKontakt / D.schleifenAnlauf));
+      else z.wandKontakt = Math.max(0, z.wandKontakt - 2 * dt);
+      return;
+    }
+    var seite = z.x > 0 ? 1 : -1;
+    var quer = Math.max(0, (z.x - xVorher) * seite / dt);   // so schnell geht es in die Wand hinein
+    z.x = seite * grenze;
+    if (z.tempo > 0) { z.funken = 0.25; z.funkSeite = seite; }
+    if (z.wandKontakt === 0 && z.wandFrei > 0.2) {
+      var verlust = Math.min(D.stossMax, D.stossGrund + D.stossJe * Math.max(0, quer - D.stossAb));
+      z.tempo *= 1 - verlust;
+      z.stoss = -seite * Math.min(D.abprallMax, D.abprall + D.abprallJe * quer);
+      z.wandStoesse = (z.wandStoesse || 0) + 1;
+    } else if (z.stoss * seite > 0) z.stoss = 0;
+    z.wandFrei = 0;
+    z.wandNach = D.nachZeit;
+    z.wandKontakt = Math.min(D.schleifenAnlauf, z.wandKontakt + dt);
+    var bremse = D.schleifen * (z.wandKontakt / D.schleifenAnlauf) + D.schleifenDruck * Math.min(3, quer);
+    schleift(bremse);
   },
 
   // Tempoanzeige (wie bei einem Auto, Hoechsttempo ohne Turbo = 120)

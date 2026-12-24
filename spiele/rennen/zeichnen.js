@@ -415,6 +415,7 @@ Rennen.Zeichner.prototype.teilstueck = function (x1, y1, w1, x2, y2, w2, teil) {
     this.polygon(x1 - w1 * 1.04, y1, x1 - w1 * 0.98, y1, x2 - w2 * 0.98, y2, x2 - w2 * 1.04, y2, P.linie);
     this.polygon(x1 + w1 * 0.98, y1, x1 + w1 * 1.04, y1, x2 + w2 * 1.04, y2, x2 + w2 * 0.98, y2, P.linie);
   }
+  if (this.daten.wiese && w1 > 8) this.wiesenFlecken(x1, y1, w1, x2, y2, w2, teil.index, this.daten.wiese.farben);
 
   if (P && P.neon) this.neonLinien(x1, y1, w1, x2, y2, w2, teil, P.neon);
   if (HS) {
@@ -562,6 +563,22 @@ Rennen.Zeichner.prototype.zeichneStadt = function (basis, tiefe) {
       this.bildAn(bild, o.spiegel, 1, bx, unten - dh, dw, dh * weiter);
       if (alpha < 1) ctx.globalAlpha = 1;
     }
+  }
+};
+
+// Bergwiese hinter den Mauern: Buesche und Steine als flache Flecken, Lage fest je Teilstueck
+Rennen.Zeichner.prototype.wiesenFlecken = function (x1, y1, w1, x2, y2, w2, index, farben) {
+  var k, h, u, g, x;
+  for (var i = 0; i < 4; i++) {
+    k = i % 2 ? 1 : -1;
+    h = Math.imul(index * 4 + i + 11, -1640531535) >>> 0;
+    if ((h >>> 28) < 4) continue;
+    u = k * (1.6 + (h >>> 8 & 255) / 255 * (i < 2 ? 1.4 : 5));   // nie bis auf die Fahrbahn oder an den Wandfuss
+    g = 0.1 + (h >>> 16 & 15) / 60;
+    x = x1 + w1 * u;
+    if (x + w1 * g < 0 || x - w1 * g > this.breite) continue;
+    this.polygon(x - w1 * g, y1, x - w1 * g * 0.3, y1 - w1 * g * 0.5, x + w1 * g * 0.5, y1 - w1 * g * 0.35, x + w1 * g, y1,
+      farben[h % farben.length]);
   }
 };
 
@@ -788,6 +805,7 @@ Rennen.Zeichner.prototype.zeichne = function (z, r) {
       if (tv.stuecke[n] !== undefined) TN.scheibe(this, tv, tv.stuecke[n], n + 1);
       if (n === tv.von && !tv.innen) TN.einfahrt(this, tv);
     }
+    if (this.daten.wand) Rennen.Wand.zeichne(this, t, n);  // Waende zuerst: was in diesem Teilstueck faehrt, liegt davor
     if (n > 0 && t.p1.kamera.z > tiefe) {
       s = t.p1.schirm.scale;
       for (i = 0; !t.tunnel && !t.frei && i < t.objekte.length; i++) {
@@ -869,7 +887,7 @@ Rennen.Zeichner.prototype.zeichne = function (z, r) {
         if (z.sterneGeholt[o.id]) continue;
         typ = this.objekte.stern;
         wippen = Math.sin(zeit * 4 + o.id * 0.9);
-        dw = typ.breite * s * T.strassenBreite * B / 2 * (1 + 0.08 * wippen) * (o.h ? 1.5 * Math.max(0.6, T.autoMass) : 1);
+        dw = typ.breite * T.breitenFaktor * s * T.strassenBreite * B / 2 * (1 + 0.08 * wippen) * (o.h ? 1.5 * Math.max(0.6, T.autoMass) : 1);
         if (dw < 2) continue;
         dh = dw;
         // Sterne in der Luft haengen auf der Hoehe des Autos im Sprung
@@ -894,6 +912,11 @@ Rennen.Zeichner.prototype.zeichne = function (z, r) {
     if (t === autoTeil) this.zeichneAuto(z, autoTeil, autoAnteil, tiefe);
   }
 
+  // Funken erst ganz am Schluss: die nahe Wand wird nach dem Auto gezeichnet und wuerde sie verdecken
+  if (this.funkenLage) {
+    ctx.save(); ctx.setTransform(this.funkenLage); Rennen.Wand.funken(ctx, z); ctx.restore();
+    this.funkenLage = null;
+  }
   if (z.turboAnteil > 0.03) this.zeichneTurboRand(z);
   if (this.daten.schnee) {
     // im Tunnel schneit es nicht; nach der Ausfahrt setzt der Schnee weich wieder ein
@@ -908,6 +931,7 @@ Rennen.Zeichner.prototype.zeichne = function (z, r) {
 Rennen.Zeichner.prototype.zeichneSchild = function (t) {
   var ctx = this.ctx, B = this.breite, S = Rennen.Schilder, T = Rennen.Technik;
   var s = t.p1.schirm.scale, halb = s * T.strassenBreite * B / 2;
+  if (this.daten.wand) { this.zeichneWandSchild(t, halb); return; }
   // im Tunnel etwas kleiner und weiter innen, damit das Schild vor der Wand steht
   var TN = t.tunnel ? Rennen.Tunnel : null;
   var dw = (TN ? TN.SCHILD_BREIT : S.BREITE) * halb;
@@ -918,6 +942,25 @@ Rennen.Zeichner.prototype.zeichneSchild = function (t) {
   var alpha = Math.min(1, t.nebel * 2.6);
   if (alpha < 1) ctx.globalAlpha = alpha;
   this.bildAn(this.schildBilder[S.schluessel(t.schild)], false, 1 - clipH / dw, bx, sy - dw, dw, dw - clipH);
+  if (alpha < 1) ctx.globalAlpha = 1;
+};
+
+// An Waenden haengt das Schild vor der aeusseren Wand, ueber Autohoehe (so verdeckt es keine Fahrspur)
+Rennen.Zeichner.prototype.zeichneWandSchild = function (t, halb) {
+  var ctx = this.ctx, B = this.breite, H = this.hoehe;
+  var dw = 0.86 * halb;
+  if (dw < 4) return;
+  var x = t.p1.schirm.x + t.schild.seite * (this.daten.wand.abstand - 0.44) * halb;
+  var sy = t.p1.schirm.y - 560 * t.p1.schirm.scale * H / 2;         // Unterkante der Tafel
+  var bx = x - dw / 2, hoch = dw * 0.7, oben = sy - hoch;
+  var clipH = Math.max(0, sy - t.hinten);
+  if (bx > B || bx + dw < 0 || clipH >= hoch) return;
+  var alpha = Math.min(1, t.nebel * 2.6);
+  if (alpha < 1) ctx.globalAlpha = alpha;
+  var bild = this.schildBilder[Rennen.Schilder.schluessel(t.schild)];
+  // nur die Tafel (oben im Bild), ohne Pfosten
+  var anteil = 1 - clipH / hoch;
+  ctx.drawImage(bild, 0, 0, bild.width, bild.height * 0.73 * anteil, bx, oben, dw, hoch * anteil);
   if (alpha < 1) ctx.globalAlpha = 1;
 };
 
@@ -1099,6 +1142,7 @@ Rennen.Zeichner.prototype.zeichneAuto = function (z, teil, anteil, tiefe) {
   var F = this.daten.fahrzeuge;
   ctx.rotate(lehnen * (F && F.neigen || 0.045) + wackeln);
   if (blinkt) ctx.globalAlpha = 0.5;
+  if (z.funken > 0 && this.daten.wand) this.funkenSpaeter = true;
 
   // Kunststueck im Sprung (kunstbild.js): Schraube dreht alles samt Flammen, Salto zeichnet das Fahrzeug als Kasten
   var trick = z.flug && z.kunst && z.kunst.laeuft, koerper = null, salto = false;
@@ -1149,6 +1193,7 @@ Rennen.Zeichner.prototype.zeichneAuto = function (z, teil, anteil, tiefe) {
       ctx.fill();
     }
   }
+  if (this.funkenSpaeter) { this.funkenLage = ctx.getTransform(); this.funkenSpaeter = false; }
   ctx.restore();
 };
 

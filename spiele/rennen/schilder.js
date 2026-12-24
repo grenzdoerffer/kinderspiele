@@ -31,6 +31,13 @@ Rennen.Schilder = {
         teile[n].schild = schild;
         strecke.schilder.push(schild);
         S.freiraeumen(teile, daten, schild);
+        if (daten.wand && schild.scharf) {       // vor einer Kehre zusaetzlich frueher warnen
+          var frueh = ((start - 2 * S.VORLAUF + 10) % N + N) % N;
+          if (!teile[frueh].schild) {
+            teile[frueh].schild = { seg: frueh, kurvenStart: start, richtung: richtung, seite: -richtung, scharf: true, frueh: true };
+            strecke.schilder.push(teile[frueh].schild);
+          }
+        }
       }
       start += a[0] + a[1] + a[2];
     }
@@ -152,6 +159,11 @@ Rennen.Schilder = {
       S.bretter(c, '#8a572a', '#45270f', 'rgba(50,25,8,0.45)');
       for (i = 0; i < 4; i++) S.kreis(c, i % 2 ? 236 : 20, i < 2 ? 38 : 158, 5, '#2c1a0a');
       S.pfeile(c, richtung, scharf, '#fff1c8', '#2a1605');
+
+    } else if (material === 'warnung') {
+      S.flaeche(c, [[10, 18], [246, 18], [250, 22], [250, 174], [246, 178], [10, 178], [6, 174], [6, 22]], '#ffcf1f', '#1b1b1f', 12);
+      for (i = 0; i < 4; i++) S.kreis(c, i % 2 ? 232 : 24, i < 2 ? 36 : 160, 6, '#1b1b1f');
+      S.pfeile(c, richtung, scharf, '#17171c', '#fff6d0');
 
     } else if (material === 'winterholz') {
       S.pfosten(c, '#4a362a', '#32231a', 30);

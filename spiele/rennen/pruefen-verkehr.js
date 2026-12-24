@@ -80,6 +80,7 @@ const mittel = anzAutos.reduce((x, y) => x + y, 0) / anzAutos.length, mw = wechs
 const jeL = 20;
 Object.keys(R.Landschaften).forEach((key, li, alle) => {
   const l = R.Landschaften[key];
+  if (l.eng) return;      // Bergpass: noch kein Verkehr (geprueft in pruefen-bergpass.js)
   let autos = 0, aussen = 0, wechsel = 0, ohne = 0, blinkGesehen = 0;
   for (let k = 0; k < jeL; k++) {
     zaehle(l.name + ', Strecke ' + (k + 1) + ' von ' + jeL);

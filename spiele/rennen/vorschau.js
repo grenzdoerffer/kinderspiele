@@ -108,6 +108,7 @@ Rennen.Vorschau = {
   // Zwei bis drei Randobjekte je Seite (aus der Liste "rand" der Landschaft), nach hinten kleiner
   rand: function (c, L, B, H, hz) {
     var bilder = Rennen.Objekte.erzeuge(L.objekte), r = L.rand, i, o, s, x, y, w, h, seite, k, t;
+    if (!r.length) return;
     var platz = [[0.10, 1.00], [0.24, 0.62], [0.35, 0.42]];       // [Abstand vom Rand in Bildbreite, Groesse]
     for (k = 0; k < 3; k++) {
       for (seite = -1; seite <= 1; seite += 2) {
@@ -145,8 +146,29 @@ Rennen.Vorschau = {
       this.horizont(c, L, B, hz);
     }
     if (L.hochstrasse) this.hochstrasse(c, L, B, H, hz);
-    else { this.boden(c, L, B, H, hz); this.rand(c, L, B, H, hz); }
+    else { this.boden(c, L, B, H, hz); this.rand(c, L, B, H, hz); if (L.wand) this.waende(c, B, H, hz); }
     this.auto(c, B, H, farbe, L);
+  },
+
+  // Waende zu beiden Seiten der Strasse (Bergpass): links Fels, rechts Mauer
+  waende: function (c, B, H, hz) {
+    function flaeche(farbe, punkte) {
+      var i;
+      c.fillStyle = farbe; c.beginPath();
+      for (i = 0; i < punkte.length; i++) c.lineTo(punkte[i][0] * B, punkte[i][1] * H);
+      c.closePath(); c.fill();
+    }
+    var h = hz / H;
+    flaeche('#77736e', [[0, 0.06], [0.14, 0.14], [0.27, 0.30], [0.47, h - 0.05], [0.47, h], [0.07, 1], [0, 1]]);
+    flaeche('#c07f45', [[0.04, 0.2], [0.09, 0.16], [0.16, 0.62], [0.10, 0.75]]);
+    flaeche('#5b5855', [[0.17, 0.3], [0.22, 0.25], [0.27, 0.55], [0.22, 0.62]]);
+    flaeche('#9d8a6a', [[1, 0.22], [0.75, 0.33], [0.53, h - 0.04], [0.53, h], [0.93, 1], [1, 1]]);
+    c.strokeStyle = '#6f604a'; c.lineWidth = 3;
+    var i, t;
+    for (i = 1; i < 5; i++) {
+      t = i / 5;
+      c.beginPath(); c.moveTo(B, H * (0.22 + 0.78 * t)); c.lineTo(B * 0.53, H * (h - 0.04 + 0.04 * t)); c.stroke();
+    }
   },
 
   // Hochstrasse: Blick in die Tiefe, Tuerme an beiden Seiten, Fahrbahn mit Leitplanken
