@@ -102,6 +102,24 @@ Rennen.Landschaften.winterberge = {
     eishoehle:     { art: 'fels', bild: 'bilder/winterberge/eishoehle.webp', gross: true, breite: 1.90, hoehe: 1.91, farbe: '#8e99ab', hell: '#f4f8fc', dunkel: '#5b6578' }
   },
 
+  // Eistunnel (tunnel.js, eistunnel.js). Masse der Einfahrt aus LIESMICH.txt der Bilder; die Oeffnung ist halb so breit
+  // wie hoch mal 1,6 (halb 1,75, hoch 2,18), senkrecht bis kaempfer * hoch, darueber eine halbe Ellipse.
+  tunnel: {
+    form: 'bogen', halb: 1.75, hoch: 2.18, kaempfer: 0.464,
+    freiDavor: 90,          // so weit vor der Einfahrt keine Randobjekte (sonst staenden Baeume in der Oeffnung)
+    sternePruefen: true,
+    einfahrt: { bild: 'bilder/winterberge/eisberg-einfahrt.webp', links: 0.3527, rechts: 0.6664, oben: 0.7333 },
+    zapfen: [1, 2, 3, 4, 5].map(function (n) { return 'bilder/winterberge/eiszapfen-' + n + '.webp'; }),
+    kristalle: [1, 2, 3, 4, 5].map(function (n) { return 'bilder/winterberge/eiskristall-' + n + '.webp'; }),
+    bilder: null,
+    farben: {
+      dunkel: '#2a2270', fassade: '#8fd4ea', ausfahrt: '#eefaff',
+      wand: ['#2b8db8', '#37a3c6', '#2f7fb6', '#4bb6cf', '#2a9cae', '#4597d0'],
+      decke: ['#2c6aa8', '#3b78bb', '#3a5ea8', '#4d70bd', '#2d84ab', '#5563b0'],
+      kante: '#c9f4ff', boden: '#c3d4f0', fahrbahn: { hell: '#b3c5e4', dunkel: '#acbfe0' }, bogen: ['#7fe6ff', '#e2fbff']
+    }
+  },
+
   // Werte wie im Korallenriff
   vielfalt: {
     groesse: [0.8, 1.25],

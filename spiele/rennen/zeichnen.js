@@ -727,7 +727,8 @@ Rennen.Zeichner.prototype.zeichne = function (z, r) {
     if (rahmen) ctx.restore();
     for (i = 0; i < spaeter.length; i++) {
       t = spaeter[i];
-      if (!t.tunnel) this.teilstueck(t.p1.schirm.x, t.p1.schirm.y, t.p1.schirm.w, t.p2.schirm.x, t.p2.schirm.y, t.p2.schirm.w, t);
+      // beim Gletscher laeuft der Schnee von draussen gesehen hinter und neben der Einfahrt weiter (kein Loch)
+      if (!t.tunnel || (tv && !tv.innen && this.daten.tunnel.form === 'bogen')) this.teilstueck(t.p1.schirm.x, t.p1.schirm.y, t.p1.schirm.w, t.p2.schirm.x, t.p2.schirm.y, t.p2.schirm.w, t);
     }
   }
 
@@ -789,7 +790,7 @@ Rennen.Zeichner.prototype.zeichne = function (z, r) {
     }
     if (n > 0 && t.p1.kamera.z > tiefe) {
       s = t.p1.schirm.scale;
-      for (i = 0; !t.tunnel && i < t.objekte.length; i++) {
+      for (i = 0; !t.tunnel && !t.frei && i < t.objekte.length; i++) {
         o = t.objekte[i];
         // welche Objekte ausgeduennt werden, folgt fest aus ihrer Lage (keine Zufallszahl, kein Flackern)
         grenze = duenn && !this.daten.objekte[o.name].gross && (Math.abs(o.versatz) * 97.13) % 1 < duenn.anteil ? duenn.ab : sicht;
@@ -818,7 +819,7 @@ Rennen.Zeichner.prototype.zeichne = function (z, r) {
       if (t.schild) this.zeichneSchild(t);
       // Markierungsstangen am Pistenrand
       var P = this.daten.piste;
-      if (P && P.stange && t.index % P.stangenAbstand === 0) {
+      if (P && P.stange && !t.tunnel && t.index % P.stangenAbstand === 0) {
         var hw = t.p1.schirm.w, hh = hw * 0.20, hb = Math.max(1.5, hw * 0.022), k;
         sy = t.p1.schirm.y;
         clipH = Math.max(0, sy - t.hinten);
@@ -894,7 +895,12 @@ Rennen.Zeichner.prototype.zeichne = function (z, r) {
   }
 
   if (z.turboAnteil > 0.03) this.zeichneTurboRand(z);
-  if (this.daten.schnee) this.zeichneSchnee(z);
+  if (this.daten.schnee) {
+    // im Tunnel schneit es nicht; nach der Ausfahrt setzt der Schnee weich wieder ein
+    // (auch schon nicht mehr, wenn das eigene Fahrzeug in der Einfahrt ist)
+    this.schneeMenge = tv && tv.innen || autoTeil.tunnel ? 0 : Math.min(1, (this.schneeMenge === undefined ? 1 : this.schneeMenge) + 0.02);
+    if (this.schneeMenge > 0) this.zeichneSchnee(z, this.schneeMenge);
+  }
   if (this.daten.blasen) this.zeichneBlasen(z);
 };
 
@@ -928,13 +934,13 @@ Rennen.Zeichner.prototype.bildAn = function (bild, spiegel, anteil, x, y, w, h) 
   ctx.restore();
 };
 
-Rennen.Zeichner.prototype.zeichneSchnee = function (z) {
+Rennen.Zeichner.prototype.zeichneSchnee = function (z, menge) {
   var c = this.daten.schnee, ctx = this.ctx, B = this.breite, H = this.hoehe;
   var zeit = (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000;
   var u = Math.min(B, H), i, f, x, y, r;
   ctx.save();
   ctx.fillStyle = c.farbe;
-  ctx.globalAlpha = c.alpha;
+  ctx.globalAlpha = c.alpha * (menge === undefined ? 1 : menge);
   ctx.beginPath();
   for (i = 0; i < c.anzahl; i++) {
     f = (i * 0.6180339) % 1;                       // feste Verteilung 0..1

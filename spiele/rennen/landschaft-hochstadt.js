@@ -50,6 +50,7 @@ Rennen.Landschaften.hochstadt = (function () {
 
     // Tunnel (tunnel.js). Die Werte links, rechts, oben der Einfahrt nennt tools/bilder-verarbeiten.py tunnel.
     tunnel: {
+      form: 'eckig', halb: 1.75, hoch: 1.47, ecke: 0.2,   // Leitplanke liegt bei 1,62, das Auto kommt bis 1,45
       einfahrt: { bild: bild('tunnel-einfahrt'), links: 0.2369, rechts: 0.7471, oben: 0.7105 },
       farben: {
         dunkel: '#0b0d18', fassade: '#1d223a', fuge: '#0e1122', ausfahrt: '#8ff6ff',

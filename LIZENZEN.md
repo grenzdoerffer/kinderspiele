@@ -86,6 +86,7 @@ SOFTWARE.
 
 - KI-generiert mit Googles Bildgenerator Gemini nach eigenem Konzept, Dezember 2026. Keine Rechte Dritter bekannt.
 - Panorama, Rand-Objekte, Tiere, Hindernisse, Schneemobile und Pistenraupen (keine Markenfahrzeuge); zugeschnitten, freigestellt und verkleinert (tools/bilder-verarbeiten.py).
+- Eistunnel (eisberg-einfahrt.webp, eiszapfen-1 bis -5.webp, eiskristall-1 bis -5.webp): selbst erzeugt mit Z-Image-Turbo (Apache 2.0), Dezember 2026; freigestellt. Wände, Decke und Licht im Tunnel zeichnet das Spiel selbst.
 
 ## Bilder der Rennwelt "Wueste am Abend" (spiele/rennen/bilder/wueste/)
 

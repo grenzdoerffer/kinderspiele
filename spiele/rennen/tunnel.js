@@ -1,5 +1,7 @@
 // Tunnel: wo sie liegen (nur Verlauf und Streckennummer zaehlen) und wie Waende, Decke, Licht und Einfahrt aussehen.
 // Welche Welt Tunnel bekommt, steht in ihrer Landschaft (Feld "tunnel"). Ohne das Feld gibt es keine Tunnel.
+// Die Form kommt aus diesem Feld: halb (halbe lichte Breite), hoch (lichte Hoehe), form 'eckig' (Hochstadt, mit "ecke" =
+// abgeschraegte Ecken) oder 'bogen' (Eistunnel, eistunnel.js: senkrechte Waende bis "kaempfer" * hoch, darueber halbe Ellipse).
 // Aussehen allein: Fahren, Hindernisse, Sterne, Gegner und Verkehr wissen nichts vom Tunnel.
 //
 // Alle Masse quer und in der Hoehe in halben Strassenbreiten, gleiche Einheit in beiden Richtungen (wie die Bilder der
@@ -23,9 +25,6 @@ Rennen.Tunnel = {
   ZWISCHEN: 300,         // zwischen zwei Tunneln mindestens so weit im Freien
   FREI_DAVOR: 60,        // so weit vor der Einfahrt stehen keine Haeuser (sonst ragten sie vor die Fassade)
 
-  HALB: 1.75,            // halbe lichte Breite (Leitplanke liegt bei 1,62, das Auto kommt bis 1,45)
-  HOCH: 1.47,            // lichte Hoehe
-  SCHRAEG: 0.2,          // abgeschraegte Ecken
   RING: 30,              // ein Lichtring alle so viele Teilstuecke: bei Turbo (77 je Sekunde) hoechstens 2,6 je Sekunde
   SCHILD_QUER: 1.36,     // Schildmitte im Tunnel (draussen 1,62)
   SCHILD_BREIT: 0.6,     // Schildbreite im Tunnel (draussen 0,8)
@@ -36,7 +35,7 @@ Rennen.Tunnel = {
   setzen: function (strecke, daten) {
     var T = Rennen.Tunnel, teile = strecke.teile, N = teile.length, i, n;
     strecke.tunnel = [];
-    for (n = 0; n < N; n++) { teile[n].tunnel = null; teile[n].ohneStadt = false; }
+    for (n = 0; n < N; n++) { teile[n].tunnel = null; teile[n].ohneStadt = false; teile[n].frei = false; teile[n].kristallZu = 0; }
     if (!daten.tunnel) return;
     var zufall = Rennen.Werkzeug.zufallsfolge((Math.imul(daten.inhaltSamen | 0, 3266489917) + 7177) >>> 0);
     var soll = zufall() < 0.45 ? T.ZAHL[1] : T.ZAHL[0];
@@ -55,8 +54,21 @@ Rennen.Tunnel = {
       strecke.tunnel.push(tunnel);
       for (i = 0; i < laenge; i++) teile[s + i].tunnel = tunnel;
       for (i = -T.FREI_DAVOR; i < laenge; i++) teile[(s + i + N) % N].ohneStadt = true;
+      // vor der Einfahrt keine Randobjekte, wenn die Einfahrt breit ist (Gletscher)
+      for (i = -(daten.tunnel.freiDavor || 0); i < 0; i++) teile[(s + i + N) % N].frei = true;
     }
     strecke.tunnel.sort(function (a, b) { return a.von - b.von; });
+    if (daten.tunnel.form === 'bogen') Rennen.Eistunnel.freihalten(strecke);
+  },
+
+  // Halbe lichte Breite in der Hoehe h (in halben Strassenbreiten); -1 = darueber ist die Decke
+  breiteBei: function (D, h) {
+    if (h > D.hoch) return -1;
+    if (D.form !== 'bogen') return D.halb;
+    var k = D.kaempfer * D.hoch;
+    if (h <= k) return D.halb;
+    var a = (h - k) / (D.hoch - k);
+    return D.halb * Math.sqrt(Math.max(0, 1 - a * a));
   },
 
   // Ist der Punkt (Teilstueck ziel, quer u, Hoehe in Welteinheiten) 60 Teilstuecke vorher zu sehen, wenn ab "von" (laenge
@@ -64,7 +76,7 @@ Rennen.Tunnel = {
   // Gibt '' zurueck oder was im Weg ist. Seitenverhaeltnis 1 ist fuer die Decke der unguenstigste Fall.
   sicht: function (strecke, von, laenge, ziel, u, hoch, start) {
     var T = Rennen.Tunnel, teile = strecke.teile, N = teile.length, D = 60, W = Rennen.Technik.strassenBreite;
-    var c = (ziel - D + N) % N, xs = [], ys = [], x = 0, dx = 0, k, t, f, y;
+    var F = strecke.daten.tunnel, c = (ziel - D + N) % N, xs = [], ys = [], x = 0, dx = 0, k, t, f, y;
     for (k = 0; k <= D; k++) {
       t = teile[(c + k) % N];
       xs[k] = x; ys[k] = t.p1.welt.y; x += dx; dx += t.kurve;
@@ -73,8 +85,9 @@ Rennen.Tunnel = {
     for (k = 1; k < D; k++) {
       if ((c + k - von + N) % N >= laenge) continue;
       f = k / D; y = y0 + (y1 - y0) * f - ys[k];
-      if (Math.abs(x0 + (x1 - x0) * f - xs[k]) > (T.HALB - 0.02) * W) return 'Wand';
-      if (y > T.HOCH * W) return 'Decke';
+      var breit = T.breiteBei(F, y / W);
+      if (breit < 0) return 'Decke';
+      if (Math.abs(x0 + (x1 - x0) * f - xs[k]) > (breit - 0.02) * W) return 'Wand';
     }
     return '';
   },
@@ -87,6 +100,7 @@ Rennen.Tunnel = {
       dinge = [];
       for (j = 0; t.hindernisse && j < t.hindernisse.length; j++) dinge.push([t.hindernisse[j].x, 120]);
       if (t.schild) dinge.push([t.schild.seite * T.SCHILD_SICHT, 450]);
+      for (j = 0; strecke.daten.tunnel.sternePruefen && t.sterne && j < t.sterne.length; j++) dinge.push([t.sterne[j].x, 150]);
       for (j = 0; j < dinge.length; j++)
         for (k = -1; k <= 1; k++)
           if (T.sicht(strecke, s, laenge, n, dinge[j][0], dinge[j][1], k * 0.67)) return false;
@@ -141,7 +155,8 @@ Rennen.Tunnel = {
     // Scheiben: nah jedes Teilstueck, fern zusammengefasst (nach der Streckennummer, damit nichts wandert)
     var k = a, e, schritt;
     while (k < b) {
-      schritt = k < 30 ? 1 : k < 70 ? 2 : k < 130 ? 4 : 8;
+      schritt = zeichner.daten.tunnel.form === 'bogen' ? (k < 8 ? 1 : k < 24 ? 2 : k < 80 ? 4 : 8)   // weniger, dafuer groessere Eisplatten
+        : k < 30 ? 1 : k < 70 ? 2 : k < 130 ? 4 : 8;
       for (e = k + 1; e < b && v.teil(e).index % schritt !== 0; e++);
       v.stuecke[e - 1] = k;
       k = e;
@@ -166,9 +181,10 @@ Rennen.Tunnel = {
   },
 
   // Umriss der Oeffnung: von links unten ueber die Decke nach rechts unten
-  umriss: function (ctx, P, neu) {
-    var T = Rennen.Tunnel, w = P.w, x = P.x, y = P.y, H = T.HALB, h = T.HOCH, c = T.SCHRAEG;
+  umriss: function (ctx, P, neu, D, weiter) {
+    var w = P.w, x = P.x, y = P.y, H = D.halb, h = D.hoch, c = D.ecke;
     if (neu) ctx.beginPath();
+    if (D.form === 'bogen') { Rennen.Eistunnel.umriss(ctx, P, D, weiter || 1); return; }
     ctx.moveTo(x - H * w, y);
     ctx.lineTo(x - H * w, y - (h - c) * w);
     ctx.lineTo(x - (H - c) * w, y - h * w);
@@ -194,7 +210,8 @@ Rennen.Tunnel = {
   // Von innen mit sichtbarer Ausfahrt muss draussen nur das Rechteck um die Ausfahrt gezeichnet werden
   ausfahrtRahmen: function (Z, v) {
     var T = Rennen.Tunnel, p = v.teil(v.bis - 1).p2.kamera, P = T.punkt(Z, p, p, 0, v.tiefe), rand = 4 + 0.1 * P.w;
-    return [P.x - T.HALB * P.w - rand, P.y - T.HOCH * P.w - rand, 2 * (T.HALB * P.w + rand), T.HOCH * P.w + 2 * rand];
+    var D = Z.daten.tunnel;
+    return [P.x - D.halb * P.w - rand, P.y - D.hoch * P.w - rand, 2 * (D.halb * P.w + rand), D.hoch * P.w + 2 * rand];
   },
 
   // Bevor das erste (fernste) Stueck Tunnel gezeichnet wird: Untergrund, damit nirgends etwas durchscheint
@@ -209,8 +226,11 @@ Rennen.Tunnel = {
       if (vorn) {
         ctx.save();
         // Rechteck um die Oeffnung (schneller als der Umriss; die Ecken deckt die Fassade ab)
-        var oben = vorn.y - T.HOCH * vorn.w;
-        ctx.beginPath(); ctx.rect(vorn.x - T.HALB * vorn.w, oben, 2 * T.HALB * vorn.w, Math.max(0, Math.min(vorn.y, t.hinten) - oben)); ctx.clip();
+        var oben = vorn.y - D.hoch * vorn.w;
+        var rand = D.form === 'bogen' ? 0.09 * vorn.w : 0;
+        ctx.beginPath(); ctx.rect(vorn.x - D.halb * vorn.w - rand, oben - rand, 2 * D.halb * vorn.w + 2 * rand, Math.max(0, Math.min(vorn.y, t.hinten) - oben + rand)); ctx.clip();
+        // beim Bogen zusaetzlich die Bogenform, sonst staenden um eine ferne, blasse Einfahrt dunkle Ecken
+        if (D.form === 'bogen') { T.umriss(ctx, vorn, true, D, 1.015); ctx.closePath(); ctx.clip(); }
         v.geklemmt = true;
       }
       ctx.fillStyle = D.farben.dunkel;
@@ -218,16 +238,22 @@ Rennen.Tunnel = {
       return;
     }
     ctx.fillStyle = D.farben.dunkel;
-    if (!v.ausfahrt) { ctx.fillRect(0, 0, B, H); return; }
+    if (!v.ausfahrt) {
+      // Eistunnel: was die nahe Fahrbahn gleich ohnehin deckend uebermalt, wird gar nicht erst gefuellt
+      var nahe = D.form === 'bogen' && v.teil(6).p1.schirm;
+      if (nahe && nahe.y < H) ctx.fillRect(0, 0, B, nahe.y + 1); else ctx.fillRect(0, 0, B, H);
+      return;
+    }
     var letztes = v.teil(v.bis - 1).p2.kamera;
     ende = T.punkt(Z, letztes, letztes, 0, v.tiefe);
     ctx.beginPath();
     ctx.rect(0, 0, B, H);
-    T.umriss(ctx, ende, false);
+    T.umriss(ctx, ende, false, D);
     ctx.closePath();
     ctx.fill('evenodd');
+    if (D.form === 'bogen') { Rennen.Eistunnel.ausfahrt(Z, v, ende); return; }
     // heller Rahmen um die Ausfahrt
-    T.umriss(ctx, ende, true);
+    T.umriss(ctx, ende, true, D);
     ctx.strokeStyle = D.farben.ausfahrt;
     ctx.lineWidth = Math.max(2, ende.w * 0.1);
     ctx.stroke();
@@ -235,10 +261,11 @@ Rennen.Tunnel = {
 
   // Eine Scheibe: Boden, Waende, Decke, Lichtstreifen; dazu Fugen und Lichtring
   scheibe: function (Z, v, a, b) {
+    if (Z.daten.tunnel.form === 'bogen') { Rennen.Eistunnel.scheibe(Z, v, a, b); return; }
     var T = Rennen.Tunnel, ctx = Z.ctx, D = Z.daten.tunnel, F = D.farben, cache = Z.tunnelFarben || (Z.tunnelFarben = {});
     var e = T.enden(Z, v, a, b);
     if (!e) return;
-    var P = e[0], Q = e[1], t = v.teil(a), nebel = t.nebel, H = T.HALB, h = T.HOCH, c = T.SCHRAEG, B = Z.breite;
+    var P = e[0], Q = e[1], t = v.teil(a), nebel = t.nebel, H = D.halb, h = D.hoch, c = D.ecke, B = Z.breite;
     var index = t.index, i, k, u;
     function f(hex) { return T.farbe(cache, hex, nebel, F.dunkel); }
     function quad(u1, h1, u2, h2, farbe) {       // Flaeche entlang der Strecke zwischen zwei Linien (u1,h1) und (u2,h2)
@@ -294,7 +321,7 @@ Rennen.Tunnel = {
       if (R.w > B * 3) continue;
       if (n % T.RING === 0) T.ring(Z, R, n % (2 * T.RING) === 0 ? F.cyan : F.magenta, nebelR);
       else {
-        T.umriss(ctx, R, true);
+        T.umriss(ctx, R, true, D);
         ctx.strokeStyle = T.farbe(cache, F.fuge, nebelR, F.dunkel);
         ctx.lineWidth = Math.max(1, R.w * 0.025);
         ctx.stroke();
@@ -307,7 +334,7 @@ Rennen.Tunnel = {
     var ctx = Z.ctx, T = Rennen.Tunnel;
     var breit = P.w * 0.09, alpha = Math.min(1, nebel * 1.4) * Math.min(1, breit / 1.5);
     if (alpha < 0.03) return;
-    T.umriss(ctx, P, true);
+    T.umriss(ctx, P, true, Z.daten.tunnel);
     ctx.strokeStyle = licht[0];
     ctx.globalAlpha = alpha * 0.22;
     ctx.lineWidth = Math.max(3, breit * 1.6);
@@ -322,8 +349,8 @@ Rennen.Tunnel = {
   sockel: function (Z, v) {
     var T = Rennen.Tunnel, ctx = Z.ctx, D = Z.daten.tunnel;
     var p = v.teil(v.von).p1.kamera;
-    if (v.innen || p.z <= T.NAH) return;
-    var P = T.punkt(Z, p, p, 0, v.tiefe), M = D.einfahrt, breit = 2 * T.HALB / (M.rechts - M.links) * P.w;
+    if (v.innen || p.z <= T.NAH || D.form === 'bogen') return;
+    var P = T.punkt(Z, p, p, 0, v.tiefe), M = D.einfahrt, breit = 2 * D.halb / (M.rechts - M.links) * P.w;
     var x = P.x - (M.links + M.rechts) / 2 * breit;
     var g = ctx.createLinearGradient(0, P.y, 0, P.y + 1.8 * P.w);
     g.addColorStop(0, D.farben.fassade);
@@ -340,8 +367,10 @@ Rennen.Tunnel = {
     if (p.z <= T.NAH) return;
     var P = T.punkt(Z, p, p, 0, v.tiefe);
     // so nah, dass die Oeffnung das ganze Bild fuellt: nichts mehr zu zeichnen
-    if (P.x - T.HALB * P.w < -2 && P.x + T.HALB * P.w > B + 2 && P.y - (T.HOCH - T.SCHRAEG) * P.w < -2) return;
-    var M = D.einfahrt, breit = 2 * T.HALB / (M.rechts - M.links) * P.w;
+    var bog = D.form === 'bogen';
+    if (bog ? T.breiteBei(D, P.y / P.w) * P.w > Math.max(P.x, B - P.x) + 2
+            : P.x - D.halb * P.w < -2 && P.x + D.halb * P.w > B + 2 && P.y - (D.hoch - D.ecke) * P.w < -2) return;
+    var M = D.einfahrt, breit = 2 * D.halb / (M.rechts - M.links) * P.w;
     var x = P.x - (M.links + M.rechts) / 2 * breit, unten = P.y, sicht = Math.min(unten, t.hinten);
     var bild = Rennen.Bilder && Rennen.Bilder.holen(M.bild);
     var alpha = Math.min(1, t.nebel * 2.6);
@@ -359,12 +388,12 @@ Rennen.Tunnel = {
       // ohne Bild: dunkle Wand mit leuchtendem Rahmen
       ctx.beginPath();
       ctx.rect(x, unten - 2.6 * P.w, breit, 2.6 * P.w);
-      T.umriss(ctx, P, false);
+      T.umriss(ctx, P, false, D);
       ctx.closePath();
       ctx.fillStyle = D.farben.fassade;
       ctx.fill('evenodd');
-      T.umriss(ctx, P, true);
-      ctx.strokeStyle = D.farben.cyan[0];
+      T.umriss(ctx, P, true, D);
+      ctx.strokeStyle = D.farben.cyan ? D.farben.cyan[0] : D.farben.ausfahrt;
       ctx.lineWidth = Math.max(1, P.w * 0.06);
       ctx.stroke();
     }
