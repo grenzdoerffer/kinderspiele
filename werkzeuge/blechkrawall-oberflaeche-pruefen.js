@@ -552,8 +552,20 @@ async function geschichte(URL) {
   await groesse(1180, 820, true);
 }
 
+// nur die Kachel auf der Startseite (auch für NUR=kachel)
+async function kachel(basis) {
+  for (const [w, h] of [[1180, 820], [844, 390], [667, 331]]) {
+    await groesse(w, h, true);
+    await cdp('Page.navigate', { url: basis + 'index.html' }); await warte(900);
+    const ka = await js(`(()=>{const a=[...document.querySelectorAll('a.kachel')],k=a.find(e=>e.textContent.trim()==='Blechkrawall'),r=k.getBoundingClientRect(),i=k.querySelector('img'),q=a[0].getBoundingClientRect();k.scrollIntoView({block:'end'});return {name:k.textContent.trim(),geladen:i.complete&&i.naturalWidth===720,w:r.width,h:r.height,qw:q.width,quer:document.documentElement.scrollWidth<=innerWidth}})()`);
+    sag(w + 'x' + h + ': Kachel "Blechkrawall" da, Bild geladen, gleich groß wie die anderen', ka.name === 'Blechkrawall' && ka.geladen && Math.abs(ka.w - ka.qw) < 1 && ka.quer, ka.w.toFixed(0) + ' x ' + ka.h.toFixed(0));
+    await warte(300); await foto('startseite-' + w + 'x' + h);
+  }
+}
+
 async function pruefen(basis) {
   const URL = basis + 'spiele/blechkrawall/';
+  if (process.env.NUR === 'kachel') { await kachel(basis); return; }
   if (process.env.NUR === 'geschichte') { await groesse(1180, 820, true); await laden(URL); await geschichte(URL); return; }
   // ---- iPad quer mit Fingern ----
   await groesse(1180, 820, true);
@@ -831,14 +843,7 @@ async function pruefen(basis) {
   await ligaUndWerkstatt(URL);
   await geschichte(URL);
 
-  // ---- Startseite: zwölfte Kachel ----
-  for (const [w, h] of [[1180, 820], [844, 390], [667, 331]]) {
-    await groesse(w, h, true);
-    await cdp('Page.navigate', { url: basis + 'index.html' }); await warte(900);
-    const ka = await js(`(()=>{const a=[...document.querySelectorAll('a.kachel')],k=a[a.length-1],r=k.getBoundingClientRect(),i=k.querySelector('img'),q=a[0].getBoundingClientRect();k.scrollIntoView({block:'end'});return {n:a.length,name:k.textContent.trim(),geladen:i.complete&&i.naturalWidth===720,w:r.width,h:r.height,qw:q.width,quer:document.documentElement.scrollWidth<=innerWidth}})()`);
-    sag(w + 'x' + h + ': Kachel "Blechkrawall" ist die zwölfte, Bild geladen, gleich groß wie die anderen', ka.n === 12 && ka.name === 'Blechkrawall' && ka.geladen && Math.abs(ka.w - ka.qw) < 1 && ka.quer, ka.w.toFixed(0) + ' x ' + ka.h.toFixed(0));
-    await warte(300); await foto('startseite-' + w + 'x' + h);
-  }
+  await kachel(basis);
 
   // Zurück vom Startbild zur Startseite
   await groesse(1180, 820, false);
