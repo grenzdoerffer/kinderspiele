@@ -7,27 +7,47 @@
   const wahl = n => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
 
   // ---------- Abdunkeln vor Sonnenaufgang ----------
-  // Zu jedem Bild gibt es einmal eine nachtblaue Fassung; sie wird nach Bedarf darübergelegt.
-  const nachts = new Map();
-  function nacht(img) {
-    let d = nachts.get(img);
-    if (!d) {
-      d = document.createElement('canvas'); d.width = img.width; d.height = img.height;
-      const c = d.getContext('2d');
-      c.drawImage(img, 0, 0);
-      c.globalCompositeOperation = 'source-atop'; c.fillStyle = 'rgba(16,26,72,0.55)'; c.fillRect(0, 0, d.width, d.height);
-      nachts.set(img, d);
+  // Je Bild eine abgedunkelte Fassung, nur neu gerechnet, wenn sich das Licht um eine Stufe ändert.
+  // So wird jedes Teil nur einmal je Bild gezeichnet.
+  const STUFEN_LICHT = 20;
+  const getoent = new Map();
+  function fassung(img, dunkel) {
+    const stufe = Math.round(Math.min(1, dunkel) * STUFEN_LICHT);
+    if (!stufe) return img;
+    let e = getoent.get(img);
+    if (!e) {
+      e = { bild: document.createElement('canvas'), stufe: 0 };
+      e.bild.width = img.width; e.bild.height = img.height;
+      getoent.set(img, e);
     }
-    return d;
+    if (e.stufe !== stufe) {
+      const c = e.bild.getContext('2d');
+      c.globalCompositeOperation = 'copy'; c.drawImage(img, 0, 0);
+      c.globalCompositeOperation = 'source-atop'; c.fillStyle = 'rgba(16,26,72,' + 0.55 * stufe / STUFEN_LICHT + ')'; c.fillRect(0, 0, img.width, img.height);
+      e.stufe = stufe;
+    }
+    return e.bild;
   }
-  // wie drawImage, dazu die Nachtfassung mit der Stärke "dunkel"
+  // wie drawImage, abgedunkelt mit der Stärke "dunkel"
   function male(c, img, dunkel, a, b, d, e, f, g, h, i) {
-    if (i === undefined) c.drawImage(img, a, b, d, e); else c.drawImage(img, a, b, d, e, f, g, h, i);
-    if (dunkel <= 0.01) return;
-    const vor = c.globalAlpha;
-    c.globalAlpha = vor * Math.min(1, dunkel);
-    if (i === undefined) c.drawImage(nacht(img), a, b, d, e); else c.drawImage(nacht(img), a, b, d, e, f, g, h, i);
-    c.globalAlpha = vor;
+    const q = fassung(img, dunkel);
+    if (i === undefined) c.drawImage(q, a, b, d, e); else c.drawImage(q, a, b, d, e, f, g, h, i);
+  }
+
+  // Der Himmel: Nacht und Morgen einmal in Bildschirmgröße gemischt, dann nur noch verschoben
+  let himmelBild = null, himmelStand = '';
+  function himmel(c, nachtBild, tagBild, morgen, x, y, W, H, px) {
+    const stufe = Math.round(Math.min(1, morgen) * 50), bw = Math.round(W * px), bh = Math.round(H * px);
+    const stand = stufe + ':' + bw + 'x' + bh;
+    if (stand !== himmelStand) {
+      if (!himmelBild) himmelBild = document.createElement('canvas');
+      if (himmelBild.width !== bw || himmelBild.height !== bh) { himmelBild.width = bw; himmelBild.height = bh; }
+      const h = himmelBild.getContext('2d', { alpha: false });
+      if (stufe < 50) h.drawImage(nachtBild, 0, 0, bw, bh);
+      if (stufe > 0) { h.globalAlpha = stufe / 50; h.drawImage(tagBild, 0, 0, bw, bh); h.globalAlpha = 1; }
+      himmelStand = stand;
+    }
+    c.drawImage(himmelBild, Math.round(x * px) / px, Math.round(y * px) / px, bw / px, bh / px);
   }
 
   const mische = (a, b, t) => 'rgb(' + a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(',') + ')';
@@ -153,7 +173,7 @@
   // ---------- Himmel: Morgen und Sonnenaufgang (in Bildschirm-Einheiten) ----------
   function sonne(c, b, h, horizont, auf) {
     if (auf <= 0) return;
-    const x = b * 0.34, y = horizont + 50 - auf * Math.max(150, horizont * 0.62);
+    const x = b * 0.14, y = horizont + 50 - auf * Math.max(150, horizont * 0.62);
     const g = c.createRadialGradient(x, y, 0, x, y, 240);
     g.addColorStop(0, 'rgba(255,236,160,' + 0.85 * auf + ')'); g.addColorStop(0.3, 'rgba(255,190,90,' + 0.35 * auf + ')'); g.addColorStop(1, 'rgba(255,160,60,0)');
     c.fillStyle = g; c.fillRect(x - 240, y - 240, 480, 480);
@@ -163,5 +183,5 @@
     c.fillStyle = gold; c.fillRect(0, 0, b, h);
   }
 
-  ziel.KatzeFluss = { male: male, wasser: wasser, teil: teil, schilf: schilf, pfuetzen: pfuetzen, spuren: spuren, spritzer: spritzer, strudel: strudel, muehlrad: muehlrad, radLage: radLage, sonne: sonne, wahl: wahl };
+  ziel.KatzeFluss = { male: male, himmel: himmel, wasser: wasser, teil: teil, schilf: schilf, pfuetzen: pfuetzen, spuren: spuren, spritzer: spritzer, strudel: strudel, muehlrad: muehlrad, radLage: radLage, sonne: sonne, wahl: wahl };
 })(window);

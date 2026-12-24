@@ -105,5 +105,64 @@
     }
   }
 
-  BK.Ton = { wecken: wecken, spiele: spiele, zustand: () => audio ? audio.state : 'aus' };
+  // ---- Geräusche zu den Bildern der Geschichte: leise, und beim Weiterblättern weich ausgeblendet ----
+  let szeneAus = null, szeneName = '';
+  function szene(name) {
+    szeneName = name || '';
+    if (!audio) return;
+    const jetzt = audio.currentTime;
+    if (szeneAus) {
+      const alt = szeneAus;
+      alt.gain.setTargetAtTime(0.0001, jetzt, 0.12);
+      setTimeout(() => alt.disconnect(), 900);
+      szeneAus = null;
+    }
+    if (!name) return;
+    const aus = szeneAus = audio.createGain();
+    aus.connect(audio.destination);
+    // weich an- und abschwellen
+    const huell = (t, dauer, laut, an) => {
+      const g = audio.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(laut, t + an);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dauer);
+      g.connect(aus);
+      return g;
+    };
+    const klang = (wann, von, bis, dauer, laut, form, an) => {
+      const t = jetzt + wann, o = audio.createOscillator();
+      o.type = form || 'sine';
+      o.frequency.setValueAtTime(von, t);
+      o.frequency.exponentialRampToValueAtTime(bis, t + dauer);
+      o.connect(huell(t, dauer, laut, an || 0.02));
+      o.start(t); o.stop(t + dauer + 0.05);
+    };
+    const luft = (wann, dauer, von, bis, laut, art, an) => {
+      const t = jetzt + wann, q = audio.createBufferSource(), f = audio.createBiquadFilter();
+      q.buffer = rauschen; q.loop = true; f.type = art; f.Q.value = 0.7;
+      f.frequency.setValueAtTime(von, t);
+      f.frequency.exponentialRampToValueAtTime(bis, t + dauer);
+      q.connect(f); f.connect(huell(t, dauer, laut, an));
+      q.start(t, Math.random() * 0.5); q.stop(t + dauer + 0.05);
+    };
+    const regen = () => {
+      luft(0, 5, 3200, 2600, 0.05, 'highpass', 1);
+      for (let i = 0; i < 14; i++) klang(0.3 + i * 0.3 + (i * 0.37 % 0.2), 1400 + i * 211 % 900, 700, 0.06, 0.03);
+    };
+    const wellen = laut => [0, 2.1, 4.2].forEach(w => luft(w, 2.4, 260, 900, laut, 'lowpass', 1.1));
+    const ratsche = wann => { for (let i = 0; i < 7; i++) { klang(wann + i * 0.09, 1900, 900, 0.035, 0.05, 'square', 0.004); luft(wann + i * 0.09, 0.04, 2600, 2600, 0.08, 'bandpass', 0.004); } };
+    switch (name) {
+      case 'fund': regen(); klang(1.2, 1319, 1319, 0.9, 0.05); klang(2.6, 1319, 1319, 0.9, 0.04); break;
+      case 'werkstatt': ratsche(0.2); ratsche(1.4); ratsche(2.9); klang(4, 880, 1320, 0.5, 0.05); break;
+      case 'bimmel': regen(); [0.3, 0.55, 2.4, 2.65].forEach(w => { klang(w, 1568, 1500, 0.4, 0.07, 'triangle'); klang(w, 2350, 2300, 0.3, 0.025); }); break;
+      case 'kuppel': [0.3, 1.5, 2.9].forEach((w, i) => { klang(w, 190 - i * 25, 150 - i * 20, 0.7, 0.12, 'triangle', 0.008); klang(w, 523 - i * 60, 510 - i * 60, 0.5, 0.035, 'sine', 0.008); }); break;
+      case 'lux': wellen(0.17); luft(0, 6, 500, 800, 0.05, 'bandpass', 2); break;
+      case 'kralle': regen(); ratsche(1.5); break;
+      case 'nebelhorn': [0.3, 2.9].forEach(w => { klang(w, 98, 100, 2, 0.11, 'sawtooth', 0.5); klang(w, 147, 149, 2, 0.05, 'sawtooth', 0.5); }); break;
+      case 'bo': regen(); [0.5, 0.95, 1.4].forEach(w => klang(w, 260, 620, 0.22, 0.08, 'triangle')); break;
+      case 'morgen': wellen(0.08); [0.5, 0.85, 2.6, 4.1, 4.45].forEach((w, i) => { klang(w, 1150 + i % 2 * 160, 1750, 0.12, 0.045, 'triangle'); klang(w + 0.12, 1750, 950, 0.25, 0.045, 'triangle'); }); break;
+    }
+  }
+
+  BK.Ton = { szene: szene, szeneName: () => szeneName, wecken: wecken, spiele: spiele, zustand: () => audio ? audio.state : 'aus' };
 })(typeof window !== 'undefined' ? window : globalThis);

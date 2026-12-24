@@ -12,6 +12,7 @@ require(pfad.join(dir, 'farbe.js'));
 require(pfad.join(dir, 'logik.js'));
 require(pfad.join(dir, 'ki.js'));
 require(pfad.join(dir, 'kamera.js'));
+require(pfad.join(dir, 'geschichte.js'));
 const K = require('./blechkrawall-kaempfe.js');
 const L = BK.Logik, W = BK.WERTE, dt = W.schritt;
 
@@ -807,6 +808,19 @@ for (const [profil, stufe, grenze] of [['ungenau', 'leicht', 15], ['geuebt', 'mi
     }
     sag('Liga ' + stufe + ' mit ' + art + ' (' + profil + ') schaffbar', r.geschafft, kaempfe + ' Kämpfe, ' + m.schrauben() + ' Schrauben');
   }
+}
+
+// ---- Geschichte der Liga: Texte, Bilder, was gemerkt wird ----
+{
+  const fs = require('fs'), ids = Object.keys(BK.GESCHICHTE);
+  sag('Geschichte: neun Bilder, jedes als Datei da', ids.length === 9 && ids.every(id => fs.existsSync(pfad.join(dir, 'bilder', 'story-' + id + '.webp'))), ids.join());
+  sag('Geschichte: Schlusssatz mit Namen, als Nebelhorn anders', BK.Geschichte.zeilen('morgen', 'lux')[1] === 'Lux holt den Pokal, und alle sind Freunde.' && BK.Geschichte.zeilen('morgen', 'nebelhorn')[0] === 'Der Rost ist ab, der Pokal ist da.');
+  const m = {}, g = BK.Geschichte.neu({ hole: k => k in m ? m[k] : null, setze: (k, v) => { m[k] = String(v); } });
+  m['geschichte.bilder'] = 'quatsch,,morgen'; m['geschichte.sieger'] = 'niemand';
+  g.merke('bo'); g.merke('fund'); g.merke('bo');
+  sag('Geschichte: Gesehenes in fester Reihenfolge, kaputter Speicher stört nicht', g.gesehen().join() === 'fund,bo,morgen' && g.sieger() === 'bo' && g.vorgeschichteFehlt());
+  g.vorgeschichteFertig();
+  sag('Geschichte: Vorgeschichte nur einmal', !g.vorgeschichteFehlt());
 }
 
 // ---- 19. Siegquoten: jeder Roboter gegen jeden der sechs ----

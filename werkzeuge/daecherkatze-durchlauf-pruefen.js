@@ -76,6 +76,11 @@ const RUMMEL_FOTOS = [
   ['lampe-an', `KatzeTest.zustand().laterne>=0&&${boden}&&${x}>KatzeTest.strecke().laternen[0].x+110`],
   ['gondeln', `${x}>${teile}.filter(m=>m.art==='korb')[0].x+20`]
 ];
+const FLUSS_FOTOS = [
+  ['pfuetze', `${x}>KatzeTest.strecke().pfuetzen[0].x+40`],
+  ['seerosen', `${boden}&&KatzeTest.zustand().auf>=0&&${teile}[KatzeTest.zustand().auf].art==='rose'`],
+  ['boote', `${boden}&&KatzeTest.zustand().auf>=0&&${teile}[KatzeTest.zustand().auf].art==='floss'&&${x}>KatzeTest.strecke().laternen[0].x+1200`]
+];
 // Alle Strecken: die Eingaben des Automaten
 const alleSpuren = stufe => Object.fromEntries(Object.keys(STRECKEN).map(w => [w, eingabenFuer(w, stufe)]));
 const GROESSEN = { 'ipad-quer': [1180, 820, 2], 'handy-quer': [844, 390, 3], 'notebook': [1366, 768, 1] };
@@ -136,8 +141,22 @@ async function durchlauf(b, stufe, spur, fotos) {
   sag(stufe + ': Karte 7', await bisPhase(b, 'karte', 500) === 'karte' && await text(b) === alleKarten('strecke3').danach[0].text);
   await b.lies('__bild(60)'); await bild('karte7-schluss');
   await klick(b, 'karte-weiter');
+  sag(stufe + ': Karte 8', await phase(b) === 'karte' && await text(b) === alleKarten('strecke4').davor[0].text);
+  await b.lies('__bild(60)'); await bild('karte8');
+  await klick(b, 'karte-weiter');
+  sag(stufe + ': Am Fluss läuft', await phase(b) === 'spiel' && await b.lies('KatzeTest.welche()') === 'strecke4');
+  await b.lies(`__spiele(${JSON.stringify(spur.strecke4)})`);
+  if (fotos) {
+    const bis = bed => b.lies(`(()=>{for(let i=0;i<20000&&KatzeTest.phase()==='spiel'&&!(${bed});i++)__bild(1)})()`);
+    for (const [name, bed] of FLUSS_FOTOS) { await bis(bed); await bild(name); }
+  }
+  sag(stufe + ': Am Fluss geschafft, trocken', await bisPhase(b, 'fest', 20000) === 'fest' && await b.lies('KatzeTest.zustand().baeder') === 0);
+  await b.lies('__bild(330)'); await bild('muehle-sonnenaufgang');
+  sag(stufe + ': Karte 9', await bisPhase(b, 'karte', 500) === 'karte' && await text(b) === alleKarten('strecke4').danach[0].text);
+  await b.lies('__bild(60)'); await bild('karte9');
+  await klick(b, 'karte-weiter');
   const welten = await b.lies("[...document.querySelectorAll('.e-welt h2')].map(e=>e.textContent).join()");
-  sag(stufe + ': Ergebnis zeigt alle drei Welten', await phase(b) === 'ziel' && welten === 'Altstadt,Hafen,Rummelplatz', welten);
+  sag(stufe + ': Ergebnis zeigt alle vier Welten', await phase(b) === 'ziel' && welten === 'Altstadt,Hafen,Rummelplatz,Am Fluss', welten);
   await bild('ergebnis');
   await klick(b, 'nochmal-knopf');
   sag(stufe + ': Nochmal ohne Karten ab der Altstadt', await phase(b) === 'spiel' && await b.lies('KatzeTest.welche()') === 'strecke1');
@@ -173,6 +192,7 @@ async function szenen(b, fotos) {
         for (const w of Object.keys(STRECKEN)) {
           await klick(b, 'k-' + w + '-mittel');
           if (w !== 'strecke1') await klick(b, 'karte-weiter');
+          await b.lies('KatzeBilder.lade(STRECKEN.' + w + ')');
           const t = await b.lies(`(()=>{__spiele(${JSON.stringify(spur[w])});const c=document.getElementById('buehne').getContext('2d'),echt=KatzeBild.welt,t=[];
             KatzeBild.welt=(x,o)=>{const a=performance.now();echt(x,o);c.getImageData(0,0,1,1);t.push(performance.now()-a)};
             for(let i=0;i<6000&&KatzeTest.phase()==='spiel';i++)__bild(1);KatzeBild.welt=echt;t.sort((a,b)=>a-b);

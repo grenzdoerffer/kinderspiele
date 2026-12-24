@@ -98,7 +98,7 @@
         laterne: ['kugellampe-aus', 'kugellampe-an'], feder: 'trampolin', korb: 'gondel', turm: 'station', rad: ['riesenrad-aus', 'riesenrad-an'], dinge: ['dampfrohr', 'taube'],
         karten: {
           davor: [{ bild: 'karte-6-rummelplatz', text: 'Hinter der Tür schläft der alte Rummelplatz. Weck das Riesenrad!' }],
-          danach: [{ bild: 'karte-7-riesenrad', text: 'Alles leuchtet wieder: Stadt, Hafen und Rummelplatz. Danke, kleine Katze!' }]
+          danach: [{ bild: 'karte-7-riesenrad', text: 'Das Riesenrad leuchtet wieder! Nur die Sonne schläft noch.' }]
         } },
       zielAb: 640,
       teile: [
@@ -137,10 +137,13 @@
     strecke4: {
       name: 'Am Fluss',
       wasser: 60,
-      nurStart: true,
       welt: { hintergrund: 'hintergrund-fluss-nacht', tag: 'hintergrund-fluss-tag', grund: '#1b2c50', waende: ['wand-erde'], kante: 'graskante',
         laterne: ['lampion-aus', 'lampion-an'], feder: 'segel', turm: 'muehle', fluss: true,
-        dinge: ['stein-a', 'stein-b', 'seerose', 'baumstamm', 'floss', 'ruderboot', 'hausboot', 'steg', 'schilf', 'muehlrad'] },
+        dinge: ['stein-a', 'stein-b', 'seerose', 'baumstamm', 'floss', 'ruderboot', 'hausboot', 'steg', 'schilf', 'muehlrad'],
+        karten: {
+          davor: [{ bild: 'karte-8-fluss', text: 'Hüpf über den Fluss zur alten Mühle. Und keine Angst vor nassen Pfoten!' }],
+          danach: [{ bild: 'karte-9-sonnenaufgang', text: 'Guten Morgen! Die Sonne ist da, und alles leuchtet wieder. Danke, kleine Katze!' }]
+        } },
       zielAb: 330,
       teile: [
         // 1. Ufer: Wiese mit Pfützen

@@ -11,6 +11,8 @@
   const lies = (k, gueltig, sonst) => { const v = hole(k); return v !== null && Object.prototype.hasOwnProperty.call(gueltig, v) ? v : sonst; };
   const siege = (art, stufe) => Math.max(0, parseInt(hole('siege.' + art + '.' + stufe), 10) || 0);
   const meta = BK.Meta.neu({ hole: hole, setze: merke });
+  const geschichte = BK.Geschichte.neu({ hole: hole, setze: merke });
+  let folge = [], bildNr = 0, folgeSieger = 'bo', folgeEnde = null, blaettern = 0;
 
   let roboter = lies('roboter', BK.ROBOTER, 'bo');
   if (!meta.frei(roboter)) roboter = 'bo';
@@ -21,7 +23,7 @@
   let werk = roboter;                 // welcher Roboter gerade in der Werkstatt steht
   let spiel = null, rahmen = 0, zuletzt = 0, gequert = false;
   let kontext = 'frei', danach = null, ansageBis = 0, ansageUhr = 0, freiAb = 0, nachSieg = null;
-  const SCHIRME = ['start-schirm', 'wahl-schirm', 'gegner-schirm', 'liga-schirm', 'vor-schirm', 'sieger-schirm', 'werk-schirm'];
+  const SCHIRME = ['start-schirm', 'wahl-schirm', 'gegner-schirm', 'liga-schirm', 'vor-schirm', 'geschichte-schirm', 'sieger-schirm', 'werk-schirm'];
   const SCHRAUBE = '<i class="schraube"></i>';
   const mehrzahl = (n, eins, viele) => n + ' ' + (n === 1 ? eins : viele);
 
@@ -41,6 +43,7 @@
 
   // Welches Bild liegt offen? Jedes wird beim Öffnen frisch gefüllt.
   function zeige(welches) {
+    BK.Kino.halt();
     for (const id of SCHIRME) $(id).hidden = id !== welches;
     if (!welches) return;
     fuelle[welches]();
@@ -82,16 +85,20 @@
       $('liga-stand').textContent = stand ? 'Kampf ' + (stand.kampf + 1) + ' von 5 wartet' : 'Fünf Kämpfe bis zum Pokal';
       $('liga-start').textContent = stand ? 'Weiter' : 'Start';
       $('liga-neu').hidden = !stand;
+      $('liga-geschichte').hidden = !geschichte.gesehen().length;
     },
     'vor-schirm'() {
       const stand = meta.liga(roboter), k = BK.Meta.gegner(roboter)[stand.kampf], R = BK.ROBOTER[k.art];
       $('vor-titel').textContent = 'Kampf ' + (stand.kampf + 1) + ' von 5';
       $('vor-bild').className = 'zeichen riesig ' + k.art;
       $('vor-name').textContent = R.name;
-      $('vor-text').textContent = R.beschreibung;
       $('vor-arena').textContent = BK.ARENEN[k.arena].name + ' · ' + BK.STUFEN[stand.stufe].name;
       vorab(k.arena, [roboter, k.art]);
+      const naechster = BK.Meta.gegner(roboter)[stand.kampf + 1];
+      BK.Kino.zeige($('vor-schirm'), { id: k.art, ersatz: $('vor-bild'), danach: naechster ? naechster.art : 'morgen' });
+      geschichte.merke(k.art);
     },
+    'geschichte-schirm'() { zeigeBild(); },
     'sieger-schirm'() {
       $('sieger-bild').className = 'zeichen riesig ' + roboter;
       $('sieger-text').textContent = BK.ROBOTER[roboter].name + ' hat alle fünf Kämpfe gewonnen.';
@@ -125,6 +132,29 @@
     }
   };
 
+  // Eine Bilderfolge der Geschichte. "danach" kommt nach dem letzten Bild und beim Überspringen.
+  function erzaehle(bilder, sieger, danach) {
+    folge = bilder; bildNr = 0; folgeSieger = sieger; folgeEnde = danach;
+    zeige('geschichte-schirm');
+  }
+  function zeigeBild() {
+    const id = folge[bildNr];
+    blaettern = Date.now() + 350;       // ein Doppeltipp überspringt kein Bild
+    BK.Kino.zeige($('geschichte-schirm'), { id: id, sieger: folgeSieger, farbe: meta.farbe(folgeSieger), danach: folge[bildNr + 1] });
+    geschichte.merke(id);
+  }
+  // Tippen: erst den ganzen Text, dann das nächste Bild
+  function weiterblaettern() {
+    if (Date.now() < blaettern) return;
+    if (BK.Kino.allesZeigen()) { blaettern = Date.now() + 350; return; }
+    if (++bildNr < folge.length) zeigeBild(); else folgeEnde();
+  }
+  // Vor dem ersten Ligakampf kommt einmal die Vorgeschichte
+  function zumKampfbild() {
+    if (!geschichte.vorgeschichteFehlt()) return zeige('vor-schirm');
+    erzaehle(BK.Geschichte.VORGESCHICHTE, roboter, () => { geschichte.vorgeschichteFertig(); zeige('vor-schirm'); });
+  }
+
   // Der Roboter in der Werkstatt, in seiner Farbe
   let figurNr = 0;
   function zeigeFigur(art) {
@@ -156,6 +186,7 @@
     $('quer-hinweis').hidden = !hochkant();
     if (h !== gequert) { gequert = h; BK.Steuerung.loslassen(); }
     passeAn();
+    BK.Kino.passeAn();
     if (!$('werk-schirm').hidden) zeigeFigur(werk);
   }
 
@@ -321,7 +352,9 @@
       const geschafft = nachSieg && nachSieg.geschafft;
       cancelAnimationFrame(rahmen); spiel = null; BK.Steuerung.stopp();
       $('kampf').hidden = true; $('ergebnis').hidden = true;
-      zeige(geschafft ? 'sieger-schirm' : 'vor-schirm');
+      if (!geschafft) return zeige('vor-schirm');
+      geschichte.merkeSieger(roboter);
+      erzaehle(['morgen'], roboter, () => zeige('sieger-schirm'));
     } else starteKampf($('nochmal-knopf'));
   }
 
@@ -382,11 +415,16 @@
   klick('werkstatt-knopf', () => { werk = roboter; zeige('werk-schirm'); });
   klick('uebung-knopf', () => { kontext = 'uebung'; starteUebung(null, $('uebung-knopf')); });
   // Zurück: immer genau eine Stufe
-  klick('menue-knopf', () => { location.href = '../../index.html?v=7.1'; });
+  klick('menue-knopf', () => { location.href = '../../index.html?v=8.0'; });
   klick('wahl-zurueck', () => zeige('start-schirm'));
   klick('gegner-zurueck', () => zeige('wahl-schirm'));
   klick('liga-zurueck', () => zeige('start-schirm'));
   klick('vor-zurueck', () => zeige('liga-schirm'));
+  klick('geschichte-zurueck', () => zeige('liga-schirm'));
+  klick('ueberspringen-knopf', () => folgeEnde());
+  klick('geschichte-schirm', e => { if (!e.target.closest('button')) weiterblaettern(); });
+  klick('vor-schirm', e => { if (!e.target.closest('button')) BK.Kino.allesZeigen(); });
+  klick('liga-geschichte', () => erzaehle(geschichte.gesehen(), geschichte.sieger(), () => zeige('liga-schirm')));
   klick('sieger-zurueck', () => zeige('liga-schirm'));
   klick('werk-zurueck', () => zeige('start-schirm'));
   klick('fertig-knopf', () => { if (Date.now() >= freiAb) beende(); });
@@ -394,7 +432,7 @@
   tipp($('weiter-knopf'), () => { if (spiel && spiel.modus === 'uebung') uebungVorbei(); });
   // Losspielen
   klick('start-knopf', () => starte('frei', $('start-knopf')));
-  klick('liga-start', () => { if (!meta.liga(roboter)) meta.beginne(roboter, stufe); zeige('vor-schirm'); });
+  klick('liga-start', () => { if (!meta.liga(roboter)) meta.beginne(roboter, stufe); zumKampfbild(); });
   klick('liga-neu', () => { meta.abbrechen(roboter); zeige('liga-schirm'); });
   klick('vor-start', () => starte('liga', $('vor-start')));
   klick('nochmal-knopf', nochmal);
