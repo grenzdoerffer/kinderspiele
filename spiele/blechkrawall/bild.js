@@ -71,8 +71,7 @@
     g.beginPath(); g.ellipse(X(f.x), Y(0) + 2 * m, R.breite * 1.25 * m * s, 6 * m * s, 0, 0, TAU); g.fill();
     g.globalAlpha = f.schutz > 0 && Math.floor(uhr * 16) % 2 ? 0.8 : 1;
     g.save(); g.translate(X(f.x) + zittern * m, Y(f.y)); g.scale(f.richtung, 1); g.imageSmoothingQuality = 'high';
-    // gleich gegen gleich: der Gegner ist violett (trägt man selbst Violett, bleibt er wie gemalt)
-    getoent = gleich && i === 1 && eigene !== 'violett';
+    getoent = gleich && i === 1;      // gleich gegen gleich: der Gegner in einer anderen Farbe
     bunt = i === 0 && eigene !== 'original';
     if (R.anlauf && f.anlauf >= R.anlauf.zeit) schwungStriche(R);
     if (R.bild === 'boje') boje(f, R, sk, P); else if (R.bild === 'kran') kran(f, R, sk, P); else gemalt(f, R, sk);
@@ -112,11 +111,13 @@
     z.globalCompositeOperation = 'source-atop'; z.fillStyle = 'rgba(8,30,40,0.46)'; z.fillRect(0, 0, c.width, c.height);
     return c;
   }
-  // Die zweite Farbe (violett) für gleich gegen gleich
-  function faerben(b) {
+  // Farbe des Gegners bei gleich gegen gleich: violett. Trägt man selbst Violett oder Blau, gelb.
+  const TOENE = { violett: ['#b98cff', '#7a2cff'], gelb: ['#ffe45c', '#ffc400'] };
+  const gegenTon = () => eigene === 'violett' || eigene === 'blau' ? 'gelb' : 'violett';
+  function faerben(b, ton) {
     const c = flaeche(b), z = c.getContext('2d');
-    z.globalCompositeOperation = 'multiply'; z.fillStyle = '#b98cff'; z.fillRect(0, 0, c.width, c.height);
-    z.globalCompositeOperation = 'color'; z.globalAlpha = 0.45; z.fillStyle = '#7a2cff'; z.fillRect(0, 0, c.width, c.height);
+    z.globalCompositeOperation = 'multiply'; z.fillStyle = TOENE[ton][0]; z.fillRect(0, 0, c.width, c.height);
+    z.globalCompositeOperation = 'color'; z.globalAlpha = 0.45; z.fillStyle = TOENE[ton][1]; z.fillRect(0, 0, c.width, c.height);
     z.globalCompositeOperation = 'destination-in'; z.globalAlpha = 1; z.drawImage(b, 0, 0);
     return c;
   }
@@ -127,12 +128,15 @@
     for (const art of arten || []) namen.push(...teileVon(art));
     return Promise.all(namen.concat('magnet', BK.ARENEN[a].bild).map(einmal)).then(() => {
       for (const n of namen) if (!dunkel[n]) dunkel[n] = abdunkeln(bilder[n]);
-      if (arten && arten[0] === arten[1]) for (const n of teileVon(arten[0])) if (!andersHell[n]) { andersHell[n] = faerben(bilder[n]); andersDunkel[n] = abdunkeln(andersHell[n]); }
+      if (arten && arten[0] === arten[1]) for (const n of teileVon(arten[0])) for (const t in TOENE) {
+        const k = t + ':' + n;
+        if (!andersHell[k]) { andersHell[k] = faerben(bilder[n], t); andersDunkel[k] = abdunkeln(andersHell[k]); }
+      }
     });
   }
   const istBereit = (id, arten) => !!bilder[BK.ARENEN[BK.ARENEN[id] ? id : 'dock'].bild] && !!bilder.magnet &&
     (arten || []).every(art => teileVon(art).every(n => dunkel[n])) &&
-    (!arten || arten[0] !== arten[1] || teileVon(arten[0]).every(n => andersDunkel[n]));
+    (!arten || arten[0] !== arten[1] || teileVon(arten[0]).every(n => Object.keys(TOENE).every(t => andersDunkel[t + ':' + n])));
   // Eigene Farbe aus der Werkstatt: je Farbe einmal ausgerechnet und behalten
   let eigene = 'original', bunt = false;
   const gefaerbt = {};
@@ -150,7 +154,7 @@
   // Farbe der Spielerin (Kämpfer 0) ab jetzt
   function farbe(art, name) { eigene = name || 'original'; male(art, eigene); }
   function q(name, hinten) {
-    if (getoent) return (hinten ? andersDunkel : andersHell)[name];
+    if (getoent) return (hinten ? andersDunkel : andersHell)[gegenTon() + ':' + name];
     const g2 = bunt && gefaerbt[name + ':' + eigene];
     if (g2) return hinten ? g2.dunkel : g2.hell;
     return (hinten ? dunkel : bilder)[name];
@@ -629,11 +633,14 @@
   }
 
   // Für die Prüfung: nur diesen Roboter auf eine leere Fläche zeichnen (misst, ob der Umriss stimmt)
-  function figurAuf(flaeche, f, mm, nullX, nullY) {
+  function figurAuf(flaeche, f, mm, nullX, nullY, alsGegner) {
     const alt = [g, m, mx, boden];
     g = flaeche.getContext('2d'); m = mm; mx = nullX; boden = nullY;
     g.clearRect(0, 0, flaeche.width, flaeche.height);
-    const schatten = f.y; zeichneRoboter(f, 0);
+    const schatten = f.y, war = gleich;
+    if (alsGegner) gleich = true;
+    zeichneRoboter(f, alsGegner ? 1 : 0);
+    gleich = war;
     [g, m, mx, boden] = alt;
     return schatten;
   }

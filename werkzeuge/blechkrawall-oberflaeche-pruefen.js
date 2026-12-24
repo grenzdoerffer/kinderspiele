@@ -351,6 +351,26 @@ async function ligaUndWerkstatt(URL) {
     c.remove();return gross.toDataURL('image/png')})()`);
   fs.writeFileSync(path.join(fotos, 'farben.png'), Buffer.from(url.split(',')[1], 'base64'));
   sag('Farbtafel erzeugt', true);
+
+  // ---- Gleich gegen gleich: in jeder eigenen Lackierung sieht der Gegner deutlich anders aus ----
+  await js(`(async()=>{for(const a of Object.keys(BK.ROBOTER))await BK.Bild.laden('dock',[a,a]);return 1})()`);
+  const paare = await js(`(()=>{const farben=Object.keys(BK.FARBEN),B=330,H=300,werte=[];
+    const gross=document.createElement('canvas');gross.width=B*7;gross.height=H*6;const z=gross.getContext('2d');z.fillStyle='#3d6570';z.fillRect(0,0,gross.width,gross.height);
+    const neu=()=>{const c=document.createElement('canvas');c.width=165;c.height=H;return c};
+    Object.keys(BK.ROBOTER).forEach((art,i)=>farben.forEach((f,j)=>{
+      BK.Bild.farbe(art,f);
+      const R=BK.ROBOTER[art],k=BK.Logik.neu(art,'still').kaempfer[0];k.x=0;k.pose=BK.Posen.grundPose(R,0);
+      const o=BK.Posen.umriss(R,k),mm=Math.min(165/(o.r-o.l+10),H/(o.o+30)),a=neu(),b=neu();
+      for(const [c,gegner] of [[a,false],[b,true]])BK.Bild.figurAuf(c,k,mm,165/2-(o.l+o.r)/2*mm,H-9*mm,gegner);
+      const p=a.getContext('2d').getImageData(0,0,165,H).data,q=b.getContext('2d').getImageData(0,0,165,H).data;
+      let n=0,summe=0;for(let x=0;x<p.length;x+=4)if(p[x+3]>200){n++;summe+=Math.hypot(p[x]-q[x],p[x+1]-q[x+1],p[x+2]-q[x+2]);}
+      werte.push([art,f,Math.round(summe/n)]);
+      z.drawImage(a,j*B,i*H);z.drawImage(b,j*B+165,i*H);z.fillStyle='#fff';z.font='15px sans-serif';z.fillText(art+' '+f,j*B+6,i*H+16);z.fillStyle='rgba(0,0,0,0.5)';z.fillRect(j*B+B-2,i*H,2,H);
+    }));
+    return {werte,bild:gross.toDataURL('image/png')}})()`);
+  fs.writeFileSync(path.join(fotos, 'gleich-gegen-gleich.png'), Buffer.from(paare.bild.split(',')[1], 'base64'));
+  const knapp = paare.werte.slice().sort((a, b) => a[2] - b[2]);
+  sag('Gleich gegen gleich: in allen 42 Lackierungen sieht der Gegner deutlich anders aus', paare.werte.length === 42 && knapp[0][2] >= 30, 'geringster Farbunterschied: ' + knapp.slice(0, 6).map(w => w.join(' ')).join(', '));
   await js('localStorage.clear()'); await js(ALLE_FREI); await js("localStorage.setItem('kinderspiele.blechkrawall.uebung','fertig')");
 }
 
