@@ -1,5 +1,5 @@
 // Landschaft "Hochstadt": Nachtfahrt auf einer Hochstrasse durch eine erfundene Zukunftsstadt (Bilder in bilder/hochstadt/, KI-generiert).
-// Es gibt keinen Boden ("hochstrasse"): neben der Fahrbahn liegt ein Standstreifen, dahinter eine Leitplanke, darunter geht es in die Tiefe.
+// Es gibt keinen Boden ("hochstrasse"): neben der Fahrbahn liegt Glas bis zur glaesernen Leitplanke, darunter geht es in die Tiefe (hochstrasse.js).
 // Die Hochhaeuser ("stadt", strecke.js) werden VOR der Strasse gezeichnet, also nie ueber Fahrbahn, Leitplanke oder Kurvenschildern.
 // Feld "tunnel": Tunnel mit Einfahrtsbild, Waenden und Decke (tunnel.js).
 // Hindernisse haben dieselben Lagen, Breiten und Trefferflaechen wie in "Roter Planet". Fehlt ein Bild, zeichnet das Spiel die Form "art".
@@ -29,14 +29,23 @@ Rennen.Landschaften.hochstadt = (function () {
 
     hochstrasse: {
       planke: 1.62,       // Leitplanke (halbe Strassenbreiten von der Mitte); das Auto kommt hoechstens bis 1,56
-      streifen: { hell: '#1a2035', dunkel: '#171c30' },      // Standstreifen
-      kante: '#2e3860',                                      // Rand der Fahrbahnplatte
-      wand: '#252d4d', holm: '#a9b8ee',                       // Leitplanke
+      streifen: { hell: '#1a2035', dunkel: '#171c30' },      // Standstreifen (nur noch im Tunnel)
+      // Glasrand und Glasleitplanke (hochstrasse.js)
+      glas: {
+        scheibe: 'rgba(150,205,255,0.11)', wand: 'rgba(165,215,255,0.14)', kante: 'rgba(200,232,255,0.45)',
+        spiegelung: 'rgba(230,245,255,0.24)', rahmen: '#323d68', traeger: 'rgba(128,146,205,0.95)', glanz: 'rgba(175,196,255,0.75)'
+      },
+      holm: '#dce8ff',                                       // Handlauf der Leitplanke
       lichter: ['#5ff0ff', '#ff6ad5'],                       // links, rechts
+      dunst: 'rgba(36,44,80,0.9)',                           // darin verschwinden die Haeuser nach unten
+      // Neonstreifen: [weicher Schein, heller Kern]
+      neon: {
+        links: ['rgba(60,225,255,0.17)', '#62ecff'], rechts: ['rgba(255,70,200,0.17)', '#ff5ccc'],
+        spur: ['rgba(120,180,255,0.16)', '#cfe4ff'], pfeil: 'rgba(130,225,255,0.5)'
+      },
       // nasser Asphalt: schmale, sehr durchsichtige Spiegelungen [Lage quer (-1 bis 1), halbe Breite, Farbe]
-      spiegel: [[-0.84, 0.07, 'rgba(80,230,255,0.20)'], [-0.45, 0.028, 'rgba(255,110,215,0.14)'],
-                [0.18, 0.045, 'rgba(150,180,255,0.11)'], [0.54, 0.022, 'rgba(255,170,90,0.15)'], [0.85, 0.07, 'rgba(255,90,210,0.19)']],
-      randlinie: ['#8ff6ff', '#ff9be4']
+      spiegel: [[-0.84, 0.07, 'rgba(80,230,255,0.14)'], [-0.45, 0.028, 'rgba(255,110,215,0.11)'],
+                [0.18, 0.045, 'rgba(150,180,255,0.09)'], [0.54, 0.022, 'rgba(255,170,90,0.11)'], [0.85, 0.07, 'rgba(255,90,210,0.13)']]
     },
 
     // Tunnel (tunnel.js). Die Werte links, rechts, oben der Einfahrt nennt tools/bilder-verarbeiten.py tunnel.
@@ -87,7 +96,7 @@ Rennen.Landschaften.hochstadt = (function () {
       wolke: '#d6fbff', wolkenAlpha: 0.04,
       gras: { hell: '#1a2035', dunkel: '#171c30' },
       strasse: { hell: '#1d2031', dunkel: '#1a1d2c' },
-      randstein: { hell: '#c9d4f6', dunkel: '#56608c' },
+      randstein: { hell: '#2b3254', dunkel: '#202640' },   // dunkle Asphaltkante unter dem Neon
       linie: '#eef2ff',
       ziel: { hell: '#ffffff', dunkel: '#1d1d1d' }
     },
