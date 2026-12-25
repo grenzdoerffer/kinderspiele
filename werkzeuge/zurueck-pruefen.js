@@ -3,7 +3,7 @@
 // Vier Fenstergrößen, jeweils ohne und mit nachgestelltem Geräterand.
 // Aufruf:  node werkzeuge/zurueck-pruefen.js [seite,seite] [Ordner für Bildschirmfotos]   -> "GESAMT: OK"
 // Seiten: seifenblasen sudoku orca frechdachse pferdesport rhythmus daecherkatze wuerfel rennen modenschau
-//         blechkrawall ballduell zuzweit liederheft. Neues Spiel: unten bei SEITEN eintragen.
+//         blechkrawall ballduell zuzweit verbindungsprobe liederheft. Neues Spiel: unten bei SEITEN eintragen.
 'use strict';
 const fs = require('fs'), path = require('path'), http = require('http'), os = require('os');
 const { spawn } = require('child_process');
@@ -51,6 +51,8 @@ const SEITEN = {
   ballduell: ['spiele/ballduell/', [['start', ''], ['spiel', klick('#start-knopf'), 500],
     ['ergebnis', zeig(['ergebnis-schirm'], ['ende-knopf'])]]],
   zuzweit: ['zuzweit/', [['auswahl', '']]],
+  verbindungsprobe: ['spiele/verbindungsprobe/', [['start', ''], ['eingabe', klick('#eingeben-knopf'), 300],
+    ['code', zeig(['code-schirm'], ['eingabe-schirm'])], ['spiel', zeig(['spiel-schirm'], ['code-schirm'])]]],
   liederheft: ['liederheft/', [['verzeichnis', '', 500], ['verzeichnis-unten', 'scrollTo(0,1e5)', 300],
     ['lied', 'scrollTo(0,0);' + klick('#liste a'), 500], ['lied-unten', 'scrollTo(0,1e5)', 300],
     ['druck', 'location.href="druck.html"', 900], ['druck-unten', 'scrollTo(0,1e5)', 300]]],
