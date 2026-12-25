@@ -111,6 +111,9 @@ Rennen.Landschaften.winterberge = {
     einfahrt: { bild: 'bilder/winterberge/eisberg-einfahrt.webp', links: 0.3527, rechts: 0.6664, oben: 0.7333 },
     zapfen: [1, 2, 3, 4, 5].map(function (n) { return 'bilder/winterberge/eiszapfen-' + n + '.webp'; }),
     kristalle: [1, 2, 3, 4, 5].map(function (n) { return 'bilder/winterberge/eiskristall-' + n + '.webp'; }),
+    // Urzeittiere (Bewegungsbilder) und Fossilien hinter dem Eis (eistunnel.js)
+    tiere: ['raub', 'mammut', 'horn', 'langhals', 'katze', 'flug', 'platten'].map(function (n) { return 'bilder/winterberge/eistier-' + n + '.webp'; })
+      .concat(['gerippe', 'ammonit', 'fisch', 'schaedel'].map(function (n) { return 'bilder/winterberge/fossil-' + n + '.webp'; })),
     bilder: null,
     farben: {
       dunkel: '#2a2270', fassade: '#8fd4ea', ausfahrt: '#eefaff',

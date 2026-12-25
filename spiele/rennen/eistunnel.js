@@ -17,6 +17,137 @@ Rennen.Eistunnel = {
   ZAPFEN_SPITZE: 1.25,   // tiefer haengt kein Zapfen (Kamera: 0,5 ueber der Fahrbahn)
   KRISTALL_HOCH: [0.30, 0.55],
 
+  // ---------------------------------------------------------------------------------------------
+  // Urzeittiere und Fossilien hinter dem Eis: nur Schmuck. Eine Szene steht als aufrechtes Bild an einer Stelle der
+  // Strecke ausserhalb des Querschnitts; jede naehere Wandscheibe zeichnet sie, auf ihre eigene Wandflaeche
+  // zugeschnitten. So liegt sie nie ueber der Fahrbahn oder in der Tunneloeffnung.
+  // ---------------------------------------------------------------------------------------------
+  SZENE_ERSTE: 40,       // erste Szene so weit nach der Einfahrt (Teilstuecke)
+  SZENE_ALLE: 50,        // Abstand der Szenen, links und rechts im Wechsel
+  SZENE_ENDE: 25,        // letzte spaetestens so weit vor der Ausfahrt
+  FERN: 110,             // so weit weg beginnt das Einblenden; auf derselben Seite liegen Szenen 100 auseinander
+  EINBLENDEN: 30,
+  DECKUNG: 0.8,          // leicht durchsichtig: wie im Eis
+  TAKT: 10,              // Bewegungsbilder je Sekunde (Spielzeit)
+
+  // Bewegungsbilder: [Bilder, Spalten, Zellenbreite, Zellenhoehe, Blickrichtung (1 = rechts)]
+  TIER: {
+    raub: [24, 6, 340, 224, -1], mammut: [24, 6, 340, 259, 1], horn: [24, 6, 340, 201, -1], langhals: [24, 6, 340, 233, -1],
+    katze: [12, 4, 340, 222, -1], flug: [12, 4, 340, 195, 1], platten: [24, 6, 340, 183, -1]
+  },
+  FOSSIL_BLICK: { gerippe: -1, fisch: 1, schaedel: 1, ammonit: 1 },
+
+  // bild; ab: Abstand von der Wand; h: Hoehe; fuss: Hoehe ueber der Fahrbahn; blick: -1 = zur Fahrbahn, 1 = davon weg;
+  // versatz: Bewegungsbilder spaeter; geht: kommt je Sekunde so weit in Blickrichtung voran (halbe Strassenbreiten)
+  SZENEN: [
+    { teile: [{ bild: 'mammut', ab: 0, h: 1.8, fuss: 0.1, blick: -1, geht: 0.2 },
+              { bild: 'mammut', ab: 2.1, h: 1.0, fuss: 0.1, blick: -1, versatz: 7, geht: 0.2 }] },
+    { teile: [{ bild: 'raub', ab: 1.1, h: 1.6, fuss: 0.1, blick: -1, versatz: 1, geht: 0.12 },
+              { bild: 'horn', ab: -0.1, h: 1.05, fuss: 0.1, blick: 1, versatz: 1 }] },
+    { teile: [{ bild: 'langhals', ab: 0, h: 2.3, fuss: 0.1, blick: -1, geht: 0.18 },
+              { bild: 'langhals', ab: 2.9, h: 1.15, fuss: 0.1, blick: -1, versatz: 9, geht: 0.18 }] },
+    { teile: [{ bild: 'katze', ab: 0, h: 1.2, fuss: 0.1, blick: -1, geht: 0.28 },
+              { bild: 'katze', ab: 1.8, h: 1.05, fuss: 0.1, blick: -1, versatz: 5, geht: 0.28 }] },
+    { teile: [{ bild: 'platten', ab: 0, h: 1.65, fuss: 0.1, blick: -1 }] },
+    // Flugsaurier: ueber dem Gewoelbe, quer hinueber (quer: Mitte ab Strassenmitte) und ein Stueck mit dem Fahrer voraus
+    { flug: true, teile: [{ bild: 'flug', quer: 1.5, h: 2.7, fuss: 1.9, blick: -1 },
+                          { bild: 'flug', quer: 4.4, h: 1.8, fuss: 2.4, blick: -1, versatz: 5 },
+                          { bild: 'flug', quer: -1.0, h: 1.45, fuss: 2.7, blick: -1, versatz: 9 }] },
+    { teile: [{ bild: 'gerippe', ab: 0.05, h: 1.55, fuss: 0.15, blick: -1 },
+              { bild: 'ammonit', ab: 2.7, h: 0.65, fuss: 0.6, blick: -1 }] },
+    { teile: [{ bild: 'fisch', ab: 0.05, h: 0.85, fuss: 0.75, blick: 1 },
+              { bild: 'schaedel', ab: 2.2, h: 0.95, fuss: 0.2, blick: -1 }] }
+  ],
+  FLUG_QUER: 0.8,        // halbe Strassenbreiten je Sekunde
+  FLUG_VORAUS: [20, 35], // Teilstuecke je Sekunde mit dem Fahrer, hoechstens
+
+  // Welche Szene wo: fest aus der Lage des Tunnels; keine doppelt, solange es noch andere gibt
+  reihe: function (tu) {
+    var E = Rennen.Eistunnel, arten = [], stapel = [], out = [], i, s;
+    var seite = E.zahl(tu.von, 501) < 0.5 ? -1 : 1;
+    for (i = 0, s = E.SZENE_ERSTE; s <= tu.laenge - E.SZENE_ENDE; s += E.SZENE_ALLE, i++) {
+      if (!stapel.length) {
+        arten = E.SZENEN.map(function (x, j) { return j; });
+        while (arten.length) stapel.push(arten.splice(Math.floor(E.zahl(tu.von + out.length, 510 + arten.length) * arten.length), 1)[0]);
+      }
+      out.push({ seg: tu.von + s, art: stapel.shift(), seite: i % 2 ? -seite : seite });
+    }
+    return out;
+  },
+
+  // Einmal je Bild: wo steht welches Tier auf dem Bildschirm? (v ist in jedem Bild neu)
+  funde: function (Z, v) {
+    if (v.funde) return v.funde;
+    var E = Rennen.Eistunnel, T = Rennen.Tunnel, out = (v.funde = []);
+    var N = Z.strecke.teile.length, hier = v.teil(0).index, tu = v.teil(v.von).tunnel;
+    var szenen = tu.szenen || (tu.szenen = E.reihe(tu)), zeit = Z.tierZeit || 0;
+    var uhren = Z.tierUhren || (Z.tierUhren = {}), i, j;
+    for (i = 0; i < szenen.length; i++) {
+      var sz = szenen[i], k = (sz.seg - hier + N) % N, art = E.SZENEN[sz.art];
+      if (k > N / 2) k -= N;                             // schon vorbei
+      // Flugsaurier fliegen voraus: sie sind auch noch zu sehen, wenn ihr Ausgangspunkt hinter dem Fahrer liegt
+      if (k < (art.flug ? 1 - E.FLUG_VORAUS[1] : 1) || k >= E.FERN) continue;
+      // seit wann ist die Szene zu sehen (Spielzeit: in der Pause steht alles)
+      var u = uhren[sz.seg];
+      if (!u || zeit < u.zuletzt || zeit - u.zuletzt > 1) u = uhren[sz.seg] = { seit: zeit };
+      u.zuletzt = zeit;
+      var da = zeit - u.seit, tief = k;
+      if (art.flug) tief = Math.max(k, Math.min(k + Math.min(da * E.FLUG_VORAUS[0], E.FLUG_VORAUS[1]), (tu.von + tu.laenge - 10 - hier + N) % N));
+      if (tief < 1) continue;
+      var ganz = Math.floor(tief), t = v.teil(ganz), p = t.p1.kamera, q = t.p2.kamera;
+      if (p.z <= T.NAH) continue;
+      var R = T.punkt(Z, p, q, tief - ganz, v.tiefe);
+      var alpha = E.DECKUNG * Math.min(1, (E.FERN - k) / E.EINBLENDEN);
+      for (j = art.teile.length - 1; j >= 0; j--) {      // das Jungtier (hinten in der Liste) zuerst
+        var o = art.teile[j], M = E.TIER[o.bild];
+        var bild = Rennen.Bilder.holen('bilder/winterberge/' + (M ? 'eistier-' : 'fossil-') + o.bild + '.webp');
+        if (!bild) continue;
+        var cw = M ? M[2] : bild.naturalWidth, ch = M ? M[3] : bild.naturalHeight;
+        var f = M ? (Math.floor(da * E.TAKT) + (o.versatz || 0)) % M[0] : 0;
+        var h = o.h * R.w, w = h * cw / ch, x;
+        if (art.flug) x = R.x + sz.seite * (o.quer - da * E.FLUG_QUER) * R.w - w / 2;
+        else {
+          var ab = o.ab + (o.geht ? Math.max(0, 0.8 - da * o.geht) : 0);
+          x = R.x + sz.seite * ((1.66 + ab) * R.w + w / 2) - w / 2;
+        }
+        var y = R.y - o.fuss * R.w - h;
+        if (x + w < 0 || x > Z.breite || y + h < 0 || y > Z.hoehe) continue;
+        out.push({ k: tief, bild: bild, sx: M ? f % M[1] * cw : 0, sy: M ? Math.floor(f / M[1]) * ch : 0, sw: cw, sh: ch,
+          x: x, y: y, w: w, h: h, alpha: art.flug ? alpha * 1.15 : M ? alpha : alpha * 0.85, spiegel: (M ? M[4] : E.FOSSIL_BLICK[o.bild]) !== sz.seite * o.blick });
+      }
+    }
+    out.sort(function (a, b) { return b.k - a.k; });     // fern zuerst
+    return out;
+  },
+
+  // Die Tiere, die durch die Wandflaeche dieser Scheibe (zwischen den Boegen p bei P und q bei Q) zu sehen sind
+  tiere: function (Z, v, a, b, p, q, P, Q) {
+    var E = Rennen.Eistunnel, T = Rennen.Tunnel, D = Z.daten.tunnel, ctx = Z.ctx, liste = E.funde(Z, v);
+    var aussen = (D.halb + E.RAUH) * P.w, oben = P.y - (D.hoch + E.RAUH) * P.w, i, j, o;
+    function drin(x, y) {                                // in der Oeffnung am hinteren Ende der Scheibe?
+      var br = T.breiteBei(D, Math.max(0, (Q.y - y) / Q.w));
+      return br >= 0 && Math.abs(x - Q.x) <= br * Q.w;
+    }
+    for (i = 0; i < liste.length; i++) {
+      o = liste[i];
+      if (o.k < b) continue;
+      // nur der Teil des Bildes, der ueberhaupt in dieser Scheibe liegen kann (das haelt den Zuschnitt billig)
+      var x1 = Math.max(o.x, P.x - aussen, 0), x2 = Math.min(o.x + o.w, P.x + aussen, Z.breite);
+      var y1 = Math.max(o.y, oben, 0), y2 = Math.min(o.y + o.h, P.y, Z.hoehe);
+      if (x2 - x1 < 1 || y2 - y1 < 1 || (drin(x1, y1) && drin(x2, y1) && drin(x1, y2) && drin(x2, y2))) continue;
+      ctx.save(); ctx.beginPath(); ctx.rect(x1, y1, x2 - x1, y2 - y1); ctx.clip();
+      ctx.beginPath();
+      ctx.moveTo(P.x + p[0][0] * P.w, P.y - p[0][1] * P.w);
+      for (j = 1; j < p.length; j++) ctx.lineTo(P.x + p[j][0] * P.w, P.y - p[j][1] * P.w);
+      for (j = q.length - 1; j >= 0; j--) ctx.lineTo(Q.x + q[j][0] * Q.w, Q.y - q[j][1] * Q.w);
+      ctx.closePath(); ctx.clip();
+      ctx.globalAlpha = Math.min(1, o.alpha);
+      if (o.spiegel) { ctx.translate(2 * o.x + o.w, 0); ctx.scale(-1, 1); }
+      ctx.drawImage(o.bild, o.sx, o.sy, o.sw, o.sh, o.x, o.y, o.w, o.h);
+      ctx.restore();                                     // setzt auch Deckung und Spiegelung zurueck
+    }
+  },
+
   zahl: function (a, b) {                  // feste Zahl 0..1
     var h = Math.imul(a * 73856093 ^ b * 19349663, -1640531535);
     h ^= h >>> 15; h = Math.imul(h, 0x2545F491);
@@ -133,6 +264,8 @@ Rennen.Eistunnel = {
         ctx.fill();
       }
     }
+
+    if (a < E.FERN) E.tiere(Z, v, a, b, p, q, P, Q);
 
     // helle Kanten: laengs an den Ecken, quer am Anfang jeder Platte
     ctx.beginPath();

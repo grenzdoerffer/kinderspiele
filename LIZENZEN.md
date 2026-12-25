@@ -89,6 +89,7 @@ SOFTWARE.
 - KI-generiert mit Googles Bildgenerator Gemini nach eigenem Konzept, Dezember 2026. Keine Rechte Dritter bekannt.
 - Panorama, Rand-Objekte, Tiere, Hindernisse, Schneemobile und Pistenraupen (keine Markenfahrzeuge); zugeschnitten, freigestellt und verkleinert (tools/bilder-verarbeiten.py).
 - Eistunnel (eisberg-einfahrt.webp, eiszapfen-1 bis -5.webp, eiskristall-1 bis -5.webp): selbst erzeugt mit Z-Image-Turbo (Apache 2.0), Dezember 2026; freigestellt. Wände, Decke und Licht im Tunnel zeichnet das Spiel selbst.
+- Urzeittiere und Fossilien im Eistunnel (bilder/winterberge/eistier-*.webp, fossil-*.webp): selbst erzeugt mit Z-Image-Turbo und Wan 2.2 (beide Apache 2.0), Dezember 2026; freigestellt und kühl getönt.
 
 ## Bilder der Rennwelt "Bergpass" (spiele/rennen/bilder/bergpass/)
 
