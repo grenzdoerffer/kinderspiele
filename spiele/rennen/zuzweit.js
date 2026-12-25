@@ -12,6 +12,7 @@ Rennen.ZuZweit = (function () {
   var GERAETE = 2;               // die Verbindung kann bis zu vier
   var VORLAUF = 800;             // Millisekunden zwischen Startsignal und Countdown
   var SENDEN_MS = 45;
+  var STILLE_MAX = 1.5;          // Sekunden
   var VERSION = ((document.currentScript && document.currentScript.src || '').match(/[?&]v=([\d.]+)/) || [])[1] || '';
   var TEXTE = {
     vermittlung: 'Das hat nicht geklappt. Ist das Internet an?',
@@ -29,6 +30,7 @@ Rennen.ZuZweit = (function () {
     var eingabe = '', suche = false;
     var runde = 0, phase = 'aus';          // aus, wahl (verbunden, kein Rennen), laden, rennen, ziel
     var andere = {};                       // Nummer -> { farbe, faehrt, bereit, abdruck, zeit }
+    var fuehrer = 1, amt = 0, stille = 0;  // wer die Computergegner rechnet (fernautos.js), der wievielte Wechsel das ist, Sekunden ohne Nachricht davon
     var meinAbdruck = 0, startUm = 0, zuletztGesendet = 0, meineZeit = null, zielSeit = 0;
     var vonAuswahl = /[?&]zuzweit\b/.test(location.search);    // ueber die Seite "Zu zweit" gekommen
 
@@ -99,6 +101,7 @@ Rennen.ZuZweit = (function () {
       liste = liste.filter(function (k) { return k !== n; });
       delete andere[n];
       spiel.fernWeg(n);
+      if (n === fuehrer) uebernehmen();
       if (phase === 'laden') pruefeBereit();
       if (phase === 'ziel') spiel.ergebnis();
     }
@@ -109,7 +112,7 @@ Rennen.ZuZweit = (function () {
       trennen(allein);
       if (allein) {
         jeder(function (a, n) { a.faehrt = false; if (a.zeit === null) spiel.fernWeg(n); });
-        if (war === 'rennen') spiel.meldung('Die Verbindung ist weg. Du fährst allein zu Ende.');
+        if (war === 'rennen') { uebernehmen(); spiel.meldung('Die Verbindung ist weg. Du fährst ohne das andere Auto weiter.'); }
         else spiel.ergebnis();
         return;
       }
@@ -136,6 +139,16 @@ Rennen.ZuZweit = (function () {
       if (m.a === 'p') {
         var auto = fernAuto(von);
         if (auto && phase === 'rennen') Rennen.Fern.empfangen(auto, m);
+      } else if (m.a === 'ki') {
+        if (von !== fuehrer) return;
+        if (phase === 'rennen') { if (Rennen.Fern.empfangenKi(spiel.lauf(), m)) stille = 0; }
+        else if (phase === 'ziel') zeitenKi(m.k.map(function (g) { return g[9]; }));       // knapp vor mir im Ziel?
+      } else if (m.a === 'verkehr') {
+        if (von === fuehrer && phase === 'rennen' && Array.isArray(m.e)) m.e.forEach(function (e) { if (e) Rennen.Verkehr.melden(spiel.lauf(), e); });
+      } else if (m.a === 'fuehrt') {
+        if (!(m.n > amt || (m.n === amt && von < ich)) || (phase !== 'rennen' && phase !== 'ziel')) return;
+        amt = m.n; fuehrer = von; stille = 0;
+        if (phase === 'rennen') Rennen.Fern.abgeben(spiel.lauf());
       } else if (m.a === 'bereit') {
         a.bereit = true;
         a.abdruck = m.ab;
@@ -148,12 +161,15 @@ Rennen.ZuZweit = (function () {
         a.faehrt = false;
         a.zeit = typeof m.zeit === 'number' && isFinite(m.zeit) ? m.zeit : null;
         if (fernAuto(von)) fernAuto(von).ziel = true;
+        if (phase === 'rennen' || phase === 'ziel') zeitenKi(m.k);
+        if (von === fuehrer) { spiel.lauf().nichtVor = a.zeit; uebernehmen(); }
         faehrtNicht();
       } else if (m.a === 'raus') {
         var fuhr = a.faehrt;
         a.faehrt = false;
         if (phase === 'laden') { sicher({ a: 'raus', id: runde }); spiel.ladenAus(); zurWahl('Das andere Gerät ist zurückgegangen.'); return; }
         if (fuhr) spiel.fernWeg(von);
+        if (von === fuehrer) uebernehmen();
         if (fuhr && phase === 'rennen') spiel.meldung('Das andere Auto hat aufgehört.');
         faehrtNicht();
       } else if (m.a === 'wunsch') {
@@ -166,7 +182,23 @@ Rennen.ZuZweit = (function () {
       for (i = 0; i < g.length; i++) if (g[i].fern && g[i].nr === nr) return g[i];
       return null;
     }
-    function faerben() { jeder(function (a, n) { var g = fernAuto(n); if (g) g.farbe = a.farbe; }); }
+    function faerben() {
+      if (phase !== 'laden' || !spiel.lauf().fern) return;
+      jeder(function (a, n) { var g = fernAuto(n); if (g) g.farbe = a.farbe; });
+      Rennen.Fern.faerben(spiel.lauf());
+    }
+    // Zielzeiten der Computergegner merken; im Ziel kann sich dadurch der Platz noch aendern
+    function zeitenKi(zeiten) {
+      var l = spiel.lauf(), vorher = l.zielReihenfolge.length;
+      Rennen.Fern.zeitenKi(l, zeiten);
+      if (phase === 'ziel' && l.zielReihenfolge.length !== vorher) spiel.ergebnis();
+    }
+    function uebernehmen() {
+      if (phase !== 'rennen' || fuehrer === ich) return;
+      fuehrer = ich; amt++;
+      Rennen.Fern.uebernehmen(spiel.lauf());
+      sicher({ a: 'fuehrt', id: runde, n: amt });
+    }
     function faehrtNicht() {
       if (phase === 'ziel') spiel.ergebnis();
       if (phase === 'wahl') wahlText('');
@@ -189,12 +221,13 @@ Rennen.ZuZweit = (function () {
       letzteNummer = nummer;
       phase = 'laden';
       meineZeit = null;
+      fuehrer = 1; amt = 0; stille = 0;
       jeder(function (a) { a.faehrt = true; a.bereit = false; a.zeit = null; });
       zeige('');
       spiel.menueZu();
       spiel.laden(nummer, function () {
         if (runde !== id || phase !== 'laden') return;
-        meinAbdruck = spiel.aufstellen(nummer, liste, ich);
+        meinAbdruck = spiel.aufstellen(nummer, liste, ich, id);
         faerben();
         spiel.ladeText('Gleich geht es los');
         sicher({ a: 'bereit', id: id, f: spiel.farbe(), ab: meinAbdruck });
@@ -235,41 +268,54 @@ Rennen.ZuZweit = (function () {
       if (lauf.phase === 'rennen') lauf.zeit = Math.max(0, t - Rennen.Rennlauf.ZAEHLEN - dt);
     }
 
-    // Einmal je Bild nach dem Rechnen
-    function nachher(lauf, dt) {
+    // Einmal je Bild nach dem Rechnen. faehrt = false: Geraet hochkant, hier steht alles
+    function nachher(lauf, dt, faehrt) {
       if (phase !== 'rennen') return;
       var j = jetzt(), k;
-      for (k = 0; k < lauf.gegner.length; k++) Rennen.Fern.schritt(lauf.gegner[k], j, dt);
+      for (k = 0; k < lauf.gegner.length; k++) if (lauf.gegner[k].fern) Rennen.Fern.schritt(lauf.gegner[k], j, dt);
+      if (!lauf.fuehrt) Rennen.Fern.schrittKi(lauf, j, dt);
+      // Das fuehrende Geraet schweigt (andere App, hochkant): hier weiterrechnen
+      stille = lauf.phase === 'rennen' && fuehrer !== ich && faehrt ? stille + dt : 0;
+      if (stille > STILLE_MAX) uebernehmen();
       if (lauf.phase === 'ziel') {
         phase = 'ziel';
         meineZeit = Math.round(lauf.ergebnis.zeit * 1000) / 1000;
         zielSeit = performance.now();
-        sicher({ a: 'ziel', id: runde, zeit: meineZeit });
+        sicher({ a: 'ziel', id: runde, zeit: meineZeit, k: lauf.fuehrt ? Rennen.Fern.zeitenPaket(lauf) : [] });
         setTimeout(function () { if (phase === 'ziel') spiel.ergebnis(); }, 650);
-      } else if (verbunden && lauf.phase === 'rennen' && j - zuletztGesendet >= SENDEN_MS) {
+        return;
+      }
+      if (lauf.fuehrt && lauf.verkehrPost.length) { sicher({ a: 'verkehr', id: runde, e: lauf.verkehrPost }); lauf.verkehrPost = []; }
+      if (verbunden && lauf.phase === 'rennen' && j - zuletztGesendet >= SENDEN_MS) {
         zuletztGesendet = j;
         var p = Rennen.Fern.paket(lauf.spieler, j);
         p.a = 'p'; p.id = runde;
         v.senden(p);
+        if (lauf.fuehrt && faehrt) {
+          p = Rennen.Fern.paketKi(lauf, j);
+          p.a = 'ki'; p.id = runde;
+          v.senden(p);
+        }
       }
     }
 
     // Fuer das Zielbild
     function ergebnis() {
-      var zeiten = [], faehrt = einerFaehrt(), text = '', platz;
+      var zeiten = [], faehrt = einerFaehrt(), text = '', platz, ki = Rennen.Fern.zeiten(spiel.lauf()), alle;
       jeder(function (a) { if (a.faehrt || a.zeit !== null) zeiten.push(a.zeit); });
-      platz = Rennen.Fern.platz(meineZeit, zeiten);
+      alle = ki.concat(zeiten);
+      platz = Rennen.Fern.platz(meineZeit, alle);
+      spiel.lauf().ergebnis.platz = platz;
       var fertig = zeiten.filter(function (z) { return z !== null; });
       if (!verbunden) text = 'Die Verbindung ist weg.';
       else if (faehrt) text = 'Das andere Auto fährt noch.';
       else if (!zeiten.length) text = 'Das andere Auto hat aufgehört.';
       return {
-        // gerade erst angekommen: kurz warten, ob das andere Auto schon frueher im Ziel war
-        titel: !zeiten.length || (faehrt && performance.now() - zielSeit < 600) ? 'Im Ziel!'
-          : zeiten.indexOf(meineZeit) >= 0 ? 'Unentschieden!'
-          : platz === 1 ? 'Gewonnen!' : 'Platz ' + platz + ' von ' + (zeiten.length + 1),
+        // gerade erst angekommen: kurz warten, ob ein anderes Auto schon frueher im Ziel war
+        titel: verbunden && performance.now() - zielSeit < 600 ? 'Im Ziel!'
+          : (platz === 1 ? 'Gewonnen! ' : '') + 'Platz ' + platz + ' von ' + (alle.length + 1),
         zeit: meineZeit,
-        anderes: fertig.length ? 'Das andere Auto: ' + Rennen.Werkzeug.zeitText(fertig[0]) : '',
+        anderes: fertig.length ? 'Das andere Auto: Platz ' + Rennen.Fern.platz(fertig[0], ki.concat([meineZeit])) + ', ' + Rennen.Werkzeug.zeitText(fertig[0]) : '',
         text: text,
         knoepfe: verbunden && !faehrt
       };
@@ -359,7 +405,7 @@ Rennen.ZuZweit = (function () {
       else if (ev.key === 'Enter') { ev.preventDefault(); verbinden(); }
     });
     el('zz-start-zurueck').addEventListener('click', function () {
-      if (vonAuswahl) { location.href = '../../zuzweit/index.html?v=8.5'; return; }
+      if (vonAuswahl) { location.href = '../../zuzweit/index.html?v=8.6'; return; }
       zeige('');
       spiel.startbild();
     });

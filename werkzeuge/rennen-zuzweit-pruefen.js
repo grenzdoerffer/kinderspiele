@@ -10,7 +10,7 @@ const FOTOS = process.argv[2] ? path.resolve(process.argv[2]) : '';
 const EDGE = ['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe'].find(fs.existsSync);
 const TYP = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css', png: 'image/png', webp: 'image/webp', jpg: 'image/jpeg', json: 'application/json' };
 const warte = ms => new Promise(r => setTimeout(r, ms));
-let fehler = 0;
+let fehler = 0, groessteNachricht = 0;
 const ok = (bed, text) => { console.log((bed ? '  ok     ' : '  FEHLER ') + text); if (!bed) fehler++; };
 
 // ---------- 1. Rechenteil ----------
@@ -29,11 +29,11 @@ function rechenteil() {
   };
   for (const land of W.reihenfolge) {
     const n = W.nummerWuerfeln(undefined, land), a = bauen(n, 0), b = bauen(n, 10), anders = bauen(W.nummerWuerfeln(n, land), 5);
-    const r = S.Rennlauf.neu(a.s, S.Fern.regeln(), 5, { form: 'flitzer', farbe: 1 }, { nummern: [1, 2], ich: 2 });
+    const r = S.Rennlauf.neu(a.s, S.Fern.regeln(), 5, { form: 'flitzer', farbe: 1 }, { nummern: [1, 2], ich: 2, fuehrt: true });
     r.phase = 'rennen';
     for (let i = 0; i < 600; i++) S.Rennlauf.aktualisiere(r, { gas: true }, 1 / 60);
-    ok(S.Fern.abdruck(a.s) === S.Fern.abdruck(b.s) && S.Fern.abdruck(a.s) !== S.Fern.abdruck(anders.s) && !r.verkehr.length && r.gegner.length === 1 && r.gegner[0].weg === -300 && r.spieler.weg > 1000 && isFinite(r.spieler.weg),
-      land + ' ' + n + ': gleiche Strecke trotz verschiedener Garage, kein Verkehr, ' + a.s.hindernisse.length + ' Hindernisse, ' + a.s.sterne.length + ' Sterne, ' + a.s.rampen.length + ' Rampen');
+    ok(S.Fern.abdruck(a.s) === S.Fern.abdruck(b.s) && S.Fern.abdruck(a.s) !== S.Fern.abdruck(anders.s) && r.verkehr.length > 0 && r.ki.length === 6 && r.gegner.length === 7 && r.gegner[6].weg === -3300 && r.spieler.weg > 1000 && isFinite(r.spieler.weg),
+      land + ' ' + n + ': gleiche Strecke trotz verschiedener Garage, sechs Gegner und Verkehr, ' + a.s.hindernisse.length + ' Hindernisse, ' + a.s.sterne.length + ' Sterne, ' + a.s.rampen.length + ' Rampen');
   }
   // Das eigene Auto darf nie davon abhängen, wo das andere gerade ist (auch nicht zwischen Wänden)
   for (const land of W.reihenfolge) {
@@ -41,11 +41,62 @@ function rechenteil() {
     const [links, rechts] = [-0.7, 0.7].map(x => {
       const r = S.Rennlauf.neu(a.s, S.Fern.regeln(), 5, { form: 'flitzer', farbe: 1 }, { nummern: [1, 2], ich: 2 }), spur = [];
       r.phase = 'rennen';
-      for (let i = 0; i < 1200; i++) { Object.assign(r.gegner[0], { weg: r.spieler.weg + 50, x }); S.Rennlauf.aktualisiere(r, { gas: true, links: i % 90 < 20, rechts: i % 90 > 60 }, 1 / 60); spur.push(r.spieler.weg, r.spieler.x); }
+      for (let i = 0; i < 1200; i++) { Object.assign(r.gegner[6], { weg: r.spieler.weg + 50, x }); S.Rennlauf.aktualisiere(r, { gas: true, links: i % 90 < 20, rechts: i % 90 > 60 }, 1 / 60); spur.push(r.spieler.weg, r.spieler.x); }
       return spur.join();
     });
     ok(links === rechts, land + ': eigenes Auto fährt gleich, egal wo das andere ist');
   }
+  // Zwei Geräte fahren ein ganzes Rennen: Gerät 1 rechnet Gegner und Verkehr, Gerät 2 zeigt sie. Nachrichten brauchen 20 bis 70 ms, jede zwanzigste geht verloren.
+  // wechsel: Gerät 1 fährt voraus und ist zuerst im Ziel, oder es verstummt mitten im Rennen
+  for (const land of W.reihenfolge) for (const fall of ['nah', 'weit', 'stumm']) {
+    const nummer = W.nummerWuerfeln(undefined, land), F = S.Fern, RL = S.Rennlauf, zf = S.Werkzeug.zufallsfolge(nummer), L = 200;
+    const g = [1, 2].map(ich => { const b = bauen(nummer, 0); return { ich, r: RL.neu(b.s, F.regeln(2), nummer + 17, { form: 'flitzer', farbe: ich }, { nummern: [1, 2], ich, samen: 1, fuehrt: ich === 1 }), post: [], zeit: null }; });
+    g.forEach(a => { a.r.gegner[6].farbe = 3 - a.ich; F.faerben(a.r); a.r.spieler.vorliebe = 0; a.r.phase = 'rennen'; a.vk = []; a.r.gesamtWeg = Math.min(a.r.gesamtWeg, 1400000); });
+    const farben = g.map(a => a.r.ki.map(k => k.farbe).join()), tempo = fall === 'weit' ? [1, 0.8] : [0.97, 0.95];
+    let kiFehler = 0, vkFehler = 0, geplatzt = 0, stoss = 0, gesehen = [0, 0], fuehrer = g[0], steckt = 0, warWeg = g.map(() => []);
+    const kiAn = (a, m) => { if (!a.zeit) F.empfangenKi(a.r, m); else F.zeitenKi(a.r, m.k.map(k => k[9])); };
+    for (let i = 0; i < 60 * 260 && g.some(a => !a.zeit); i++) {
+      const t = i * 1000 / 60;
+      for (const a of g) {
+        const b = g[2 - a.ich], r = a.r, sp = r.spieler, tot = fall === 'stumm' && a.ich === 1 && t > 40000;
+        a.post = a.post.filter(m => { if (m.an > t) return true; m.tu(); return false; });
+        if (a.zeit || tot) { if (tot) a.zeit = a.zeit || 1e6; continue; }
+        r.zeit = i / 60;
+        const x = S.Gegner.waehleSpur(r, sp, { sicht: 26 }), v = Math.min(S.Technik.hoechstTempo * tempo[a.ich - 1], S.Gegner.kurvenTempo(r, sp, 40, 0.9));
+        RL.schritt(r, { gas: sp.tempo < v, bremse: sp.tempo > v * 1.1, lenkAnalog: Math.max(-1, Math.min(1, (x - sp.x) * 5)) }, 1 / 60);
+        r.gegner.forEach(k => { if (k.fern) F.schritt(k, t, 1 / 60); });
+        if (!r.fuehrt) F.schrittKi(r, t, 1 / 60);
+        const sende = (tu, sicher) => { if (sicher || zf() > 0.05) b.post.push({ an: t + 20 + zf() * 50, tu }); };
+        if (r.fuehrt && r.verkehrPost.length) { const e = JSON.parse(JSON.stringify(r.verkehrPost)); r.verkehrPost = []; sende(() => e.forEach(q => S.Verkehr.melden(b.r, q)), true); }
+        if (i % 3 === 0) { const p = F.paket(sp, t), k = r.fuehrt && JSON.parse(JSON.stringify(F.paketKi(r, t))); sende(() => { F.empfangen(b.r.gegner.find(q => q.fern), p); if (k) kiAn(b, k); }); if (k) groessteNachricht = Math.max(groessteNachricht, JSON.stringify(k).length); }
+        if (r.phase === 'ziel') {
+          a.zeit = Math.round(r.ergebnis.zeit * 1000) / 1000;
+          const k = r.fuehrt ? F.zeitenPaket(r) : [], fuehrte = r.fuehrt;
+          sende(() => { b.r.gegner.find(q => q.fern).ziel = true; F.zeitenKi(b.r, k); if (fuehrte) { b.r.nichtVor = a.zeit; if (!b.zeit) F.uebernehmen(b.r); } }, true);
+        }
+        // nichts darf im Bild auftauchen
+        r.verkehr.forEach((q, n) => {
+          const d = (q.weg - sp.weg) / L, kenn = q.aktiv ? q.nr || q.runde + 1 : 0;
+          if (kenn && kenn !== warWeg[a.ich - 1][n]) { if (d > 0 && d < 215) geplatzt++; }
+          if (kenn && d > 0 && d < 215) gesehen[a.ich - 1]++;
+          warWeg[a.ich - 1][n] = kenn;
+        });
+        if (!r.fuehrt) r.ki.forEach(q => { if (RL.beruehrtEines(Object.assign({}, r, { gegner: [], verkehr: [] }), q)) steckt++; });
+      }
+      if (fall === 'stumm' && t > 41500 && !g[1].r.fuehrt) { F.uebernehmen(g[1].r); }
+      if (!g[0].zeit && !g[1].zeit && t > 3000) {
+        g[0].r.ki.forEach((q, n) => { kiFehler = Math.max(kiFehler, Math.abs(q.weg - g[1].r.ki[n].weg)); });
+        g[0].r.verkehr.forEach((q, n) => { const p = g[1].r.verkehr[n]; if (q.aktiv && p.aktiv && (q.nr || q.runde) === (p.nr || p.runde)) vkFehler = Math.max(vkFehler, Math.abs(q.weg - p.weg) / L + Math.abs(q.x - p.x)); });
+      }
+    }
+    g.forEach(a => { a.post.forEach(m => m.tu()); });
+    const zeiten = g.map(a => F.zeiten(a.r)), platz = g.map((a, i) => F.platz(a.zeit, zeiten[i].concat(g[1 - i].zeit)));
+    const gleich = zeiten[0].every((z, n) => z === null || z === zeiten[1][n]), vor = g[1].r.ki.filter((q, n) => q.ziel && zeiten[0][n] === null && q.zielZeit <= g[0].zeit).length;
+    const passt = fall === 'stumm' ? g[1].zeit > 0 && zeiten[1].length === 6 : gleich && !vor && platz[0] !== platz[1];
+    ok(farben[0] === farben[1] && !/(^|,)[12](,|$)/.test(farben[0]) && passt && kiFehler < 1500 && vkFehler < 6 && !geplatzt && gesehen[0] > 0 && gesehen[1] > 0,
+      land + ' (' + fall + '): Gegner höchstens ' + (kiFehler / 360).toFixed(1) + ' m, Verkehr ' + (vkFehler * L / 360).toFixed(1) + ' m verschieden, aufgetaucht im Bild ' + geplatzt + ', Platz ' + platz.join(' und ') + ', Verkehr im Bild ' + gesehen.map(q => Math.round(q / 60) + ' s').join(' / '));
+  }
+  ok(groessteNachricht < 1150, 'größte Nachricht ' + groessteNachricht + ' Zeichen');
   // WLAN mit Verzögerung, Schwankung und Verlust: das gezeigte Auto bleibt dicht am echten
   let samen = 1; const zufall = S.Werkzeug.zufallsfolge(samen);
   const f = S.Fern.neu(2, 0, { weg: -300, x: 0 }); let weg = -300, tempo = 0, x = 0, post = [], groesst = 0, rueck = 0;
@@ -130,9 +181,10 @@ async function verbinden(a, b) {
   await b.foto('03-eingabe');
   await b.tipp('#zz-verbinden');
 }
+const platzAus = t => +(t.match(/Platz (\d+) von/) || [0, NaN])[1];
 const imRennen = f => f.bis('Rennen.Lauf.fern && Rennen.Lauf.phase === "rennen"', 25000);
 const kurz = (f, weg) => f.js(`Rennen.Lauf.gesamtWeg = ${weg}`);
-const mitschreiben = f => f.js(`(()=>{const m=window.__m=[];(function n(){const l=Rennen.Lauf;if(l.fern&&l.phase==='rennen')m.push([performance.timeOrigin+performance.now(),l.spieler.weg,l.gegner[0]?l.gegner[0].weg:null,l.zeit]);requestAnimationFrame(n)})()})()`);
+const mitschreiben = f => f.js(`(()=>{const m=window.__m=[];(function n(){const l=Rennen.Lauf;if(l.fern&&l.phase==='rennen')m.push([performance.timeOrigin+performance.now(),l.spieler.weg,(l.gegner[6]||{weg:null}).weg,l.zeit,...l.ki.map(g=>g.weg)]);requestAnimationFrame(n)})()})()`);
 function bei(m, t, k) { for (let i = 1; i < m.length; i++) if (m[i][0] >= t) { const q = (t - m[i - 1][0]) / (m[i][0] - m[i - 1][0]); return m[i - 1][k] + (m[i][k] - m[i - 1][k]) * q; } return null; }
 
 async function lauf() {
@@ -163,16 +215,18 @@ async function lauf() {
     await a.taste(true); await warte(400); await b.taste(true);
     await warte(2500); await a.foto('05-' + land + '-1'); await b.foto('05-' + land + '-2');
     ok(/gleichauf|vor dir|hinter dir/.test(await a.text('abstand')), 'Abstand: "' + await a.text('abstand') + '" / "' + await b.text('abstand') + '"');
-    ok(await a.js('Rennen.Lauf.gegner[0].farbe') === 3, 'die gewählte Farbe des anderen Autos stimmt');
+    ok(await a.js('Rennen.Lauf.gegner[6].farbe') === 3, 'die gewählte Farbe des anderen Autos stimmt');
     await a.bis('Rennen.Lauf.phase === "ziel"', 40000); await a.foto('06-' + land + '-erstes-im-ziel');
     await b.bis('Rennen.Lauf.phase === "ziel"', 40000); await a.taste(false); await b.taste(false); await warte(900);
     const [ma, mb] = [await a.js('__m'), await b.js('__m')], von = Math.max(ma[0][0], mb[0][0]) + 200, bis = Math.min(ma[ma.length - 1][0], mb[mb.length - 1][0]) - 100;
     let uhrFehler = 0, lage = 0;
     for (let t = von; t < bis; t += 50) { uhrFehler = Math.max(uhrFehler, Math.abs(bei(ma, t, 3) - bei(mb, t, 3))); lage = Math.max(lage, Math.abs(bei(ma, t, 2) - bei(mb, t, 1)), Math.abs(bei(mb, t, 2) - bei(ma, t, 1))); }
     ok(bis - von > 3000 && uhrFehler < 0.06, 'gleicher Start: Rennzeiten höchstens ' + Math.round(uhrFehler * 1000) + ' ms auseinander');
+    let ki = 0; for (let t = von; t < bis; t += 100) for (let k = 0; k < 6; k++) ki = Math.max(ki, Math.abs(bei(ma, t, 4 + k) - bei(mb, t, 4 + k)));
+    ok(ki < 1500 && await a.js('Rennen.Lauf.ki.map(g => g.farbe).join()') === await b.js('Rennen.Lauf.ki.map(g => g.farbe).join()'), 'sechs Computergegner in gleichen Farben an gleicher Stelle (höchstens ' + (ki / 360).toFixed(1) + ' m verschieden)');
     ok(lage < 1500, 'das andere Auto steht dort, wo es wirklich ist (höchstens ' + (lage / 360).toFixed(1) + ' m daneben)');
     const e = [await a.js('Rennen.Lauf.ergebnis.zeit'), await b.js('Rennen.Lauf.ergebnis.zeit')], t = [await a.text('ziel-platz'), await b.text('ziel-platz')];
-    ok(e[0] < e[1] ? t[0] === 'Gewonnen!' && t[1] === 'Platz 2 von 2' : t[1] === 'Gewonnen!' && t[0] === 'Platz 2 von 2', 'Ergebnis passt: ' + e.map(x => x.toFixed(2)) + ' -> ' + t.join(' / '));
+    ok((e[0] < e[1]) === (platzAus(t[0]) < platzAus(t[1])) && t.every(x => / von 8$/.test(x)) && (await a.text('ziel-sterne')).includes('Platz ' + platzAus(t[1]) + ',') && (await b.text('ziel-sterne')).includes('Platz ' + platzAus(t[0]) + ','), 'Ergebnis passt: ' + e.map(x => x.toFixed(2)) + ' -> ' + t.join(' / '));
     ok(await b.da('nochmal') && await a.da('neue-strecke'), 'Knöpfe da, wenn beide im Ziel sind');
     await a.foto('07-' + land + '-ergebnis'); await b.foto('07-' + land + '-ergebnis-2');
     ok(await a.js('localStorage.getItem("kinderspiele.rennen.platz1")') === null, 'zählt nicht für die Gegner der Garage');
@@ -183,10 +237,10 @@ async function lauf() {
       ok(alt.includes(String(await a.js('document.getElementById("ziel-strecke").textContent.match(/\\d+/)[0]'))), 'dieselbe Strecke');
       console.log('4. Zurück');
       await b.tipp('#zurueck');
-      ok(await b.bisDa('zz-farbe') && await a.bis('!Rennen.Lauf.gegner.length'), 'Gerät 2 steigt aus: eine Stufe zurück, auf Gerät 1 ist das Auto weg');
+      ok(await b.bisDa('zz-farbe') && await a.bis('Rennen.Lauf.gegner.length === 6'), 'Gerät 2 steigt aus: eine Stufe zurück, auf Gerät 1 ist das Auto weg');
       ok(/aufgehört/.test(await a.text('meldung')) && await a.js('Rennen.Lauf.phase') === 'rennen', 'Hinweis, Gerät 1 fährt weiter');
       await kurz(a, 20000); await a.taste(true); await a.bis('Rennen.Lauf.phase === "ziel"', 30000); await a.taste(false); await warte(900);
-      ok(await a.text('ziel-platz') === 'Im Ziel!' && /aufgehört/.test(await a.text('ziel-warten')), 'Ergebnis ohne das andere Auto');
+      ok(platzAus(await a.text('ziel-platz')) > 0 && / von 7$/.test(await a.text('ziel-platz')) && /aufgehört/.test(await a.text('ziel-warten')), 'Ergebnis ohne das andere Auto');
       await a.tipp('#ziel-zurueck');
       ok(await a.bisDa('start-zurueck') && /verbunden/.test(await a.js('document.querySelector("#start-titel p").textContent')), 'zurück zur Weltwahl, weiter verbunden');
     }
@@ -194,13 +248,21 @@ async function lauf() {
   console.log('5. Abbruch der Verbindung');
   await a.tipp('#neue-strecke');
   ok(await imRennen(a) && await imRennen(b), '"Neue Strecke" startet beide');
+  const dreh = (width, height) => a.ruf('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+  await dreh(820, 1180);
+  ok(await b.bis('Rennen.Lauf.fuehrt', 6000), 'Gerät 1 hochkant: Gerät 2 rechnet die Computergegner weiter');
+  await warte(1500); await dreh(1180, 820); await warte(1500);
+  const lage2 = f => f.js('[Rennen.Lauf.fuehrt, ...Rennen.Lauf.ki.map(g => g.weg)]'), [la, lb] = await Promise.all([lage2(a), lage2(b)]);
+  ok(!la[0] && lb[0] && la.every((w, i) => !i || Math.abs(w - lb[i]) < 3000), 'wieder quer: genau ein Gerät rechnet, beide zeigen dasselbe');
   await a.zu();
   ok(await b.bis('/Verbindung ist weg/.test(document.getElementById("meldung").textContent)', 12000), 'Gerät 1 plötzlich weg: Hinweis auf Gerät 2');
   await b.foto('08-verbindung-weg');
   const vor = await b.js('Rennen.Lauf.zeit');
+  const [f, w1] = await b.js('[Rennen.Lauf.fuehrt, Rennen.Lauf.ki.map(g => g.weg)]'); await warte(1000);
+  ok(f && (await b.js('Rennen.Lauf.ki.map(g => g.weg)')).every((w, i) => w > w1[i]), 'die Computergegner fahren auf Gerät 2 weiter');
   await kurz(b, 25000); await b.taste(true);
   ok(await b.bis('Rennen.Lauf.phase === "ziel"', 40000), 'das Rennen läuft allein zu Ende'); await b.taste(false); await warte(900);
-  ok(await b.js('Rennen.Lauf.ergebnis.zeit') > vor && await b.text('ziel-platz') === 'Im Ziel!' && !await b.da('nochmal'), 'Ergebnis ohne Platz, die Rennzeit lief ohne Sprung weiter');
+  ok(await b.js('Rennen.Lauf.ergebnis.zeit') > vor && /Platz \d von 7$/.test(await b.text('ziel-platz')) && !await b.da('nochmal'), 'Ergebnis mit Platz unter sieben, die Rennzeit lief ohne Sprung weiter');
   await b.foto('09-allein-im-ziel');
   await b.tipp('#ziel-zurueck');
   ok(await b.bisDa('zz-erstellen'), 'danach zurück zu "Zu zweit fahren"');

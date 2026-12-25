@@ -249,34 +249,67 @@ Rennen.Verkehr = {
   // Verkehr fuer die Rennzeit t. Ein Auto wird eingesetzt, wenn sein Einsatzort knapp ausserhalb der Sichtweite des Spielers liegt
   // (hoechstens "vorlauf" Teilstuecke dahinter). Aus dem Spiel ist es, wenn es weit hinter dem Spieler ist oder sein freier Weg zu Ende ist.
   // deck = Deckkraft (1 = normal, kleiner = es blendet gerade aus und trifft niemanden).
+  // Zu zweit setzt nur das fuehrende Geraet ein (vor dem vordersten Menschen) und meldet es (r.verkehrPost). Danach folgt alles aus der
+  // gemeinsamen Rennzeit, also ist jedes Auto ueberall an derselben Stelle.
   setze: function (r, t) {
     var liste = r.strecke.verkehr, V = r.verkehr, i, c, z, d, dist, sp = r.spieler, T = Rennen.Technik, S = r.strecke;
     var reg = r.regeln.verkehr, sicht = (T.sichtweite + 15) * S.segLaenge, vorlauf = reg.vorlauf * S.segLaenge;
     if (!liste) return;
+    var leute = r.fern ? Rennen.Rennlauf.menschen(r) : null, hinten = sp, m;
+    if (leute) for (m = 0; m < leute.length; m++) {
+      if (leute[m].weg > sp.weg) sp = leute[m];
+      if (leute[m].weg < hinten.weg) hinten = leute[m];
+    }
     var runde = Math.floor(sp.weg / S.laenge);
     for (i = 0; i < V.length; i++) {
       c = liste[i]; z = V[i];
       if (!z.aktiv) {
+        if (!r.fuehrt && r.fern) continue;
         if (z.runde >= r.regeln.runden) continue;
         dist = c.w0 + z.runde * S.laenge - sp.weg;            // so weit liegt der Einsatzort vor dem Spieler
         if (dist < sicht) { z.runde++; continue; }           // schon zu nah (oder vorbei): in dieser Runde nicht einsetzen
         if (dist > sicht + vorlauf) continue;
         z.aktiv = true; z.start = t; z.deck = 1; z.plan = c;
+        if (r.verkehrPost) r.verkehrPost.push({ i: i, r: z.runde, s: t });
       }
       d = c.v * (t - z.start);
       z.weg = c.w0 + z.runde * S.laenge + d;
       Rennen.Verkehr.spurBei(z.plan, d, z);
       dist = z.weg - sp.weg;
       // Einmal je Runde wechselt ein Auto gut sichtbar vor dem Spieler die Spur (wenn dort Platz ist)
-      if (r.wechselGezeigt !== runde && z.deck === 1 && dist > Rennen.Verkehr.ZEIGEN[0] * S.segLaenge && dist < Rennen.Verkehr.ZEIGEN[1] * S.segLaenge) {
-        if (z.blinker !== 0 || Rennen.Verkehr.zeigeWechsel(S, z, d)) r.wechselGezeigt = runde;
+      if ((r.fuehrt || !r.fern) && r.wechselGezeigt !== runde && z.deck === 1 && dist > Rennen.Verkehr.ZEIGEN[0] * S.segLaenge && dist < Rennen.Verkehr.ZEIGEN[1] * S.segLaenge) {
+        if (z.blinker !== 0) r.wechselGezeigt = runde;
+        else if (Rennen.Verkehr.zeigeWechsel(S, z, d)) {
+          r.wechselGezeigt = runde;
+          if (r.verkehrPost) r.verkehrPost.push({ i: i, d: d });
+        }
       }
       c = z.plan;
       if (d > c.leben) z.deck = 1 - (d - c.leben) / (c.v * Rennen.Verkehr.AUSBLEND);
       // Aus dem Spiel: weit hinter uns, oder am Ende des freien Weges und nicht (mehr) zu sehen
-      if (dist < -100 * S.segLaenge || z.deck <= 0 || (d > c.leben && (dist > sicht || dist < -10 * S.segLaenge))) {
+      var letzter = z.weg - hinten.weg;
+      if (letzter < -100 * S.segLaenge || z.deck <= 0 || (d > c.leben && Rennen.Verkehr.unsichtbar(z, leute || [sp], sicht, S.segLaenge))) {
         z.aktiv = false; z.runde++; z.blinker = 0;
       }
+    }
+  },
+
+  unsichtbar: function (z, leute, sicht, L) {
+    for (var k = 0; k < leute.length; k++) if (z.weg - leute[k].weg <= sicht && z.weg - leute[k].weg >= -10 * L) return false;
+    return true;
+  },
+
+  // Zu zweit: Meldung des fuehrenden Geraets uebernehmen (eingesetzt oder zusaetzlicher Spurwechsel)
+  melden: function (r, e) {
+    var liste = r.strecke.verkehr, z = r.verkehr[e.i], c = liste && liste[e.i];
+    if (!z || !c || r.bergVerkehr) return;
+    if (typeof e.s === 'number' && typeof e.r === 'number') {
+      z.aktiv = true; z.runde = e.r; z.start = e.s; z.deck = 1; z.plan = c; z.blinker = 0;
+      Rennen.Verkehr.spurBei(c, 0, z);
+      z.weg = c.w0 + z.runde * r.strecke.laenge + c.v * (r.zeit - z.start);
+    } else if (z.aktiv && typeof e.d === 'number') {
+      Rennen.Verkehr.spurBei(z.plan, e.d, z);
+      Rennen.Verkehr.zeigeWechsel(r.strecke, z, e.d);
     }
   },
 

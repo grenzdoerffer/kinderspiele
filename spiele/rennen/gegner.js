@@ -22,8 +22,9 @@ Rennen.Gegner = {
   neu: function (r) {
     var G = Rennen.Gegner, R = r.regeln, liste = [], i, p, g, j, tmp;
     var A = Rennen.Autos, farben = [];
-    for (i = 0; i < A.FARBEN.length; i++) if (i !== r.auto.farbe) farben.push(i);
+    for (i = 0; i < A.FARBEN.length; i++) if (r.fern || i !== r.auto.farbe) farben.push(i);     // zu zweit: siehe faerben() in fernautos.js
     for (i = farben.length - 1; i > 0; i--) { j = Math.floor(r.zufall() * (i + 1)); tmp = farben[i]; farben[i] = farben[j]; farben[j] = tmp; }
+    r.farbFolge = farben;
     for (i = R.gegnerTempo.length - 1; i > 0; i--) r.zufall();   // frueher Formenwahl; weiter gezogen, damit die Gegner gleich fahren
     for (i = 0; i < R.gegnerTempo.length; i++) {
       p = G.startplatz(i, r.strecke.daten);
@@ -136,7 +137,9 @@ Rennen.Gegner = {
     var cruise = hoechst * g.vf * (1 + R.gegnerSchwankung * Math.sin(2 * Math.PI * r.zeit / g.periode + g.phase));
     // Feld zusammenhalten, nur ausserhalb der Sichtweite
     var B = R.gummiband;
-    gap = (g.weg - r.spieler.weg) / r.strecke.segLaenge;
+    gap = g.weg - r.spieler.weg;
+    if (r.fern) Rennen.Rennlauf.menschen(r).forEach(function (m) { if (Math.abs(g.weg - m.weg) < Math.abs(gap)) gap = g.weg - m.weg; });     // der naechste Mensch zaehlt
+    gap /= r.strecke.segLaenge;
     if (gap > B.innen) { f = Math.min(1, (gap - B.innen) / (B.aussen - B.innen)); cruise *= 1 - B.bremsen * f; }
     else if (gap < -B.innen) { f = Math.min(1, (-gap - B.innen) / (B.aussen - B.innen)); cruise *= 1 + B.aufholen * f; }
     // Kehren: weit genug vorausschauen, um rechtzeitig zu bremsen
@@ -321,6 +324,7 @@ Rennen.Gegner = {
     if (!g.ziel && g.weg >= r.gesamtWeg) {
       g.ziel = true;
       g.zielZeit = r.zeit - (g.weg - r.gesamtWeg) / Math.max(g.tempo, 1);
+      if (r.nichtVor) g.zielZeit = Math.max(g.zielZeit, r.nichtVor + 0.001);      // zu zweit: wer schon im Ziel war, bleibt davor
       r.zielReihenfolge.push(g.id);
     }
   }
