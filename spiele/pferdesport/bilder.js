@@ -2,7 +2,7 @@
 // freigegeben. Während eines Ritts wird nichts nachgeladen.
 (function (wurzel) {
   'use strict';
-  const M = wurzel.Masse, V = '?v=4.2';
+  const M = wurzel.Masse, V = '?v=5.0';
   const URL = function (name) { return 'bilder/' + name + '.webp' + V; };
   const UMGEBUNG = ['hintergrund', 'sand', 'staender-rot', 'staender-blau', 'mauer', 'hecke', 'blumen'];
   const fest = {};            // Umgebung, bleibt geladen
@@ -45,6 +45,12 @@
     if (!paar) return;
     Object.keys(paar.boegen).forEach(function (m) { paar.boegen[m].cv.width = 0; paar.boegen[m].cv.height = 0; });
     paar = null;
+  }
+
+  // Alles freigeben, wenn eine andere Sportart gewählt wird.
+  function allesFrei() {
+    warten = null; freigeben();
+    Object.keys(fest).forEach(function (n) { delete fest[n]; });
   }
 
   // k = benötigte Gerätepixel je Bildpixel (höchstens 1). Gibt ein Versprechen zurück.
@@ -91,5 +97,5 @@
     return n;
   }
 
-  wurzel.Bilder = { bereit: bereit, fest: fest, paar: function () { return paar; }, speicher: speicher, url: URL };
+  wurzel.Bilder = { bereit: bereit, freigeben: allesFrei, fest: fest, paar: function () { return paar; }, speicher: speicher, url: URL };
 })(this);

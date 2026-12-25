@@ -1,20 +1,30 @@
-// VERBINDEN: direkte Verbindung zwischen zwei Geräten im selben WLAN (WebRTC-Datenkanal).
-// Unabhängig von jeder Seite, damit Rennen und andere Spiele sie benutzen können.
+// VERBINDEN: direkte Verbindung zwischen zwei bis vier Geräten im selben WLAN (WebRTC-Datenkanäle).
+// Stern: Alle verbinden sich mit dem Gerät, das den Code erstellt (Gerät 1). Es reicht Nachrichten weiter
+// und bestimmt, von wem eine Nachricht kommt. Unabhängig von jeder Seite, damit Spiele sie benutzen können.
 // Kein STUN, kein TURN, keine Kamera, kein Mikrofon. Die Vermittlung tauscht nur die Verbindungsdaten.
 // Ins Netz geht erst etwas, wenn einladen() oder beitreten() aufgerufen wird.
 // Mindestens: iPadOS/iOS 14.5, Chrome und Edge 80, Android ab 7 mit Chrome 80.
 //
 //   const v = Verbindung.neu({
-//     beiCode(code, sekunden) {},   // erstes Gerät: Code anzeigen
-//     beiVerbunden(rolle) {},       // 'erstes' oder 'zweites'
-//     beiNachricht(daten) {},
-//     beiFehler(art) {},            // 'vermittlung', 'code', 'gesperrt', 'direkt', 'verloren'
+//     hoechstens: 4,                 // 2, 3 oder 4 Geräte (gilt nur für Gerät 1), ohne Angabe 2
+//     beiCode(code, sekunden) {},    // Gerät 1: Code anzeigen
+//     beiCodeZu(grund) {},           // Gerät 1: Code gilt nicht mehr: 'voll', 'abgelaufen', 'weg'
+//     beiVerbunden(nummer) {},       // Gerät 2 bis 4: verbunden, eigene Nummer
+//     beiTeilnehmer(nummern) {},     // Liste hat sich geändert, z. B. [1, 2, 3]
+//     beiDazu(nummer) {},            // ein Gerät kam dazu
+//     beiWeg(nummer) {},             // ein Gerät ist weg (Gerät 2 bis 4; geht Gerät 1, kommt beiFehler)
+//     beiLos(nummern) {},            // die Gruppe ist geschlossen
+//     beiNachricht(daten, von) {},   // von = Nummer des Absenders
+//     beiFehlversuch(art) {},        // Gerät 1: ein Beitritt kam nicht zustande ('direkt'), die Gruppe bleibt
+//     beiFehler(art) {},             // Ende: 'vermittlung', 'code', 'gesperrt', 'direkt', 'verloren'
 //   });
 //   v.einladen();  oder  v.beitreten('1234');
-//   v.senden(daten);        schnell, Verlorenes wird nicht wiederholt
-//   v.sendenSicher(daten);  kommt an, in der richtigen Reihenfolge
-//   v.schliessen();
-// Jedes Objekt ist für genau eine Verbindung. Nach einem Fehler ein neues anlegen.
+//   v.los();                  Gerät 1: Gruppe schließen (ab zwei Geräten)
+//   v.senden(daten);          schnell an alle anderen, Verlorenes wird nicht wiederholt
+//   v.sendenSicher(daten);    kommt an, in der richtigen Reihenfolge
+//   v.senden(daten, 3);       nur an Gerät 3 (beide Arten)
+//   v.nummer();  v.teilnehmer();  v.schliessen();
+// Jedes Objekt ist für genau eine Gruppe. Nach einem Fehler ein neues anlegen.
 'use strict';
 const Verbindung = (() => {
   const ADRESSE = 'https://verbinden.spiele-ag.de/';
@@ -25,13 +35,15 @@ const Verbindung = (() => {
   function neu(wahl) {
     const rufe = wahl || {};
     const adresse = rufe.adresse || ADRESSE;
-    let pc = null, schnell = null, sicher = null;
-    let rolle = '', verbunden = false, zu = false;
+    const hoechstens = [2, 3, 4].indexOf(rufe.hoechstens) >= 0 ? rufe.hoechstens : 2;
+    const glieder = new Map();              // Nummer -> Verbindung zu diesem Gerät (bei Gerät 2 bis 4 nur zu Gerät 1)
+    let rolle = '', nummer = 0, liste = [], zu = false, geschlossen = false;
     let offen = null;                       // {code, schluessel} solange der Code auf der Vermittlung liegt
-    let zuletzt = 0, letzterTakt = 0;
+    let taktUhr = 0, letzterTakt = 0, frageUhr = 0, fragtGerade = false, gleichNochmal = false, aussetzer = 0, ende = 0;
     const uhren = [];
 
     const spaeter = (f, ms) => { const u = setTimeout(f, ms); uhren.push(u); return u; };
+    const ruf = (name, a, b) => { if (rufe[name]) rufe[name](a, b); };
 
     async function frage(daten) {
       const abbruch = new AbortController();
@@ -52,71 +64,155 @@ const Verbindung = (() => {
       }
     }
 
+    function codeLoeschen() {
+      if (!offen) return;
+      const o = offen; offen = null;
+      clearTimeout(frageUhr);
+      frage({ a: 'abbrechen', code: o.code, schluessel: o.schluessel }).catch(() => {});
+    }
+
     function abraeumen() {
       uhren.splice(0).forEach(clearTimeout);
-      if (offen) {
-        const o = offen; offen = null;
-        frage({ a: 'abbrechen', code: o.code, schluessel: o.schluessel }).catch(() => {});
-      }
+      glieder.forEach(g => clearTimeout(g.uhr));
+      clearTimeout(frageUhr);
+      clearInterval(taktUhr);
+      codeLoeschen();
     }
 
     function fehler(art) {
       if (zu) return;
       zu = true;
       abraeumen();
-      if (pc) pc.close();
-      if (rufe.beiFehler) rufe.beiFehler(art);
+      glieder.forEach(g => g.pc.close());
+      ruf('beiFehler', art);
     }
 
-    function aufbauen() {
-      pc = new RTCPeerConnection({ iceServers: [] });
-      schnell = pc.createDataChannel('schnell', { negotiated: true, id: 0, ordered: false, maxRetransmits: 0 });
-      sicher = pc.createDataChannel('sicher', { negotiated: true, id: 1 });
-      for (const k of [schnell, sicher]) {
-        k.onopen = pruefeOffen;
-        k.onclose = () => { if (verbunden) fehler('verloren'); };
-        k.onmessage = empfangen;
+    // ---------- eine Verbindung ----------
+    function glied(nr, kennung) {
+      const pc = new RTCPeerConnection({ iceServers: [] });
+      const g = {
+        nr, kennung, pc, da: false, zuletzt: 0, uhr: 0,
+        schnell: pc.createDataChannel('schnell', { negotiated: true, id: 0, ordered: false, maxRetransmits: 0 }),
+        sicher: pc.createDataChannel('sicher', { negotiated: true, id: 1 }),
+      };
+      const meins = () => !zu && glieder.get(nr) === g;
+      for (const k of [g.schnell, g.sicher]) {
+        k.onopen = () => { if (meins()) pruefeOffen(g); };
+        k.onclose = () => { if (meins() && g.da) gliedWeg(g); };
+        k.onmessage = e => { if (meins()) empfangen(g, k === g.sicher, e); };
       }
       pc.oniceconnectionstatechange = pc.onconnectionstatechange = () => {
-        if (pc.iceConnectionState === 'failed' || pc.connectionState === 'failed') fehler(verbunden ? 'verloren' : 'direkt');
+        if (meins() && (pc.iceConnectionState === 'failed' || pc.connectionState === 'failed')) gliedWeg(g);
       };
+      glieder.set(nr, g);
+      return g;
     }
 
-    function empfangen(ereignis) {
-      let m;
-      try { m = JSON.parse(ereignis.data); } catch (e) { return; }
-      zuletzt = performance.now();
-      if (m.ende) fehler('verloren');
-      else if ('n' in m && verbunden && rufe.beiNachricht) rufe.beiNachricht(m.n);
-      else if ('n' in m) spaeter(() => { if (!zu && rufe.beiNachricht) rufe.beiNachricht(m.n); }, 50);
+    function verwerfen(g) {
+      glieder.delete(g.nr);
+      clearTimeout(g.uhr);
+      g.pc.close();
     }
 
-    function pruefeOffen() {
-      if (zu || verbunden || schnell.readyState !== 'open' || sicher.readyState !== 'open') return;
-      verbunden = true;
-      uhren.splice(0).forEach(clearTimeout);
-      zuletzt = letzterTakt = performance.now();
-      const takt = () => {
-        if (zu) return;
+    function gliedWeg(g) {
+      if (rolle === 'zweites') return fehler(nummer ? 'verloren' : 'direkt');
+      verwerfen(g);
+      if (g.da) {
+        neueListe();
+        ruf('beiWeg', g.nr);
+        nachsehenBald();
+      } else {
+        ruf('beiFehlversuch', 'direkt');
+        // Niemand mehr da und kein Code mehr: es kann niemand mehr kommen.
+        if (!offen && !geschlossen && !glieder.size) fehler('code');
+      }
+    }
+
+    function roh(g, sicher, m) {
+      const k = g && (sicher ? g.sicher : g.schnell);
+      if (!zu && k && k.readyState === 'open') k.send(JSON.stringify(m));
+    }
+
+    function takten() {
+      if (taktUhr) return;
+      letzterTakt = performance.now();
+      taktUhr = setInterval(() => {
         const jetzt = performance.now();
         // Hat die eigene Uhr geschlafen (Seite im Hintergrund), wird nicht sofort geurteilt.
-        if (jetzt - letzterTakt > 2500) zuletzt = jetzt;
+        if (jetzt - letzterTakt > 2500) glieder.forEach(g => { g.zuletzt = jetzt; });
         letzterTakt = jetzt;
-        if (jetzt - zuletzt > STILLE_MS) return fehler('verloren');
-        roh(schnell, { puls: 1 });
-        uhren.length = 0;
-        spaeter(takt, 1000);
-      };
-      takt();
-      if (rufe.beiVerbunden) rufe.beiVerbunden(rolle);
+        for (const g of Array.from(glieder.values())) {
+          if (zu) return;
+          if (!g.da) continue;
+          if (jetzt - g.zuletzt > STILLE_MS) gliedWeg(g);
+          else roh(g, false, { puls: 1 });
+        }
+      }, 1000);
     }
 
-    function roh(kanal, m) {
-      if (!zu && kanal && kanal.readyState === 'open') kanal.send(JSON.stringify(m));
+    function pruefeOffen(g) {
+      if (g.da || g.schnell.readyState !== 'open' || g.sicher.readyState !== 'open') return;
+      if (rolle === 'zweites') return;                 // Gerät 2 bis 4 warten auf die Liste von Gerät 1
+      if (geschlossen) return verwerfen(g);
+      g.da = true;
+      clearTimeout(g.uhr);
+      g.zuletzt = performance.now();
+      takten();
+      roh(g, true, { du: g.nr, liste: [1].concat(verbundene()) });
+      neueListe(g.nr);
+      ruf('beiDazu', g.nr);
+      nachsehenBald();
+    }
+
+    const verbundene = () => Array.from(glieder.values()).filter(g => g.da).map(g => g.nr).sort();
+
+    // Gerät 1: Liste neu bilden und an alle schicken (außer an den, der sie gerade bekommen hat).
+    function neueListe(ausser) {
+      liste = [1].concat(verbundene());
+      glieder.forEach(g => { if (g.da && g.nr !== ausser) roh(g, true, { liste }); });
+      ruf('beiTeilnehmer', liste.slice());
+    }
+
+    function empfangen(g, sicher, ereignis) {
+      let m;
+      try { m = JSON.parse(ereignis.data); } catch (e) { return; }
+      if (!m || typeof m !== 'object') return;
+      g.zuletzt = performance.now();
+      if (m.ende) return gliedWeg(g);
+      if (rolle === 'erstes') {
+        // Von den anderen zählen nur Daten und Ziel. Den Absender bestimmt Gerät 1 selbst.
+        if (!g.da || !('n' in m)) return;
+        if (m.an === undefined) glieder.forEach(z => { if (z !== g && z.da) roh(z, sicher, { n: m.n, v: g.nr }); });
+        else if (m.an !== 1) {
+          const z = glieder.get(m.an);
+          if (z && z !== g && z.da) roh(z, sicher, { n: m.n, v: g.nr });
+          return;
+        }
+        ruf('beiNachricht', m.n, g.nr);
+      } else if (m.du) {
+        nummer = m.du;
+        liste = m.liste;
+        g.da = true;
+        clearTimeout(g.uhr);
+        uhren.splice(0).forEach(clearTimeout);
+        takten();
+        ruf('beiVerbunden', nummer);
+        ruf('beiTeilnehmer', liste.slice());
+      } else if (m.liste) {
+        const alt = liste;
+        liste = m.liste;
+        if (m.los) geschlossen = true;
+        for (const n of liste) if (alt.indexOf(n) < 0) ruf('beiDazu', n);
+        for (const n of alt) if (liste.indexOf(n) < 0) ruf('beiWeg', n);
+        ruf('beiTeilnehmer', liste.slice());
+        if (m.los) ruf('beiLos', liste.slice());
+      } else if ('n' in m && nummer) {
+        ruf('beiNachricht', m.n, m.v);
+      }
     }
 
     // Erst alle Adressen sammeln, dann die Beschreibung einmal übergeben.
-    function gesammelt() {
+    function gesammelt(pc) {
       return new Promise(fertig => {
         if (pc.iceGatheringState === 'complete') return fertig();
         const u = setTimeout(fertig, SAMMELN_MS);
@@ -126,68 +222,139 @@ const Verbindung = (() => {
       });
     }
 
+    // ---------- Gerät 1 ----------
     async function einladen() {
       rolle = 'erstes';
+      nummer = 1;
+      liste = [1];
       try {
-        aufbauen();
-        await pc.setLocalDescription(await pc.createOffer());
-        await gesammelt();
-        if (zu) return;
-        const n = await frage({ a: 'neu', angebot: pc.localDescription.sdp });
+        const n = await frage({ a: 'neu', hoechstens });
         offen = { code: n.code, schluessel: n.schluessel };
-        if (zu) return abraeumen();
-        if (rufe.beiCode) rufe.beiCode(n.code, n.gueltig);
-        const ende = Date.now() + n.gueltig * 1000;
-        let aussetzer = 0;
-        const nachsehen = async () => {
-          if (zu || !offen) return;
+        if (zu) return codeLoeschen();
+        ende = Date.now() + n.gueltig * 1000;
+        ruf('beiCode', n.code, n.gueltig);
+        frageUhr = setTimeout(nachsehen, 1000);
+      } catch (e) {
+        fehler(e && e.art ? e.art : 'vermittlung');
+      }
+    }
+
+    // Der Code gilt nicht mehr, ohne dass Gerät 1 ihn löschen müsste.
+    function codeVorbei(grund) {
+      offen = null;
+      clearTimeout(frageUhr);
+      if (grund !== 'voll' && !glieder.size) return fehler(grund === 'weg' ? 'vermittlung' : 'code');
+      ruf('beiCodeZu', grund);
+    }
+
+    function nachsehenBald() {
+      if (!offen) return;
+      if (fragtGerade) { gleichNochmal = true; return; }
+      clearTimeout(frageUhr);
+      frageUhr = setTimeout(nachsehen, 0);
+    }
+
+    async function nachsehen() {
+      if (zu || !offen || fragtGerade) return;
+      fragtGerade = true;
+      const o = offen;
+      try {
+        const w = await frage({ a: 'warten', code: o.code, schluessel: o.schluessel, da: verbundene() });
+        aussetzer = 0;
+        if (zu || offen !== o) return;
+        if (w.voll) return codeVorbei('voll');
+        for (const n of w.neue) annehmen(n);
+      } catch (e) {
+        if (zu || offen !== o) return;
+        if (e.art === 'code') return codeVorbei(verbundene().length === hoechstens - 1 ? 'voll' : 'abgelaufen');
+        if (++aussetzer >= 5) return codeVorbei('weg');
+      } finally {
+        fragtGerade = false;
+      }
+      if (Date.now() > ende + 2000) return codeVorbei('abgelaufen');
+      clearTimeout(frageUhr);
+      frageUhr = setTimeout(nachsehen, gleichNochmal ? 0 : 1000);
+      gleichNochmal = false;
+    }
+
+    // Ein Gerät möchte dazu: eigene Verbindung aufbauen und antworten.
+    async function annehmen(anfrage) {
+      const alt = glieder.get(anfrage.nummer);
+      if (alt) {
+        if (alt.da || alt.kennung === anfrage.kennung) return;
+        verwerfen(alt);                                // der Platz wurde inzwischen neu vergeben
+      }
+      const g = glied(anfrage.nummer, anfrage.kennung);
+      const meins = () => !zu && glieder.get(g.nr) === g;
+      g.uhr = setTimeout(() => { if (meins() && !g.da) gliedWeg(g); }, DIREKT_MS);
+      try {
+        await g.pc.setRemoteDescription({ type: 'offer', sdp: anfrage.angebot });
+        await g.pc.setLocalDescription(await g.pc.createAnswer());
+        await gesammelt(g.pc);
+        if (!meins() || !offen) return;
+        await frage({ a: 'antwort', code: offen.code, schluessel: offen.schluessel,
+          nummer: g.nr, kennung: g.kennung, antwort: g.pc.localDescription.sdp });
+      } catch (e) {
+        if (!meins() || g.da) return;
+        if (!e || !e.art) gliedWeg(g);                 // unbrauchbare Verbindungsdaten
+        else if (e.art === 'code') verwerfen(g);       // der Platz ist schon wieder frei
+      }
+    }
+
+    function los() {
+      if (zu || rolle !== 'erstes' || geschlossen || liste.length < 2) return false;
+      geschlossen = true;
+      codeLoeschen();
+      glieder.forEach(g => { if (!g.da) verwerfen(g); });
+      glieder.forEach(g => roh(g, true, { los: 1, liste }));
+      ruf('beiLos', liste.slice());
+      return true;
+    }
+
+    // ---------- Gerät 2 bis 4 ----------
+    async function beitreten(code) {
+      rolle = 'zweites';
+      try {
+        const g = glied(1);
+        await g.pc.setLocalDescription(await g.pc.createOffer());
+        await gesammelt(g.pc);
+        if (zu) return;
+        const h = await frage({ a: 'beitreten', code: String(code), angebot: g.pc.localDescription.sdp });
+        if (zu) return;
+        spaeter(() => fehler('direkt'), DIREKT_MS);
+        let fehlt = 0;
+        const abholen = async () => {
+          if (zu || g.da) return;
           try {
-            const w = await frage({ a: 'warten', code: offen.code, schluessel: offen.schluessel });
-            aussetzer = 0;
+            const w = await frage({ a: 'abholen', code: String(code), gast: h.gast });
+            fehlt = 0;
             if (zu) return;
-            if (w.antwort) {
-              offen = null;                       // die Vermittlung hat den Eintrag damit gelöscht
-              uhren.splice(0).forEach(clearTimeout);
-              spaeter(() => fehler('direkt'), DIREKT_MS);
-              return await pc.setRemoteDescription({ type: 'answer', sdp: w.antwort }).catch(() => fehler('direkt'));
-            }
+            if (w.antwort) return await g.pc.setRemoteDescription({ type: 'answer', sdp: w.antwort }).catch(() => fehler('direkt'));
           } catch (e) {
-            if (e.art === 'code') { offen = null; return fehler('code'); }
-            if (++aussetzer >= 5) return fehler('vermittlung');
+            if (zu || g.da) return;
+            if (e.art === 'code') return fehler('code');
+            if (++fehlt >= 5) return fehler('vermittlung');
           }
-          if (Date.now() > ende + 2000) return fehler('code');
-          spaeter(nachsehen, 1000);
+          spaeter(abholen, 1000);
         };
-        spaeter(nachsehen, 1000);
+        spaeter(abholen, 1000);
       } catch (e) {
         fehler(e && e.art ? e.art : 'direkt');
       }
     }
 
-    async function beitreten(code) {
-      rolle = 'zweites';
-      try {
-        const h = await frage({ a: 'holen', code: String(code) });
-        if (zu) return;
-        aufbauen();
-        await pc.setRemoteDescription({ type: 'offer', sdp: h.angebot });
-        await pc.setLocalDescription(await pc.createAnswer());
-        await gesammelt();
-        if (zu) return;
-        await frage({ a: 'antwort', code: String(code), gast: h.gast, antwort: pc.localDescription.sdp });
-        if (!zu && !verbunden) spaeter(() => fehler('direkt'), DIREKT_MS);
-      } catch (e) {
-        fehler(e && e.art ? e.art : 'direkt');
-      }
+    function senden(sicher, daten, an) {
+      if (rolle === 'zweites') roh(glieder.get(1), sicher, { n: daten, an });
+      else glieder.forEach(g => { if (g.da && (an === undefined || an === g.nr)) roh(g, sicher, { n: daten, v: 1 }); });
     }
 
     function schliessen() {
       if (zu) return;
-      if (verbunden) roh(sicher, { ende: 1 });
+      glieder.forEach(g => { if (g.da) roh(g, true, { ende: 1 }); });
       zu = true;
       abraeumen();
-      const alt = pc;
-      if (alt) setTimeout(() => alt.close(), 300);
+      const alle = Array.from(glieder.values());
+      setTimeout(() => alle.forEach(g => g.pc.close()), 300);
     }
 
     // Nur Art und Anzahl der Adressen, nie die Adressen selbst.
@@ -208,18 +375,24 @@ const Verbindung = (() => {
     function einzelheiten() {
       return {
         rolle,
-        verbindung: pc ? pc.connectionState || '-' : '-',
-        ice: pc ? pc.iceConnectionState : '-',
-        kanaele: schnell ? schnell.readyState + ' / ' + sicher.readyState : '-',
-        eigene: adressen(pc && pc.localDescription),
-        andere: adressen(pc && pc.remoteDescription),
+        nummer,
+        verbindungen: Array.from(glieder.values()).sort((a, b) => a.nr - b.nr).map(g => ({
+          nummer: g.nr,
+          verbindung: g.pc.connectionState || '-',
+          ice: g.pc.iceConnectionState,
+          kanaele: g.schnell.readyState + ' / ' + g.sicher.readyState,
+          eigene: adressen(g.pc.localDescription),
+          andere: adressen(g.pc.remoteDescription),
+        })),
       };
     }
 
     return {
-      einladen, beitreten, schliessen, einzelheiten,
-      senden: daten => roh(schnell, { n: daten }),
-      sendenSicher: daten => roh(sicher, { n: daten }),
+      einladen, beitreten, los, schliessen, einzelheiten,
+      nummer: () => nummer,
+      teilnehmer: () => liste.slice(),
+      senden: (daten, an) => senden(false, daten, an),
+      sendenSicher: (daten, an) => senden(true, daten, an),
     };
   }
 

@@ -1,0 +1,188 @@
+# Spielt das Galopprennen in der echten Oberfläche (Chrome oder Edge ohne Fenster): Auswahl, Knöpfe, Tasten,
+# Zurück, Ergebnis, Rekord, die drei Bildebenen und die Nähte der Landschaft.
+# Aufruf:  python werkzeuge/pferderennen-oberflaeche-pruefen.py [--bilder ORDNER]   -> muss "GESAMT: OK" melden
+# Mit --bilder werden Bildschirmfotos von Startbild, Rennen, Endspurt, Ziel und Ergebnis abgelegt.
+import html, os, pathlib, re, shutil, subprocess, sys, tempfile
+sys.stdout.reconfigure(encoding='utf-8')
+
+wurzel = pathlib.Path(__file__).resolve().parent.parent
+spiel = wurzel / 'spiele/pferdesport'
+browser = next((p for p in [r'C:\Program Files\Google\Chrome\Application\chrome.exe', r'C:\Program Files (x86)\Google\Chrome\Application\chrome.exe',
+                            r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe', r'C:\Program Files\Microsoft\Edge\Application\msedge.exe']
+                if os.path.exists(p)), None) or shutil.which('chrome') or shutil.which('msedge')
+if not browser:
+    sys.exit('GESAMT: FEHLER (weder Edge noch Chrome gefunden)')
+
+# Eigene Uhr: die Bilder werden von Hand weitergeschaltet.
+VOR = """<script>window.__f=[];window.__t=0;window.requestAnimationFrame=f=>{window.__f.push(f)};performance.now=()=>window.__t;
+HTMLImageElement.prototype.decode=undefined;
+window.__err=[];onerror=(m,a,l)=>{__err.push(m+' '+l)};try{localStorage.clear()}catch(e){}</script>"""
+GEMEINSAM = r"""
+const $=i=>document.getElementById(i), T=()=>RennTest, L=[]; const sag=(n,ok,mehr)=>L.push((ok?'ok    ':'FEHLER')+' '+n+(mehr?'  ('+mehr+')':''));
+function bild(n,fps){for(let i=0;i<n;i++){__t+=1000/(fps||60);const f=__f;__f=[];f.forEach(g=>g(__t));}}
+const zeiger=(typ,id,ziel)=>(ziel||window).dispatchEvent(new PointerEvent(typ,{pointerId:id,bubbles:true,cancelable:true,button:0,pointerType:'touch'}));
+const taste=(typ,code)=>{const e=new KeyboardEvent(typ,{code:code,key:code==='Space'?' ':code,bubbles:true,cancelable:true});window.dispatchEvent(e);return e;};
+const Z=()=>T().zustand();
+const pause=()=>new Promise(r=>setTimeout(r,20));
+const warte=async()=>{for(let i=0;i<1500&&T().phase()!=='zaehlen';i++)await pause();bild(1);};
+const start=async k=>{$(k||'renn-start-knopf').click();await warte();};
+const kachel=(art,id)=>document.querySelector('.kachelwahl[data-art="'+art+'"][data-id="'+id+'"]');
+const sport=a=>[...document.querySelectorAll('.sportwahl button')].find(b=>b.dataset.sport===a&&b.offsetParent).click();
+// Kraft einteilen wie ein kluges Kind
+let an=false;
+function reiten(){const s=Z();if(!s)return;const rest=800-s.pferde[0].x;
+  const soll=rest<200?true:an&&s.kraft<0.55?false:!an&&s.kraft>0.8?true:an;
+  if(soll!==an){an=soll;zeiger(an?'pointerdown':'pointerup',9,an?$('renn-gas'):window);}}
+"""
+PROBE = GEMEINSAM + r"""
+(async()=>{try{
+const drin=e=>{const k=e.getBoundingClientRect();return k.left>=-0.5&&k.top>=-0.5&&k.right<=innerWidth+0.5&&k.bottom<=innerHeight+0.5&&k.width>0;};
+const frei=(a,b)=>{const x=a.getBoundingClientRect(),y=b.getBoundingClientRect();return x.right<=y.left+1||y.right<=x.left+1||x.bottom<=y.top+1||y.bottom<=x.top+1;};
+const alleFrei=l=>{const s=[];for(let i=0;i<l.length;i++)for(let j=i+1;j<l.length;j++)if(!frei(l[i],l[j]))s.push((l[i].id||l[i].className)+'/'+(l[j].id||l[j].className));return s;};
+bild(3);
+sag('Voreinstellung Springreiten', !$('start-schirm').hidden&&$('renn-start').hidden&&$('rennbahn').hidden);
+const sp=[...$('start-schirm').querySelectorAll('.sportwahl button')];
+sag('Sportartwahl auf dem Startbild, mindestens 64 px hoch', sp.length===2&&sp.every(b=>drin(b)&&b.getBoundingClientRect().height>=64));
+for(let i=0;i<200&&!Object.keys(Bilder.fest).length;i++)await pause();
+localStorage.setItem('kinderspiele.pferdesport.pferd','fuchs'); localStorage.setItem('kinderspiele.pferdesport.rekord3.springen.leicht','{"fehler":4,"zeit":40}');
+const vorher=JSON.stringify(Object.entries(localStorage).filter(e=>!e[0].includes('galopp')&&!e[0].includes('sportart')).sort());
+sport('galopp'); bild(2);
+sag('Galopprennen wird gemerkt', localStorage.getItem('kinderspiele.pferdesport.sportart')==='galopp'&&$('start-schirm').hidden&&!$('renn-start').hidden);
+sag('Springreiten-Bilder freigegeben', !Object.keys(Bilder.fest).length&&!Bilder.paar());
+const kk=[...document.querySelectorAll('.kachelwahl')];
+sag('6 Pferde, 6 Trikots, 3 Stufen', kk.length===15);
+const teile=[...kk,$('renn-start-knopf'),$('renn-menue'),...$('renn-start').querySelectorAll('.sportwahl button'),$('renn-vorschau'),$('renn-start').querySelector('h1')];
+sag('Startbild passt ins Fenster '+innerWidth+'x'+innerHeight, teile.every(drin), teile.filter(e=>!drin(e)).map(e=>e.id||e.textContent).join(','));
+const klein=kk.concat($('renn-start-knopf')).filter(b=>{const k=b.getBoundingClientRect();return k.width<63.5||k.height<63.5;});
+sag('Auswahlflächen mindestens 64 px', !klein.length, klein.map(b=>b.textContent+' '+Math.round(b.getBoundingClientRect().width)+'x'+Math.round(b.getBoundingClientRect().height)).join(','));
+sag('nichts überlappt auf dem Startbild', !alleFrei(teile).length, alleFrei(teile).join(' '));
+sag('Vorschau ist groß genug', $('renn-vorschau').getBoundingClientRect().height>=innerHeight*0.3, Math.round($('renn-vorschau').getBoundingClientRect().height)+' px');
+kachel('pferd','palomino').click(); kachel('trikot','violett').click(); kachel('stufe','mittel').click();
+const g=n=>localStorage.getItem('kinderspiele.pferdesport.galopp.'+n);
+sag('Auswahl unter eigenen Schlüsseln gemerkt', g('pferd')==='palomino'&&g('trikot')==='violett'&&g('stufe')==='mittel'&&localStorage.getItem('kinderspiele.pferdesport.pferd')==='fuchs');
+await start();
+sag('Start mit Zählen', T().phase()==='zaehlen'&&$('meldung').textContent==='3');
+const pp=T().paare();
+sag('Gegner bekommen die übrigen Pferde und Trikots, nichts doppelt', new Set(pp.map(p=>p.pferd.id)).size===6&&new Set(pp.map(p=>p.trikot.id)).size===6&&pp[0].pferd.id==='palomino'&&pp[0].trikot.id==='violett');
+const texte=new Set(); for(let i=0;i<170;i++){bild(1);texte.add($('meldung').textContent);}
+sag('3, 2, 1, Los!', ['3','2','1','Los!'].every(t=>texte.has(t))&&T().phase()==='lauf', [...texte].join(' '));
+const knoepfe=[$('renn-gas'),$('bahn-hoch'),$('bahn-runter'),$('renn-ende')];
+const oben=[$('renn-ende'),...$('renn-leiste').querySelectorAll('.tafel'),$('kraft'),$('strecke')];
+sag('Knöpfe im Rennen mindestens 64 px und im Fenster', knoepfe.slice(0,3).every(b=>drin(b)&&b.getBoundingClientRect().width>=64&&b.getBoundingClientRect().height>=64)&&knoepfe[3].getBoundingClientRect().height>=48);
+sag('Anzeige und Knöpfe überlappen nicht', !alleFrei(oben.concat(knoepfe.slice(0,3))).length, alleFrei(oben.concat(knoepfe.slice(0,3))).join(' '));
+sag('Kraftbalken groß', $('kraft').getBoundingClientRect().width>=150&&$('kraft').getBoundingClientRect().height>=36, Math.round($('kraft').getBoundingClientRect().width)+' px');
+bild(60);
+const ich=T().lage().ich, hoch=$('bahn-hoch').getBoundingClientRect(), gas=$('renn-gas').getBoundingClientRect();
+sag('eigenes Pferd links der Mitte, nicht unter den Knöpfen', ich.nx<innerWidth*0.5&&ich.x>hoch.right&&ich.x+ich.b<gas.left, Math.round(ich.x)+' bis '+Math.round(ich.x+ich.b));
+sag('Gold-Pfeil und Pferd unter der Anzeige', ich.y>$('strecke').getBoundingClientRect().bottom-4, Math.round(ich.y));
+// Bahnwechsel
+const s=Z(); s.pferde.slice(1).forEach((p,i)=>{if(p.bahn===1||p.von===1){p.x=s.pferde[0].x+40+i*5;}});
+zeiger('pointerdown',2,$('bahn-hoch')); zeiger('pointerup',2); bild(30);
+sag('▲ wechselt nach hinten', s.pferde[0].bahn===1&&s.pferde[0].w===1);
+zeiger('pointerdown',3,$('bahn-runter')); zeiger('pointerup',3); bild(30); sag('▼ wechselt nach vorn', s.pferde[0].bahn===2);
+const n=s.pferde[1]; n.bahn=n.von=3; n.w=1; n.x=s.pferde[0].x; taste('keydown','ArrowDown'); bild(1);
+sag('belegte Bahn: Hinweis, kein Wechsel', s.pferde[0].bahn===2&&!$('hinweis').hidden&&$('hinweis').textContent.includes('belegt'));
+// Windschatten
+n.bahn=n.von=2; n.x=s.pferde[0].x+5; n.v=s.pferde[0].v; bild(3);
+sag('Windschatten wird angezeigt', !$('wind').hidden&&$('wind').textContent==='Windschatten'&&frei($('wind'),$('kraft')));
+taste('keydown','ArrowRight'); bild(2); const g1=Z().gas; taste('keyup','ArrowRight'); bild(2); sag('Pfeil rechts = Schneller', g1&&!Z().gas);
+taste('keydown','Space'); bild(2); const g2=Z().gas; taste('keyup','Space'); bild(2); sag('Leertaste = Schneller', g2&&!Z().gas);
+zeiger('pointerdown',9,$('renn-gas')); window.dispatchEvent(new Event('blur')); bild(2); sag('Fensterwechsel: nichts bleibt gedrückt', !Z().gas&&!$('renn-gas').classList.contains('gedrueckt'));
+$('renn-ende').click(); sag('Zurück im Rennen führt zum Startbild, Abbruch zählt nicht', T().phase()==='start'&&!$('renn-start').hidden&&$('rennbahn').hidden&&g('rekord.mittel')===null);
+
+// Die drei Ebenen: aus den Zeichenbefehlen eines ganzen Rennens messen
+let F=null; const P=CanvasRenderingContext2D.prototype, haupt=$('rennbahn').getContext('2d');
+const um=(name,fn)=>{const alt=P[name];P[name]=function(...a){if(this===haupt&&F)fn.apply(this,a);return alt.apply(this,a);};};
+um('drawImage',function(img,...a){const u=RennBilder.umgebung();for(const k in u)if(u[k]===img){(F[k]||(F[k]=[])).push({x:a[0],b:a[2]});}});
+um('fillRect',function(x,y,b,h){if(this.fillStyle==='#d6dcde'){const M=T().masse();(Math.abs(y+h-(M.H-28*M.u))<1?F.vorn:F.hinten).push(x);}});
+await start(); bild(170);
+const M=T().masse(), La=T().landschaft(), s5=5*M.s, m=(d,n)=>{d=((d%n)+n)%n;return d>n/2?d-n:d;};
+let alt=null, weg={hinten:0,vorn:0,rasen:0,blumen:0,buesche:0,land:0}, abw={ziel:0,naht:0}, zielErst=null, ziele=0, vmin=99, vmax=0, tribuene=null, winds=0, spurt=false, jubel=false, plaetze=new Set();
+for(let i=0;i<9000&&T().phase()!=='ergebnis';i++){
+  if(T().phase()==='lauf'){ if(i%200<100) reiten(); else if(i%200===100){an=false;zeiger('pointerup',9);} }
+  F={hinten:[],vorn:[]}; bild(1); if(T().phase()==='ergebnis')break;
+  const z=Z(), v=z.pferde[0].v; if(i>200&&T().phase()==='lauf'){vmin=Math.min(vmin,v);vmax=Math.max(vmax,v);} if($('meldung').textContent==='Endspurt!')spurt=true; plaetze.add($('r-platz').textContent);
+  const lk=Object.keys(F).filter(k=>k.startsWith('renn-landschaft')).map(k=>({n:+k.slice(-2)-1,x:F[k][0].x,b:F[k][0].b})).sort((a,b)=>a.x-b.x);
+  for(let j=1;j<lk.length;j++){abw.naht=Math.max(abw.naht,Math.abs(lk[j].x-lk[j-1].x-La.kachel)); if(lk[j].n!==(lk[j-1].n+1)%10)abw.naht=99;}
+  if(!lk.length||lk[0].x>0.5||lk[lk.length-1].x+lk[lk.length-1].b<M.W-0.5)abw.naht=99;
+  const jetzt={hinten:F.hinten[0],vorn:F.vorn[0],rasen:F['renn-rasen'][0],blumen:F['renn-blumen'][0],buesche:F['renn-buesche'][0],land:{x:lk[0].x-lk[0].n*La.kachel}};
+  if(alt){ weg.hinten+=-m(jetzt.hinten-alt.hinten,s5); weg.vorn+=-m(jetzt.vorn-alt.vorn,s5);
+    for(const k of ['rasen','blumen','buesche']) weg[k]+=-m(jetzt[k].x-alt[k].x,jetzt[k].b-(k==='rasen'||k==='blumen'||k==='buesche'?1:0));
+    weg.land+=-m(jetzt.land.x-alt.land.x,La.ganz); }
+  alt=jetzt;
+  if(F['renn-zielpfosten']){ziele++; const d=m(F['renn-zielpfosten'][0].x-jetzt.hinten,s5); if(zielErst===null)zielErst=d; abw.ziel=Math.max(abw.ziel,Math.abs(m(d-zielErst,s5)));}
+  if(tribuene===null&&z.pferde[0].x>=800){ tribuene=0.9156*La.ganz+jetzt.land.x - M.W/2; }
+}
+zeiger('pointerup',9);
+const r=(k)=>weg[k]/weg.hinten;
+sag('ganzes Rennen mit wechselndem Tempo gemessen', weg.hinten>700*M.s&&vmax-vmin>1.5, Math.round(weg.hinten/M.s)+' m, Tempo '+vmin.toFixed(1)+' bis '+vmax.toFixed(1));
+sag('Geländer, Rasen, Blumenhecke laufen gleich schnell', ['vorn','rasen','blumen'].every(k=>Math.abs(weg[k]-weg.hinten)<=1.5), ['vorn','rasen','blumen'].map(k=>(weg[k]-weg.hinten).toFixed(2)).join(' / ')+' px Unterschied');
+sag('Zielpfosten steht fest zum Geländer', ziele>30&&abw.ziel<=1, abw.ziel.toFixed(2)+' px in '+ziele+' Bildern');
+sag('Buschreihe 0,55', Math.abs(r('buesche')-0.55)<0.002, r('buesche').toFixed(4));
+sag('Landschaft zwischen 0,25 und 0,35, gleich bleibend', Math.abs(r('land')-La.fern)<0.002&&La.fern>=0.25&&La.fern<=0.35, r('land').toFixed(4));
+sag('Kacheln der Landschaft lückenlos und in Reihenfolge', abw.naht<0.01, abw.naht.toFixed(3));
+sag('am Ziel steht die Tribüne in der Bildmitte', tribuene!==null&&Math.abs(tribuene)<=M.W*0.02, tribuene&&tribuene.toFixed(1)+' px neben der Mitte');
+sag('Meldung „Endspurt!“', spurt);
+sag('Ergebnis erscheint', T().phase()==='ergebnis'&&!$('renn-ergebnis').hidden);
+const li=[...$('re-liste').children];
+sag('Rangliste mit sechs Zeilen und Trikotfarben', li.length===6&&li.every(l=>l.querySelector('i').style.background)&&$('re-liste').querySelectorAll('.ich').length===1);
+const platz=+$('re-platz').textContent.split(' ')[1];
+sag('Sterne passen zum Platz', document.querySelectorAll('#re-sterne span:not(.leer)').length===Math.max(0,4-platz), 'Platz '+platz+', '+$('re-zeit').textContent);
+const rek=JSON.parse(g('rekord.mittel')||'null');
+sag('Rekord je Stufe gespeichert', rek&&rek.platz===platz&&g('rekord.leicht')===null);
+sag('Ergebnis: Knöpfe sichtbar', drin($('renn-nochmal'))&&drin($('renn-zurueck'))&&drin(li[5]));
+await start('renn-nochmal'); sag('Nochmal startet neu', T().phase()==='zaehlen'&&Z().pferde[0].x===0);
+$('renn-ende').click(); await start(); for(let i=0;i<9000&&T().phase()!=='ergebnis';i++)bild(1); $('renn-zurueck').click(); sag('Zurück aus dem Ergebnis zum Startbild', T().phase()==='start'&&!$('renn-start').hidden&&$('renn-rekord').textContent.startsWith('Rekord Mittel'));
+sport('springen'); bild(2);
+sag('zurück zum Springreiten: Rennbilder freigegeben', !RennBilder.pferde()&&!Object.keys(RennBilder.umgebung()).length&&!$('start-schirm').hidden&&$('renn-start').hidden);
+sag('Speicher vom Springreiten unverändert', vorher===JSON.stringify(Object.entries(localStorage).filter(e=>!e[0].includes('galopp')&&!e[0].includes('sportart')).sort())&&$('rekord').textContent.startsWith('Rekord: 4'));
+}catch(x){L.push('FEHLER '+x.stack)}
+L.push(__err.length?'FEHLER Seite: '+__err.join('; '):'ok    keine Fehlermeldungen');
+const p=document.createElement('pre'); p.id='aus'; p.textContent=L.join('\n'); document.body.appendChild(p);
+})();
+"""
+FOTO = GEMEINSAM + r"""
+(async()=>{
+bild(3); sport('galopp'); kachel('pferd','fuchs').click(); kachel('trikot','gelb').click(); kachel('stufe','mittel').click();
+const was='__WAS__';
+if(was!=='start'){ await start(); bild(170);
+  const bis={rennen:260,endspurt:640,ziel:796,ergebnis:9999}[was];
+  for(let i=0;i<9000&&T().phase()!=='ergebnis';i++){ if(Z().pferde[0].x>=bis)break; if(T().phase()==='lauf')reiten(); bild(1); }
+}
+for(let i=0;i<150;i++)await pause();
+})();
+"""
+
+def seite(ordner, skript):
+    t = (spiel / 'index.html').read_text(encoding='utf-8')
+    t = t.replace('<head>', '<head>\n<base href="%s/">' % spiel.as_uri()).replace('<script src="daten.js', VOR + '\n<script src="daten.js')
+    # Die Meldungen blenden sich sonst im Foto aus
+    t = t.replace('</body>', '<script>window.addEventListener("load",function(){%s});</script>\n</body>' % skript)
+    p = pathlib.Path(ordner, 'test.html'); p.write_text(t, encoding='utf-8'); return p.as_uri()
+
+def lauf(ordner, adresse, groesse, *extra):
+    return subprocess.run([browser, '--headless=new', '--disable-gpu', '--no-first-run', '--hide-scrollbars', '--allow-file-access-from-files', '--virtual-time-budget=600000',
+                           '--user-data-dir=' + str(pathlib.Path(ordner, 'profil')), '--window-size=%d,%d' % (groesse[0] + 16, groesse[1] + 95), *extra, adresse],
+                          capture_output=True, timeout=280)
+
+bilder = pathlib.Path(sys.argv[sys.argv.index('--bilder') + 1]).resolve() if '--bilder' in sys.argv else None
+alles = True
+with tempfile.TemporaryDirectory(prefix='renntest-', ignore_cleanup_errors=True) as ordner:
+    # Die Zahlen sind die Größe der Seite (das Fenster ohne Oberfläche bekommt einen Rand dazu).
+    groessen = [('Tablet quer', (1180, 820)), ('Handy quer', (844, 390))]
+    if '--nur-bilder' not in sys.argv:
+        for name, groesse in groessen + [('kleines Handy quer', (667, 375)), ('PC', (1920, 1000))]:
+            d = lauf(ordner, seite(ordner, PROBE), groesse, '--dump-dom').stdout.decode('utf-8', 'replace')
+            m = re.search(r'<pre id="aus">(.*?)</pre>', d, re.S)
+            text = html.unescape(m.group(1)) if m else 'FEHLER keine Ausgabe'
+            alles &= 'FEHLER' not in text
+            print('--- %s ---\n%s' % (name, text), flush=True)
+    if bilder:
+        bilder.mkdir(parents=True, exist_ok=True)
+        for name, groesse in groessen:
+            for was in ['start', 'rennen', 'endspurt', 'ziel', 'ergebnis']:
+                ziel = bilder / ('%s-%dx%d.png' % (was, *groesse))
+                lauf(ordner, seite(ordner, FOTO.replace('__WAS__', was)), groesse, '--screenshot=' + str(ziel))
+                print('Foto', ziel.name, ziel.exists(), flush=True)
+print('GESAMT: OK' if alles else 'GESAMT: FEHLER')
+sys.exit(0 if alles else 1)

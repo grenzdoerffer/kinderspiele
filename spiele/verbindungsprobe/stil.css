@@ -44,16 +44,27 @@ p { margin: 8px 0; }
   width: 80vw; height: 80vw; max-width: 46vh; max-height: 46vh;
 }
 @supports (height: 100dvh) { #feld { max-width: 46dvh; max-height: 46dvh; } }
-#punkt {
-  position: absolute; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%;
-  background: #ffd45c; border: 4px solid #fff; left: 50%; top: 50%; pointer-events: none;
+.punkt {
+  position: absolute; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; border: 4px solid rgba(255, 255, 255, 0.55);
+  display: flex; align-items: center; justify-content: center; font-size: 1.5rem; font-weight: 800; color: #123a4a; pointer-events: none;
 }
+.punkt.ich { border-color: #fff; box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.35); z-index: 1; }
+.nr1 { background: #ffd45c; }
+.nr2 { background: #ff8a8a; }
+.nr3 { background: #7be896; }
+.nr4 { background: #c3a2ff; }
+#liste { list-style: none; margin: 8px 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+#liste li { color: #123a4a; font-weight: 700; font-size: 1.1rem; padding: 8px 14px; border-radius: 12px; }
+#du { font-weight: 700; }
+#du:empty, #code-text:empty { display: none; }
 .neben { text-align: center; width: 100%; max-width: 420px; }
 #ergebnis { background: #fff; color: #123a4a; border-radius: 14px; padding: 8px 12px; }
-#ergebnis strong { display: block; font-size: 1.8rem; }
 #ergebnis table { width: 100%; border-collapse: collapse; text-align: left; }
-#ergebnis td { padding: 2px 0; }
-#ergebnis td:last-child { text-align: right; font-weight: 700; white-space: nowrap; padding-left: 8px; }
+#ergebnis th, #ergebnis td { padding: 2px 0 2px 6px; font-size: 0.95rem; vertical-align: top; }
+#ergebnis th:first-child, #ergebnis td:first-child { padding-left: 0; }
+#ergebnis th:not(:first-child), #ergebnis td:not(:first-child) { text-align: right; font-weight: 700; }
+#ergebnis th small { display: block; font-weight: 400; }
+#ergebnis tr.urteil td { font-size: 1.1rem; }
 
 @media (orientation: landscape) {
   .schirm { padding-top: calc(env(safe-area-inset-top, 0px) + 12px); padding-left: calc(env(safe-area-inset-left, 0px) + var(--zk-breite)); }
@@ -61,7 +72,7 @@ p { margin: 8px 0; }
   .inhalt.zwei > * { flex: 1; }
   .spiel { flex-direction: row; justify-content: center; gap: 16px; }
   #feld { width: 50vw; height: 50vw; max-width: calc(100vh - 90px); max-height: calc(100vh - 90px); }
-  .neben { flex: 1; max-width: 340px; min-width: 180px; }
+  .neben { flex: 1; max-width: 400px; min-width: 180px; }
 }
 @supports (height: 100dvh) {
   @media (orientation: landscape) { #feld { max-width: calc(100dvh - 90px); max-height: calc(100dvh - 90px); } }

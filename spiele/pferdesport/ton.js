@@ -45,8 +45,41 @@
     zisch('bandpass', [750, 900, 680, 620][nr % 4], 0.07, 0.22 * l);
   }
 
+  // Galopprennen: das Feld (leise, dumpf) und der Jubel ab dem Endspurt
+  function feld(laut) {
+    ton(85, 45, 0.07, 0.09 * laut);
+    zisch('lowpass', 420, 0.06, 0.07 * laut);
+  }
+  let jubel = null;
+  function jubelAn(laut) {
+    if (!audio) return;
+    const t = audio.currentTime;
+    if (!jubel) {
+      const q = audio.createBufferSource(), f = audio.createBiquadFilter(), g = audio.createGain();
+      const welle = audio.createOscillator(), tiefe = audio.createGain();
+      q.buffer = rauschen; q.loop = true;
+      f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = 0.7;
+      g.gain.value = 0.0001;
+      welle.frequency.value = 3.1; tiefe.gain.value = 260;       // das Rufen schwillt auf und ab
+      welle.connect(tiefe); tiefe.connect(f.frequency);
+      q.connect(f); f.connect(g); g.connect(audio.destination);
+      q.start(t); welle.start(t);
+      jubel = { q: q, welle: welle, g: g };
+    }
+    jubel.g.gain.cancelScheduledValues(t);
+    jubel.g.gain.setTargetAtTime(Math.max(0.0001, laut), t, 0.4);
+  }
+  function jubelAus() {
+    if (!jubel) return;
+    try { jubel.g.gain.value = 0; jubel.q.stop(); jubel.welle.stop(); jubel.g.disconnect(); } catch (e) { /* schon aus */ }
+    jubel = null;
+  }
+
   wurzel.Ton = {
     wecken: wecken,
+    feld: feld, jubelAn: jubelAn, jubelAus: jubelAus,
+    zaehl: function (los) { ton(los ? 880 : 440, los ? 880 : 440, los ? 0.5 : 0.18, 0.18, 0, 'triangle'); },
+    belegt: function () { ton(180, 140, 0.12, 0.15, 0, 'square'); },
     huf: huf,
     absprung: function () { zisch('highpass', 1500, 0.25, 0.06); },
     landung: function () { ton(100, 40, 0.18, 0.4); zisch('lowpass', 900, 0.2, 0.3); ton(90, 40, 0.14, 0.3, 0.09); },

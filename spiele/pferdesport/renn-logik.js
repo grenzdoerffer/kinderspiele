@@ -1,0 +1,216 @@
+// Regeln für das Galopprennen, ohne Zeichnung und ohne Oberfläche. Gerechnet wird in festen kleinen
+// Zeitschritten, deshalb ist das Ergebnis bei 30, 60 oder 120 Bildern pro Sekunde gleich.
+// Längen in Metern, Zeiten in Sekunden. x = Stelle der Nase. Bahn 0 ist die hinterste, 5 die vorderste.
+// Später kommen Hürden als eigene Einträge in STUFEN bzw. eigene Regeln dazu; die Zeichnung liest nur den Zustand.
+(function (wurzel) {
+  'use strict';
+
+  // ---------- Alle Stellschrauben an einer Stelle ----------
+  const WERTE = {
+    laenge: 800, spurtAb: 200, bahnen: 6,
+    ruhig: 14.0, schnell: 16.4, spurt: 17.6, leer: 12.6, auslauf: 11.0,
+    anziehen: 5, bremsen: 3,          // m/s je Sekunde
+    verbrauch: 1 / 20,                // Kraft je Sekunde bei "Schneller"
+    verbrauchSpurt: 1.25,             // im Endspurt so viel mal mehr
+    erholung: 1 / 34,
+    windVerbrauch: 0.55, windErholung: 2,
+    windWeit: 9,                      // Windschatten: höchstens so weit hinter einem Pferd derselben Bahn
+    mindest: 3.4,                     // so dicht laufen zwei Pferde einer Bahn höchstens hintereinander
+    wachAb: 0.25,                     // müde, bis wieder so viel Kraft da ist
+    wechselZeit: 0.4,
+    schritt: 1 / 60,
+    foto: 0.10                        // Fotofinish: so knapp (Sekunden)
+  };
+
+  // Zielzeiten der fünf Gegner je Stufe (Sekunden, ohne Behinderung). Mit dem Prüfprogramm abgestimmt.
+  const STUFEN = {
+    leicht: { name: 'Leicht', zeiten: [54.2, 55.0, 55.8, 56.6, 57.6] },
+    mittel: { name: 'Mittel', zeiten: [53.1, 53.7, 54.4, 55.1, 56.0] },
+    schwer: { name: 'Schwer', zeiten: [52.5, 52.9, 53.3, 53.8, 54.6] }
+  };
+  // Einteilung der Gegner: positiv = vorn schneller, negativ = hinten schneller
+  const EINTEILUNG = [-0.035, -0.02, 0, 0.02, 0.035];
+
+  function zufall(saat) {             // kleiner Zufallsgenerator (mulberry32), damit Prüfläufe wiederholbar sind
+    let a = saat >>> 0;
+    return function () {
+      a = (a + 0x6D2B79F5) >>> 0;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function mischen(liste, r) {
+    for (let i = liste.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); const t = liste[i]; liste[i] = liste[j]; liste[j] = t; }
+    return liste;
+  }
+
+  // pferde[0] ist immer das eigene. Aussehen (Pferd, Trikot) vergibt die Oberfläche.
+  function neu(stufe, saat) {
+    const S = STUFEN[stufe] || STUFEN.leicht, r = zufall(saat === undefined ? 1 : saat);
+    const zeiten = mischen(S.zeiten.map(function (z) { return z + (r() * 0.7 - 0.35); }), r);
+    const teil = mischen(EINTEILUNG.slice(), r);
+    const bahnen = mischen([0, 1, 3, 4, 5], r);
+    const pferd = function (nr, bahn) { return { nr: nr, bahn: bahn, von: bahn, w: 1, x: 0, v: 0, zeit: null, warte: 0 }; };
+    const liste = [pferd(0, 2)];
+    for (let i = 0; i < 5; i++) {
+      const g = pferd(i + 1, bahnen[i]);
+      g.ziel = zeiten[i]; g.a = teil[i];
+      liste.push(g);
+    }
+    return { stufe: STUFEN[stufe] ? stufe : 'leicht', t: 0, pferde: liste, kraft: 1, leer: false, gas: false, wind: false, spurt: false, ende: false, ereignisse: [] };
+  }
+
+  function melden(st, art, mehr) { st.ereignisse.push(Object.assign({ art: art }, mehr || {})); }
+  // Während eines Bahnwechsels belegt ein Pferd beide Bahnen.
+  function belegt(p, bahn) { return p.bahn === bahn || (p.w < 1 && p.von === bahn); }
+  function teiltBahn(p, q) { return belegt(q, p.bahn) || (p.w < 1 && belegt(q, p.von)); }
+
+  function frei(st, p, bahn, vorn) {
+    if (bahn < 0 || bahn >= WERTE.bahnen) return false;
+    return !st.pferde.some(function (q) {
+      if (q === p || !belegt(q, bahn)) return false;
+      const d = q.x - p.x;
+      return d > -WERTE.mindest && d < (vorn || WERTE.mindest);
+    });
+  }
+
+  function wechseln(st, p, richtung) {
+    if (p.w < 1 || st.ende) return false;
+    const ziel = p.bahn + richtung;
+    if (!frei(st, p, ziel)) return false;
+    p.von = p.bahn; p.bahn = ziel; p.w = 0;
+    return true;
+  }
+  // Eigener Bahnwechsel: -1 = nach hinten (▲), +1 = nach vorn (▼)
+  function bahnwechsel(st, richtung) {
+    const p = st.pferde[0];
+    if (p.w < 1 || p.zeit !== null) return false;
+    const ok = wechseln(st, p, richtung);
+    if (!ok) melden(st, 'belegt');
+    return ok;
+  }
+  function gas(st, an) { st.gas = !!an; }
+
+  // Nächstes Pferd vor p auf einer gemeinsamen Bahn
+  function vordermann(st, p) {
+    let v = null;
+    st.pferde.forEach(function (q) {
+      if (q !== p && q.x > p.x && teiltBahn(p, q) && (!v || q.x < v.x)) v = q;
+    });
+    return v;
+  }
+
+  function wunschTempo(st, p, dt) {
+    if (p.nr === 0) {
+      if (p.zeit !== null) return WERTE.auslauf;
+      const rest = WERTE.laenge - p.x;
+      return st.leer ? WERTE.leer : st.gas ? (rest <= WERTE.spurtAb ? WERTE.spurt : WERTE.schnell) : WERTE.ruhig;
+    }
+    if (p.zeit !== null) return WERTE.auslauf;
+    // Gegner: festes Tempoprofil, unabhängig davon, was die Spielerin tut
+    const vm = WERTE.laenge / (p.ziel - 1.6);
+    return vm * (1 + p.a * (1 - 2 * p.x / WERTE.laenge)) * Math.min(1, (st.t + dt) / 3.2);
+  }
+
+  // Gegner, die auflaufen, suchen eine freie Nachbarbahn.
+  function ausweichen(st, p, dt) {
+    p.warte -= dt;
+    if (p.warte > 0 || p.w < 1) return;
+    const v = vordermann(st, p);
+    if (!v || v.x - p.x > 5.5) return;
+    const wunsch = wunschTempo(st, p, 0);
+    if (v.v >= wunsch - 0.1) return;
+    const seiten = (p.nr % 2) ? [-1, 1] : [1, -1];
+    for (let i = 0; i < 2; i++) {
+      const z = p.bahn + seiten[i];
+      if (frei(st, p, z, 6) && wechseln(st, p, seiten[i])) { p.warte = 1; return; }
+    }
+    p.warte = 0.25;
+  }
+
+  function schritt(st) {
+    if (st.ende) return;
+    const dt = WERTE.schritt, ich = st.pferde[0];
+    st.pferde.forEach(function (p) {
+      if (p.w < 1) p.w = Math.min(1, p.w + dt / WERTE.wechselZeit);
+      if (p.nr && p.zeit === null) ausweichen(st, p, dt);
+    });
+
+    // Windschatten: ein Pferd dicht davor auf derselben Bahn
+    const v = vordermann(st, ich);
+    const wind = !!v && ich.zeit === null && v.x - ich.x <= WERTE.windWeit;
+    if (wind !== st.wind) { st.wind = wind; if (wind) melden(st, 'wind'); }
+
+    // Kraft
+    if (ich.zeit === null) {
+      if (st.kraft <= 0 && !st.leer) { st.leer = true; melden(st, 'muede'); }
+      if (st.leer && st.kraft > WERTE.wachAb) st.leer = false;
+      if (st.gas && !st.leer) st.kraft -= WERTE.verbrauch * (WERTE.laenge - ich.x <= WERTE.spurtAb ? WERTE.verbrauchSpurt : 1) * (wind ? WERTE.windVerbrauch : 1) * dt;
+      else st.kraft += WERTE.erholung * (wind ? WERTE.windErholung : 1) * dt;
+      st.kraft = Math.max(0, Math.min(1, st.kraft));
+    }
+
+    // Laufen: von vorn nach hinten, damit niemand durch ein anderes Pferd hindurchläuft
+    st.pferde.slice().sort(function (a, b) { return b.x - a.x; }).forEach(function (p) {
+      let z = wunschTempo(st, p, dt);
+      const vor = vordermann(st, p);
+      if (vor) z = Math.min(z, Math.max(0, vor.v + (vor.x - p.x - WERTE.mindest - 0.3) * 1.5));
+      // Gegner laufen exakt ihr Profil; das eigene Pferd zieht an und wird weich langsamer
+      if (p.nr === 0 || p.zeit !== null || z < p.v) p.v += Math.max(-WERTE.bremsen * 3 * dt, Math.min(WERTE.anziehen * dt, z - p.v));
+      else p.v = Math.min(z, p.v + WERTE.anziehen * dt);
+      let x = p.x + p.v * dt;
+      if (vor && x > vor.x - WERTE.mindest) { x = Math.max(p.x, vor.x - WERTE.mindest); p.v = Math.min(p.v, vor.v); }
+      if (p.zeit === null && x >= WERTE.laenge) {
+        p.zeit = st.t + dt * (WERTE.laenge - p.x) / Math.max(1e-9, x - p.x);
+        if (p.nr === 0) melden(st, 'ziel', { platz: platz(st, p.zeit), foto: knapp(st) });
+      }
+      p.x = x;
+    });
+    st.t += dt;
+
+    if (!st.spurt && ich.x >= WERTE.laenge - WERTE.spurtAb) { st.spurt = true; melden(st, 'spurt'); }
+    if (st.pferde.every(function (p) { return p.zeit !== null; }) || st.t > 150) st.ende = true;
+  }
+
+  function weiter(st, rest, dt) {
+    rest += dt;
+    while (rest >= WERTE.schritt - 1e-9 && !st.ende) { schritt(st); rest -= WERTE.schritt; }
+    return Math.max(0, rest);
+  }
+
+  // Platz des eigenen Pferds: nach Zielzeit, sonst nach der Stelle auf der Bahn
+  function platz(st, meine) {
+    const ich = st.pferde[0];
+    if (meine === undefined) meine = ich.zeit;
+    return 1 + st.pferde.filter(function (p) {
+      if (p === ich) return false;
+      if (p.zeit !== null) return meine === null || p.zeit < meine;
+      return meine === null && p.x > ich.x;
+    }).length;
+  }
+  // Ist der Zieleinlauf um das eigene Pferd sehr knapp? (auch mit Pferden, die gleich danach ankommen)
+  function knapp(st) {
+    const ich = st.pferde[0];
+    return st.pferde.some(function (p) {
+      if (p === ich) return false;
+      if (p.zeit !== null) return Math.abs(p.zeit - ich.zeit) < WERTE.foto;
+      return (WERTE.laenge - p.x) / Math.max(1, p.v) < WERTE.foto;
+    });
+  }
+  // Alle, in der Reihenfolge des Einlaufs
+  function rangliste(st) {
+    return st.pferde.slice().sort(function (a, b) {
+      return (a.zeit === null ? 1e9 - a.x : a.zeit) - (b.zeit === null ? 1e9 - b.x : b.zeit);
+    });
+  }
+  function sterne(p) { return p <= 3 ? 4 - p : 0; }
+  function krone(st) { return st.stufe === 'schwer' && platz(st) === 1; }
+  function besser(neuE, alt) { return !alt || neuE.platz < alt.platz || (neuE.platz === alt.platz && neuE.zeit < alt.zeit); }
+
+  const Renn = { WERTE: WERTE, STUFEN: STUFEN, neu: neu, schritt: schritt, weiter: weiter, gas: gas, bahnwechsel: bahnwechsel,
+    platz: platz, rangliste: rangliste, sterne: sterne, krone: krone, besser: besser, frei: frei, belegt: belegt, zufall: zufall };
+  if (typeof module !== 'undefined' && module.exports) module.exports = Renn;
+  else wurzel.Renn = Renn;
+})(this);
