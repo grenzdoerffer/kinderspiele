@@ -7,7 +7,7 @@ Einfache Browser-Spiele (nur HTML, CSS, JavaScript, keine externen Bibliotheken)
 - Keine Safari-Funktionen, die nur in den neuesten Versionen laufen. Bei neuen Funktionen die nötige Mindestversion nennen.
 
 ## Datenschutz und Inhalte
-- Kein Konto, keine Werbung, keine Käufe, keine Datenerfassung, keine Netzwerkzugriffe beim Spielen. Spielstände und Bestwerte nur lokal auf dem Gerät.
+- Kein Konto, keine Werbung, keine Käufe, keine Datenerfassung, keine Netzwerkzugriffe beim Spielen. Spielstände und Bestwerte nur lokal auf dem Gerät. Ausnahme von "keine Netzwerkzugriffe" nur für das Spielen zu zweit an zwei Geräten.
 - Öffentliches Repository: keine Namen, Fotos oder persönlichen Daten in Code, Inhalten oder Commits. Commits mit der noreply-Adresse.
 - Musik und Grafik nur selbst erzeugt oder lizenzfrei. Gekaufte MP3s nie ins Repository.
 - Keine Nachbauten bekannter Spiele, Figuren oder Marken (auch nicht Minecraft). Keine Pixel-Optik.
@@ -73,6 +73,7 @@ Mehrere Sitzungen arbeiten gleichzeitig, jede in ihrem Ordner, alle auf `main`, 
 | C:\SPIELE-KATZE | Dächerkatze | `daecherkatze` |
 | C:\SPIELE-FRECHDACHSE | Frechdachse | `frechdachse` |
 | C:\SPIELE-BLECHKRAWALL | Blechkrawall | `blechkrawall` |
+| C:\SPIELE-VERBINDUNGSPROBE | Verbindungsprobe (Spielen zu zweit) | `verbindungsprobe` |
 | C:\SPIELE-BALLDUELL | Ballduell (samt Auswahlseite `zuzweit/`) | `ballduell` |
 - Eine Sitzung ändert nur den Ordner ihres Spiels (`spiele/<spiel>/`) und höchstens dessen Kachel auf der Startseite. Anderes (Startseite, Gemeinsames, andere Spiele) nur in C:\SPIELE und nur, wenn der Auftrag es verlangt. Zum Rhythmusspiel gehören fachlich auch `werkzeuge/lied-pruefen.py` und `bilder/begleiter/`; beides darf aus C:\SPIELE-RHYTHMUS geändert werden.
 - Veröffentlichen nach dem Commit mit `python werkzeuge/veroeffentlichen.py`: holt den Stand, führt neuere Veröffentlichungen anderer Sitzungen zusammen, prüft, pusht (`HEAD:main`), wiederholt bei Ablehnung. Ohne Rückfrage; angehalten wird nur bei einem echten Konflikt (es nimmt das Zusammenführen zurück und nennt die Dateien). Ein Ordner auf einem anderen Zweig (Rennen: `rennen`) führt `origin/main` zuerst hinein; das Skript tut das ebenfalls.

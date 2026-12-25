@@ -204,10 +204,10 @@ async function lauf() {
     for (const [w, h] of [[1180, 820], [844, 390], [1366, 768]]) {
       const n = w + 'x' + h;
       await oeffne('index.html', w, h);
-      const s = await js(`(() => { const m = document.getElementById('menue'), k = [...document.querySelectorAll('.kachel')].map(e => e.getBoundingClientRect()), n = document.getElementById('neu-laden').getBoundingClientRect();
-        return { anzahl: k.length, rest: m.scrollHeight - m.clientHeight, reihen: new Set(k.map(r => Math.round(r.top))).size, breite: Math.round(k[0].width),
+      const s = await js(`(() => { const m = document.getElementById('menue'), alle = [...document.querySelectorAll('.kachel')], k = alle.filter(e => !e.hidden).map(e => e.getBoundingClientRect()), n = document.getElementById('neu-laden').getBoundingClientRect();
+        return { anzahl: k.length, alle: alle.length, aus: alle.filter(e => e.hidden).map(e => e.textContent.trim()).join(), aussichtbar: alle.filter(e => e.hidden && e.getClientRects().length).length, rest: m.scrollHeight - m.clientHeight, reihen: new Set(k.map(r => Math.round(r.top))).size, breite: Math.round(k[0].width),
           draussen: k.filter(r => r.left < 0 || r.right > innerWidth || r.bottom > innerHeight).length, verdeckt: k.filter(r => r.right > n.left && r.left < n.right && r.bottom > n.top && r.top < n.bottom).length }; })()`);
-      sag(n + ' Startseite: ' + s.anzahl + ' Kacheln ohne Wischen', s.anzahl === 13 && s.rest <= 0 && s.reihen === 2 && !s.draussen && !s.verdeckt, JSON.stringify(s));
+      sag(n + ' Startseite: ' + s.anzahl + ' Kacheln ohne Wischen', s.alle === 13 && (s.aus === '' || s.aus === 'Liederheft') && !s.aussichtbar && s.anzahl === (s.aus ? 12 : 13) && s.rest <= 0 && s.reihen === 2 && !s.draussen && !s.verdeckt, JSON.stringify(s));
       await foto(n + '-1-startseite');
       await oeffne('zuzweit/'); await foto(n + '-2-zuzweit');
       await oeffne('spiele/ballduell/');
