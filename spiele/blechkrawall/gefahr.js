@@ -81,7 +81,7 @@
         const f = s.kaempfer[i];
         if (f.aktion === 'haengt') {
           f.vx = 0; f.vy = 0; f.schub = 0;
-          f.y += (hoehe(f) - f.y) * (1 - Math.exp(-9 * dt));
+          f.y += (hoehe(f) - f.y) * (1 - BK.Posen.hoch(-9 * dt));
           if (ge.t >= G.halten) { loslassen(f, G.benommen); kosten(f, G.schaden); melde(s, 'faellt', i); }
         } else if (ge.t <= G.greifen && !ge.erwischt[i] && f.aktion !== 'sitzen' && f.aktion !== 'aufstehen' && f.aktion !== 'umgeworfen' && Math.abs(f.x - ge.x) < G.breite) {
           ge.erwischt[i] = true;

@@ -72,11 +72,11 @@
     g.globalAlpha = f.schutz > 0 && Math.floor(uhr * 16) % 2 ? 0.8 : 1;
     g.save(); g.translate(X(f.x) + zittern * m, Y(f.y)); g.scale(f.richtung, 1); g.imageSmoothingQuality = 'high';
     getoent = gleich && i === 1;      // gleich gegen gleich: der Gegner in einer anderen Farbe
-    bunt = i === 0 && eigene !== 'original';
+    lack = i === 0 ? eigene : andere;
     if (R.anlauf && f.anlauf >= R.anlauf.zeit) schwungStriche(R);
     if (R.bild === 'boje') boje(f, R, sk, P); else if (R.bild === 'kran') kran(f, R, sk, P); else gemalt(f, R, sk);
     g.restore();
-    getoent = false; bunt = false;
+    getoent = false; lack = 'original';
     g.globalAlpha = 1;
   }
 
@@ -138,7 +138,7 @@
     (arten || []).every(art => teileVon(art).every(n => dunkel[n])) &&
     (!arten || arten[0] !== arten[1] || teileVon(arten[0]).every(n => Object.keys(TOENE).every(t => andersDunkel[t + ':' + n])));
   // Eigene Farbe aus der Werkstatt: je Farbe einmal ausgerechnet und behalten
-  let eigene = 'original', bunt = false;
+  let eigene = 'original', andere = 'original', lack = 'original';
   const gefaerbt = {};
   function male(art, farbe) {
     if (!BK.FARBEN[farbe] || !BK.FARBEN[farbe].rgb) return;
@@ -151,11 +151,14 @@
       gefaerbt[k] = { hell: c, dunkel: abdunkeln(c) };
     }
   }
-  // Farbe der Spielerin (Kämpfer 0) ab jetzt
-  function farbe(art, name) { eigene = name || 'original'; male(art, eigene); }
+  // Farbe der Spielerin (Kämpfer 0) ab jetzt, zu zweit auch die von Kämpfer 1
+  function farbe(art, name, art2, name2) {
+    eigene = name || 'original'; male(art, eigene);
+    andere = (art2 && name2) || 'original'; if (art2) male(art2, andere);
+  }
   function q(name, hinten) {
     if (getoent) return (hinten ? andersDunkel : andersHell)[gegenTon() + ':' + name];
-    const g2 = bunt && gefaerbt[name + ':' + eigene];
+    const g2 = gefaerbt[name + ':' + lack];
     if (g2) return hinten ? g2.dunkel : g2.hell;
     return (hinten ? dunkel : bilder)[name];
   }
