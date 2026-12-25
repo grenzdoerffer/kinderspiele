@@ -88,6 +88,7 @@ html, body {
   -webkit-touch-callout: none;
   transition: transform 0.1s ease, box-shadow 0.1s ease;
 }
+.kachel[hidden] { display: none; }
 .kachel img { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
 .kachel::after {
   content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 42%;
@@ -124,6 +125,11 @@ html, body {
 }
 @media (orientation: portrait) and (min-width: 700px) {
   #kacheln { --spalten: 4; --reihen: 4; --rand: 2rem; --platz: 320px; }
+}
+
+/* Quer mit einer ausgeblendeten Kachel (12 statt 13): zwei gleich volle Reihen, Kachelgröße wie sonst */
+@media (orientation: landscape) {
+  #kacheln:has(> .kachel[hidden]) { grid-template-columns: repeat(6, var(--k)); }
 }
 
 /* Niedrig und quer (Handy): kleiner Titel, "Neu laden" oben rechts, damit es keine Kachel verdeckt */
