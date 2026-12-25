@@ -320,7 +320,7 @@ async function lauf() {
       await warte(300); const t1 = await js('SCHAU.test().zeit'); await warte(1500); const t2 = await js('SCHAU.test().zeit');
       await js(`delete document.hidden; document.dispatchEvent(new Event('visibilitychange'))`);
       sag(stufe + ': im Hintergrund steht der Takt', Math.abs(t2 - t1) < 0.05 && await js('!document.getElementById("pause").hidden'), (t2 - t1).toFixed(2) + ' s');
-      await klick('pause-weiter'); await warte(1200);
+      await klick('pause-weiter'); await warte(2100 + 1200);   // zählt 3, 2, 1
       sag(stufe + ': Weiter läuft', await js('SCHAU.test().zeit') > t2 + 0.6);
       await js('document.querySelector("#lauf .zum-start").click()');
       sag(stufe + ': Zurück aus dem Lauf -> Startbild', await js('!SCHAU.test().lauf && !document.getElementById("start").hidden'));

@@ -110,6 +110,21 @@
     });
   }
 
+  // --- Uhr und Pause ---
+  function uhrStarten() {
+    uhrStoppen();
+    zeitTimer = setInterval(function () {
+      zeitSekunden++;
+      $('zeit').textContent = zeitText(zeitSekunden);
+    }, 1000);
+  }
+  function uhrStoppen() {
+    if (zeitTimer) { clearInterval(zeitTimer); zeitTimer = null; }
+  }
+  var pause = window.Pause.neu({
+    nach: $('ende-knopf'), anhalten: uhrStoppen, weiter: uhrStarten, zurueck: zumStart
+  });
+
   // --- Spiel starten ---
   function los() {
     wecken();
@@ -132,16 +147,15 @@
     anzeigen();
     spielLaufend = true;
 
-    zeitTimer = setInterval(function () {
-      zeitSekunden++;
-      $('zeit').textContent = zeitText(zeitSekunden);
-    }, 1000);
+    uhrStarten();
+    pause.spielt(true);
   }
 
   // --- Spiel beenden ---
   function beenden() {
     spielLaufend = false;
-    if (zeitTimer) { clearInterval(zeitTimer); zeitTimer = null; }
+    pause.spielt(false);
+    uhrStoppen();
     if (endeTimer) { clearTimeout(endeTimer); endeTimer = null; }
   }
 
@@ -403,7 +417,7 @@
   $('loeschen-knopf').addEventListener('click', loeschen);
   $('hilfe-knopf').addEventListener('click', hilfe);
   $('menue-knopf').addEventListener('click', function () {
-    window.location.href = '../../index.html?v=6.2';
+    window.location.href = '../../index.html?v=6.3';
   });
 
   // --- Initialisierung ---

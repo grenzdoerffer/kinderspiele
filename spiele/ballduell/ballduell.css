@@ -56,3 +56,5 @@ h1, h2, p { margin: 0; }
   .platz { --lang: min(600px, calc(100vh - 2 * var(--zk-hoehe) - var(--st) - var(--sb) + 56px)); }
   @media (max-height: 560px) { .platz { --lang: calc(100vh - var(--zk-hoehe) - var(--st) - var(--sb) - 10px); } }
 }
+/* Pause oben in der Mitte: für beide gleich nah und weit weg von den Schlägern */
+.pause-knopf { --ps-links: calc(50% - 32px); }

@@ -166,9 +166,16 @@
 
   function versuche(tun) { try { return tun(); } catch (e) { return undefined; } }
 
+  let angehalten = false;                           // Pause im Spiel: kein Tipp weckt den Ton
+  function pause(an) {
+    if (an === angehalten) return;
+    angehalten = an;
+    if (an) versuche(() => { if (audio) { const p = audio.suspend(); if (p && p.catch) p.catch(() => {}); } });
+    else if (audio) wecken();
+  }
   function wecken() {
     versuche(() => {
-      if (document.hidden) return;
+      if (document.hidden || angehalten) return;
       if (!audio) {
         const Art = window.AudioContext || window.webkitAudioContext;
         if (!Art) return;
@@ -197,7 +204,7 @@
   }
 
   wurzel.KatzeTon = {
-    EREIGNIS: EREIGNIS, werk: werk, protokoll: protokoll, wecken: wecken, klang: klang,
+    EREIGNIS: EREIGNIS, werk: werk, protokoll: protokoll, wecken: wecken, pause: pause, klang: klang,
     ereignis: (was, o) => { if (EREIGNIS[was]) klang(EREIGNIS[was], o); },
     // Pfoten im Takt der Laufbilder
     pfoten: (lauf, laenge, laeuft) => {

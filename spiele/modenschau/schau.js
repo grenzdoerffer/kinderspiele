@@ -87,7 +87,7 @@
     lichtAus();
     MUSIK.stoppen();
     if (gang) gang.frei();
-    $('pause').hidden = true;
+    PAUSE.spielt(false);
   }
 
   // Aus einer Berührung heraus: Ton wecken, Figur zeichnen, dann läuft die Schau.
@@ -133,6 +133,7 @@
     huelle.style.visibility = '';
     $('lauf-wort').textContent = '';
     messen(l);
+    PAUSE.spielt(true);
     pauseAktualisieren();
     zeichnen();
   }
@@ -415,23 +416,26 @@
 
   // ---------- Pause: App im Hintergrund, Gerät gesperrt oder Handy hochkant ----------
   function hochkant() { return window.innerHeight > window.innerWidth && window.innerWidth < 600; }
-  function anhalten() {
-    if (!lauf || !lauf.plan || !$('pause').hidden) return;
-    lauf.halt = performance.now();
-    cancelAnimationFrame(lauf.bild);
-    if (lauf.ctx) lauf.ctx.suspend();
-    $('pause').hidden = false;
-  }
-  function weiter() {
-    if (!lauf || $('pause').hidden || hochkant()) return;
-    $('pause').hidden = true;
-    if (lauf.ctx) lauf.ctx.resume(); else lauf.ersatz += performance.now() - lauf.halt;
-    lauf.letzte = null;
-    zeichnen();
-  }
+  var PAUSE = window.Pause.neu({
+    nach: document.querySelector('#lauf .zum-start'),
+    anhalten: function () {
+      lauf.halt = performance.now();
+      cancelAnimationFrame(lauf.bild);
+      if (lauf.ctx) lauf.ctx.suspend();
+    },
+    weiter: function () {
+      if (lauf.ctx) lauf.ctx.resume(); else lauf.ersatz += performance.now() - lauf.halt;
+      lauf.letzte = null;
+      zeichnen();
+    },
+    zurueck: function () { stopp(); A.zumStart(); },
+    darfWeiter: function () { return !hochkant(); },
+    vorzaehlen: 3
+  });
+  var anhalten = PAUSE.anhalten;
   function pauseAktualisieren() {
-    $('pause-text').textContent = hochkant() ? 'Bitte quer halten' : 'Pause';
     if (document.hidden || hochkant()) anhalten();
+    if (!$('pause-weiter').hidden) $('pause-text').textContent = hochkant() ? 'Bitte quer halten' : 'Pause';
     if (lauf && lauf.plan) {
       messen(lauf);
       if (lauf.gang && lauf.stellung) lauf.gang.zeichne(lauf.stellung); // neue Größe leert die Zeichenfläche
@@ -448,6 +452,7 @@
     var stand = l.wertung.stand;
     cancelAnimationFrame(l.bild);
     lauf = null;
+    PAUSE.spielt(false);
     runde.stand = stand;
     ergebnis(stand);
   }
@@ -572,7 +577,6 @@
   };
   $('nochmal').onclick = laufen;
   $('neues-motto').onclick = neuesMotto;
-  $('pause-weiter').onclick = weiter;
   // "Zurück" geht eine Stufe: aus Runde und Ergebnis zum Startbild des Spiels.
   Array.prototype.forEach.call(document.querySelectorAll('.zum-start'), function (k) { k.onclick = function () { stopp(); A.zumStart(); }; });
 

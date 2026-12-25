@@ -208,7 +208,6 @@
     $('lade-schirm').hidden = neu !== 'laden';
     $('start-schirm').hidden = neu !== 'start';
     $('ergebnis-schirm').hidden = neu !== 'ergebnis';
-    $('pause-schirm').hidden = neu !== 'pause';
     $('anzeige').hidden = neu !== 'spiel' && neu !== 'pause';
     $('lade-knopf').hidden = !((neu === 'spiel' || neu === 'pause') && !L.STUFEN[stufe].autoNachladen);
   }
@@ -219,9 +218,10 @@
     $('baelle').innerHTML = '<i></i>'.repeat(L.STUFEN[stufe].baelle);
     serieZeigen(1);
     zeige('spiel');
+    PAUSE.spielt(true);
     anzeigen();
   }
-  function zumStart() { s = null; effekteLoeschen(); wahlZeigen(); zeige('start'); zeichnen(); }
+  function zumStart() { s = null; effekteLoeschen(); wahlZeigen(); PAUSE.spielt(false); zeige('start'); zeichnen(); }
   function wahlZeigen() {
     STUFEN.forEach(([id, name]) => {
       const k = $('stufe-' + id), r = rekord(id);
@@ -245,6 +245,7 @@
     $('e-rekord').hidden = !neu;
     Ton.ende();
     effekteLoeschen();
+    PAUSE.spielt(false);
     zeige('ergebnis');
     zeichnen();
     // kurz sperren, damit ein letzter Wurf-Tipp nichts ausloest
@@ -252,8 +253,13 @@
     knoepfe.forEach(k => { k.disabled = true; });
     setTimeout(() => knoepfe.forEach(k => { k.disabled = false; }), 700);
   }
-  function pause() { if (phase === 'spiel') zeige('pause'); }
-  function weiter() { if (phase === 'pause') { letzte = null; zeige('spiel'); } }
+  const PAUSE = window.Pause.neu({
+    nach: $('ende-knopf'),
+    anhalten: () => zeige('pause'),
+    weiter: () => { letzte = null; zeige('spiel'); },
+    zurueck: zumStart
+  });
+  const pause = PAUSE.anhalten;
 
   // ---------- Eingaben ----------
   buehne.addEventListener('pointerdown', e => {
@@ -265,8 +271,6 @@
   $('lade-knopf').addEventListener('pointerdown', e => { if (e.button > 0) return; e.preventDefault(); e.stopPropagation(); nachladen(); });
   $('ende-knopf').addEventListener('click', zumStart);
   $('zurueck-knopf').addEventListener('click', zumStart);
-  $('pause-zurueck').addEventListener('click', e => { e.stopPropagation(); zumStart(); });
-  $('pause-schirm').addEventListener('click', weiter);
   $('los-knopf').addEventListener('click', los);
   $('nochmal-knopf').addEventListener('click', los);
   STUFEN.forEach(([id]) => {

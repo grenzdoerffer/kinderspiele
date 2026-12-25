@@ -117,7 +117,7 @@ const MESSEN = `(async()=>{
     const spiel = await b.lies(`(()=>{const P=KatzeTon.protokoll;P.length=0;const gesehen={};const echt=Katze.schritt;
       Katze.schritt=(z,e,s)=>{echt(z,e,s);for(const w of z.ereignisse)gesehen[w]=(gesehen[w]||0)+1};
       const taste=(t,c)=>window.dispatchEvent(new KeyboardEvent(t,{code:c,bubbles:true}));
-      taste('keydown','ArrowRight');for(let i=0;i<60*40&&KatzeTest.phase()==='spiel';i++){if(i%50===0)taste('keydown','Space');if(i%50===25)taste('keyup','Space');__bild(1)}
+      taste('keydown','ArrowRight');for(let i=0;i<60*40&&KatzeTest.phase()==='spiel';i++){if(i%50===0)taste('keydown','ArrowUp');if(i%50===25)taste('keyup','ArrowUp');__bild(1)}
       taste('keyup','ArrowRight');Katze.schritt=echt;
       const zahl={};P.forEach(n=>zahl[n]=(zahl[n]||0)+1);
       return {gesehen:gesehen,zahl:zahl,je:Object.entries(gesehen).map(([w,n])=>[w,n,zahl[KatzeTon.EREIGNIS[w]]||0])}})()`);

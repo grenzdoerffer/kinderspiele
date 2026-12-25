@@ -47,9 +47,7 @@ button, .gross { font-family: inherit; font-weight: 700; cursor: pointer; touch-
 .leiste { width: min(320px, 70vw); height: 14px; margin: 0 auto 2vh; border-radius: 7px; background: rgba(255,255,255,0.18); overflow: hidden; }
 .leiste i { display: block; width: 0; height: 100%; background: #f6dc9a; }
 #lade-fehler { display: flex; flex-direction: column; align-items: center; }
-#pause-schirm { z-index: 5; background: rgba(12,18,44,0.85); cursor: pointer; }
 #quer-hinweis { z-index: 9; display: flex; align-items: center; justify-content: center; text-align: center; padding: 2rem; background: #16203f; font-size: 1.7rem; font-weight: 700; }
 @media (max-height: 480px) { .gross { min-height: 52px; min-width: 150px; font-size: 1.35rem; } .stufe { min-height: 58px; font-size: 1.2rem; } }
 .zurueck-knopf { --zk-grund: rgba(20,28,62,0.85); --zk-farbe: #fff; --zk-rand: 2px solid rgba(255,255,255,0.55); }
-#spiel:has(#pause-schirm:not([hidden])) #ende-knopf { visibility: hidden; }
-@media (max-width: 760px) { #anzeige { justify-content: flex-end; } }
+@media (max-width: 960px) { #anzeige { justify-content: flex-end; } }

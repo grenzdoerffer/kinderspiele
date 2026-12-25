@@ -180,3 +180,5 @@ button { border: none; font-family: inherit; font-weight: 700; cursor: pointer; 
   .stufe-knopf { min-width: 0; padding: 0.3rem 0.6rem; }
   .stufe-knopf small { font-size: 0.72rem; white-space: nowrap; }
 }
+/* Pause unter "Zurück": So behält das Feld seine Größe */
+.pause-knopf { --ps-links: calc(env(safe-area-inset-left, 0px) + 10px); --ps-oben: calc(env(safe-area-inset-top, 0px) + var(--zk-hoehe)); }

@@ -4,14 +4,14 @@
 // Eine Stufe legt fest, wie viele Spuren es gibt, wie schnell gespielt wird
 // und wie großzügig die Trefferfenster (in Sekunden) sind.
 // Der Schlüssel (z. B. 'leicht') ist der interne Name: Rekorde hängen daran, er bleibt für immer.
-// tasten = Testtasten am PC (nur zum Testen), von links nach rechts, ' ' ist die Leertaste.
+// tasten = Testtasten am PC (nur zum Testen), von links nach rechts. Die Leertaste ist Pause (js/pause.js).
 // Eine neue Stufe = neuer Eintrag hier + je Lied eine Zuordnung
 // für diese Spurenzahl; das Spiel baut Tasten und Spuren aus der Stufe.
 const STUFEN = {
   leicht: {
     name: 'Leicht',
     spuren: 5,
-    tasten: ['D', 'F', ' ', 'J', 'K'],
+    tasten: ['D', 'F', 'G', 'J', 'K'],
     tempoFaktor: 1,
     fallzeit: 2.0,
     fenster: { super: 0.10, gut: 0.20, daneben: 0.30 }

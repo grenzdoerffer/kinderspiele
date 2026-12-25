@@ -3,7 +3,7 @@
   'use strict';
   const O = window.Orca, Bild = window.Bild, Ton = window.Ton;
   const $ = function (id) { return document.getElementById(id); };
-  const MENUE = '../../index.html?v=6.4';
+  const MENUE = '../../index.html?v=6.5';
   const STUFE_KEY = 'kinderspiele.orca.stufe';
   const REKORD_KEY = 'kinderspiele.orca.rekord5.';   // neue Schlüssel, seit Schwung, Abwechslung und Punkte neu abgestimmt sind
 
@@ -34,6 +34,13 @@
     $('serie').textContent = st.serie ? 'Serie ' + st.serie + ' · ×' + String(O.faktor(st)).replace('.', ',') : '';
   }
 
+  const pause = window.Pause.neu({
+    nach: $('ende-knopf'),
+    anhalten: function () { allesLos(); },
+    weiter: function () { allesLos(); letzte = 0; },
+    zurueck: zumStart
+  });
+
   function los() {
     Ton.wecken();
     st = O.neu(stufeId, Math.floor(Math.random() * 1000));
@@ -46,10 +53,12 @@
     $('steuer').hidden = false;
     groesse();
     anzeigen();
+    pause.spielt(true);
   }
 
   function zumStart() {
     st = null; allesLos(); phase = 'start';
+    pause.spielt(false);
     $('steuer').hidden = true;
     $('ergebnis-schirm').hidden = true;
     $('leiste').hidden = true;
@@ -59,6 +68,7 @@
 
   function fertig() {
     phase = 'ende';
+    pause.spielt(false);
     const neuerRekord = st.punkte > rekord(st.id);
     if (neuerRekord) merken(REKORD_KEY + st.id, st.punkte);
     $('e-punkte').textContent = st.punkte;
@@ -92,7 +102,7 @@
   function takt(jetzt) {
     const dt = Math.min(0.1, Math.max(0, (jetzt - letzte) / 1000 || 0));
     letzte = jetzt;
-    if (!hochkant && !document.hidden) {
+    if (!hochkant && !document.hidden && !pause.steht()) {
       c.setTransform(dpr, 0, 0, dpr, 0, 0);
       if (st) {
         speicher += dt;
@@ -166,7 +176,7 @@
   document.addEventListener('touchend', keinFinger);
   document.addEventListener('touchcancel', keinFinger);
 
-  // PC: Pfeiltasten steuern, Leertaste oder Eingabe startet, Esc geht eine Stufe zurück.
+  // PC: Pfeiltasten steuern, Leertaste oder Eingabe startet, im Spiel ist die Leertaste Pause (js/pause.js), Esc geht eine Stufe zurück.
   const TASTEN = { ArrowLeft: 'links', ArrowRight: 'rechts', ArrowUp: 'hoch', ArrowDown: 'runter', Left: 'links', Right: 'rechts', Up: 'hoch', Down: 'runter' };
   function aufgeben() { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); }
   window.addEventListener('keydown', function (e) {
