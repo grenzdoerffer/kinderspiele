@@ -732,7 +732,6 @@ Rennen.Zeichner.prototype.zeichne = function (z, r) {
     spaeter.push(t);
     maxY = t.p1.schirm.y;
   }
-  this.tierZeit = r ? r.zeit : 0;                              // Eistunnel: Bewegung der Tiere nach der Spielzeit
   // Tunnel (tunnel.js): innen wird nichts von draussen gezeichnet, solange die Ausfahrt nicht zu sehen ist
   var TN = Rennen.Tunnel, tv = TN && this.daten.tunnel ? TN.blick(this, basis, tiefe) : null;
   if (!tv || tv.aussenSichtbar) {
