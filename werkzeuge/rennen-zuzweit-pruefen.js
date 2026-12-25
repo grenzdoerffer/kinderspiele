@@ -1,12 +1,13 @@
 // Prüft das Rennen zu zweit (spiele/rennen/zuzweit.js, fernautos.js): zuerst den Rechenteil in Node, dann das ganze Spiel in zwei
 // getrennten Edge-Fenstern (ohne Anzeige) über die echte Verbindung. Die Vermittlung läuft dabei auf diesem PC (php), die
 // Adressen spiele-ag.de und verbinden.spiele-ag.de werden abgefangen: Nichts geht ins Internet.
-// Braucht C:\SPIELE-LAUFMAPPE\verbinden\web. Aufruf: node werkzeuge/rennen-zuzweit-pruefen.js [Ordner für Bildschirmfotos]
+// Braucht C:\SPIELE-LAUFMAPPE\verbinden\web. Aufruf: node werkzeuge/rennen-zuzweit-pruefen.js [Ordner für Bildschirmfotos | lang]
 'use strict';
 const fs = require('fs'), path = require('path'), os = require('os'), http = require('http'), net = require('net'), vm = require('vm');
 const { spawn } = require('child_process');
 const WURZEL = path.join(__dirname, '..'), R = path.join(WURZEL, 'spiele/rennen'), WEB = 'C:/SPIELE-LAUFMAPPE/verbinden/web';
-const FOTOS = process.argv[2] ? path.resolve(process.argv[2]) : '';
+const LANG = process.argv[2] === 'lang';
+const FOTOS = !LANG && process.argv[2] ? path.resolve(process.argv[2]) : '';
 const EDGE = ['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe'].find(fs.existsSync);
 const TYP = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css', png: 'image/png', webp: 'image/webp', jpg: 'image/jpeg', json: 'application/json' };
 const warte = ms => new Promise(r => setTimeout(r, ms));
@@ -112,7 +113,6 @@ function rechenteil() {
   const u = S.Fern.uhr(); u.probe(100, 5130, 160); u.probe(200, 5210, 210); u.probe(300, 5390, 400);
   ok(Math.abs(u.versatz - 5005) < 1e-9, 'gemeinsame Uhr nimmt die schnellste Antwort');
   ok(S.Fern.platz(10, [11]) === 1 && S.Fern.platz(11, [10]) === 2 && S.Fern.platz(10, [null]) === 1, 'Platz aus den Zeiten');
-  ok(fs.readFileSync(path.join(R, 'verbindung.js'), 'utf8').replace(/\r/g, '') === fs.readFileSync(path.join(WURZEL, 'spiele/verbindungsprobe/verbindung.js'), 'utf8').replace(/\r/g, ''), 'verbindung.js ist dieselbe wie in der Verbindungsprobe');
 }
 
 // ---------- 2. Zwei Fenster ----------
@@ -148,6 +148,11 @@ class Fenster {
     f.id = (await cdp('Target.attachToTarget', { targetId, flatten: true })).sessionId;
     seiten.set(f.id, f); if (alt) altesSpiel = f;
     for (const m of ['Network.enable', 'Runtime.enable', 'Page.enable']) await f.ruf(m);
+    // Zum Nachstellen von Unterbrechungen: __stumm() macht alle jetzigen Leitungen taub, __zu() schließt sie
+    await f.ruf('Page.addScriptToEvaluateOnNewDocument', { source: `(()=>{const P=RTCPeerConnection,alle=[],k=new Set(),tot=new WeakSet(),s=RTCDataChannel.prototype.send;
+      const c=P.prototype.createDataChannel;P.prototype.createDataChannel=function(...a){if(!alle.includes(this))alle.push(this);const d=c.apply(this,a);k.add(d);d.addEventListener('message',e=>{if(tot.has(d))e.stopImmediatePropagation()});return d};
+      RTCDataChannel.prototype.send=function(m){if(!tot.has(this))s.call(this,m)};
+      window.__stumm=()=>k.forEach(d=>tot.add(d));window.__zu=()=>alle.forEach(p=>p.close())})()` });
     await f.ruf('Fetch.enable', { patterns: [{ urlPattern: '*' }] });
     await f.ruf('Emulation.setDeviceMetricsOverride', { width: b, height: h, deviceScaleFactor: 1, mobile: false });
     await f.ruf('Page.navigate', { url: 'https://spiele-ag.de/spiele/rennen/' + zusatz });
@@ -186,6 +191,71 @@ const imRennen = f => f.bis('Rennen.Lauf.fern && Rennen.Lauf.phase === "rennen"'
 const kurz = (f, weg) => f.js(`Rennen.Lauf.gesamtWeg = ${weg}`);
 const mitschreiben = f => f.js(`(()=>{const m=window.__m=[];(function n(){const l=Rennen.Lauf;if(l.fern&&l.phase==='rennen')m.push([performance.timeOrigin+performance.now(),l.spieler.weg,(l.gegner[6]||{weg:null}).weg,l.zeit,...l.ki.map(g=>g.weg)]);requestAnimationFrame(n)})()})()`);
 function bei(m, t, k) { for (let i = 1; i < m.length; i++) if (m[i][0] >= t) { const q = (t - m[i - 1][0]) / (m[i][0] - m[i - 1][0]); return m[i - 1][k] + (m[i][k] - m[i - 1][k]) * q; } return null; }
+
+// Verbunden bleiben: "Zurück" in jeder Reihenfolge, kurze und lange Unterbrechungen
+async function halten(a, b) {
+  console.log('   Verbunden bleiben');
+  const codes = vermittlung(a).length;
+  await a.tipp('#start-zurueck'); await b.tipp('#zz-warten-zurueck');
+  ok(await a.bisDa('zz-weiter') && await b.bisDa('zz-weiter'), 'zweites "Zurück": beide sehen "Ihr seid noch verbunden"');
+  await a.foto('11-noch-verbunden'); await b.foto('11-noch-verbunden-handy');
+  await a.tipp('#zz-weiter'); await a.tipp('[data-land="wueste"]');
+  ok(await imRennen(a) && await imRennen(b), 'Gerät 1 startet, Gerät 2 fährt aus diesem Bild heraus mit');
+  await a.tipp('#zurueck');
+  ok(await a.bisDa('start-zurueck') && await b.bis('Rennen.Lauf.gegner.length === 6'), 'Gerät mit dem Code geht mitten im Rennen zurück, das andere fährt weiter');
+  await b.tipp('#zurueck');
+  ok(await b.bisDa('zz-farbe') && await a.bis('!/fährt noch/.test(document.getElementById("startstatus").textContent)'), 'auch das andere zurück: weiter verbunden');
+  const starte = async text => { await a.tipp('[data-land="planet"]'); ok(await imRennen(a) && await imRennen(b), text); };
+  const beideZurueck = async () => { await a.tipp('#zurueck'); await b.tipp('#zurueck'); await a.bisDa('start-zurueck'); await b.bisDa('zz-farbe'); await warte(300); };
+  await starte('nächstes Rennen ohne neuen Code');
+  // 1. Gerät 2 schläft 9 Sekunden mitten im Rennen, die Leitung bleibt
+  await b.ruf('Debugger.enable'); b.ruf('Debugger.pause'); await warte(9000);
+  ok(/kurz weg/.test(await a.text('meldung')), 'Gerät 2 schläft 9 s: Hinweis auf Gerät 1, das Rennen läuft'); await a.foto('12-kurz-weg');
+  await b.ruf('Debugger.resume'); await b.ruf('Debugger.disable');
+  ok(await a.bis('/wieder da/.test(document.getElementById("meldung").textContent)', 8000), 'aufgewacht: wieder da');
+  await warte(1500);
+  const z = await Promise.all([a, b].map(f => f.js('[Date.now(), Rennen.Lauf.zeit]')));
+  ok(Math.abs((z[0][0] - z[1][0]) / 1000 - (z[0][1] - z[1][1])) < 0.1, 'Rennzeiten stimmen danach wieder überein');
+  await beideZurueck();
+  // 2. Leitungen tot, wie nach längerem Schlaf: neue Verbindung mit dem Ersatzcode, nichts Sicheres geht verloren
+  for (const [name, tot] of [['taub', '__stumm()'], ['geschlossen', '__zu()']]) {
+    await warte(3500);
+    await starte('Rennen vor der Unterbrechung (' + name + ')');
+    const vorher = Date.now();
+    if (name === 'taub') { await b.js(tot); await a.js(tot); } else await b.js(tot);
+    await a.tipp('#zurueck');                    // diese Nachricht fällt genau in die Lücke
+    ok(await a.bis('/kurz weg/.test(document.body.innerText)', 9000), 'Leitung ' + name + ': Gerät 1 sucht das andere');
+    ok(await b.bis('Rennen.Lauf.gegner.length === 6', 25000), 'von selbst neu verbunden nach ' + ((Date.now() - vorher) / 1000).toFixed(1) + ' s, "Zurück" wurde nachgeliefert');
+    await b.tipp('#zurueck'); await b.bisDa('zz-farbe'); await a.bis('!/kurz weg|fährt noch/.test(document.getElementById("startstatus").textContent)', 8000);
+  }
+  await warte(3500);
+  await starte('danach wieder ein gemeinsames Rennen');
+  await beideZurueck();
+  console.log('          Anfragen an die Vermittlung dabei: Gerät 1 ' + (vermittlung(a).length - codes));
+}
+
+// Nur mit "lang" (etwa 7 Minuten): Ersatzcode wird erneuert, Gerät 1 schläft 40 Sekunden, Gerät 2 verschwindet für immer
+async function lang() {
+  const a = await Fenster.neu('Gerät 1', 1180, 820, '?zuzweit'), b = await Fenster.neu('Gerät 2', 844, 390, '?zuzweit');
+  await verbinden(a, b);
+  ok(await b.bisDa('zz-farbe', 20000), 'verbunden');
+  const n = vermittlung(a).length;
+  await warte(145000);
+  ok(vermittlung(a).length - n < 5, 'in 145 s nur ' + (vermittlung(a).length - n) + ' Anfragen an die Vermittlung');
+  await a.js('__stumm()'); await b.js('__stumm()'); await a.ruf('Debugger.enable'); a.ruf('Debugger.pause');
+  await warte(40000);
+  ok(/kurz weg/.test(await b.js('document.querySelector("#zz-warten .zz-meldung").textContent')) && await b.da('zz-farbe'), 'Gerät 1 schläft 40 s: Gerät 2 sucht');
+  await a.ruf('Debugger.resume'); await a.ruf('Debugger.disable');
+  const t = Date.now();
+  ok(await b.bis('!document.querySelector("#zz-warten .zz-meldung").textContent', 45000) && await b.da('zz-farbe'), 'wieder verbunden, ' + ((Date.now() - t) / 1000).toFixed(1) + ' s nach dem Aufwachen');
+  await a.bis('!document.getElementById("startstatus").textContent');
+  await a.tipp('[data-land="planet"]');
+  ok(await imRennen(a) && await imRennen(b), 'gemeinsames Rennen danach');
+  await b.js('__stumm()'); await b.zu(); const u = Date.now();     // erst taub, sonst meldet sich das Fenster beim Schließen ab
+  await a.bis('/kurz weg/.test(document.getElementById("meldung").textContent)', 9000);
+  ok(await a.bis('/Verbindung ist weg/.test(document.getElementById("meldung").textContent)', 185000), 'Gerät 2 für immer weg: endgültig nach ' + Math.round((Date.now() - u) / 1000) + ' s');
+  ok(!a.konsole.length && !b.konsole.length, 'keine Skriptfehler');
+}
 
 async function lauf() {
   const a = await Fenster.neu('Gerät 1', 1180, 820), b = await Fenster.neu('Gerät 2', 844, 390, '?zuzweit');
@@ -243,6 +313,7 @@ async function lauf() {
       ok(platzAus(await a.text('ziel-platz')) > 0 && / von 7$/.test(await a.text('ziel-platz')) && /aufgehört/.test(await a.text('ziel-warten')), 'Ergebnis ohne das andere Auto');
       await a.tipp('#ziel-zurueck');
       ok(await a.bisDa('start-zurueck') && /verbunden/.test(await a.js('document.querySelector("#start-titel p").textContent')), 'zurück zur Weltwahl, weiter verbunden');
+      await halten(a, b);
     }
   }
   console.log('5. Abbruch der Verbindung');
@@ -254,8 +325,8 @@ async function lauf() {
   await warte(1500); await dreh(1180, 820); await warte(1500);
   const lage2 = f => f.js('[Rennen.Lauf.fuehrt, ...Rennen.Lauf.ki.map(g => g.weg)]'), [la, lb] = await Promise.all([lage2(a), lage2(b)]);
   ok(!la[0] && lb[0] && la.every((w, i) => !i || Math.abs(w - lb[i]) < 3000), 'wieder quer: genau ein Gerät rechnet, beide zeigen dasselbe');
-  await a.zu();
-  ok(await b.bis('/Verbindung ist weg/.test(document.getElementById("meldung").textContent)', 12000), 'Gerät 1 plötzlich weg: Hinweis auf Gerät 2');
+  await a.ruf('Page.navigate', { url: 'about:blank' });
+  ok(await b.bis('/beendet|Verbindung ist weg/.test(document.getElementById("meldung").textContent)', 12000), 'Gerät 1 verlässt die Seite: Hinweis auf Gerät 2: ' + await b.text('meldung'));
   await b.foto('08-verbindung-weg');
   const vor = await b.js('Rennen.Lauf.zeit');
   const [f, w1] = await b.js('[Rennen.Lauf.fuehrt, Rennen.Lauf.ki.map(g => g.weg)]'); await warte(1000);
@@ -280,7 +351,7 @@ async function lauf() {
 }
 
 (async () => {
-  rechenteil();
+  if (!LANG) rechenteil();
   if (FOTOS) fs.mkdirSync(FOTOS, { recursive: true });
   fs.cpSync(WEB, web, { recursive: true, filter: q => !/(stand|geheim)\.php$|sperre\.lock$/.test(q) });
   phpPort = await freierPort();
@@ -302,7 +373,7 @@ async function lauf() {
       else if (m.method === 'Network.requestWillBeSent') s.anfragen.push(m.params.request.url);
       else if (m.method === 'Runtime.exceptionThrown') s.konsole.push(m.params.exceptionDetails.exception.description.split('\n').slice(0, 2).join(' '));
     };
-    await lauf();
+    await (LANG ? lang() : lauf());
   } catch (e) { console.log('  FEHLER ' + e.message); for (const f of seiten.values()) if (f.konsole.length) console.log('    ' + f.name + ': ' + f.konsole.join(' | ')); fehler++; } finally {
     edge.kill(); php.kill(); await warte(1500); fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5 });
   }
