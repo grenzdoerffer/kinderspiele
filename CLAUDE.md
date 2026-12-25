@@ -7,7 +7,7 @@ Einfache Browser-Spiele (nur HTML, CSS, JavaScript, keine externen Bibliotheken)
 - Keine Safari-Funktionen, die nur in den neuesten Versionen laufen. Bei neuen Funktionen die nötige Mindestversion nennen.
 
 ## Datenschutz und Inhalte
-- Kein Konto, keine Werbung, keine Käufe, keine Datenerfassung, keine Netzwerkzugriffe beim Spielen. Spielstände und Bestwerte nur lokal auf dem Gerät. Ausnahme von "keine Netzwerkzugriffe" nur für das Spielen zu zweit an zwei Geräten.
+- Kein Konto, keine Werbung, keine Käufe, keine Datenerfassung, keine Netzwerkzugriffe beim Spielen. Spielstände und Bestwerte nur lokal auf dem Gerät. Ausnahme von "keine Netzwerkzugriffe" nur für das Spielen mehrerer Personen an eigenen Geräten.
 - Öffentliches Repository: keine Namen, Fotos oder persönlichen Daten in Code, Inhalten oder Commits. Commits mit der noreply-Adresse.
 - Musik und Grafik nur selbst erzeugt oder lizenzfrei. Gekaufte MP3s nie ins Repository.
 - Keine Nachbauten bekannter Spiele, Figuren oder Marken (auch nicht Minecraft). Keine Pixel-Optik.
