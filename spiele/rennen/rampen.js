@@ -265,7 +265,7 @@ Rennen.Rampen = {
   },
 
   material: function (daten) {
-    return Rennen.Rampen.MATERIAL[daten.schild] || Rennen.Rampen.MATERIAL.schlicht;
+    return Rennen.Rampen.MATERIAL[daten.rampenMaterial || daten.schild] || Rennen.Rampen.MATERIAL.schlicht;
   },
 
   // Die Rampe r zeichnen (ein Zeichenaufruf, Scheiben von hinten nach vorn). basis = Index des ersten Teilstuecks im Bild.

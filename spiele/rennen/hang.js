@@ -197,6 +197,11 @@ Rennen.Hang = {
         var g = r.gegner[k], rel = relAb(g.weg);
         if (rel > -1 && rel < T.sichtweite - 2) einordnen(rel, { art: 'gegner', auto: g });
       }
+      // Fahrzeuge in beide Richtungen (bergverkehr.js): auch knapp hinter dem Auto, damit keines sichtbar verschwindet
+      for (k = 0; k < r.verkehr.length; k++) {
+        var v = r.verkehr[k], relV = v.aktiv ? relAb(v.weg) : 1e9;
+        if (relV > -P.auto && relV < T.sichtweite - 2) einordnen(relV, { art: 'fahrzeug', auto: v, rel: relV, blink: Math.floor(r.zeit * 3.2) % 2 === 0 });
+      }
     }
     for (k = -1; k < T.sichtweite - 1; k++) {
       var t = teile[(autoI + k + N) % N];
@@ -205,6 +210,14 @@ Rennen.Hang = {
         if (!z.sterneGeholt[st.id]) einordnen(k + 0.001, { art: 'stern', stern: st });
       }
       if (t.schild) einordnen(k + 0.001, { art: 'schild', teil: t });
+      for (l = 0; l < t.hindernisse.length; l++) einordnen(k + 0.002, { art: 'hindernis', o: t.hindernisse[l] });
+    }
+    // Rampen: scheibenweise, eine je Teilstueck (ferne Teilstuecke zuerst)
+    for (k = 0; k < (S.rampen ? S.rampen.length : 0); k++) {
+      var ra = S.rampen[k], qr = (ra.seg - autoI + N) % N;
+      if (qr > N - 20) qr -= N;
+      for (l = 0; l < Rennen.Rampen.LAENGE; l++)
+        if (qr + l >= -P.auto + 1 && qr + l < T.sichtweite - 2) einordnen(qr + l, { art: 'rampe', rampe: ra, scheibe: l });
     }
     liste.sort(function (a, b) { return b.d - a.d; });
     
@@ -311,10 +324,11 @@ Rennen.Hang = {
 
       // 4. was in diesem Stueck faehrt und schwebt (fernes zuerst)
       if (gr.extra) {
-        gr.extra.sort(function (p1, p2) { return p2.j + p2.f - p1.j - p1.f; });
+        gr.extra.sort(function (p1, p2) { return (p1.art === 'rampe' ? 0 : 1) - (p2.art === 'rampe' ? 0 : 1) || p2.j + p2.f - p1.j - p1.f; });
         for (l = 0; l < gr.extra.length; l++) {
           var ding = gr.extra[l];
-          G.ding(zeichner, z, ding, ort, bild, tiefe, nebel);
+          if (ding.art === 'rampe') G.rampe(zeichner, ding, ort, bild, vier, nebel);
+          else G.ding(zeichner, z, ding, ort, bild, tiefe, nebel);
         }
       }
     }
@@ -472,10 +486,83 @@ Rennen.Hang = {
     zeichner.ctx.restore();
   },
 
+  // Eine Scheibe (ein Teilstueck) einer Rampe: Seiten, Deck, Pfeile, an der Kante Balken und Wimpel
+  rampe: function (zeichner, ding, ort, bild, vier, nebel) {
+    var R = Rennen.Rampen, M = R.material(zeichner.daten), T = Rennen.Technik, ctx = zeichner.ctx;
+    var r = ding.rampe, i = ding.scheibe, n = R.LAENGE, W = T.strassenBreite, hoch = R.BILD_HOEHE;
+    var j = ding.j, h0 = hoch * i / n, h1 = hoch * (i + 1) / n;
+    function p(f, u, h) { return ort(j, f, (r.x + u * R.HALB) * W, h); }
+    var alpha = Math.min(1, nebel * 2.2);
+    if (alpha < 1) ctx.globalAlpha = alpha;
+    vier(p(0, -1.18, 2), p(0, 1.18, 2), p(1, 1.18, 2), p(1, -1.18, 2), 'rgba(0,0,0,0.22)');
+    vier(p(0, -1, 0), p(0, -1, h0), p(1, -1, h1), p(1, -1, 0), M.seite);
+    vier(p(0, 1, 0), p(0, 1, h0), p(1, 1, h1), p(1, 1, 0), M.seite);
+    vier(p(0, -1, h0), p(0, 1, h0), p(1, 1, h1), p(1, -1, h1), i % 2 === 0 ? M.oben : M.unten);
+    if (i === 1 || i === 4) {                                                        // Pfeilwinkel nach oben
+      var hm = h0 + (h1 - h0) * 0.95;
+      vier(p(0, -0.65, h0), p(0.95, 0, hm), p(0.95, 0.001, hm), p(0.5, -0.65, h0 + (h1 - h0) * 0.5), M.pfeil);
+      vier(p(0, 0.65, h0), p(0.95, 0, hm), p(0.95, -0.001, hm), p(0.5, 0.65, h0 + (h1 - h0) * 0.5), M.pfeil);
+    }
+    if (i === n - 1) {
+      vier(p(0.82, -1, h1 - 8), p(0.82, 1, h1 - 8), p(1, 1, h1), p(1, -1, h1), M.kante);
+      [-1, 1].forEach(function (s) {
+        var a = p(1, s, h1), b = p(1, s, h1 + 330);
+        if (a[2] < Rennen.Hang.NAH) return;
+        var sa = bild(a), sb = bild(b), stab = sa.y - sb.y;
+        ctx.strokeStyle = '#2b3f5c';
+        ctx.lineWidth = Math.max(1.5, sa.s * W * R.HALB * zeichner.breite / 2 * 0.07);
+        ctx.beginPath(); ctx.moveTo(sa.x, sa.y); ctx.lineTo(sb.x, sb.y); ctx.stroke();
+        ctx.fillStyle = '#ffd23a';
+        ctx.beginPath(); ctx.moveTo(sb.x, sb.y); ctx.lineTo(sb.x + s * stab * 0.6, sb.y + stab * 0.22); ctx.lineTo(sb.x, sb.y + stab * 0.44); ctx.fill();
+      });
+    }
+    ctx.globalAlpha = 1;
+  },
+
+  // Bild (Fahrzeug oder Hindernis) mit dem Fuss auf der Strasse; breit in halben Fahrbahnbreiten
+  aufStrasse: function (zeichner, ding, ort, bild, datei, x, breit, alpha, schatten, mindest) {
+    var img = Rennen.Bilder.holen('bilder/bergpass/' + datei + '.webp');
+    var T = Rennen.Technik, ctx = zeichner.ctx, B = zeichner.breite;
+    var p = ort(ding.j, ding.f, x * T.strassenBreite);
+    if (p[2] < Rennen.Hang.NAH + 100 || !img) return null;
+    var s = bild(p), dw = breit * s.s * T.strassenBreite * B / 2;
+    if (mindest) dw = Math.max(dw, mindest * B);      // auch ganz fern noch zu erkennen
+    if (dw < 2) return null;
+    var dh = dw * img.naturalHeight / img.naturalWidth;
+    if (s.x - dw > B || s.x + dw < 0) return null;
+    ctx.globalAlpha = alpha;
+    if (schatten) zeichner.schatten(s.x, s.y - dw * 0.02, dw * 0.55, dw * 0.08);
+    ctx.drawImage(img, s.x - dw / 2, s.y - dh, dw, dh);
+    ctx.globalAlpha = 1;
+    return { x: s.x, y: s.y, b: dw, h: dh };
+  },
+
   ding: function (zeichner, z, ding, ort, bild, tiefe, nebel) {
     var ctx = zeichner.ctx, B = zeichner.breite, H = zeichner.hoehe, T = Rennen.Technik;
     var alpha = Math.min(1, nebel * 2.2);
-    if (ding.art === 'gegner') {
+    if (ding.art === 'fahrzeug') {
+      var v = ding.auto, A = Rennen.BergVerkehr.ARTEN[v.typ];
+      // der Gegenverkehr bleibt auch im Dunst gut erkennbar, mit Schein der Lampen
+      var al = v.richtung < 0 ? Math.min(1, Math.max(nebel * 3.5, (T.sichtweite - 2 - ding.rel) / 30)) : alpha;     // blendet am Rand ein
+      var m = Rennen.Hang.aufStrasse(zeichner, ding, ort, bild, v.typ, v.x, A.breite * T.autoMass, al, true, v.richtung < 0 ? 0.016 : 0.01);
+      if (!m) return;
+      var lr = m.b * 0.07;
+      if (v.richtung < 0) {
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.fillStyle = 'rgba(255,238,170,' + (0.5 * al).toFixed(2) + ')';
+        ctx.beginPath();
+        var rl = Math.max(2.6, lr);
+        for (var si = -1; si <= 1; si += 2) { ctx.moveTo(m.x + si * m.b * 0.3 + rl, m.y - m.h * 0.3); ctx.arc(m.x + si * m.b * 0.3, m.y - m.h * 0.3, rl, 0, 6.2832); }
+        ctx.fill();
+        ctx.globalCompositeOperation = 'source-over';
+      } else if (v.blinker && ding.blink) {
+        ctx.fillStyle = '#ffb400';
+        ctx.beginPath(); ctx.arc(m.x + v.blinker * m.b * 0.4, m.y - m.h * 0.3, Math.max(2, lr), 0, 6.2832); ctx.fill();
+      }
+    } else if (ding.art === 'hindernis') {
+      var hi = ding.o;
+      Rennen.Hang.aufStrasse(zeichner, ding, ort, bild, hi.name, hi.x, Rennen.BergVerkehr.HINDERNIS[hi.name].breite, alpha, false);
+    } else if (ding.art === 'gegner') {
       var g = ding.auto, p = ort(ding.j, ding.f, g.x * T.strassenBreite);
       if (p[2] < Rennen.Hang.NAH + 100) return;
       var s = bild(p), punkt = { schirm: { x: s.x, y: s.y, scale: s.s } };

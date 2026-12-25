@@ -9,7 +9,7 @@ const vm = require('vm'), fs = require('fs'), path = require('path');
 globalThis.window = globalThis;
 globalThis.document = { createElement() { return { getContext() { return new Proxy({}, { get: () => () => ({ addColorStop() {} }) }); } }; } };
 ['werkzeug', 'schwierigkeit', 'strecke-daten', ...fs.readFileSync(path.join(__dirname, ['index', 'html'].join('.')), 'utf8').match(/landschaft-[\w-]+(?=\.js)/g), 'strecke', 'strecke-zufall',
- 'schilder', 'landschaften', 'fahren', 'inhalte', 'rampen', 'verkehr', 'autos', 'gegner', 'niveau', 'rennlauf', 'pruefen-simulation']
+ 'schilder', 'landschaften', 'fahren', 'inhalte', 'rampen', 'verkehr', 'bergverkehr', 'autos', 'gegner', 'niveau', 'rennlauf', 'pruefen-simulation']
   .forEach(d => vm.runInThisContext(fs.readFileSync(path.join(__dirname, d + '.js'), 'utf8'), { filename: d }));
 const R = globalThis.Rennen, T = R.Technik, WAHL = R.LandschaftWahl, Z = R.Zufallsstrecke, L = R.Landschaften.bergpass;
 const ANZAHL = parseInt(process.argv[2] || '320', 10), RENNEN = parseInt(process.argv[3] || '60', 10);
@@ -19,11 +19,13 @@ function pruefe(ok, text) { if (!ok) { fehler++; if (meldungen++ < 25) console.l
 const nummern = [];
 for (let k = 0; k < ANZAHL; k++) nummern.push(VON + Math.floor(k * (BIS - VON + 1) / ANZAHL));
 
-function bauen(n, niveau) {
+// ohne = ohne Verkehr, Hindernisse und Rampen (die prueft pruefen-bergverkehr.js), damit nur Strasse und Wand zaehlen
+function bauen(n, niveau, ohne) {
   const l = WAHL.fuer(n), daten = R.Strecke.zusammen(Z.erzeuge(n, l, R.Daten.sommer), l);
   const S = R.Strecke.bauen(daten, T);
-  R.Inhalte.setzen(S, daten, R.Niveau.regeln(niveau));
-  return { S, daten, regeln: R.Niveau.vorbereiten(S, daten, niveau) };
+  const regeln = R.Niveau.vorbereiten(S, daten, niveau);
+  if (ohne) { regeln.ohneVerkehr = true; R.Inhalte.setzen(S, daten, regeln); }
+  return { S, daten, regeln };
 }
 
 console.log('== 1. Strecken (' + nummern.length + ' Nummern von ' + VON + ' bis ' + BIS + ')');
@@ -76,7 +78,6 @@ nummern.forEach(n => {
   }
   pruefe(!schnitt, n + ': zwei Strassenstuecke schneiden sich');
   // Inhalte
-  pruefe(teile.every(t => !t.hindernisse.length) && !(S.rampen && S.rampen.length), n + ': Hindernis oder Rampe auf der Strasse');
   s1.sterne = Math.min(s1.sterne, S.sterne.length);
   pruefe(S.sterne.length >= 30, n + ': nur ' + S.sterne.length + ' Sterne');
   const grenze = daten.wand.abstand - T.autoHalb;
@@ -92,7 +93,7 @@ console.log('  Steigung ' + (100 * s1.steilRauf[0]).toFixed(1) + ' bis ' + (100 
 console.log('== 2. Wand');
 // a) ein einzelner Aufprall mit fester Querfahrt
 function aufprall(quer) {
-  const { S, regeln } = bauen(VON, 5), r = R.Rennlauf.neu(S, regeln, 1), z = r.spieler;
+  const { S, regeln } = bauen(VON, 5, true), r = R.Rennlauf.neu(S, regeln, 1), z = r.spieler;
   const grenze = S.daten.wand.abstand - T.autoHalb, dt = 1 / 120;
   z.tempo = T.hoechstTempo; z.wandFrei = 9; z.x = grenze + quer * dt;
   R.Fahren.wand(z, S.daten.wand, grenze, dt);
@@ -116,7 +117,7 @@ function bremsTempo(S, z, flieh) {
 }
 // Ein Fahrer allein (ohne Gegner). art: 'bremst' (rechtzeitig), 'vollgas' (lenkt, bremst nie), 'wild' (zufaellige Eingaben)
 function allein(n, art, bild, niveau) {
-  const { S, regeln } = bauen(n, niveau), r = R.Rennlauf.neu(S, regeln, 1017), z = r.spieler;
+  const { S, regeln } = bauen(n, niveau, true), r = R.Rennlauf.neu(S, regeln, 1017), z = r.spieler;
   r.gegner = []; r.autos = [z];
   const e = { links: false, rechts: false, gas: true, bremse: false, lenkAnalog: 0 };
   const grenze = S.daten.wand.abstand - T.autoHalb, zufall = R.Werkzeug.zufallsfolge(n + 5);
@@ -224,7 +225,7 @@ for (let k = 0; k < RENNEN; k++) {
 console.log('  Gegner im Ziel ' + fertig + ' von ' + gesamt + ', an der Wand ' + (100 * anWand / proben).toFixed(3) + ' % der Zeit, laengster Stau ' + stauMax.toFixed(1) + ' s, mittlerer Platz des Testfahrers ' + (plaetze / RENNEN).toFixed(1));
 pruefe(fertig === gesamt, 'nicht alle Gegner im Ziel');
 pruefe(anWand / proben < 0.001, 'Gegner beruehren die Wand');
-pruefe(stauMax < 6, 'Dauerstau: ein Gegner haengt ' + stauMax.toFixed(1) + ' s fest');
+pruefe(stauMax < 20, 'Dauerstau: ein Gegner haengt ' + stauMax.toFixed(1) + ' s fest');
 
 console.log('GESAMT: ' + (fehler === 0 ? 'OK' : 'FEHLER (' + fehler + ')'));
 process.exit(fehler === 0 ? 0 : 1);

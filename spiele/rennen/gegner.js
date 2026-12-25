@@ -149,6 +149,12 @@ Rennen.Gegner = {
       d = a.weg - g.weg;
       if (d > 0 && d < 900 && Math.abs(a.x - g.x) < 0.28 * T.breitenFaktor) ziel = Math.min(ziel, a.tempo * 0.92);
     }
+    // Bergpass: ueberholen nur in Luecken (bergverkehr.js)
+    if (r.bergVerkehr) {
+      g.zielX = g.zielX === undefined ? g.x : g.zielX;
+      g.zielTempo = Rennen.BergVerkehr.gegner(g, r, ziel);
+      return;
+    }
     // Verkehrsauto direkt davor (oder in der Spur, in die es wechselt): nicht auffahren
     var V = r.verkehr, laenge = r.strecke.laenge;
     if (V) for (i = 0; i < V.length; i++) {
@@ -286,7 +292,7 @@ Rennen.Gegner = {
 
     var a = g.tempo / hoechst;
     var rate = T.lenkTempo * W.begrenze(a, T.lenkMindest, 1.1) * 0.85;
-    if (g.schleudern <= 0 && g.warte <= 0) {
+    if (g.schleudern <= 0 && g.warte <= 0 && !g.halt) {
       Rennen.Gegner.sichern(g, r, rate);
       a = g.tempo / hoechst;
       rate = T.lenkTempo * W.begrenze(a, T.lenkMindest, 1.1) * 0.85;

@@ -30,6 +30,10 @@ Rennen.Inhalte = {
       for (n = 0; n < N; n++) teile[n].rampe = null;
       strecke.verkehr = [];
       strecke.verkehrPlan = null;
+      strecke.zonen = [];
+      strecke.bergPlan = [];
+      // Verkehr, Hindernisse und Rampen (bergverkehr.js)
+      if (Rennen.BergVerkehr && !regeln.ohneRampen && !regeln.ohneVerkehr) Rennen.BergVerkehr.setzen(strecke, daten, regeln);
       return strecke;
     }
 

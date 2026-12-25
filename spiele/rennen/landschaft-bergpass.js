@@ -1,8 +1,8 @@
 // Landschaft "Bergpass": schmale Bergstrasse mit zwei Spuren, Waenden direkt am Fahrbahnrand und Kehren.
 // Bilder: bilder/bergpass/ (mit der lokalen KI erzeugt, siehe LIZENZEN.md).
 // Die Welt ist "eng": eigene Breite und Spurenzahl (fahren.js, Technik.weltSetzen), eigene Streckenfuehrung und
-// eigene Sterne (unten), keine Hindernisse, keine Rampen, noch kein Verkehr. Waende: Zeichnen in wand.js,
-// Beruehrung in fahren.js.
+// eigene Sterne (unten); Verkehr in beide Richtungen, Hindernisse und Rampen (bergverkehr.js). Waende: Zeichnen in
+// hang.js, Beruehrung in fahren.js.
 
 var Rennen = window.Rennen || {};
 window.Rennen = Rennen;
@@ -12,6 +12,7 @@ Rennen.Landschaften.bergpass = {
 
   name: 'Bergpass',
   schild: 'warnung',
+  rampenMaterial: 'holz',
 
   // --- Eigenschaften der Welt (andere Welten haben diese Felder nicht: 2000 breit, 3 Spuren) ---
   eng: true,
@@ -75,8 +76,13 @@ Rennen.Landschaften.bergpass = {
     grau: 'bilder/bergpass/rallye-grau.webp',
     maske: 'bilder/bergpass/rallye-maske.webp',
     farbig: ['bilder/bergpass/rallye-rot.webp', 'bilder/bergpass/rallye-blau.webp', 'bilder/bergpass/rallye-gelb.webp'],
-    verkehr: []
-  }
+    verkehr: [],
+    salto: { grau: 'bilder/bergpass/salto-rallye-grau.webp', maske: 'bilder/bergpass/salto-rallye-maske.webp', zelle: [396, 576], breiteRuhe: 359, spalten: 6, bilder: 12 }
+  },
+
+  // Fahrzeuge und Hindernisse (bergverkehr.js), Namen = Dateinamen
+  bergBilder: ['heuwagen', 'bergbus', 'lkw-vorn', 'gelb-vorn', 'camper-vorn', 'steinschlag', 'felsbrocken', 'absperrung']
+    .map(function (n) { return 'bilder/bergpass/' + n + '.webp'; })
 };
 
 // ---------------------------------------------------------------------------
