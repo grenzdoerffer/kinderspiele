@@ -1,4 +1,4 @@
-// Testseite der Verbindungsprobe: Bildschirme, Zifferntasten, Punkt ziehen, Messen. Alles bleibt auf dem Gerät.
+// Testseite der Verbindungsprobe: Bildschirme, Zifferntasten, Gruppe, Punkte, Messen. Alles bleibt auf dem Gerät.
 'use strict';
 (() => {
   const TEXTE = {
@@ -8,11 +8,14 @@
     direkt: 'Code gefunden, aber die Geräte erreichen sich nicht direkt.',
     verloren: 'Verbindung verloren.',
   };
-  const MESSDAUER = 30000, NACHLAUF = 1000, TAKT = 1000 / 30;
+  const MESSDAUER = 30000, NACHLAUF = 1000, TAKT = 1000 / 30, GERAETE = 4;
   const $ = id => document.getElementById(id);
   const SCHIRME = ['start-schirm', 'code-schirm', 'eingabe-schirm', 'spiel-schirm'];
 
   let v = null, schirm = 'start-schirm', eingabe = '', suche = false, codeUhr = 0;
+  const weg = new Set();   // Nummern der Geräte, die weg sind
+  const START = { 1: [0.3, 0.3], 2: [0.7, 0.3], 3: [0.3, 0.7], 4: [0.7, 0.7] };
+  const ichWeg = () => Array.from(weg).sort().map(n => 'Gerät ' + n + ' ist weg.').join(' ');
 
   function zeige(id) {
     schirm = id;
@@ -34,20 +37,43 @@
 
   function neueVerbindung() {
     schluss();
+    weg.clear();
     const meine = Verbindung.neu({
+      hoechstens: GERAETE,
       beiCode: (code, sekunden) => {
         if (v !== meine) return;
         $('code-zahl').textContent = code;
         const ende = Date.now() + sekunden * 1000;
         const zeit = () => {
           const rest = Math.max(0, Math.ceil((ende - Date.now()) / 1000));
-          $('code-text').textContent = 'Gib ihn auf dem anderen Gerät ein. Noch ' + Math.floor(rest / 60) + ':' + String(rest % 60).padStart(2, '0');
+          $('code-text').textContent = 'Gib ihn auf den anderen Geräten ein. Noch ' + Math.floor(rest / 60) + ':' + String(rest % 60).padStart(2, '0');
         };
         zeit();
         codeUhr = setInterval(zeit, 500);
       },
-      beiVerbunden: rolle => { if (v === meine) spielStart(rolle); },
-      beiNachricht: m => { if (v === meine) nachricht(m); },
+      beiCodeZu: grund => {
+        if (v !== meine) return;
+        clearInterval(codeUhr);
+        $('code-zahl').textContent = '';
+        $('code-text').textContent = grund === 'voll' ? 'Die Gruppe ist voll.' : 'Der Code gilt nicht mehr.';
+      },
+      beiVerbunden: () => { if (v === meine) gruppeGast(); },
+      beiTeilnehmer: nummern => {
+        if (v !== meine) return;
+        for (const n of nummern) weg.delete(n);
+        zeigeListe(nummern);
+        if (schirm === 'spiel-schirm') spielListe();
+        einzelZeigen();
+      },
+      beiDazu: () => { if (v === meine && schirm === 'code-schirm') melde(ichWeg()); },
+      beiWeg: n => {
+        if (v !== meine) return;
+        weg.add(n);
+        melde(ichWeg());
+      },
+      beiLos: () => { if (v === meine) spielStart(); },
+      beiNachricht: (m, von) => { if (v === meine) nachricht(m, von); },
+      beiFehlversuch: art => { if (v === meine && schirm === 'code-schirm') melde(TEXTE[art]); },
       beiFehler: art => {
         if (v !== meine) return;
         suche = false;
@@ -57,11 +83,17 @@
           $('stand').textContent = '';
           $('messen-knopf').disabled = true;
         } else if (schirm === 'code-schirm') {
+          const erstes = meine.nummer() === 1;
           $('code-zahl').textContent = '';
           $('code-text').textContent = '';
-          $('neu-knopf').hidden = false;
+          $('du').textContent = '';
+          $('liste').textContent = '';
+          $('warte-text').hidden = true;
+          $('los-knopf').hidden = true;
+          $('neu-knopf').hidden = !erstes;
         } else {
           eingabe = '';
+          $('verbinden-knopf').textContent = 'Verbinden';
           zeigeEingabe();
         }
         melde(TEXTE[art]);
@@ -72,12 +104,44 @@
     return meine;
   }
 
+  // ---------- Gruppe ----------
+  function zeigeListe(nummern) {
+    const ich = v.nummer();
+    $('du').textContent = 'Du bist Gerät ' + ich + '.';
+    $('liste').textContent = '';
+    for (const n of nummern) {
+      const li = document.createElement('li');
+      li.className = 'nr' + n;
+      li.textContent = 'Gerät ' + n + (n === ich ? ' (du)' : '');
+      $('liste').appendChild(li);
+    }
+    if (ich === 1) $('los-knopf').disabled = nummern.length < 2;
+  }
+  function gruppeGast() {
+    suche = false;
+    $('verbinden-knopf').textContent = 'Verbinden';
+    zeige('code-schirm');
+    melde('');
+    $('gruppe-titel').textContent = 'Verbunden';
+    $('code-zahl').textContent = '';
+    $('code-text').textContent = '';
+    $('warte-text').hidden = false;
+    $('los-knopf').hidden = true;
+    $('neu-knopf').hidden = true;
+  }
+
   // ---------- Code erstellen ----------
   function erstellen() {
     const meine = neueVerbindung();
     zeige('code-schirm');
     melde('');
+    $('gruppe-titel').textContent = 'Dein Code';
     $('neu-knopf').hidden = true;
+    $('warte-text').hidden = true;
+    $('los-knopf').hidden = false;
+    $('los-knopf').disabled = true;
+    $('du').textContent = '';
+    $('liste').textContent = '';
     $('code-zahl').textContent = '····';
     $('code-text').textContent = 'Einen Moment …';
     meine.einladen();
@@ -122,52 +186,66 @@
     $('tasten').appendChild(b);
   }
 
-  // ---------- Punkt ----------
-  // Lage als Anteil am quadratischen Feld, damit sie auf jedem Gerät passt. Wer zuletzt anfasst, führt:
-  // "griff" zählt die Berührungen, die höhere Zahl gewinnt (bei Gleichstand das erste Gerät).
-  let rolle = '', x = 0.5, y = 0.5, griff = 0, fuehre = false, finger = null;
-  let nr = 0, letzteNr = -1, sendeUhr = 0, messung = null;
+  // ---------- Punkte ----------
+  // Lage als Anteil am quadratischen Feld, damit sie auf jedem Gerät passt. Jedes Gerät bewegt nur seinen Punkt.
+  let ich = 0, finger = null, nr = 0, sendeUhr = 0, messung = null;
+  const punkte = new Map();   // Nummer -> {x, y, letzteNr, el}
 
-  function zeichne() {
-    $('punkt').style.left = x * 100 + '%';
-    $('punkt').style.top = y * 100 + '%';
+  function zeichne(p) {
+    p.el.style.left = p.x * 100 + '%';
+    p.el.style.top = p.y * 100 + '%';
+  }
+  // Für jeden Teilnehmer ein Punkt, für Weggegangene keiner.
+  function spielListe() {
+    const nummern = v.teilnehmer();
+    for (const [n, p] of punkte) if (nummern.indexOf(n) < 0) { p.el.remove(); punkte.delete(n); }
+    for (const n of nummern) {
+      if (punkte.has(n)) continue;
+      const el = document.createElement('div');
+      el.className = 'punkt nr' + n + (n === ich ? ' ich' : '');
+      el.dataset.nr = n;
+      el.textContent = n;
+      $('feld').appendChild(el);
+      punkte.set(n, { x: START[n][0], y: START[n][1], letzteNr: -1, el });
+      zeichne(punkte.get(n));
+    }
+    $('stand').textContent = 'Du bist Gerät ' + ich + '. Zieh deinen Punkt.';
+    if (!messung) $('messen-knopf').disabled = nummern.length < 2;
   }
   function ziehe(e) {
-    const r = $('feld').getBoundingClientRect();
-    x = Math.min(1, Math.max(0, (e.clientX - r.left - 3) / (r.width - 6)));
-    y = Math.min(1, Math.max(0, (e.clientY - r.top - 3) / (r.height - 6)));
-    zeichne();
+    const r = $('feld').getBoundingClientRect(), p = punkte.get(ich);
+    p.x = Math.min(1, Math.max(0, (e.clientX - r.left - 3) / (r.width - 6)));
+    p.y = Math.min(1, Math.max(0, (e.clientY - r.top - 3) / (r.height - 6)));
+    zeichne(p);
   }
   $('feld').addEventListener('pointerdown', e => {
-    if (!sendeUhr) return;
+    if (!sendeUhr || finger !== null) return;
     e.preventDefault();
     finger = e.pointerId;
     try { $('feld').setPointerCapture(finger); } catch (f) { /* ohne Fang geht es auch */ }
-    griff++;
-    fuehre = true;
     ziehe(e);
   });
-  $('feld').addEventListener('pointermove', e => { if (e.pointerId === finger && fuehre) ziehe(e); });
+  $('feld').addEventListener('pointermove', e => { if (e.pointerId === finger && sendeUhr) ziehe(e); });
   for (const art of ['pointerup', 'pointercancel']) $('feld').addEventListener(art, e => { if (e.pointerId === finger) finger = null; });
 
-  function spielStart(r) {
+  function spielStart() {
     clearInterval(codeUhr);
-    suche = false;
-    rolle = r;
-    x = y = 0.5; griff = 0; fuehre = false; finger = null; nr = 0; letzteNr = -1;
+    ich = v.nummer();
+    finger = null; nr = 0;
+    punkte.clear();
+    $('feld').textContent = '';
     zeige('spiel-schirm');
-    melde('');
-    $('stand').textContent = 'Verbunden. Zieh den Punkt.';
+    melde(ichWeg());
     $('ergebnis').hidden = true;
-    $('messen-knopf').disabled = false;
     $('messen-knopf').textContent = 'Messen';
-    zeichne();
+    spielListe();
     sendeUhr = setInterval(sende, TAKT);
     einzelZeigen();
   }
   function spielStopp() {
     clearInterval(sendeUhr);
     sendeUhr = 0;
+    finger = null;
     if (messung) { clearTimeout(messung.uhr); clearInterval(messung.anzeige); messung = null; }
     $('messen-knopf').textContent = 'Messen';
   }
@@ -178,38 +256,46 @@
 
   function sende() {
     if (!v) return;
-    const jetzt = performance.now();
+    const jetzt = performance.now(), p = punkte.get(ich);
     if (messung && jetzt < messung.ende) messung.gesendet.set(nr, jetzt);
-    v.senden({ s: nr++, x, y, g: griff, f: fuehre });
+    v.senden({ s: nr++, x: p.x, y: p.y });
   }
 
-  function nachricht(m) {
+  // Messwerte je anderem Gerät.
+  function messGeraet(n) {
+    if (!messung.geraete.has(n)) messung.geraete.set(n, { zeiten: [], beantwortet: new Set(), ankunft: [] });
+    return messung.geraete.get(n);
+  }
+
+  function nachricht(m, von) {
     if (m.messen) return messStart();
     if ('r' in m) {                                   // Echo auf eine eigene Nachricht
       if (messung && messung.gesendet.has(m.r)) {
-        messung.zeiten.push(performance.now() - messung.gesendet.get(m.r));
-        messung.gesendet.delete(m.r);
+        const g = messGeraet(von);
+        if (!g.beantwortet.has(m.r)) {
+          g.beantwortet.add(m.r);
+          g.zeiten.push(performance.now() - messung.gesendet.get(m.r));
+        }
       }
       return;
     }
-    v.senden({ r: m.s });
+    v.senden({ r: m.s }, von);
     if (messung) {
       const jetzt = performance.now();
-      if (jetzt < messung.ende) messung.ankunft.push([jetzt, m.s]);
+      if (jetzt < messung.ende) messGeraet(von).ankunft.push([jetzt, m.s]);
     }
-    if (m.s <= letzteNr) return;                      // veraltet, der Punkt geht nicht zurück
-    letzteNr = m.s;
-    // Nur wer selbst führt ("f"), kann die Führung übernehmen. Gleiche Zahl: beide haben gleichzeitig angefasst.
-    if (m.f && (m.g > griff || (m.g === griff && rolle === 'zweites'))) fuehre = false;
-    griff = Math.max(griff, m.g);
-    if (m.f && !fuehre && m.g === griff) { x = m.x; y = m.y; zeichne(); }
+    const p = punkte.get(von);
+    if (!p || von === ich || m.s <= p.letzteNr) return;   // veraltet, der Punkt geht nicht zurück
+    p.letzteNr = m.s;
+    p.x = m.x; p.y = m.y;
+    zeichne(p);
   }
 
   // ---------- Messen ----------
   function messStart() {
     if (messung || !sendeUhr) return;
     const start = performance.now();
-    messung = { start, ende: start + MESSDAUER, gesendet: new Map(), zeiten: [], ankunft: [], uhr: 0, anzeige: 0 };
+    messung = { start, ende: start + MESSDAUER, gesendet: new Map(), geraete: new Map(), uhr: 0, anzeige: 0 };
     $('ergebnis').hidden = true;
     $('messen-knopf').disabled = true;
     const zeige1 = () => { $('messen-knopf').textContent = 'Messe … ' + Math.max(0, Math.ceil((messung.ende - performance.now()) / 1000)) + ' s'; };
@@ -222,18 +308,19 @@
     const m = messung;
     messung = null;
     clearInterval(m.anzeige);
-    $('messen-knopf').disabled = false;
+    const andere = v.teilnehmer().filter(n => n !== ich);
+    $('messen-knopf').disabled = !andere.length;
     $('messen-knopf').textContent = 'Messen';
-    zeigeErgebnis(werte(m));
+    if (andere.length) zeigeErgebnis(andere.map(n => [n, werte(m, m.geraete.get(n) || { zeiten: [], ankunft: [] })]));
   }
 
-  function werte(m) {
-    const z = m.zeiten.sort((a, b) => a - b), n = z.length;
+  function werte(m, g) {
+    const z = g.zeiten.sort((a, b) => a - b), n = z.length;
     const mitte = n ? (z[Math.floor((n - 1) / 2)] + z[Math.floor(n / 2)]) / 2 : null;
     const p95 = n ? z[Math.ceil(n * 0.95) - 1] : null;
     let luecke = 0, vorher = m.start, erste = Infinity, letzte = -Infinity;
     const da = new Set();
-    for (const [t, s] of m.ankunft) {
+    for (const [t, s] of g.ankunft) {
       luecke = Math.max(luecke, t - vorher);
       vorher = t;
       da.add(s);
@@ -247,20 +334,32 @@
     return { mitte, p95, luecke, verloren, urteil };
   }
 
-  function zeigeErgebnis(e) {
+  // Eine Spalte je anderem Gerät.
+  function zeigeErgebnis(spalten) {
     const ms = w => w === null ? '–' : Math.round(w) + ' ms';
-    $('ergebnis').innerHTML = '<strong></strong><table><tbody></tbody></table>';
-    $('ergebnis').querySelector('strong').textContent = e.urteil;
-    for (const [name, wert] of [
-      ['Hin und zurück, mittel', ms(e.mitte)],
-      ['95 % liegen unter', ms(e.p95)],
-      ['Längste Lücke', ms(e.luecke)],
-      ['Verlorene Nachrichten', e.verloren.toFixed(1).replace('.', ',') + ' %'],
-    ]) {
-      const zeile = $('ergebnis').querySelector('tbody').insertRow();
-      zeile.insertCell().textContent = name;
-      zeile.insertCell().textContent = wert;
+    const tabelle = document.createElement('table');
+    const kopf = tabelle.createTHead().insertRow();
+    kopf.appendChild(document.createElement('th')).textContent = 'Zu';
+    for (const [n] of spalten) {
+      const th = kopf.appendChild(document.createElement('th'));
+      th.textContent = 'Gerät ' + n;
+      if (ich !== 1 && n !== 1) th.appendChild(document.createElement('small')).textContent = 'über 1';
     }
+    const rumpf = tabelle.createTBody();
+    for (const [name, wert] of [
+      ['Bewertung', e => e.urteil],
+      ['Hin und zurück, mittel', e => ms(e.mitte)],
+      ['95 % liegen unter', e => ms(e.p95)],
+      ['Längste Lücke', e => ms(e.luecke)],
+      ['Verlorene Nachrichten', e => e.verloren.toFixed(1).replace('.', ',') + ' %'],
+    ]) {
+      const zeile = rumpf.insertRow();
+      if (name === 'Bewertung') zeile.className = 'urteil';
+      zeile.insertCell().textContent = name;
+      for (const [, e] of spalten) zeile.insertCell().textContent = wert(e);
+    }
+    $('ergebnis').textContent = '';
+    $('ergebnis').appendChild(tabelle);
     $('ergebnis').hidden = false;
     $('ergebnis').scrollIntoView({ block: 'nearest' });
   }
@@ -291,9 +390,13 @@
     const d = v ? v.einzelheiten() : null;
     const adr = a => a.anzahl ? a.anzahl + ': ' + a.arten.join('; ') : '0';
     const zeilen = [['Browser', browser()], ['Geöffnet als', alsApp() ? 'App' : 'Browserfenster']];
-    if (d) zeilen.push(['Eigene Adressen', adr(d.eigene)], ['Adressen des anderen Geräts', adr(d.andere)],
-      ['Verbindung', d.verbindung + ' (ICE: ' + d.ice + ', Kanäle: ' + d.kanaele + ')']);
-    else zeilen.push(['Verbindung', 'noch keine']);
+    if (d && d.nummer) zeilen.push(['Eigene Nummer', 'Gerät ' + d.nummer]);
+    for (const g of d ? d.verbindungen : []) {
+      const zu = ' (Gerät ' + g.nummer + ')';
+      zeilen.push(['Verbindung' + zu, g.verbindung + ' (ICE: ' + g.ice + ', Kanäle: ' + g.kanaele + ')'],
+        ['Eigene Adressen' + zu, adr(g.eigene)], ['Adressen des anderen Geräts' + zu, adr(g.andere)]);
+    }
+    if (!d || !d.verbindungen.length) zeilen.push(['Verbindung', 'noch keine']);
     const neu = JSON.stringify(zeilen);
     if (neu === einzelText) return;
     einzelText = neu;
@@ -311,6 +414,7 @@
   // ---------- Knöpfe und Tastatur ----------
   $('erstellen-knopf').addEventListener('click', erstellen);
   $('neu-knopf').addEventListener('click', erstellen);
+  $('los-knopf').addEventListener('click', () => { if (v) v.los(); });
   $('eingeben-knopf').addEventListener('click', eingeben);
   $('verbinden-knopf').addEventListener('click', verbinden);
   $('messen-knopf').addEventListener('click', () => {
