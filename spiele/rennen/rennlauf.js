@@ -14,7 +14,8 @@ Rennen.Rennlauf = {
   ZAEHLEN: 3,          // Sekunden Countdown
 
   // auto: { form, farbe } des Spielers (Standard: roter Flitzer)
-  neu: function (strecke, regeln, samen, auto) {
+  // gemeinsam (nur zu zweit, zuzweit.js): { ich, nummern } - statt der Gegner stehen die Autos der anderen Geraete da, ohne Verkehr
+  neu: function (strecke, regeln, samen, auto, gemeinsam) {
     var W = Rennen.Werkzeug, G = Rennen.Gegner;
     var r = {
       strecke: strecke, regeln: regeln,
@@ -29,13 +30,17 @@ Rennen.Rennlauf = {
       letzteRunde: 1
     };
     var platz = G.startplatz(regeln.gegnerTempo.length, strecke.daten);
+    if (gemeinsam) platz = Rennen.Fern.startplatz(gemeinsam.nummern.indexOf(gemeinsam.ich), strecke.daten);
     r.spieler = Rennen.Fahren.neu(strecke, regeln, platz.weg, platz.x);
     r.spieler.id = regeln.gegnerTempo.length;
-    r.gegner = G.neu(r);
+    r.fern = !!gemeinsam;
+    r.gegner = !gemeinsam ? G.neu(r) : gemeinsam.nummern.map(function (nr, i) {
+      return Rennen.Fern.neu(nr, 0, Rennen.Fern.startplatz(i, strecke.daten));
+    }).filter(function (g) { return g.nr !== gemeinsam.ich; });
     r.autos = r.gegner.concat([r.spieler]);
     r.zufallsSamen = samen || 20260101;
     // Bergpass: Verkehr in beide Richtungen (bergverkehr.js); sonst langsamere Autos in Fahrtrichtung (verkehr.js). Nicht in r.autos.
-    r.bergVerkehr = !!(strecke.daten.eng && strecke.zonen && strecke.zonen.length);
+    r.bergVerkehr = !gemeinsam && !!(strecke.daten.eng && strecke.zonen && strecke.zonen.length);
     r.verkehr = r.bergVerkehr ? Rennen.BergVerkehr.neu(r) : Rennen.Verkehr ? Rennen.Verkehr.neu(strecke) : [];
     if (r.verkehr.length && !r.bergVerkehr) Rennen.Verkehr.setze(r, 0);
     return r;
@@ -77,6 +82,7 @@ Rennen.Rennlauf = {
 
   schritt: function (r, eingabe, dt) {
     var RL = Rennen.Rennlauf, sp = r.spieler, i, j;
+    var gegner = r.fern ? [] : r.gegner, autos = r.fern ? [sp] : r.autos;     // fremde Geraete rechnen ihr Auto selbst, es gibt keine Stoesse
     r.zeit += dt;
     if (r.bergVerkehr) Rennen.BergVerkehr.schritt(r, dt);
     else if (r.verkehr.length) Rennen.Verkehr.setze(r, r.zeit);
@@ -84,20 +90,20 @@ Rennen.Rennlauf = {
     if (sp.gelandet) { sp.gelandet = false; r.ereignisse.push('landung'); }
     if (eingabe.setzeSprung) eingabe.setzeSprung(Rennen.Rampen.bereit(sp), !!sp.flug);      // Felder umschalten (steuerung.js)
     if (sp.kunstErgebnis) RL.kunstLandung(r, sp);
-    for (i = 0; i < r.gegner.length; i++) Rennen.Gegner.schritt(r.gegner[i], r, dt);
+    for (i = 0; i < gegner.length; i++) Rennen.Gegner.schritt(gegner[i], r, dt);
     // Nach einer Landung auf oder dicht an einem Auto bleibt der Schutz, bis man wieder frei ist
-    if (sp.schutz > 0 && RL.beruehrtEines(r, sp)) sp.schutz = Math.max(sp.schutz, 0.15);
-    for (i = 0; i < r.autos.length; i++) RL.hindernisse(r, r.autos[i]);
+    if (!r.fern && sp.schutz > 0 && RL.beruehrtEines(r, sp)) sp.schutz = Math.max(sp.schutz, 0.15);
+    for (i = 0; i < autos.length; i++) RL.hindernisse(r, autos[i]);
     if (r.bergVerkehr) Rennen.BergVerkehr.spieler(r, dt);
     else if (r.verkehr.length) for (i = 0; i < r.autos.length; i++) RL.verkehrTreffer(r, r.autos[i]);
     RL.sterne(r, sp);
-    for (i = 0; i < r.autos.length; i++)
-      for (j = i + 1; j < r.autos.length; j++) RL.autoKontakt(r, r.autos[i], r.autos[j]);
+    for (i = 0; i < autos.length; i++)
+      for (j = i + 1; j < autos.length; j++) RL.autoKontakt(r, autos[i], autos[j]);
     if (r.strecke.daten.wand) {       // auch ein Stoss schiebt niemanden durch die Wand
       var wandMax = r.strecke.daten.wand.abstand - Rennen.Technik.autoHalb;
-      for (i = 0; i < r.autos.length; i++) r.autos[i].x = Rennen.Werkzeug.begrenze(r.autos[i].x, -wandMax, wandMax);
+      for (i = 0; i < autos.length; i++) autos[i].x = Rennen.Werkzeug.begrenze(autos[i].x, -wandMax, wandMax);
     }
-    for (i = 0; i < r.gegner.length; i++) Rennen.Gegner.herausschieben(r.gegner[i], r);     // letzte Sicherung: nie in einem harten Hindernis (auch nicht nach einem Stoss)
+    for (i = 0; i < gegner.length; i++) Rennen.Gegner.herausschieben(gegner[i], r);     // letzte Sicherung: nie in einem harten Hindernis (auch nicht nach einem Stoss)
     if (r.bergVerkehr) for (i = 0; i < r.gegner.length; i++) Rennen.BergVerkehr.trennen(r.gegner[i], r);
     sp.position = Rennen.Werkzeug.schleife(sp.zielZ - Rennen.Technik.autoZ, sp.weg, r.strecke.laenge);
 

@@ -496,3 +496,45 @@ button.klein {
 .zurueck-knopf { --zk-farbe: #3D5A80; }
 #fps { display: none; }
 #fps.messen { display: block; }
+
+/* ===== Rennen zu zweit (zuzweit.js) ===== */
+#abstand { font-size: 3vmin; font-weight: 700; min-height: 1.2em; }
+#ziel-warten:empty, #ziel-sterne:empty { display: none; }
+#zielschirm #ziel-warten { color: #ffd84d; font-weight: 700; font-size: 4vmin; }
+.zz {
+  display: none; z-index: 4; gap: 14px; background: linear-gradient(#27346A, #10163A); overflow-y: auto; touch-action: pan-y;
+  padding: calc(var(--oben) + 74px) max(16px, env(safe-area-inset-left, 0px)) 24px;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Rounded", "Helvetica Neue", Arial, sans-serif;
+}
+.zz h1 { font-size: clamp(26px, 4.4vw, 50px); font-weight: 900; margin: 0; }
+.zz p { font-size: clamp(16px, 2vw, 23px); margin: 0; max-width: 640px; color: #B7C2E6; }
+.zz .zz-meldung { color: #FFB072; font-weight: 800; }
+.zz-meldung:empty { display: none; }
+.zz-knoepfe { display: flex; flex-wrap: wrap; justify-content: center; gap: 20px; margin-top: 10px; }
+.zz-gross { min-width: 230px; min-height: 76px; padding: 0 28px; border-radius: 38px; background: #FF8A2B; color: #10163A; font-size: 24px; font-weight: 900; }
+.zz-gross:disabled { opacity: 0.4; }
+.zz-zahl { font-size: clamp(56px, 11vw, 120px); line-height: 1.1; font-weight: 900; letter-spacing: 0.16em; margin-right: -0.16em; font-variant-numeric: tabular-nums; }
+.zz-spalten { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 20px clamp(24px, 7vw, 90px); }
+.zz-spalten > div:first-child { display: flex; flex-direction: column; align-items: center; gap: 14px; width: min(340px, 100%); }
+#zz-tasten { display: grid; grid-template-columns: repeat(3, 84px); gap: 12px; }
+#zz-tasten button { height: 76px; border-radius: 22px; background: rgba(255,255,255,0.14); border: 2px solid rgba(255,255,255,0.3); color: #fff; font-size: 32px; font-weight: 800; }
+#zz-tasten button:active { background: #FF8A2B; }
+@media (max-height: 500px) {
+  .zz { padding-top: calc(var(--oben) + 12px); padding-bottom: 12px; gap: 10px; }
+  .zz-gross { min-height: 60px; }
+  .zz-spalten { gap: 12px 24px; }
+  .zz-spalten > div:first-child { width: 270px; gap: 8px; }
+  .zz-spalten .zz-zahl { font-size: 54px; }
+  #zz-tasten { grid-template-columns: repeat(3, 72px); gap: 8px; }
+  #zz-tasten button { height: 60px; font-size: 26px; }
+  .pille { padding-left: 10px; padding-right: 10px; gap: 5px; }
+}
+/* Schmale Handys quer: drei Knöpfe neben der Überschrift, darum ohne Bildchen und ohne Untertitel */
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 860px) {
+  #start-pillen .pille svg, #start-pillen .pille canvas { display: none; }
+  #start-pillen { gap: 6px; }
+  #startschirm #start-titel h1 { font-size: 20px; }
+}
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 799px) {
+  #startschirm #start-titel p { display: none; }
+}

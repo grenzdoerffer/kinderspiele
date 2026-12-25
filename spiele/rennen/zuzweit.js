@@ -1,0 +1,381 @@
+// Rennen zu zweit, Oberflaeche und Ablauf: Code erstellen oder eingeben, Welt waehlen, gemeinsamer Start, Ergebnis.
+// Die Verbindung selbst macht verbindung.js, die anderen Autos rechnet fernautos.js, das Fahren bleibt in spiel.js.
+// Ins Netz geht erst etwas nach einem Tipp auf "Code erstellen" oder "Verbinden".
+// Geraet 1 (es hat den Code erstellt) waehlt die Welt und gibt den Start.
+
+var Rennen = window.Rennen || {};
+window.Rennen = Rennen;
+
+// spiel: { farbe(), laden(nummer, fertig), ladeText(text), ladenAus(), aufstellen(nummer, plaetze, ich) -> Abdruck, losfahren(),
+//          weltwahl(an, text), menueZu(), fernWeg(nr), meldung(text), ergebnis(), neigung(), startbild(), wuerfeln(), lauf() }
+Rennen.ZuZweit = (function () {
+  var GERAETE = 2;               // die Verbindung kann bis zu vier
+  var VORLAUF = 800;             // Millisekunden zwischen Startsignal und Countdown
+  var SENDEN_MS = 45;
+  var VERSION = ((document.currentScript && document.currentScript.src || '').match(/[?&]v=([\d.]+)/) || [])[1] || '';
+  var TEXTE = {
+    vermittlung: 'Das hat nicht geklappt. Ist das Internet an?',
+    code: 'Diesen Code gibt es nicht oder er ist abgelaufen.',
+    gesperrt: 'Zu viele falsche Codes. Bitte 10 Minuten warten.',
+    direkt: 'Die Geräte finden sich nicht. Sind beide im selben WLAN?',
+    verloren: 'Die Verbindung ist weg.',
+    version: 'Auf einem Gerät ist noch das alte Spiel. Bitte auf beiden ganz schließen und neu öffnen.'
+  };
+  var SCHIRME = ['zz-start', 'zz-code', 'zz-eingabe', 'zz-warten'];
+
+  return { neu: function (spiel) {
+    function el(id) { return document.getElementById(id); }
+    var v = null, verbunden = false, ich = 0, liste = [], uhr = null, versatz = 0, uhrTakt = 0, codeTakt = 0;
+    var eingabe = '', suche = false;
+    var runde = 0, phase = 'aus';          // aus, wahl (verbunden, kein Rennen), laden, rennen, ziel
+    var andere = {};                       // Nummer -> { farbe, faehrt, bereit, abdruck, zeit }
+    var meinAbdruck = 0, startUm = 0, zuletztGesendet = 0, meineZeit = null, zielSeit = 0;
+    var vonAuswahl = /[?&]zuzweit\b/.test(location.search);    // ueber die Seite "Zu zweit" gekommen
+
+    function jetzt() { return performance.now() + versatz; }
+    function zeige(id) { SCHIRME.forEach(function (s) { el(s).style.display = s === id ? 'flex' : 'none'; }); }
+    function melde(text) {
+      ['zz-start', 'zz-code', 'zz-eingabe', 'zz-warten'].forEach(function (s) { el(s).querySelector('.zz-meldung').textContent = text || ''; });
+    }
+    function sicher(m) { if (v && verbunden) v.sendenSicher(m); }
+    function jeder(f) { liste.forEach(function (n) { if (n !== ich && andere[n]) f(andere[n], n); }); }
+    function einerFaehrt() { var ja = false; jeder(function (a) { if (a.faehrt) ja = true; }); return ja; }
+
+    // ---------- Verbindung ----------
+    // behalten: das Rennen geht allein weiter, Uhr und Zeiten der anderen gelten noch
+    function trennen(behalten) {
+      if (v) { var alt = v; v = null; alt.schliessen(); }
+      verbunden = false; suche = false;
+      clearInterval(uhrTakt); clearInterval(codeTakt);
+      if (!behalten) { ich = 0; liste = []; andere = {}; }
+    }
+
+    function verbindungNeu() {
+      trennen();
+      melde('');
+      var meine = Verbindung.neu({
+        hoechstens: GERAETE,
+        beiCode: function (code, sekunden) {
+          if (v !== meine) return;
+          var ende = Date.now() + sekunden * 1000;
+          el('zz-code-zahl').textContent = code;
+          function zeit() {
+            var rest = Math.max(0, Math.ceil((ende - Date.now()) / 1000)), s = rest % 60;
+            el('zz-code-text').textContent = 'Gib den Code auf dem anderen Gerät ein. Noch ' + Math.floor(rest / 60) + ':' + (s < 10 ? '0' : '') + s;
+          }
+          zeit();
+          codeTakt = setInterval(zeit, 500);
+        },
+        beiDazu: function () { if (v === meine && meine.nummer() === 1 && meine.teilnehmer().length === GERAETE) meine.los(); },
+        beiLos: function (nummern) { if (v === meine) gruppeSteht(meine.nummer(), nummern); },
+        beiNachricht: function (m, von) { if (v === meine && verbunden && m && typeof m === 'object') nachricht(m, von); },
+        beiFehlversuch: function (art) { if (v === meine) melde(TEXTE[art]); },
+        beiWeg: function (n) { if (v === meine && verbunden) geraetWeg(n); },
+        beiCodeZu: function (grund) { if (v === meine && grund !== 'voll') ende('code'); },
+        beiFehler: function (art) { if (v === meine) ende(art); }
+      });
+      v = meine;
+      return meine;
+    }
+
+    function gruppeSteht(nummer, nummern) {
+      clearInterval(codeTakt);
+      verbunden = true; suche = false;
+      ich = nummer; liste = nummern.slice(); andere = {}; runde = 0;
+      liste.forEach(function (n) { if (n !== ich) andere[n] = { farbe: 0, faehrt: false, bereit: false, abdruck: 0, zeit: null }; });
+      uhr = Rennen.Fern.uhr(); versatz = 0;
+      if (ich !== 1) {
+        var fragen = function () { if (v && phase !== 'rennen') v.senden({ a: 'uhr', s: performance.now() }, 1); };
+        fragen();
+        uhrTakt = setInterval(function () { if (uhr.proben < 12 || Math.random() < 0.2) fragen(); }, 200);
+      }
+      sicher({ a: 'hallo', v: VERSION });
+      melde('');
+      zurWahl('');
+    }
+
+    function geraetWeg(n) {
+      if (liste.length <= 2) return ende('verloren');
+      liste = liste.filter(function (k) { return k !== n; });
+      delete andere[n];
+      spiel.fernWeg(n);
+      if (phase === 'laden') pruefeBereit();
+      if (phase === 'ziel') spiel.ergebnis();
+    }
+
+    // Die Verbindung ist zu Ende. Ein laufendes Rennen geht allein weiter.
+    function ende(art) {
+      var war = phase, warCode = el('zz-eingabe').style.display === 'flex', allein = war === 'rennen' || war === 'ziel';
+      trennen(allein);
+      if (allein) {
+        jeder(function (a, n) { a.faehrt = false; if (a.zeit === null) spiel.fernWeg(n); });
+        if (war === 'rennen') spiel.meldung('Die Verbindung ist weg. Du fährst allein zu Ende.');
+        else spiel.ergebnis();
+        return;
+      }
+      phase = 'aus';
+      spiel.ladenAus();
+      spiel.weltwahl(false);
+      if (warCode && war === 'aus') { eingabe = ''; zeigeEingabe(); }
+      else zeige('zz-start');
+      melde(TEXTE[art] || TEXTE.verloren);
+    }
+
+    // ---------- Nachrichten ----------
+    function nachricht(m, von) {
+      var a = andere[von];
+      if (!a) return;
+      if (m.a === 'uhr') { v.senden({ a: 'uhrzeit', s: m.s, h: performance.now() }, von); return; }
+      if (m.a === 'uhrzeit') { if (von === 1 && phase !== 'rennen') { uhr.probe(m.s, m.h, performance.now()); versatz = uhr.versatz; } return; }
+      if (m.a === 'hallo') { if (m.v !== VERSION) ende('version'); return; }
+      if (m.a === 'start') {
+        if (von === 1 && typeof m.id === 'number' && Rennen.Zufallsstrecke.nummerGueltig(m.nr)) beginne(m.id, m.nr);
+        return;
+      }
+      if (m.id !== runde) return;                        // gehoert zu einem frueheren Rennen
+      if (m.a === 'p') {
+        var auto = fernAuto(von);
+        if (auto && phase === 'rennen') Rennen.Fern.empfangen(auto, m);
+      } else if (m.a === 'bereit') {
+        a.bereit = true;
+        a.abdruck = m.ab;
+        a.farbe = m.f >= 0 && m.f < Rennen.Autos.WAHL_FARBEN ? Math.floor(m.f) : 0;
+        faerben();
+        pruefeBereit();
+      } else if (m.a === 'los') {
+        if (von === 1 && phase === 'laden') losgeht(m.um);
+      } else if (m.a === 'ziel') {
+        a.faehrt = false;
+        a.zeit = typeof m.zeit === 'number' && isFinite(m.zeit) ? m.zeit : null;
+        if (fernAuto(von)) fernAuto(von).ziel = true;
+        faehrtNicht();
+      } else if (m.a === 'raus') {
+        var fuhr = a.faehrt;
+        a.faehrt = false;
+        if (phase === 'laden') { sicher({ a: 'raus', id: runde }); spiel.ladenAus(); zurWahl('Das andere Gerät ist zurückgegangen.'); return; }
+        if (fuhr) spiel.fernWeg(von);
+        if (fuhr && phase === 'rennen') spiel.meldung('Das andere Auto hat aufgehört.');
+        faehrtNicht();
+      } else if (m.a === 'wunsch') {
+        if (ich === 1) starten(m.art === 'neu' ? spiel.wuerfeln() : 0);
+      }
+    }
+    function fernAuto(nr) {
+      var g = spiel.lauf().gegner, i;
+      if (phase !== 'laden' && phase !== 'rennen') return null;
+      for (i = 0; i < g.length; i++) if (g[i].fern && g[i].nr === nr) return g[i];
+      return null;
+    }
+    function faerben() { jeder(function (a, n) { var g = fernAuto(n); if (g) g.farbe = a.farbe; }); }
+    function faehrtNicht() {
+      if (phase === 'ziel') spiel.ergebnis();
+      if (phase === 'wahl') wahlText('');
+    }
+
+    // ---------- Rennen ----------
+    var letzteNummer = 0;
+    // Nur Geraet 1. nummer 0 = dieselbe Strecke noch einmal
+    function starten(nummer) {
+      if (ich !== 1 || !verbunden || (phase !== 'wahl' && phase !== 'ziel') || einerFaehrt()) return false;
+      nummer = nummer || letzteNummer;
+      if (!nummer) return false;
+      sicher({ a: 'start', id: runde + 1, nr: nummer });
+      beginne(runde + 1, nummer);
+      return true;
+    }
+
+    function beginne(id, nummer) {
+      runde = id;
+      letzteNummer = nummer;
+      phase = 'laden';
+      meineZeit = null;
+      jeder(function (a) { a.faehrt = true; a.bereit = false; a.zeit = null; });
+      zeige('');
+      spiel.menueZu();
+      spiel.laden(nummer, function () {
+        if (runde !== id || phase !== 'laden') return;
+        meinAbdruck = spiel.aufstellen(nummer, liste, ich);
+        faerben();
+        spiel.ladeText('Gleich geht es los');
+        sicher({ a: 'bereit', id: id, f: spiel.farbe(), ab: meinAbdruck });
+        jeder(function (a) { a.ichBereit = id; });
+        pruefeBereit();
+      });
+    }
+
+    function pruefeBereit() {
+      var alle = true, gleich = true;
+      if (phase !== 'laden') return;
+      jeder(function (a) {
+        if (!a.bereit || a.ichBereit !== runde) alle = false;
+        else if (a.abdruck !== meinAbdruck) gleich = false;
+      });
+      if (!alle) return;
+      if (!gleich) return ende('version');
+      if (ich !== 1) return;
+      var um = jetzt() + VORLAUF;
+      sicher({ a: 'los', id: runde, um: um });
+      losgeht(um);
+    }
+
+    function losgeht(um) {
+      // Sicherheitsnetz, falls die Uhren nicht abgeglichen werden konnten
+      startUm = typeof um === 'number' && Math.abs(um - jetzt()) < 5000 ? um : jetzt() + VORLAUF;
+      phase = 'rennen';
+      zuletztGesendet = 0;
+      spiel.losfahren();
+    }
+
+    // Einmal je Bild vor dem Rechnen: Countdown und Rennzeit folgen der gemeinsamen Uhr
+    function vorher(lauf, dt) {
+      if (phase !== 'rennen') return;
+      var t = (jetzt() - startUm) / 1000;
+      if (lauf.phase === 'warten' && t >= 0) Rennen.Rennlauf.starten(lauf);
+      if (lauf.phase === 'zaehlen') lauf.zaehler = Math.max(0, t - dt);
+      if (lauf.phase === 'rennen') lauf.zeit = Math.max(0, t - Rennen.Rennlauf.ZAEHLEN - dt);
+    }
+
+    // Einmal je Bild nach dem Rechnen
+    function nachher(lauf, dt) {
+      if (phase !== 'rennen') return;
+      var j = jetzt(), k;
+      for (k = 0; k < lauf.gegner.length; k++) Rennen.Fern.schritt(lauf.gegner[k], j, dt);
+      if (lauf.phase === 'ziel') {
+        phase = 'ziel';
+        meineZeit = Math.round(lauf.ergebnis.zeit * 1000) / 1000;
+        zielSeit = performance.now();
+        sicher({ a: 'ziel', id: runde, zeit: meineZeit });
+        setTimeout(function () { if (phase === 'ziel') spiel.ergebnis(); }, 650);
+      } else if (verbunden && lauf.phase === 'rennen' && j - zuletztGesendet >= SENDEN_MS) {
+        zuletztGesendet = j;
+        var p = Rennen.Fern.paket(lauf.spieler, j);
+        p.a = 'p'; p.id = runde;
+        v.senden(p);
+      }
+    }
+
+    // Fuer das Zielbild
+    function ergebnis() {
+      var zeiten = [], faehrt = einerFaehrt(), text = '', platz;
+      jeder(function (a) { if (a.faehrt || a.zeit !== null) zeiten.push(a.zeit); });
+      platz = Rennen.Fern.platz(meineZeit, zeiten);
+      var fertig = zeiten.filter(function (z) { return z !== null; });
+      if (!verbunden) text = 'Die Verbindung ist weg.';
+      else if (faehrt) text = 'Das andere Auto fährt noch.';
+      else if (!zeiten.length) text = 'Das andere Auto hat aufgehört.';
+      return {
+        // gerade erst angekommen: kurz warten, ob das andere Auto schon frueher im Ziel war
+        titel: !zeiten.length || (faehrt && performance.now() - zielSeit < 600) ? 'Im Ziel!'
+          : zeiten.indexOf(meineZeit) >= 0 ? 'Unentschieden!'
+          : platz === 1 ? 'Gewonnen!' : 'Platz ' + platz + ' von ' + (zeiten.length + 1),
+        zeit: meineZeit,
+        anderes: fertig.length ? 'Das andere Auto: ' + Rennen.Werkzeug.zeitText(fertig[0]) : '',
+        text: text,
+        knoepfe: verbunden && !faehrt
+      };
+    }
+
+    // ---------- Bildschirme ----------
+    function wahlText(text) {
+      var warten = einerFaehrt() ? 'Das andere Auto fährt noch.' : '';
+      text = text || warten;
+      if (ich === 1) spiel.weltwahl(true, text);
+      else el('zz-warten').querySelector('.zz-meldung').textContent = text;
+    }
+    // Verbunden, kein Rennen: Geraet 1 waehlt die Welt, das andere wartet
+    function zurWahl(text) {
+      phase = 'wahl';
+      zeige(ich === 1 ? '' : 'zz-warten');
+      if (ich !== 1) spiel.weltwahl(false);
+      wahlText(text);
+    }
+
+    function oeffnen() {
+      trennen();
+      phase = 'aus';
+      melde('');
+      zeige('zz-start');
+    }
+
+    // "Zurück" aus Rennen, Laden oder Ergebnis: eine Stufe, die Verbindung bleibt. Aus der Weltwahl: Verbindung beenden.
+    function zurueck() {
+      if (phase === 'wahl') { spiel.weltwahl(false); oeffnen(); return; }
+      if (phase === 'laden' || phase === 'rennen') sicher({ a: 'raus', id: runde });
+      if (verbunden) zurWahl('');
+      else { phase = 'aus'; zeige('zz-start'); melde(TEXTE.verloren); }
+    }
+
+    function zeigeEingabe() {
+      el('zz-eingabe-zahl').textContent = (eingabe + '····').slice(0, 4);
+      el('zz-verbinden').disabled = eingabe.length !== 4 || suche;
+      el('zz-verbinden').textContent = suche ? 'Verbinde …' : 'Verbinden';
+    }
+    function taste(t) {
+      if (suche) return;
+      if (t === 'weg') eingabe = eingabe.slice(0, -1);
+      else if (eingabe.length < 4) eingabe += t;
+      melde('');
+      zeigeEingabe();
+    }
+    function verbinden() {
+      if (eingabe.length !== 4 || suche) return;
+      spiel.neigung();                    // Erlaubnis fuer Lenkrad und Kippen: nur direkt nach einem Tipp moeglich
+      var meine = verbindungNeu();
+      suche = true;
+      zeigeEingabe();
+      meine.beitreten(eingabe);
+    }
+
+    el('zz-erstellen').addEventListener('click', function () {
+      spiel.neigung();
+      var meine = verbindungNeu();
+      el('zz-code-zahl').textContent = '····';
+      el('zz-code-text').textContent = 'Einen Moment …';
+      zeige('zz-code');
+      meine.einladen();
+    });
+    el('zz-eingeben').addEventListener('click', function () {
+      eingabe = '';
+      melde('');
+      zeigeEingabe();
+      zeige('zz-eingabe');
+    });
+    el('zz-verbinden').addEventListener('click', verbinden);
+    ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'weg'].forEach(function (t) {
+      var b = document.createElement(t ? 'button' : 'span');
+      if (t) {
+        b.type = 'button';
+        b.setAttribute('data-t', t);
+        b.textContent = t === 'weg' ? '⌫' : t;
+        if (t === 'weg') b.setAttribute('aria-label', 'Löschen');
+        b.addEventListener('click', function () { taste(t); });
+      }
+      el('zz-tasten').appendChild(b);
+    });
+    window.addEventListener('keydown', function (ev) {
+      if (el('zz-eingabe').style.display !== 'flex' || ev.repeat) return;
+      if (/^[0-9]$/.test(ev.key)) taste(ev.key);
+      else if (ev.key === 'Backspace') taste('weg');
+      else if (ev.key === 'Enter') { ev.preventDefault(); verbinden(); }
+    });
+    el('zz-start-zurueck').addEventListener('click', function () {
+      if (vonAuswahl) { location.href = '../../zuzweit/index.html?v=8.5'; return; }
+      zeige('');
+      spiel.startbild();
+    });
+    ['zz-code-zurueck', 'zz-eingabe-zurueck', 'zz-warten-zurueck'].forEach(function (id) { el(id).addEventListener('click', oeffnen); });
+
+    return {
+      an: function () { return phase !== 'aus'; },        // verbunden oder in einem gemeinsamen Rennen
+      verbunden: function () { return verbunden; },
+      ich: function () { return ich; },
+      phase: function () { return phase; },
+      oeffnen: oeffnen, zurueck: zurueck, starten: starten, vorher: vorher, nachher: nachher, ergebnis: ergebnis,
+      wunsch: function (art) {
+        if (ich === 1) starten(art === 'neu' ? spiel.wuerfeln() : 0);
+        else sicher({ a: 'wunsch', id: runde, art: art });
+      },
+      vonAuswahl: vonAuswahl
+    };
+  } };
+})();

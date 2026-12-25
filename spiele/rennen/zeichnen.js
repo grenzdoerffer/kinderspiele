@@ -660,6 +660,13 @@ Rennen.Zeichner.prototype.spielerBild = function (bremst) {
   return b;
 };
 
+// Auto eines anderen Geraets: wie das eigene genau in der dort gewaehlten Farbe
+Rennen.Zeichner.prototype.fernBild = function (farbe, bremst) {
+  var k = 'fern' + farbe + (bremst ? 'b' : 'n');
+  if (this.autoBilder[k] === undefined) this.autoBilder[k] = Rennen.Fahrzeuge.mobil(this.daten, farbe, bremst, true);
+  return this.autoBilder[k] || this.autoBild(Rennen.Autos.ERSATZ_FORM, farbe, bremst);
+};
+
 Rennen.Zeichner.prototype.verkehrBild = function (form, farbe, blink) {
   var schluessel = 'v' + form + farbe + blink;
   var b = this.autoBilder[schluessel];
@@ -1024,10 +1031,11 @@ Rennen.Zeichner.prototype.zeichneGegner = function (g, t, tiefe) {
   var einheit = T.autoBreite * s * T.strassenBreite * B / 2 / 100;     // Pixel je Zeicheneinheit
   if (einheit * 100 < 3) return;
   var angehoben = H * 0.03 * (s / (tiefe / T.autoZ));
-  var fuss = sy - angehoben;
-  var bild = this.autoBild(g.form, g.farbe, g.bremst);
+  var fuss = sy - angehoben, boden = fuss;
+  var bild = g.fern ? this.fernBild(g.farbe, g.bremst) : this.autoBild(g.form, g.farbe, g.bremst);
   var bw = 128 * einheit, bh = bw * bild.height / bild.width;
   var alpha = Math.min(1, t.nebel * 2.2);
+  if (g.fern) { fuss -= g.hoehe * s * H / 2; alpha *= g.deckung === undefined ? 1 : g.deckung; }      // Sprung: der Schatten bleibt unten
   if (g.unverwundbar > 0 && g.schleudern <= 0 && Math.floor(g.unverwundbar * 10) % 2 === 0) alpha *= 0.55;
   if (alpha < 1) ctx.globalAlpha = alpha;
   var wink = g.drehung;
@@ -1035,7 +1043,7 @@ Rennen.Zeichner.prototype.zeichneGegner = function (g, t, tiefe) {
   var clipH = Math.max(0, unten - t.hinten);
   if (g.rutschen > 0) wink += Math.sin(g.rutschen * 28) * 0.07;
   // Schatten
-  this.schatten(sx, fuss - 2 * einheit, 62 * einheit, 9 * einheit);
+  this.schatten(sx, boden - 2 * einheit, 62 * einheit, 9 * einheit);
   if (wink !== 0) {
     ctx.save();
     ctx.translate(sx, fuss - 35 * einheit);
@@ -1046,6 +1054,24 @@ Rennen.Zeichner.prototype.zeichneGegner = function (g, t, tiefe) {
     ctx.drawImage(bild, 0, 0, bild.width, bild.height * (1 - clipH / bh), sx - bw / 2, unten - bh, bw, bh - clipH);
   }
   if (alpha < 1) ctx.globalAlpha = 1;
+  if (g.fern && clipH < bh) this.fernPfeil(sx, unten - bh, Math.max(H * 0.022, 16 * einheit), Rennen.Autos.FARBEN[g.farbe].oben);
+};
+
+// Pfeil ueber dem Auto des anderen Geraets, damit man es auch weit vorn findet
+Rennen.Zeichner.prototype.fernPfeil = function (x, y, gross, farbe) {
+  var ctx = this.ctx;
+  y -= gross * 0.5;
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.lineTo(x - gross * 0.75, y - gross);
+  ctx.lineTo(x + gross * 0.75, y - gross);
+  ctx.closePath();
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = Math.max(3, gross * 0.28);
+  ctx.strokeStyle = '#fff';
+  ctx.stroke();
+  ctx.fillStyle = farbe;
+  ctx.fill();
 };
 
 

@@ -4,27 +4,28 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Rennen</title>
-<link rel="manifest" href="../../manifest.json?v=8.4">
+<link rel="manifest" href="../../manifest.json?v=8.5">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Rennen">
-<link rel="apple-touch-icon" href="../../icon-180.png?v=8.4">
+<link rel="apple-touch-icon" href="../../icon-180.png?v=8.5">
 <meta name="theme-color" content="#3D5A80">
-<link rel="stylesheet" href="../../css/leiste.css?v=8.4">
-<link rel="stylesheet" href="../../css/zurueck.css?v=8.4">
-<link rel="stylesheet" href="rennen.css?v=8.4">
+<link rel="stylesheet" href="../../css/leiste.css?v=8.5">
+<link rel="stylesheet" href="../../css/zurueck.css?v=8.5">
+<link rel="stylesheet" href="rennen.css?v=8.5">
 </head>
 <body>
 <div class="ios-leiste" aria-hidden="true" style="background-color: #273469"></div>
 <div id="spiel">
   <canvas id="buehne"></canvas>
 
-  <a id="zurueck" class="zurueck-knopf" href="../../index.html?v=8.4">Zurück</a>
+  <a id="zurueck" class="zurueck-knopf" href="../../index.html?v=8.5">Zurück</a>
 
   <div id="anzeige">
     <div id="platz"></div>
     <div id="runde"></div>
     <div id="zeit"></div>
+    <div id="abstand"></div>
   </div>
   <div id="tempo"><span id="tempo-zahl">0</span><span class="einheit">km/h</span></div>
   <div id="sterne"><div id="sterne-punkte"></div><div id="sterne-text"></div></div>
@@ -68,18 +69,57 @@
 
   <div id="startschirm" class="schirm">
     <div id="start-kopf">
-      <a id="start-zurueck" class="zurueck-knopf" href="../../index.html?v=8.4">Zurück</a>
+      <a id="start-zurueck" class="zurueck-knopf" href="../../index.html?v=8.5">Zurück</a>
       <div id="start-titel">
         <h1>Wohin soll es gehen?</h1>
         <p>Tippe auf eine Welt, dann geht es sofort los. 8 Autos, 2 Runden. 10 Sterne geben Turbo!</p>
       </div>
       <div id="start-pillen">
+        <button id="pille-zuzweit" type="button" class="pille"><svg viewBox="0 0 40 40" aria-hidden="true" fill="#fff"><circle cx="13" cy="13" r="6"/><circle cx="28" cy="13" r="6"/><path d="M2 34c0-9 4-13 11-13 4 0 6 1 7.5 3.5C22 22 24 21 28 21c7 0 10 4 10 13z"/></svg><span>Zu zweit</span></button>
         <button id="pille-auto" type="button" class="pille"><canvas id="pille-auto-bild" width="128" height="105"></canvas><span>Meine Farbe</span></button>
         <button id="pille-steuer" type="button" class="pille"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="14" fill="none" stroke="#fff" stroke-width="4"/><path d="M6 20h28M20 20v14" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/><circle cx="20" cy="20" r="3.5" fill="#fff"/></svg><span id="pille-steuer-text">Tasten</span></button>
       </div>
     </div>
     <p id="startstatus" class="hinweis-status"></p>
     <div id="welten" role="group" aria-label="Welten"></div>
+  </div>
+
+  <!-- Rennen zu zweit (zuzweit.js) -->
+  <div id="zz-start" class="schirm zz">
+    <button type="button" id="zz-start-zurueck" class="zurueck-knopf">Zurück</button>
+    <h1>Zu zweit fahren</h1>
+    <p>Jeder nimmt ein eigenes Gerät. Beide müssen im selben WLAN sein.</p>
+    <p class="zz-meldung" role="alert"></p>
+    <div class="zz-knoepfe">
+      <button type="button" id="zz-erstellen" class="zz-gross">Code erstellen</button>
+      <button type="button" id="zz-eingeben" class="zz-gross">Code eingeben</button>
+    </div>
+  </div>
+  <div id="zz-code" class="schirm zz">
+    <button type="button" id="zz-code-zurueck" class="zurueck-knopf">Zurück</button>
+    <h1>Dein Code</h1>
+    <div id="zz-code-zahl" class="zz-zahl"></div>
+    <p id="zz-code-text"></p>
+    <p class="zz-meldung" role="alert"></p>
+  </div>
+  <div id="zz-eingabe" class="schirm zz">
+    <button type="button" id="zz-eingabe-zurueck" class="zurueck-knopf">Zurück</button>
+    <div class="zz-spalten">
+      <div>
+        <h1>Code eingeben</h1>
+        <div id="zz-eingabe-zahl" class="zz-zahl" aria-live="polite"></div>
+        <p class="zz-meldung" role="alert"></p>
+        <button type="button" id="zz-verbinden" class="zz-gross" disabled>Verbinden</button>
+      </div>
+      <div id="zz-tasten"></div>
+    </div>
+  </div>
+  <div id="zz-warten" class="schirm zz">
+    <button type="button" id="zz-warten-zurueck" class="zurueck-knopf">Zurück</button>
+    <h1>Ihr seid verbunden</h1>
+    <p>Auf dem anderen Gerät wird die Welt ausgesucht. Dann geht es los.</p>
+    <p class="zz-meldung" role="alert"></p>
+    <button type="button" id="zz-farbe" class="pille">Farbe und Steuerung</button>
   </div>
 
   <div id="einstellfenster" class="schirm" role="dialog" aria-label="Farbe und Steuerung">
@@ -164,11 +204,12 @@
     <h1 id="ziel-platz"></h1>
     <p id="ziel-zeit"></p>
     <p id="ziel-sterne"></p>
+    <p id="ziel-warten"></p>
     <p id="ziel-strecke"></p>
     <div class="knoepfe">
       <button id="nochmal" class="gross">Nochmal</button>
       <button id="neue-strecke" class="gross">Neue Strecke</button>
-      <a id="ziel-zurueck" class="zurueck-knopf" href="../../index.html?v=8.4">Zurück</a>
+      <a id="ziel-zurueck" class="zurueck-knopf" href="../../index.html?v=8.5">Zurück</a>
     </div>
   </div>
 
@@ -185,48 +226,51 @@
   </div>
 </div>
 
-<script src="werkzeug.js?v=8.4"></script>
-<script src="schwierigkeit.js?v=8.4"></script>
-<script src="autos.js?v=8.4"></script>
-<script src="neigung-werte.js?v=8.4"></script>
-<script src="neigung.js?v=8.4"></script>
-<script src="strecke-daten.js?v=8.4"></script>
-<script src="landschaft-sommerwald.js?v=8.4"></script>
-<script src="landschaft-winterberge.js?v=8.4"></script>
-<script src="landschaft-wueste.js?v=8.4"></script>
-<script src="landschaft-tauchboote.js?v=8.4"></script>
-<script src="landschaft-unterwasser.js?v=8.4"></script>
-<script src="landschaft-planet.js?v=8.4"></script>
-<script src="landschaft-versunkene-stadt.js?v=8.4"></script>
-<script src="landschaft-korallenriff.js?v=8.4"></script>
-<script src="landschaft-hochstadt.js?v=8.4"></script>
-<script src="landschaft-bergpass.js?v=8.4"></script>
-<script src="bilder.js?v=8.4"></script>
-<script src="schilder.js?v=8.4"></script>
-<script src="strecke.js?v=8.4"></script>
-<script src="fahren.js?v=8.4"></script>
-<script src="inhalte.js?v=8.4"></script>
-<script src="tunnel.js?v=8.4"></script>
-<script src="eistunnel.js?v=8.4"></script>
-<script src="kunststuecke.js?v=8.4"></script>
-<script src="rampen.js?v=8.4"></script>
-<script src="kunstbild.js?v=8.4"></script>
-<script src="verkehr.js?v=8.4"></script>
-<script src="bergverkehr.js?v=8.4"></script>
-<script src="objekte.js?v=8.4"></script>
-<script src="vorschau.js?v=8.4"></script>
-<script src="strecke-zufall.js?v=8.4"></script>
-<script src="landschaften.js?v=8.4"></script>
-<script src="niveau.js?v=8.4"></script>
-<script src="gegner.js?v=8.4"></script>
-<script src="rennlauf.js?v=8.4"></script>
-<script src="fahrzeuge.js?v=8.4"></script>
-<script src="hochstrasse.js?v=8.4"></script>
-<script src="wand.js?v=8.4"></script>
-<script src="hang.js?v=8.4"></script>
-<script src="zeichnen.js?v=8.4"></script>
-<script src="garage.js?v=8.4"></script>
-<script src="steuerung.js?v=8.4"></script>
-<script src="spiel.js?v=8.4"></script>
+<script src="werkzeug.js?v=8.5"></script>
+<script src="schwierigkeit.js?v=8.5"></script>
+<script src="autos.js?v=8.5"></script>
+<script src="neigung-werte.js?v=8.5"></script>
+<script src="neigung.js?v=8.5"></script>
+<script src="strecke-daten.js?v=8.5"></script>
+<script src="landschaft-sommerwald.js?v=8.5"></script>
+<script src="landschaft-winterberge.js?v=8.5"></script>
+<script src="landschaft-wueste.js?v=8.5"></script>
+<script src="landschaft-tauchboote.js?v=8.5"></script>
+<script src="landschaft-unterwasser.js?v=8.5"></script>
+<script src="landschaft-planet.js?v=8.5"></script>
+<script src="landschaft-versunkene-stadt.js?v=8.5"></script>
+<script src="landschaft-korallenriff.js?v=8.5"></script>
+<script src="landschaft-hochstadt.js?v=8.5"></script>
+<script src="landschaft-bergpass.js?v=8.5"></script>
+<script src="bilder.js?v=8.5"></script>
+<script src="schilder.js?v=8.5"></script>
+<script src="strecke.js?v=8.5"></script>
+<script src="fahren.js?v=8.5"></script>
+<script src="inhalte.js?v=8.5"></script>
+<script src="tunnel.js?v=8.5"></script>
+<script src="eistunnel.js?v=8.5"></script>
+<script src="kunststuecke.js?v=8.5"></script>
+<script src="rampen.js?v=8.5"></script>
+<script src="kunstbild.js?v=8.5"></script>
+<script src="verkehr.js?v=8.5"></script>
+<script src="bergverkehr.js?v=8.5"></script>
+<script src="objekte.js?v=8.5"></script>
+<script src="vorschau.js?v=8.5"></script>
+<script src="strecke-zufall.js?v=8.5"></script>
+<script src="landschaften.js?v=8.5"></script>
+<script src="niveau.js?v=8.5"></script>
+<script src="gegner.js?v=8.5"></script>
+<script src="fernautos.js?v=8.5"></script>
+<script src="rennlauf.js?v=8.5"></script>
+<script src="fahrzeuge.js?v=8.5"></script>
+<script src="hochstrasse.js?v=8.5"></script>
+<script src="wand.js?v=8.5"></script>
+<script src="hang.js?v=8.5"></script>
+<script src="zeichnen.js?v=8.5"></script>
+<script src="garage.js?v=8.5"></script>
+<script src="steuerung.js?v=8.5"></script>
+<script src="verbindung.js?v=8.5"></script>
+<script src="zuzweit.js?v=8.5"></script>
+<script src="spiel.js?v=8.5"></script>
 </body>
 </html>

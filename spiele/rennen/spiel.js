@@ -34,11 +34,13 @@
 
   var rennNummer = 0;
   var lauf = null;
+  var zz = null;                  // Rennen zu zweit (zuzweit.js), weiter unten angelegt
 
   var elTempo = document.getElementById('tempo-zahl');
   var elPlatz = document.getElementById('platz');
   var elRunde = document.getElementById('runde');
   var elZeit = document.getElementById('zeit');
+  var elAbstand = document.getElementById('abstand');
   var elMeldung = document.getElementById('meldung');
   var elLand = document.getElementById('landschaft-name');
   var elFps = document.getElementById('fps');
@@ -171,12 +173,14 @@
 
   // Neues Rennen mit dem Auto und dem Niveau der gewaehlten Garage. Das Niveau aendert sich nur
   // zwischen den Rennen (nach dem Ziel), nie waehrend der Fahrt.
-  function neuesRennen() {
+  // gemeinsam: Rennen zu zweit (zuzweit.js), mit festen Werten statt des Niveaus der Garage
+  function neuesRennen(gemeinsam) {
     rennNummer++;
     var platz = Rennen.Garage.platz(platzNr);
-    regeln = Rennen.Niveau.vorbereiten(strecke, daten, platz.niveau);
+    if (gemeinsam) { regeln = Rennen.Fern.regeln(); Rennen.Inhalte.setzen(strecke, daten, regeln); }
+    else regeln = Rennen.Niveau.vorbereiten(strecke, daten, platz.niveau);
     Rennen.Regeln = regeln;
-    lauf = Rennen.Rennlauf.neu(strecke, regeln, 1000 + rennNummer * 17, { form: Rennen.Autos.ERSATZ_FORM, farbe: platz.farbe });
+    lauf = Rennen.Rennlauf.neu(strecke, regeln, 1000 + rennNummer * 17, { form: Rennen.Autos.ERSATZ_FORM, farbe: platz.farbe }, gemeinsam);
     zeichner.saltoVorbereiten(platz.farbe);     // Salto-Bilder in der Wagenfarbe, vor dem Countdown
     Rennen.Lauf = lauf;
     Rennen.Zustand = lauf.spieler;
@@ -229,7 +233,9 @@
   function anzeigen(jetzt) {
     var sp = lauf.spieler, k, text, neuText;
     elTempo.textContent = Rennen.Fahren.tempoAnzeige(sp);
-    elPlatz.textContent = 'Platz ' + Rennen.Rennlauf.platz(lauf) + ' von ' + (lauf.gegner.length + 1);
+    elPlatz.textContent = lauf.gegner.length ? 'Platz ' + Rennen.Rennlauf.platz(lauf) + ' von ' + (lauf.gegner.length + 1) : '';
+    text = lauf.fern && lauf.phase === 'rennen' && lauf.gegner.length === 1 ? Rennen.Fern.abstandText(lauf.gegner[0], sp) : '';
+    if (elAbstand.textContent !== text) elAbstand.textContent = text;
     elRunde.textContent = 'Runde ' + Math.max(1, sp.runde) + ' von ' + regeln.runden;
     elZeit.textContent = (lauf.phase === 'rennen' || lauf.phase === 'ziel') ? W.zeitText(lauf.zeit) : '';
 
@@ -270,16 +276,35 @@
     // Ziel
     if (lauf.phase === 'ziel' && !zielGezeigt) {
       zielGezeigt = true;
+      Rennen.Eingabe.loslassen();
+      zielKnoepfe(true);
+      if (lauf.fern) { gemeinsamesErgebnis(); return; }      // zaehlt nicht fuer das Niveau der Garage
       var erg = lauf.ergebnis;
       document.getElementById('ziel-platz').textContent = 'Platz ' + erg.platz + ' von ' + (lauf.gegner.length + 1);
       document.getElementById('ziel-zeit').textContent = 'Zeit: ' + W.zeitText(erg.zeit);
       document.getElementById('ziel-sterne').textContent = 'Sterne: ' + erg.sterne;
       document.getElementById('ziel-strecke').textContent = 'Strecke ' + streckenNummer + ' \u00b7 ' + daten.landschaftName;
+      document.getElementById('ziel-warten').textContent = '';
       elZiel.style.display = 'flex';
-      Rennen.Eingabe.loslassen();
       // Das Rennen ist beendet: das Niveau fuer das naechste Rennen anpassen (abgebrochene Rennen kommen nie hierher)
       Rennen.Garage.rennenBeendet(platzNr, Rennen.Niveau.bewerten(lauf));
     }
+  }
+
+  function zielKnoepfe(an) {
+    document.getElementById('nochmal').style.display = document.getElementById('neue-strecke').style.display = an ? '' : 'none';
+  }
+  // Zielbild zu zweit: aendert sich noch, solange das andere Auto faehrt
+  function gemeinsamesErgebnis() {
+    if (!lauf.fern || lauf.phase !== 'ziel') return;
+    var e = zz.ergebnis();
+    document.getElementById('ziel-platz').textContent = e.titel;
+    document.getElementById('ziel-zeit').textContent = 'Deine Zeit: ' + W.zeitText(e.zeit);
+    document.getElementById('ziel-sterne').textContent = e.anderes;
+    document.getElementById('ziel-strecke').textContent = 'Strecke ' + streckenNummer + ' \u00b7 ' + daten.landschaftName;
+    document.getElementById('ziel-warten').textContent = e.text;
+    zielKnoepfe(e.knoepfe);
+    elZiel.style.display = 'flex';
   }
 
   // Haltetext, kleines Lenkrad und Gas/Bremse-Anzeige (nur bei Lenkrad und Kippen)
@@ -347,7 +372,12 @@
     if (dt > 0.1) dt = 0.1;   // nach einer Pause nicht aufholen
     // Neigung auslesen (im Countdown gilt die Haltung als Mitte), dann fahren. Im Hochformat pausiert alles.
     if (laeuft) Rennen.Eingabe.bild(dt, lauf.phase === 'zaehlen');
-    if (laeuft && quer) Rennen.Rennlauf.aktualisiere(lauf, Rennen.Eingabe, dt);
+    if (laeuft && lauf.fern) {
+      zz.vorher(lauf, dt);
+      if (quer) Rennen.Rennlauf.aktualisiere(lauf, Rennen.Eingabe, dt);
+      zz.nachher(lauf, dt);
+      for (var f = 0; f < lauf.gegner.length; f++) lauf.gegner[f].deckung = Rennen.Fern.deckung(lauf.gegner[f], lauf.spieler);
+    } else if (laeuft && quer) Rennen.Rennlauf.aktualisiere(lauf, Rennen.Eingabe, dt);
     zeichner.zeichne(lauf.spieler, lauf);
     anzeigen(jetzt);
     var rechnen = performance.now() - beginn;
@@ -474,6 +504,7 @@
   var ladeNummer = 0;   // wird beim Abbrechen weitergezaehlt, damit ein alter Ladevorgang nichts mehr startet
   function weltLaden(nummer, weiter) {
     var meine = ++ladeNummer, da = false;
+    ladeText('Welt wird geladen');
     var pfade = Rennen.Bilder.pfade(Rennen.LandschaftWahl.fuer(nummer));
     Rennen.Bilder.laden(pfade, function (n, gesamt) {
       if (meine !== ladeNummer) return;
@@ -486,6 +517,10 @@
       weiter();
     });
     if (!da) elLade.style.display = 'flex';
+  }
+  function ladeText(text) {
+    document.getElementById('lade-text').textContent = text;
+    document.getElementById('lade-leiste').style.visibility = elLadeZahl.style.visibility = text === 'Welt wird geladen' ? '' : 'hidden';
   }
   document.getElementById('lade-zurueck').addEventListener('click', function (ev) {
     ladeNummer++;
@@ -530,7 +565,7 @@
     modus = 'tasten';
     Rennen.Eingabe.setzeModus(modus);
     Rennen.Eingabe.bild(0, false);   // Werte der Neigungssteuerung leeren
-    Rennen.Neigung.anhalten();
+    if (!zz.an()) neigungAus();      // zu zweit bleibt der Sensor an: das naechste Rennen beginnt ohne eigenen Tipp
     neuesRennen();
     letzteZeit = null;
     haltenBis = 0;
@@ -541,6 +576,7 @@
     wahlZeigen();
     weltenMalen();
     anzeigeAendern();
+    if (zz.an()) zz.zurueck();     // zu zweit: Geraet 1 waehlt die naechste Welt, das andere wartet
   }
   document.getElementById('zurueck').addEventListener('click', zumStartbild);
   document.getElementById('ziel-zurueck').addEventListener('click', zumStartbild);
@@ -562,6 +598,12 @@
   function weltTippen(land) {
     var wunsch = gewaehlt;
     if (startet) return;
+    if (zz.an()) {
+      landWahl = land;
+      neigungHolen();
+      zz.starten(wuerfeln());
+      return;
+    }
     landWahl = land;
     try { localStorage.setItem(LAND_SCHLUESSEL, landWahl); } catch (e) {}
     startet = true;
@@ -611,7 +653,7 @@
   function einZeigen(an) {
     elEin.style.display = an ? 'flex' : 'none';
     if (an) { rueckfrageAus(); garageZeigen(); wahlZeigen(); }
-    else { weltenMalen(); neuesRennen(); }
+    else { weltenMalen(); neuesRennen(); if (zz.an()) neigungHolen(); }
   }
   document.getElementById('pille-auto').addEventListener('click', function () { einZeigen(true); });
   document.getElementById('pille-steuer').addEventListener('click', function () { einZeigen(true); });
@@ -640,6 +682,7 @@
 
   // Nochmal: sauber von vorne
   document.getElementById('nochmal').addEventListener('click', function () {
+    if (lauf.fern) { zz.wunsch('nochmal'); return; }
     neuesRennen();
     letzteZeit = null;
     Rennen.Eingabe.loslassen();
@@ -649,6 +692,7 @@
   // Neue Strecke: würfelt eine neue Nummer und startet sofort das Rennen (gleiche Garage, gleiche Farbe, gleiches Niveau, kein Startbild)
   document.getElementById('neue-strecke').addEventListener('click', function () {
     if (startet) return;
+    if (lauf.fern) { zz.wunsch('neu'); return; }
     startet = true;
     var nummer = Rennen.LandschaftWahl.nummerWuerfeln(streckenNummer, landWahl);
     weltLaden(nummer, function () {
@@ -660,6 +704,75 @@
       Rennen.Rennlauf.starten(lauf);
     });
   });
+
+  // --- Rennen zu zweit (zuzweit.js) -------------------------------------------------------------
+  function wuerfeln() { return Rennen.LandschaftWahl.nummerWuerfeln(streckenNummer, landWahl); }
+  // Lenkrad und Kippen: Die Erlaubnis gibt es nur direkt nach einem Tipp, das Rennen startet hier aber ueber die Verbindung.
+  // Deshalb wird sie beim Verbinden geholt, und der Sensor bleibt bis zum Trennen an.
+  var neigungDa = '';            // '' = nicht gefragt, 'fragt', 'ja', 'nein'
+  function neigungHolen() {
+    if (gewaehlt === 'tasten' || !neigungMoeglich || neigungDa === 'ja' || neigungDa === 'fragt') return;
+    neigungDa = 'fragt';
+    Rennen.Neigung.anfragen().then(function (erg) {
+      if (neigungDa !== 'fragt') { Rennen.Neigung.anhalten(); return; }      // inzwischen beendet
+      neigungDa = erg.ok ? 'ja' : 'nein';
+    });
+  }
+  function neigungAus() { neigungDa = ''; Rennen.Neigung.anhalten(); }
+
+  var elPilleZz = document.getElementById('pille-zuzweit');
+  var elUntertitel = document.querySelector('#start-titel p'), untertitel = elUntertitel.textContent;
+  function weltwahl(an, text) {
+    elStart.style.display = an ? '' : 'none';
+    elPilleZz.style.display = an ? 'none' : '';
+    elUntertitel.textContent = an ? 'Ihr seid verbunden. Tippe auf eine Welt, dann geht es für beide los.' : untertitel;
+    elStatus.textContent = an ? text || '' : '';
+    mehrSpaeter();
+  }
+  zz = Rennen.ZuZweit.neu({
+    farbe: function () { return Rennen.Garage.platz(platzNr).farbe; },
+    lauf: function () { return lauf; },
+    wuerfeln: wuerfeln,
+    neigung: neigungHolen,
+    weltwahl: weltwahl,
+    startbild: function () { weltwahl(false); elStart.style.display = ''; neigungAus(); },
+    laden: weltLaden,
+    ladeText: function (text) { ladeText(text); elLade.style.display = 'flex'; },
+    ladenAus: function () { ladeNummer++; elLade.style.display = 'none'; },
+    menueZu: function () {
+      elEin.style.display = elStart.style.display = elZiel.style.display = 'none';
+    },
+    aufstellen: function (nummer, nummern, ich) {
+      laeuft = false;
+      streckeZeigen(nummer);
+      neuesRennen({ nummern: nummern, ich: ich });
+      for (var k = 0; k < Rennen.Autos.WAHL_FARBEN; k++) zeichner.fernBild(k, false);      // jetzt faerben, nicht im Rennen
+      return Rennen.Fern.abdruck(strecke);
+    },
+    losfahren: function () {
+      elLade.style.display = 'none';
+      modus = gewaehlt !== 'tasten' && neigungDa === 'ja' ? gewaehlt : 'tasten';
+      Rennen.Eingabe.setzeModus(modus);
+      if (modus !== 'tasten') Rennen.Neigung.neuVerbinden();
+      laeuft = true;
+      letzteZeit = null;
+      anzeigeAendern();
+      if (gewaehlt !== 'tasten' && modus === 'tasten') zeigeMeldung('Das Gerät meldet keine Neigung. Du fährst mit den Tasten.', 5, true);
+    },
+    fernWeg: function (nr) {
+      function andere(a) { return a.nr !== nr; }
+      lauf.gegner = lauf.gegner.filter(andere);
+      lauf.autos = lauf.autos.filter(andere);
+    },
+    meldung: function (text) { zeigeMeldung(text, 4, true); },
+    ergebnis: gemeinsamesErgebnis
+  });
+  elPilleZz.addEventListener('click', function () { elStart.style.display = 'none'; zz.oeffnen(); });
+  document.getElementById('start-zurueck').addEventListener('click', function (ev) {
+    if (zz.an()) { ev.preventDefault(); zz.zurueck(); }
+  });
+  document.getElementById('zz-farbe').addEventListener('click', function () { einZeigen(true); });
+  if (zz.vonAuswahl) { elStart.style.display = 'none'; zz.oeffnen(); }
 
   document.getElementById('kontroll-ok').addEventListener('click', function () { elKontroll.style.display = 'none'; });
 
