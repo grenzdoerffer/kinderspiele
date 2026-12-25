@@ -1,6 +1,7 @@
 // Pruefwerkzeug (wird im Spiel NICHT geladen): die Welt "Bergpass".
 // Aufruf (im Projektordner):   node spiele/rennen/pruefen-bergpass.js [Anzahl Nummern=320] [Rennen mit Gegnern=60]
-//   1. Strecken: 4 bis 6 Kehren der Staerke 6 bis 7, Hoehen geschlossen (erst hinauf, dann hinunter), Sterne erreichbar, sonst nichts auf der Strasse.
+//   1. Strecken: je 3 bis 4 Kehren hinauf und hinunter, jede dreht 170 bis 190 Grad, Richtung wechselt; Start, Passhoehe
+//      und Ziel flach, rund 20 Prozent, Hoehen geschlossen; Strassenstuecke schneiden sich nicht; Sterne erreichbar.
 //   2. Wand: flach wenig Verlust, steil viel; nie hindurch, auch bei wilden Eingaben; gleiches Verhalten bei 30, 60 und 120 Bildern je Sekunde.
 //   3. Rechtzeitig bremsen gegen Vollgas an der Wand (mindestens 4 Prozent schneller).
 //   4. Rennen mit Gegnern: keine Gegner in der Wand, alle kommen an, kein Dauerstau.
@@ -26,35 +27,54 @@ function bauen(n, niveau) {
 }
 
 console.log('== 1. Strecken (' + nummern.length + ' Nummern von ' + VON + ' bis ' + BIS + ')');
-const anzahlKehren = {}, s1 = { min: 99, max: 0, kurz: 1e9, lang: 0, hoch: 0, laengeMin: 1e9, laengeMax: 0, sterne: 1e9, wechsel: 0, paare: 0 };
+const anzahlKehren = {}, s1 = { min: 999, max: 0, steilRauf: [9, 0], steilRunter: [9, 0], laengeMin: 1e9, laengeMax: 0, sterne: 1e9, wechsel: 0, paare: 0, nah: 1e9, nahH: 1e9 };
 nummern.forEach(n => {
   pruefe(Z.nummerGueltig(n) && WAHL.schluessel(n) === 'bergpass', n + ': Nummer gehoert nicht zum Bergpass');
-  const { S, daten } = bauen(n, 5), teile = S.teile, N = teile.length;
+  const { S, daten } = bauen(n, 5), teile = S.teile, N = teile.length, st = S.steigung;
   pruefe(T.strassenBreite === 1250 && T.spuren === 2, n + ': Breite oder Spuren falsch');
-  // Kehren: zusammenhaengende Stuecke mit Kurve ab 4.5 (nur Kehren sind so scharf)
-  const kehren = []; let lauf = null;
+  // Kehren: zusammenhaengende Stuecke mit Kurve ab 4.5; Drehung = Summe aller Kurven desselben Vorzeichens ringsum
+  const kehren = [];
   for (let i = 0; i < N; i++) {
-    const k = teile[i].kurve;
-    if (Math.abs(k) >= 4.5) { if (!lauf || Math.sign(k) !== lauf.s) kehren.push(lauf = { s: Math.sign(k), max: 0, l: 0, voll: 0 }); lauf.max = Math.max(lauf.max, Math.abs(k)); lauf.l++; }
-    else lauf = null;
+    if (Math.abs(teile[i].kurve) < 4.5) continue;
+    let a = i, b = i; const v = Math.sign(teile[i].kurve);
+    while (a > 0 && Math.sign(teile[a - 1].kurve) === v) a--;
+    while (b < N - 1 && Math.sign(teile[b + 1].kurve) === v) b++;
+    let grad = 0; for (let q = a; q <= b; q++) grad += Math.abs(teile[q].kurve) / daten.hang.dreh * 180 / Math.PI;
+    kehren.push({ s: v, grad, mitte: (a + b) >> 1 });
+    i = b;
   }
-  anzahlKehren[kehren.length] = (anzahlKehren[kehren.length] || 0) + 1;
-  pruefe(kehren.length >= 4 && kehren.length <= 6, n + ': ' + kehren.length + ' Kehren');
+  const rauf = kehren.filter(k => st[k.mitte] > 0).length, runter = kehren.filter(k => st[k.mitte] < 0).length;
+  anzahlKehren[rauf + ' + ' + runter] = (anzahlKehren[rauf + ' + ' + runter] || 0) + 1;
+  pruefe(rauf >= 3 && rauf <= 4 && runter >= 3 && runter <= 4 && rauf + runter === kehren.length, n + ': ' + rauf + ' Kehren hinauf, ' + runter + ' hinunter');
   kehren.forEach((k, i) => {
-    s1.min = Math.min(s1.min, k.max); s1.max = Math.max(s1.max, k.max); s1.kurz = Math.min(s1.kurz, k.l); s1.lang = Math.max(s1.lang, k.l);
-    pruefe(k.max >= 5.95 && k.max <= 7.05, n + ': Kehre mit Staerke ' + k.max.toFixed(2));
-    pruefe(k.l >= 90, n + ': Kehre nur ' + k.l + ' Teilstuecke');
-    if (i) { s1.paare++; if (k.s !== kehren[i - 1].s) s1.wechsel++; }
+    s1.min = Math.min(s1.min, k.grad); s1.max = Math.max(s1.max, k.grad);
+    pruefe(k.grad >= 170 && k.grad <= 190, n + ': Kehre dreht ' + k.grad.toFixed(0) + ' Grad');
+    if (i) { s1.paare++; if (k.s !== kehren[i - 1].s) s1.wechsel++; pruefe(k.s !== kehren[i - 1].s, n + ': zwei Kehren in dieselbe Richtung'); }
   });
   // Hoehen
-  const y = teile.map(t => t.p1.welt.y), y0 = y[0];
+  const y = teile.map(t => t.p1.welt.y);
+  pruefe(Math.abs(teile[N - 1].p2.welt.y - y[0]) < 1, n + ': Hoehe nicht geschlossen');
+  pruefe(teile.every((t, i) => Math.abs(t.p2.welt.y - teile[(i + 1) % N].p1.welt.y) < 1), n + ': Sprung in der Hoehe');
+  const hi = Math.max(...st), lo = -Math.min(...st);
+  s1.steilRauf = [Math.min(s1.steilRauf[0], hi), Math.max(s1.steilRauf[1], hi)];
+  s1.steilRunter = [Math.min(s1.steilRunter[0], lo), Math.max(s1.steilRunter[1], lo)];
+  pruefe(hi > 0.18 && hi < 0.22 && lo > 0.18 && lo < 0.22, n + ': Steigung ' + hi.toFixed(2) + ' / Gefaelle ' + lo.toFixed(2));
   let top = 0; for (let i = 1; i < N; i++) if (y[i] > y[top]) top = i;
-  s1.hoch = Math.max(s1.hoch, y[top] - y0); s1.laengeMin = Math.min(s1.laengeMin, N); s1.laengeMax = Math.max(s1.laengeMax, N);
-  pruefe(Math.abs(teile[N - 1].p2.welt.y - y0) < 1, n + ': Hoehe nicht geschlossen');
-  pruefe(y[top] - y0 > 1000 && top / N > 0.3 && top / N < 0.7, n + ': hoechste Stelle bei ' + (100 * top / N).toFixed(0) + ' %');
-  let runter = 0, rauf = 0;
-  for (let i = 1; i < N; i++) { const d = y[i] - y[i - 1]; if (i <= top) runter = Math.max(runter, -d); else rauf = Math.max(rauf, d); }
-  pruefe(runter < 1 && rauf < 1, n + ': vor der Kuppe faellt oder danach steigt die Strecke');
+  const flach = (von, bis) => { for (let i = von; i < bis; i++) if (Math.abs(st[(i + N) % N]) > 1e-9) return false; return true; };
+  pruefe(flach(S.ziellinie - 20, S.ziellinie + 40), n + ': Start oder Ziel nicht flach');
+  pruefe(flach(top + 2, top + 40), n + ': Passhoehe nicht flach');
+  s1.laengeMin = Math.min(s1.laengeMin, N); s1.laengeMax = Math.max(s1.laengeMax, N);
+  // Grundriss: Strassenstuecke, die weit auseinander in der Runde liegen, duerfen sich nicht schneiden
+  let px = 0, pz = 0, ri = 0; const X = [], Zz = [];
+  for (let i = 0; i < N; i++) { const d = teile[i].kurve / daten.hang.dreh; X.push(px); Zz.push(pz); px += Math.sin(ri + d / 2) * S.segLaenge; pz += Math.cos(ri + d / 2) * S.segLaenge; ri += d; }
+  let schnitt = false;
+  for (let i = 0; i < N && !schnitt; i += 3) for (let j = i + 90; j < N; j += 3) {
+    if (N - (j - i) < 90) continue;
+    const dist = Math.hypot(X[i] - X[j], Zz[i] - Zz[j]);
+    s1.nah = Math.min(s1.nah, dist);
+    if (dist < 2 * T.strassenBreite * daten.wand.abstand + 400 && Math.abs(y[i] - y[j]) < 3000) { schnitt = true; break; }
+  }
+  pruefe(!schnitt, n + ': zwei Strassenstuecke schneiden sich');
   // Inhalte
   pruefe(teile.every(t => !t.hindernisse.length) && !(S.rampen && S.rampen.length), n + ': Hindernis oder Rampe auf der Strasse');
   s1.sterne = Math.min(s1.sterne, S.sterne.length);
@@ -62,11 +82,12 @@ nummern.forEach(n => {
   const grenze = daten.wand.abstand - T.autoHalb;
   pruefe(S.sterne.every(s => Math.abs(s.x) <= grenze), n + ': Stern ausser Reichweite');
   pruefe(S.sterne.some(s => s.x === -0.5) && S.sterne.some(s => s.x === 0.5), n + ': Sterne nicht auf beiden Spuren');
-  pruefe(S.wandH.hoch.every(a => a.every(v => v >= daten.wand.niedrig)), n + ': Luecke in der Wand');
+  pruefe(S.wandH.hoch.every(a => a.every(v => v >= 0 && isFinite(v))), n + ': Wandhoehe kaputt');
 });
-console.log('  Kehren je Runde: ' + Object.keys(anzahlKehren).map(k => k + ' Kehren ' + anzahlKehren[k] + 'x').join(', ') +
-  ' | Staerke ' + s1.min.toFixed(1) + ' bis ' + s1.max.toFixed(1) + ', Laenge ' + s1.kurz + ' bis ' + s1.lang + ' Teilstuecke, Richtungswechsel ' + (100 * s1.wechsel / s1.paare).toFixed(0) + ' %');
-console.log('  Rundenlaenge ' + s1.laengeMin + ' bis ' + s1.laengeMax + ' Teilstuecke, hoechste Stelle bis ' + s1.hoch.toFixed(0) + ' ueber dem Start, mindestens ' + s1.sterne + ' Sterne');
+console.log('  Kehren (hinauf + hinunter): ' + Object.keys(anzahlKehren).map(k => k + ' ' + anzahlKehren[k] + 'x').join(', ') +
+  ' | Drehung ' + s1.min.toFixed(0) + ' bis ' + s1.max.toFixed(0) + ' Grad, Richtungswechsel ' + (100 * s1.wechsel / s1.paare).toFixed(0) + ' %');
+console.log('  Steigung ' + (100 * s1.steilRauf[0]).toFixed(1) + ' bis ' + (100 * s1.steilRauf[1]).toFixed(1) + ' %, Gefaelle ' + (100 * s1.steilRunter[0]).toFixed(1) + ' bis ' + (100 * s1.steilRunter[1]).toFixed(1) +
+  ' % | Rundenlaenge ' + s1.laengeMin + ' bis ' + s1.laengeMax + ' Teilstuecke, mindestens ' + s1.sterne + ' Sterne, naechste Strassenstuecke ' + s1.nah.toFixed(0) + ' auseinander');
 
 console.log('== 2. Wand');
 // a) ein einzelner Aufprall mit fester Querfahrt
@@ -144,6 +165,8 @@ console.log('  Wilde Eingaben auf ' + Math.ceil(nummern.length / 8) + ' Strecken
 let ab = 0, abZeit = 0, abStoss = 0;
 nummern.filter((n, i) => i % 20 === 0).forEach(n => {
   const a = [30, 60, 120].map(hz => allein(n, 'vollgas', 1 / hz, 5));
+  const bb = [30, 60, 120].map(hz => allein(n, 'bremst', 1 / hz, 5).zeit);
+  abZeit = Math.max(abZeit, (Math.max(...bb) - Math.min(...bb)) / bb[2]);
   const z = a.map(v => v.zeit), st = a.map(v => v.stoesse);
   abZeit = Math.max(abZeit, (Math.max(...z) - Math.min(...z)) / z[2]);
   abStoss = Math.max(abStoss, Math.max(...st) - Math.min(...st));

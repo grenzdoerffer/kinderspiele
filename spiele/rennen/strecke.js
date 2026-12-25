@@ -75,6 +75,7 @@ Rennen.Strecke = {
     teile[teile.length - 1].p2.welt.y = 0;
 
     strecke.laenge = teile.length * laenge;
+    if (daten.hoehenSetzen) daten.hoehenSetzen(strecke, daten);   // eigenes Hoehenprofil (Bergpass)
 
     // Ziellinie: zwei Teilstuecke
     strecke.ziellinie = (daten.ziellinie % teile.length);

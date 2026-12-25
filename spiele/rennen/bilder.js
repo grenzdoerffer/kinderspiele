@@ -62,6 +62,7 @@ Rennen.Bilder = (function () {
         liste = liste.concat(a.bilder || []);
       }
       if (L.wand) liste = liste.concat([L.wand.bilder.fels, L.wand.bilder.mauer]);
+      if (L.tal) liste.push(L.tal);
       if (L.tunnel) liste = liste.concat([L.tunnel.einfahrt.bild], L.tunnel.zapfen || [], L.tunnel.kristalle || []);
       var F = L.fahrzeuge;
       if (F) liste = liste.concat([F.grau, F.maske], F.farbig, F.verkehr, F.salto ? [F.salto.grau, F.salto.maske] : []);

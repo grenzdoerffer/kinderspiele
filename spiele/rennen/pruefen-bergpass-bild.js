@@ -62,23 +62,26 @@ function seite() {
       sp.weg = ((weg % S.laenge) + S.laenge) % S.laenge;
       if (o.gegner !== false) r.gegner.forEach(function (g, i) { g.weg = sp.weg + 900 + i * 2100; g.x = i % 2 ? 0.5 : -0.5; });
     }
+    var q, dreh = 0;
+    for (q = 0; seg !== null && q < ((seg + N) % N); q++) dreh += S.teile[q].kurve / 200;
+    sp.richtung = dreh;
     sp.x = o.x || 0; sp.tempo = o.tempo === undefined ? 8000 : o.tempo;
     sp.funken = o.funken ? 0.25 : 0; sp.funkSeite = o.funken || 0; sp.zeitGesamt = 1.234;
     r.zeit = 3;
     P.z.zeichne(sp, r);
   };
-  P.suche = function (was) {
-    var S = P.s, N = S.teile.length, t = S.teile, n, best = 0, wert = -Infinity, v, q;
-    if (was === 'schild') return S.schilder.filter(function (x) { return x.scharf && !x.frueh; })[0].seg;
-    for (n = 100; n < N - 60; n++) {
-      var k = t[n].kurve;
-      if (was === 'gerade') { v = 0; for (q = -10; q < 90; q++) v -= Math.abs(t[(n + q + N) % N].kurve) + Math.abs(t[(n + q + N) % N].p2.welt.y - t[(n + q + N) % N].p1.welt.y) / 400; }
-      else if (was === 'links' || was === 'rechts') v = (was === 'links' ? -k : k) > 5.9 && Math.abs(t[n - 20].kurve) > 4 ? 10 - n / N : -1e9;
-      else if (was === 'kuppe') v = t[(n + 30) % N].p1.welt.y;
-      if (v > wert) { wert = v; best = n; }
+  // Kehren der Strecke: { an, mitte, aus, seite (-1 links, 1 rechts), rauf }
+  P.kehren = function () {
+    var S = P.s, t = S.teile, N = t.length, liste = [], n;
+    for (n = 0; n < N; n++) {
+      if (Math.abs(t[n].kurve) < 4.5) continue;
+      var w = liste[liste.length - 1], seite = Math.sign(t[n].kurve);
+      if (w && n - w.aus <= 2 && w.seite === seite) w.aus = n; else liste.push({ an: n, aus: n, seite: seite });
     }
-    return best;
+    liste.forEach(function (k) { k.mitte = Math.round((k.an + k.aus) / 2); k.rauf = S.steigung[k.mitte] > 0; });
+    return liste;
   };
+  P.pass = function () { var y = P.s.teile.map(function (t) { return t.p1.welt.y; }); return y.indexOf(Math.max.apply(null, y)); };
   // fuer den Vergleich: Uhr anhalten (Schnee, Blasen)
   P.uhr = function () { performance.now = function () { return 5000; }; };
   P.daten = function () { return P.z.ctx.getImageData(0, 0, P.z.breite, P.z.hoehe).data; };
@@ -155,17 +158,27 @@ async function main() {
         await js('(()=>{const e=document.getElementById("welten");e.scrollTop=9999;document.getElementById("startschirm").scrollTop=9999;})()');
         await foto(path.join(ordner, name + '-0-startbild-unten.png'));
         const a = await js(`P.aufbau(${nummer}, ${w}, ${h})`);
-        const s = {};
-        for (const k of ['gerade', 'links', 'rechts', 'kuppe', 'schild']) s[k] = await js(`P.suche('${k}')`);
-        const bilder = [['1-start', null, { tempo: 0 }], ['2-gerade', s.gerade, {}], ['3-linkskehre', s.links, {}], ['4-rechtskehre', s.rechts, {}],
-          ['5-kuppe', s.kuppe, {}], ['6-wand-links', s.gerade + 20, { x: -2, funken: -1 }], ['7-wand-rechts', s.gerade + 20, { x: 2, funken: 1 }],
-          ['8-vor-kehre', s.schild - 16, {}], ['9-ziel', a.ziel - 12, {}]];
+        const kehren = await js('P.kehren()'), pass = await js('P.pass()');
+        const bilder = [['1-start', null, { tempo: 0 }], ['2-ziel', a.ziel - 12, {}], ['3-passhoehe', pass - 30, {}]];
+        for (const rauf of [true, false]) for (const seite of [-1, 1]) {
+          const k = kehren.find(x => x.rauf === rauf && x.seite === seite);
+          if (!k) continue;
+          const n = (rauf ? 'rauf' : 'runter') + '-' + (seite < 0 ? 'links' : 'rechts');
+          bilder.push(['4-' + n + '-a-vor', k.an - 40, {}], ['4-' + n + '-a2-anfahrt', k.an - 5, {}], ['4-' + n + '-b2-innen', k.an + Math.round((k.aus - k.an) * 0.25), { x: 0.5 * k.seite * -1 }], ['4-' + n + '-b-in', k.mitte, {}], ['4-' + n + '-c-nach', k.aus + 15, {}]);
+        }
+        const g = kehren[0].an - 140;
+        bilder.push(['6-wand-links', g, { x: -1, funken: -1 }], ['7-wand-rechts', g, { x: 1, funken: 1 }]);
+        if (process.env.FOLGE) for (let i = 0; i <= 24; i++) {
+          const k = kehren[1];
+          bilder.push(['8-folge-' + String(i).padStart(2, '0'), Math.round(k.an - 40 + (k.aus - k.an + 80) * i / 24), { gegner: true }]);
+        }
+        const rand = await js('(1.07 - Rennen.Technik.autoHalb)');
         for (const [b, seg, o] of bilder) {
-          if (o.x) o.x = Math.sign(o.x) * await js('Rennen.Strecke && (1.07 - Rennen.Technik.autoHalb)');
+          if (o.x) o.x = Math.sign(o.x) * rand;
           await js(`P.bild(${seg}, ${JSON.stringify(o)})`);
           await foto(path.join(ordner, name + '-' + b + '.png'));
         }
-        console.log(name + ': Nr. ' + nummer + ', Stellen ' + JSON.stringify(s) + ', ' + JSON.stringify(a));
+        console.log(name + ': Nr. ' + nummer + ', ' + kehren.length + ' Kehren, ' + JSON.stringify(a));
       }
     }
 

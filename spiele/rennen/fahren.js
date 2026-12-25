@@ -96,6 +96,7 @@ Rennen.Fahren = {
       grasZeit: 0,       // gezaehlte Sekunden neben der Strasse (bestimmt die Bremswirkung)
       grasNach: 0,       // Restzeit der schwachen Beschleunigung nach dem Gras
       gefahren: 0,       // Weg in Teilstuecken seit Start (fuer Hintergrund)
+      richtung: 0,       // gefahrene Drehung im Bogenmass (Welten mit echten Richtungen)
       himmel: 0, huegel: [], // Verschiebungen der Hintergrundebenen, 0 bis 1
       zeitGesamt: 0,
       istSpieler: true,
@@ -130,6 +131,8 @@ Rennen.Fahren = {
     var grenze = hoechst * (z.turbo > 0 ? R.turbo.faktor : 1);
     var tempoAnteil = z.tempo / hoechst;
     var n;
+    var hang = Rennen.Fahren.hangFaktor(strecke, z.position + T.autoZ);     // Bergpass: bergauf langsamer
+    grenze *= hang;
     var xVorher = z.x;
     var inLuft = !!z.flug, wegVorher = z.weg;     // Sprung (rampen.js): in der Luft wenig lenken, Tempo bleibt
     if (Rennen.Rampen) Rennen.Rampen.zeit(z, dt);
@@ -221,12 +224,21 @@ Rennen.Fahren = {
     z.gefahren += teile;
 
     // Hintergrund zieht in Kurven mit (nach der Kurve unter dem Auto)
+    if (strecke.daten.hang) z.richtung += teil.kurve / strecke.daten.hang.dreh * teile;     // fuer Panorama und Tal
     var h = strecke.daten.horizont;
     z.himmel = W.schleife(z.himmel, strecke.daten.wolkenTempo * teil.kurve * teile, 1);
     for (n = 0; n < h.length; n++)
       z.huegel[n] = W.schleife(z.huegel[n], h[n].tempo * teil.kurve * teile, 1);
 
     z.zeitGesamt += dt;
+  },
+
+  // Hoechsttempo-Faktor durch die Steigung (Landschaft mit "hang"), sonst 1
+  hangFaktor: function (strecke, z) {
+    var st = strecke.steigung;
+    if (!st) return 1;
+    var H = strecke.daten.hang, i = Math.floor(z / strecke.segLaenge) % st.length;
+    return 1 - H.tempo * st[i < 0 ? i + st.length : i] / H.steigung;
   },
 
   // Wand direkt neben der Fahrbahn: das Auto kommt nie hindurch. Beim Aufprall ein Tempoverlust, der mit der Querfahrt

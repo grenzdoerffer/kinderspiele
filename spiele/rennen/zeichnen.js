@@ -695,6 +695,7 @@ Rennen.Zeichner.prototype.fahrzeugMassPruefen = function () {
 Rennen.Zeichner.prototype.zeichne = function (z, r) {
   this.spielerAuto = r.auto;
   this.fahrzeugMassPruefen();
+  if (this.daten.hang) { Rennen.Hang.zeichne(this, z, r); return; }     // Bergpass: echte Serpentinen (hang.js)
   var ctx = this.ctx, B = this.breite, H = this.hoehe;
   var T = Rennen.Technik, W = Rennen.Werkzeug, S = this.strecke, teile = S.teile;
   var tiefe = T.kameraTiefe * (1 - 0.14 * z.turboAnteil);     // Turbo: weiterer Blickwinkel
@@ -805,7 +806,6 @@ Rennen.Zeichner.prototype.zeichne = function (z, r) {
       if (tv.stuecke[n] !== undefined) TN.scheibe(this, tv, tv.stuecke[n], n + 1);
       if (n === tv.von && !tv.innen) TN.einfahrt(this, tv);
     }
-    if (this.daten.wand) Rennen.Wand.zeichne(this, t, n);  // Waende zuerst: was in diesem Teilstueck faehrt, liegt davor
     if (n > 0 && t.p1.kamera.z > tiefe) {
       s = t.p1.schirm.scale;
       for (i = 0; !t.tunnel && !t.frei && i < t.objekte.length; i++) {
@@ -931,7 +931,6 @@ Rennen.Zeichner.prototype.zeichne = function (z, r) {
 Rennen.Zeichner.prototype.zeichneSchild = function (t) {
   var ctx = this.ctx, B = this.breite, S = Rennen.Schilder, T = Rennen.Technik;
   var s = t.p1.schirm.scale, halb = s * T.strassenBreite * B / 2;
-  if (this.daten.wand) { this.zeichneWandSchild(t, halb); return; }
   // im Tunnel etwas kleiner und weiter innen, damit das Schild vor der Wand steht
   var TN = t.tunnel ? Rennen.Tunnel : null;
   var dw = (TN ? TN.SCHILD_BREIT : S.BREITE) * halb;
@@ -942,25 +941,6 @@ Rennen.Zeichner.prototype.zeichneSchild = function (t) {
   var alpha = Math.min(1, t.nebel * 2.6);
   if (alpha < 1) ctx.globalAlpha = alpha;
   this.bildAn(this.schildBilder[S.schluessel(t.schild)], false, 1 - clipH / dw, bx, sy - dw, dw, dw - clipH);
-  if (alpha < 1) ctx.globalAlpha = 1;
-};
-
-// An Waenden haengt das Schild vor der aeusseren Wand, ueber Autohoehe (so verdeckt es keine Fahrspur)
-Rennen.Zeichner.prototype.zeichneWandSchild = function (t, halb) {
-  var ctx = this.ctx, B = this.breite, H = this.hoehe;
-  var dw = 0.86 * halb;
-  if (dw < 4) return;
-  var x = t.p1.schirm.x + t.schild.seite * (this.daten.wand.abstand - 0.44) * halb;
-  var sy = t.p1.schirm.y - 560 * t.p1.schirm.scale * H / 2;         // Unterkante der Tafel
-  var bx = x - dw / 2, hoch = dw * 0.7, oben = sy - hoch;
-  var clipH = Math.max(0, sy - t.hinten);
-  if (bx > B || bx + dw < 0 || clipH >= hoch) return;
-  var alpha = Math.min(1, t.nebel * 2.6);
-  if (alpha < 1) ctx.globalAlpha = alpha;
-  var bild = this.schildBilder[Rennen.Schilder.schluessel(t.schild)];
-  // nur die Tafel (oben im Bild), ohne Pfosten
-  var anteil = 1 - clipH / hoch;
-  ctx.drawImage(bild, 0, 0, bild.width, bild.height * 0.73 * anteil, bx, oben, dw, hoch * anteil);
   if (alpha < 1) ctx.globalAlpha = 1;
 };
 

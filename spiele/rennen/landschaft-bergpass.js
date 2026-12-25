@@ -22,10 +22,10 @@ Rennen.Landschaften.bergpass = {
 
   wand: {
     abstand: 1.07,                  // Lage der Wandflaeche (1 = Fahrbahnrand)
-    fels: 3000,                     // Hoehe links (Welteinheiten)
-    mauer: 2100,                    // Hoehe rechts
-    niedrig: 420,                   // Mauer auf der Innenseite scharfer Kurven
-    bilder: { fels: 'bilder/bergpass/felswand.webp', mauer: 'bilder/bergpass/steinmauer.webp' },
+    fels: 2500,                     // Hoehe der Felswand auf der Bergseite (Welteinheiten)
+    niedrig: 430,                   // niedrige Mauer am Fahrbahnrand (beide Seiten)
+    stuetze: 7000,                  // Stuetzmauer unter der Strasse auf der Talseite
+    bilder: { fels: 'bilder/bergpass/felswand-fein.webp', mauer: 'bilder/bergpass/steinmauer-fein.webp' },
     // Beruehrung (fahren.js): Stoss beim Aufprall (Tempoverlust je Querfahrt), Schleifen (Verlust je Sekunde,
     // auch in kurzen Luecken beim Abprallen), danach kurz schwaecheres Beschleunigen (nachZeit, nachFaktor)
     stossGrund: 0.015, stossJe: 0.2, stossAb: 0.3, stossMax: 0.45,
@@ -33,7 +33,12 @@ Rennen.Landschaften.bergpass = {
     abprall: 0.3, abprallJe: 0.25, abprallMax: 0.9
   },
 
-  panorama: 'bilder/bergpass/panorama.webp',
+  panorama: 'bilder/bergpass/panorama-weit.webp',
+  tal: 'bilder/bergpass/tal.webp',
+
+  // echte Richtungen (hang.js): dreh = Teilstuecke je Bogenmass bei Staerke 1; Steigung 20 Prozent; Uebergaenge in
+  // "weich" Teilstuecken; der Blick folgt der Steigung zur Haelfte; bergauf etwas langsamer, bergab schneller
+  hang: { dreh: 200, steigung: 0.2, weich: 40, blick: 0.5, blickWeit: 40, hoehenZug: 1.6, etage: 4200, tempo: 0.06 },
   vorschaubild: 'bilder/bergpass/vorschau.webp',
   symbol: '<rect x="1" y="1" width="58" height="48" rx="8" fill="#a9c4de"/><path d="M2 36L20 12l9 12 8-10 21 22z" fill="#6c7f95"/><path d="M20 12l-6 8 5-2 3 4 4-2z" fill="#fff"/><path d="M1 49V20l18 29zM59 49V20L41 49z" fill="#8a7a60"/><path d="M22 49l6-18h4l6 18z" fill="#56555a"/>',
 
@@ -75,62 +80,85 @@ Rennen.Landschaften.bergpass = {
 };
 
 // ---------------------------------------------------------------------------
-// Streckenfuehrung: Kehren, dazwischen Geraden und normale Kurven. Aus der Nummer folgt immer dieselbe Strecke.
-// Jede Runde steigt in der ersten Haelfte an und faellt in der zweiten.
+// Streckenfuehrung (Serpentinen). Die Strasse hat echte Richtungen: je Teilstueck dreht sie um kurve/200 (Bogenmass).
+// Hinauf 3 bis 4 Kehren, oben eine kurze flache Passhoehe, hinunter 3 bis 4 Kehren. Die Kehren wechseln die Richtung,
+// die Beine dazwischen sind gerade oder nur leicht geschwungen (immer als Paar, die Richtung bleibt erhalten).
+// Die Hoehen setzt hoehenSetzen: Start und Ziel flach, sonst 20 Prozent Steigung bzw. Gefaelle.
 // ---------------------------------------------------------------------------
 Rennen.Landschaften.bergpass.fuehrungFuer = function (nummer, basis) {
-  var Z = Rennen.Zufallsstrecke, W = Rennen.Werkzeug;
+  var Z = Rennen.Zufallsstrecke, W = Rennen.Werkzeug, H = Rennen.Landschaften.bergpass.hang;
   var zufall = W.zufallsfolge(Z.samen(nummer, 300));
   function ganz(a, b) { return a + Math.floor(zufall() * (b - a + 1)); }
-  var kehren = ganz(4, 6), seite = zufall() < 0.5 ? -1 : 1, k, i;
+  var rauf = ganz(3, 4), runter = ganz(3, 4), seite = zufall() < 0.5 ? -1 : 1, k;
   var abschnitte = [[38, 60, 38, 0, 0, 'Start gerade']];
-  var proLuecke = Math.round((3900 - 300 - kehren * 165) / (kehren + 1));
-  var langeGerade = ganz(1, kehren);          // vor dieser Kehre (oder nach der letzten) eine lange Gerade zum Ueberholen
-  function zwischen(l) {
-    var laenge = 0, n = 0, gerade = zufall() < 0.5, a, staerke, s;
-    if (l === langeGerade) { abschnitte.push([30, ganz(150, 190), 30, 0, 0, 'lange Gerade']); laenge += 230; gerade = false; }
-    while (laenge < proLuecke - 60) {
-      if (gerade) a = [30, ganz(60, 130), 30, 0, 0, 'Gerade'];
-      else {
-        staerke = ganz(20, 35) / 10; s = zufall() < 0.5 ? -1 : 1;
-        a = [45, ganz(45, 80), 45, s * staerke, 0, 'Kurve ' + (s > 0 ? 'rechts' : 'links')];
-      }
-      abschnitte.push(a); laenge += a[0] + a[1] + a[2]; gerade = !gerade; n++;
-    }
-    if (!n && l !== langeGerade) abschnitte.push([30, 70, 30, 0, 0, 'Gerade']);
+  var langR = ganz(1, rauf - 1), langT = ganz(1, runter - 1);       // je Richtung ein langes Bein zum Ueberholen
+
+  function gerade(l, name) { abschnitte.push([20, Math.max(10, l - 40), 20, 0, 0, name || 'Gerade']); }
+  // Bein zwischen zwei Kehren: gerade oder leicht geschwungen
+  function bein(lang) {
+    var l = lang ? ganz(300, 350) : ganz(130, 200), s, st;
+    if (lang) { gerade(l, 'lange Gerade'); return; }
+    if (zufall() < 0.5) { gerade(l); return; }
+    s = zufall() < 0.5 ? -1 : 1; st = ganz(6, 9) / 10;
+    var m = Math.max(12, Math.round(l / 2) - 50);
+    abschnitte.push([25, m, 25, s * st, 0, 'Bogen'], [25, m, 25, -s * st, 0, 'Bogen']);
   }
-  for (k = 0; k < kehren; k++) {
-    zwischen(k);
-    if (k > 0 && zufall() < 0.75) seite = -seite;       // meistens abwechselnd links und rechts
-    abschnitte.push([34, ganz(85, 112), 34, seite * ganz(60, 70) / 10, 0, 'Kehre ' + (seite > 0 ? 'rechts' : 'links')]);
+  // Kehre: Staerke um 7,5; die Mitte so lang, dass die Drehung 176 bis 184 Grad betraegt
+  function kehre() {
+    var st = ganz(72, 78) / 10, grad = ganz(176, 184);
+    var mitte = Math.round(grad * Math.PI / 180 * H.dreh / st - 34 / 3 - 34 / 2);
+    abschnitte.push([34, mitte, 34, seite * st, 0, 'Kehre ' + (seite > 0 ? 'rechts' : 'links')]);
+    seite = -seite;
   }
-  zwischen(kehren);
+  gerade(ganz(110, 150));                                             // Anfahrt
+  var anfang = abschnitte.length - 1;
+  for (k = 0; k < rauf; k++) { kehre(); if (k < rauf - 1) bein(k + 1 === langR); }
+  gerade(ganz(130, 170), 'Anstieg zum Pass');
+  var passAnfang = abschnitte.length;
+  gerade(ganz(110, 140), 'Passhoehe');
+  var passEnde = abschnitte.length;
+  gerade(ganz(130, 170), 'Abfahrt vom Pass');
+  for (k = 0; k < runter; k++) { kehre(); if (k < runter - 1) bein(k + 1 === langT); }
+  gerade(ganz(150, 190), 'Talfahrt');
+  var talEnde = abschnitte.length;
   abschnitte.push([45, 75, 45, 0, 0, 'Ausrollen zur Zielgeraden']);
 
-  // Hoehen: bis zur Mitte der Runde hinauf, danach hinunter (Start und Zielgerade bleiben flach)
-  var N = abschnitte.length, mitte = [], summe = 0;
-  for (i = 0; i < N; i++) summe += abschnitte[i][0] + abschnitte[i][1] + abschnitte[i][2];
-  var lauf = 0, teilung = 1, best = Infinity;
-  for (i = 0; i < N - 1; i++) {
-    lauf += abschnitte[i][0] + abschnitte[i][1] + abschnitte[i][2];
-    if (i >= 1 && i < N - 2 && Math.abs(lauf - summe / 2) < best) { best = Math.abs(lauf - summe / 2); teilung = i; }
-  }
-  var hoch = ganz(170, 250);
-  function verteile(von, bis, gesamt) {
-    var l = 0, j, rest = gesamt, teil;
-    for (j = von; j <= bis; j++) l += abschnitte[j][0] + abschnitte[j][1] + abschnitte[j][2];
-    for (j = von; j <= bis; j++) {
-      teil = j === bis ? rest : Math.round(gesamt * (abschnitte[j][0] + abschnitte[j][1] + abschnitte[j][2]) / l);
-      abschnitte[j][4] = teil; rest -= teil;
-    }
-  }
-  verteile(1, teilung, hoch);
-  verteile(teilung + 1, N - 2, -hoch);
+  // Anstieg und Abfahrt gleich lang machen (beide dann rund 20 Prozent)
+  function laengeVon(von, bis) { var n = 0, i; for (i = von; i < bis; i++) n += abschnitte[i][0] + abschnitte[i][1] + abschnitte[i][2]; return n; }
+  var diff = laengeVon(anfang + 1, passAnfang) - laengeVon(passEnde, talEnde);
+  if (diff > 0) abschnitte[talEnde - 1][1] += diff; else abschnitte[passAnfang - 1][1] -= diff;
 
   var f = Z.fuehrung(nummer, abschnitte, basis, 0);
   f.name = 'Bergpass';
-  f.kehren = kehren;
+  f.kehrenRauf = rauf; f.kehrenRunter = runter; f.kehren = rauf + runter;
+  function laenge(bis) { var n = 0, i; for (i = 0; i < bis; i++) n += abschnitte[i][0] + abschnitte[i][1] + abschnitte[i][2]; return n; }
+  f.hoehenMarken = { anfang: laenge(anfang + 1), passAnfang: laenge(passAnfang), passEnde: laenge(passEnde), ende: laenge(talEnde) };
   return f;
+};
+
+// Steigungen je Teilstueck (Anteil) und daraus die Hoehen. Uebergaenge ueber "weich" Teilstuecke, ohne Knick.
+Rennen.Landschaften.bergpass.hoehenSetzen = function (strecke, daten) {
+  var teile = strecke.teile, N = teile.length, L = strecke.segLaenge, M = daten.hoehenMarken, H = daten.hang;
+  var st = new Float64Array(N), i, rampe = H.weich;
+  function stueck(von, bis, wert) {
+    for (var n = von; n < bis; n++) {
+      var a = Math.min(1, (n - von) / rampe), b = Math.min(1, (bis - 1 - n) / rampe), w = Math.min(a, b);
+      st[n] = wert * (w * w * (3 - 2 * w));
+    }
+  }
+  var rauf = 0, runter = 0;
+  stueck(M.anfang, M.passAnfang, 1);
+  stueck(M.passEnde, M.ende, -1);
+  for (i = 0; i < N; i++) if (st[i] > 0) rauf += st[i]; else runter -= st[i];
+  var y = 0;
+  for (i = 0; i < N; i++) {
+    st[i] *= H.steigung * (st[i] < 0 ? rauf / runter : 1);
+    teile[i].p1.welt.y = y;
+    y += st[i] * L;
+    teile[i].p2.welt.y = y;
+  }
+  teile[N - 1].p2.welt.y = 0;
+  strecke.steigung = st;
 };
 
 // Sterne: nur auf den beiden Spurmitten, nie in Kehren (dort hat man genug zu tun)
@@ -164,30 +192,68 @@ Rennen.Landschaften.bergpass.sterneSetzen = function (strecke, daten, regeln) {
   }
 };
 
-// Wandhoehen je Teilstueck (und Seite). Auf der Innenseite scharfer Kurven sinkt die Wand weich zu einer niedrigen Mauer.
+// Hang je Teilstueck: auf welcher Seite der Berg liegt (berg[0] links, berg[1] rechts, 0 = Talseite, 1 = Bergseite),
+// wie hoch dort der Fels ist und wie tief die Stuetzmauer auf der Talseite reicht. Hinauf liegt der Berg innen an der
+// naechsten Kehre, hinunter aussen; der Wechsel geschieht weich in der Kehre, auf der Passhoehe und am Anfang/Ende.
 Rennen.Landschaften.bergpass.wandHoehen = function (strecke, daten) {
-  var teile = strecke.teile, N = teile.length, D = daten.wand;
+  var teile = strecke.teile, N = teile.length, D = daten.wand, M = daten.hoehenMarken;
   var p = Rennen.Zufallsstrecke.samen(daten.nummer || 0, 7) / 4294967296 * 6.28;
-  var wand = { hoch: [null, null], sockel: [null, null] }, s, n, q, v, roh, weit, summe;
-  function welle(n, a, b) {   // nahtlos ueber die Runde
-    var u = n / N * 6.28318;
-    return 0.14 * Math.sin(u * a + p) + 0.08 * Math.sin(u * b + p * 2.7) + 0.04 * Math.sin(u * (b * 2 + 7) + p);
+  var links = new Float64Array(N), kehrNah = new Float64Array(N), n, q, k, lauf = [], i, s;
+  // Kehren: zusammenhaengende Stuecke mit scharfer Kurve
+  for (n = 0; n < N; n++) {
+    if (Math.abs(teile[n].kurve) < 4.5) continue;
+    var w = lauf[lauf.length - 1];
+    if (w && n - w[1] <= 2 && Math.sign(teile[n].kurve) === w[2]) w[1] = n; else lauf.push([n, n, Math.sign(teile[n].kurve)]);
   }
-  for (s = 0; s < 2; s++) {
-    var seite = s === 0 ? -1 : 1;
-    roh = new Float64Array(N); weit = new Float64Array(N);
-    for (n = 0; n < N; n++) roh[n] = teile[n].kurve * seite > 0 ? Math.max(0, Math.min(1, (Math.abs(teile[n].kurve) - 2.4) / 1.6)) : 0;
-    // ein Stueck vor und nach der Kurve mit (Einblick), dann weich
-    for (n = 0; n < N; n++) { v = 0; for (q = -14; q <= 14; q++) v = Math.max(v, roh[(n + q + N) % N]); weit[n] = v; }
-    var hoch = new Float32Array(N), sockel = new Float32Array(N);
-    for (n = 0; n < N; n++) {
-      summe = 0; for (q = -14; q <= 14; q++) summe += weit[(n + q + N) % N];
-      v = summe / 29;
-      var grund = (seite < 0 ? D.fels : D.mauer) * (1 + welle(n, seite < 0 ? 37 : 29, seite < 0 ? 91 : 73));
-      hoch[n] = Math.max(D.niedrig, grund * (1 - v) + D.niedrig * v);
-      sockel[n] = seite < 0 ? D.niedrig * Math.min(1, v * 2) : 0;      // links: gemauerter Fuss, wenn der Fels zurueckweicht
+  // Berg auf der linken Seite? (1 ja, 0 nein). Vor der ersten Kehre: innen an ihr (hinauf).
+  var oben = M.passAnfang, unten = M.passEnde, erste = lauf.length ? lauf[0][2] : 1;
+  var rauf = lauf.filter(function (l) { return l[0] < oben; }).length;
+  var seite = erste < 0 ? 1 : 0, kante = 0, wechsel = [];
+  for (i = 0; i < rauf; i++) wechsel.push([(lauf[i][0] + lauf[i][1]) / 2, 1]);       // in jeder Kehre tauschen
+  wechsel.push([(oben + unten) / 2, 1]);                                            // auf der Passhoehe tauschen
+  for (i = rauf; i < lauf.length; i++) wechsel.push([(lauf[i][0] + lauf[i][1]) / 2, 1]);
+  var aktuell = seite, wi = 0;
+  for (n = 0; n < N; n++) {
+    var v = aktuell;
+    if (wi < wechsel.length) {
+      var t = (n - (wechsel[wi][0] - 45)) / 90;
+      if (t >= 0) { t = Math.min(1, t); t = t * t * (3 - 2 * t); v = aktuell + (1 - 2 * aktuell) * t; if (t >= 1) { aktuell = 1 - aktuell; wi++; v = aktuell; } }
     }
-    wand.hoch[s] = hoch; wand.sockel[s] = sockel;
+    links[n] = v;
+  }
+  // Am Ende und Anfang der Runde auf denselben Wert blenden (nahtlos)
+  var anfangsWert = links[0], endWert = links[N - 1];
+  for (n = N - 120; n < N; n++) { var u = (n - (N - 120)) / 119; links[n] = links[n] + (anfangsWert - endWert) * u * u * (3 - 2 * u); }
+  // Naehe zur Kehre: 1 in der Kehre, davor ueber 80 Teilstuecke weich, danach ueber 40
+  lauf.forEach(function (l) {
+    for (var m = l[0] - 80; m <= l[1] + 40; m++) {
+      var x = m < l[0] ? (m - (l[0] - 80)) / 70 : m > l[1] ? 1 - (m - l[1]) / 40 : 1;
+      x = Math.max(0, Math.min(1, x));
+      var j = (m + N) % N;
+      kehrNah[j] = Math.max(kehrNah[j], x * x * (3 - 2 * x));
+    }
+  });
+  function welle(n) {   // nahtlos ueber die Runde
+    var u = n / N * 6.28318;
+    return 0.16 * Math.sin(u * 31 + p) + 0.09 * Math.sin(u * 83 + p * 2.7) + 0.05 * Math.sin(u * 191 + p);
+  }
+  var wand = { hoch: [new Float32Array(N), new Float32Array(N)], sockel: null, berg: [new Float32Array(N), new Float32Array(N)],
+               tief: [new Float32Array(N), new Float32Array(N)] };
+  for (n = 0; n < N; n++) {
+    // Passhoehe und Start: Fels niedrig
+    var pass = Math.max(0, 1 - Math.max(0, Math.abs(n - (oben + unten) / 2) - (unten - oben) / 2) / 70);
+    var start = Math.max(0, 1 - Math.min(n, N - n) / 170);
+    var offen = Math.max(pass, start * 0.75);
+    for (s = 0; s < 2; s++) {
+      var berg = s === 0 ? links[n] : 1 - links[n];
+      // innen an der Kehre sehr niedrig, aussen etwas hoeher
+      var innen = 0, m2;
+      for (m2 = -20; m2 <= 20; m2 += 10) { var kk = teile[(n + m2 + N) % N].kurve * (s === 0 ? -1 : 1); if (kk > 4) innen = 1; }
+      var hoch = (D.fels * (1 + welle(n + s * 53))) * berg * (1 - kehrNah[n] * (innen ? 0.92 : 0.62)) * (1 - offen * 0.75);
+      wand.hoch[s][n] = hoch;
+      wand.berg[s][n] = berg;
+      wand.tief[s][n] = D.stuetze * (1 - berg);
+    }
   }
   strecke.wandH = wand;
 };

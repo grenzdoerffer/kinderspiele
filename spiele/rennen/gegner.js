@@ -140,6 +140,7 @@ Rennen.Gegner = {
     if (gap > B.innen) { f = Math.min(1, (gap - B.innen) / (B.aussen - B.innen)); cruise *= 1 - B.bremsen * f; }
     else if (gap < -B.innen) { f = Math.min(1, (-gap - B.innen) / (B.aussen - B.innen)); cruise *= 1 + B.aufholen * f; }
     // Kehren: weit genug vorausschauen, um rechtzeitig zu bremsen
+    cruise *= Rennen.Fahren.hangFaktor(r.strecke, r.strecke.ziellinie * r.strecke.segLaenge + g.weg);     // Steigung wie beim Spieler
     var ziel = Math.min(cruise, Rennen.Gegner.kurvenTempo(r, g, r.strecke.daten.wand ? 70 : 22, R.gegnerKurve));
     // Auto direkt davor: nicht auffahren
     for (i = 0; i < r.autos.length; i++) {

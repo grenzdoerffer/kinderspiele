@@ -90,7 +90,7 @@ SOFTWARE.
 
 ## Bilder der Rennwelt "Bergpass" (spiele/rennen/bilder/bergpass/)
 
-- Rallyewagen (rallye-*.webp), Felswand, Steinmauer, Bergpanorama und Kachelbild: selbst erzeugt mit Z-Image-Turbo (lokale KI, Apache 2.0), Dezember 2026; freigestellt und bearbeitet. Eigene Entwuerfe ohne Vorbild; keine echten Automarken.
+- Rallyewagen (rallye-*.webp), Felswand (felswand-fein.webp), Steinmauer (steinmauer-fein.webp), Bergpanorama (panorama-weit.webp), Talblick (tal.webp) und Kachelbild: selbst erzeugt mit Z-Image-Turbo (lokale KI, Apache 2.0), Dezember 2026; freigestellt und bearbeitet. Eigene Entwuerfe ohne Vorbild; keine echten Automarken.
 
 ## Bilder der Rennwelt "Wueste am Abend" (spiele/rennen/bilder/wueste/)
 
