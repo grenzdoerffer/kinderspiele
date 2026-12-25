@@ -46,7 +46,7 @@ const SEITEN = {
     ['rennen', 'document.getElementById("ladeschirm").style.display="none";' + klick('.welt'), 6000],
     ['ergebnis', 'document.getElementById("zielschirm").style.display="flex";["ziel-platz","ziel-zeit","ziel-sterne"].forEach(i=>document.getElementById(i).textContent="1. Platz 1:23")'],
     ['zu-zweit', 'document.getElementById("zielschirm").style.display="none";document.getElementById("zz-start").style.display="flex"'], ['zz-code', 'document.getElementById("zz-start").style.display="none";document.getElementById("zz-code").style.display="flex";document.getElementById("zz-code-zahl").textContent="1234"'],
-    ['zz-eingabe', 'document.getElementById("zz-code").style.display="none";document.getElementById("zz-eingabe").style.display="flex"'], ['zz-warten', 'document.getElementById("zz-eingabe").style.display="none";document.getElementById("zz-warten").style.display="flex"']]],
+    ['zz-eingabe', 'document.getElementById("zz-code").style.display="none";document.getElementById("zz-eingabe").style.display="flex"'], ['zz-warten', 'document.getElementById("zz-eingabe").style.display="none";document.getElementById("zz-warten").style.display="flex"'], ['zz-verbunden', 'document.getElementById("zz-warten").style.display="none";document.getElementById("zz-verbunden").style.display="flex"']]],
   modenschau: ['spiele/modenschau/', [['start', '', 2500], ['stufen', klick('#zu-schau'), 500],
     ['motto', klick('[data-stufe=leicht]'), 500], ['mottokarte', klick('#motto-liste button'), 500],
     ['gestalten-motto', klick('#motto-los'), 900], ['laufsteg', klick('#fertig'), 2500],
