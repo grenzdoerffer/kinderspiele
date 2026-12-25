@@ -29,6 +29,7 @@ Rennen.BergVerkehr = {
     'gelb-vorn':  { richtung: -1, breite: 0.44, halb: 0.18 },
     'camper-vorn': { richtung: -1, breite: 0.46, halb: 0.19 }
   },
+  NAMEN: ['heuwagen', 'bergbus', 'lkw-vorn', 'gelb-vorn', 'camper-vorn'],      // Reihenfolge fuer die Nachrichten zu zweit
   LANGSAM: ['heuwagen', 'bergbus'],
   ENTGEGEN: ['lkw-vorn', 'gelb-vorn', 'camper-vorn'],
   TEMPO_LANGSAM: [0.35, 0.45],
@@ -171,14 +172,21 @@ Rennen.BergVerkehr = {
 
   neu: function (r) {
     var B = Rennen.BergVerkehr, S = r.strecke, liste = [], i;
-    for (i = 0; i < B.ANZAHL; i++)
+    var n = B.ANZAHL + (r.fern ? 8 : 0);        // zu zweit braucht jeder vor sich Verkehr
+    for (i = 0; i < n; i++)
       liste.push({ art: 'verkehr', id: i, typ: 'heuwagen', richtung: 1, x: B.RECHTS, xZiel: B.RECHTS, blinker: 0, weg: 0,
                    tempo: 0, wunsch: 0, halb: 0.2, treffer: 0.2, deck: 1, aktiv: false, nr: 0 });
-    r.berg = {
-      zufall: Rennen.Werkzeug.zufallsfolge((Math.imul((S.daten.inhaltSamen | 0) + 31, 2654435761) + (r.zufallsSamen | 0)) >>> 0),
-      naechsteZeit: B.ERSTER_GEGEN, tempoGegen: null, dichtFolge: 0, runde: 0, k: 0, nr: 0
-    };
+    r.berg = B.zustand(r, 0);
+    r.bergFern = {};
     return liste;
+  },
+
+  // Was als Naechstes vor einem Menschen eingesetzt wird (allein gibt es nur einen)
+  zustand: function (r, nr) {
+    return {
+      zufall: Rennen.Werkzeug.zufallsfolge((Math.imul((r.strecke.daten.inhaltSamen | 0) + 31, 2654435761) + (r.zufallsSamen | 0) + nr * 7919) >>> 0),
+      naechsteZeit: Rennen.BergVerkehr.ERSTER_GEGEN, tempoGegen: null, dichtFolge: 0, runde: 0, k: 0, nr: 0
+    };
   },
 
   // Abstand des Weges von "bezug" aus, ueber die Runde hinweg (-halbe Runde bis +halbe Runde)
@@ -231,24 +239,10 @@ Rennen.BergVerkehr = {
 
   // Darf jetzt Gegenverkehr mit dem Tempo "tempo" (Anteil) eingesetzt werden? Er faehrt nie durch ein Hindernis auf der linken Spur,
   // ist nie an einer Rampe, waehrend dort gesprungen wird, und trifft bei einem Hindernis rechts nicht gerade dann ein, wenn man ausweicht.
-  gegenErlaubt: function (r, tempo) {
-    var B = Rennen.BergVerkehr, S = r.strecke, L = S.segLaenge, p = r.spieler.weg, i, o, von, bis;
-    for (i = 0; i < S.zonen.length; i++) {
-      o = S.zonen[i];
-      von = B.rel(S, B.zonenWeg(S, o.von), p);
-      bis = von + (o.bis - o.von) * L;
-      if (bis < 0) continue;
-      if (o.x < 0) { if (von <= (B.VORAUS + 20) * L) return false; }
-      else if (o.art === 'rampe') { if (von < B.SICHER * L) return false; }
-      else if (von < (B.VORAUS + 20) * L) {
-        // Ankunft am Hindernis: wir (mit dem jetzigen Tempo, mindestens 40 Prozent) und der Gegenverkehr
-        var h = Rennen.Technik.hoechstTempo, stelle = von + 40 * L;
-        var wir = Math.max(0, stelle) / Math.max(r.spieler.tempo, 0.4 * h), er = (B.VORAUS * L - stelle) / (tempo * h);
-        if (Math.abs(wir - er) < B.TREFFZEIT) return false;
-      }
-    }
-    // wartet jemand (wir fahren sehr langsam, ein Gegner steht vor einem Hindernis), kommt nichts Neues: die Gegenspur wird frei
-    if (r.spieler.tempo < 0.25 * Rennen.Technik.hoechstTempo && r.zeit > B.ERSTER_GEGEN) return false;
+  // vorn = der Mensch, vor dem eingesetzt wird; trupp = alle, die denselben Verkehr sehen (vorn und dicht dahinter)
+  gegenErlaubt: function (r, tempo, vorn, trupp) {
+    var B = Rennen.BergVerkehr, S = r.strecke, L = S.segLaenge, p = vorn.weg, i, o, k;
+    for (k = 0; k < trupp.length; k++) if (!B.wegFrei(r, tempo, trupp[k], p - trupp[k].weg)) return false;
     for (i = 0; i < r.gegner.length; i++)
       if (r.gegner[i].halt && Math.abs(B.rel(S, r.gegner[i].weg, p)) < 120 * L) return false;
     // weicht gerade ein langsames Fahrzeug aus (oder will es), kommt kein neuer Gegenverkehr
@@ -260,10 +254,59 @@ Rennen.BergVerkehr = {
     return !B.belegt(r, true, s - 50 * L, s + 50 * L) && !B.gegnerLinks(r, s - 90 * L, s + 15 * L);
   },
 
+  // Der Teil davon, der fuer jeden Menschen einzeln gilt. mehr = so weit faehrt sp hinter dem vordersten
+  wegFrei: function (r, tempo, sp, mehr) {
+    var B = Rennen.BergVerkehr, S = r.strecke, L = S.segLaenge, p = sp.weg, i, o, von, bis;
+    for (i = 0; i < S.zonen.length; i++) {
+      o = S.zonen[i];
+      von = B.rel(S, B.zonenWeg(S, o.von), p);
+      bis = von + (o.bis - o.von) * L;
+      if (bis < 0) continue;
+      if (o.x < 0) { if (von <= (B.VORAUS + 20) * L + mehr) return false; }
+      else if (o.art === 'rampe') { if (von < B.SICHER * L + mehr) return false; }
+      else if (von < (B.VORAUS + 20) * L + mehr) {
+        // Ankunft am Hindernis: wir (mit dem jetzigen Tempo, mindestens 40 Prozent) und der Gegenverkehr
+        var h = Rennen.Technik.hoechstTempo, stelle = von + 40 * L;
+        var wir = Math.max(0, stelle) / Math.max(sp.tempo, 0.4 * h), er = (B.VORAUS * L + mehr - stelle) / (tempo * h);
+        if (Math.abs(wir - er) < B.TREFFZEIT) return false;
+      }
+    }
+    // wartet jemand (wir fahren sehr langsam, ein Gegner steht vor einem Hindernis), kommt nichts Neues: die Gegenspur wird frei
+    return !(sp.tempo < 0.25 * Rennen.Technik.hoechstTempo && r.zeit > B.ERSTER_GEGEN);
+  },
+
   // Ein Rechenschritt, vor den Autos
   schritt: function (r, dt) {
-    var B = Rennen.BergVerkehr, S = r.strecke, L = S.segLaenge, T = Rennen.Technik, h = T.hoechstTempo;
-    var z = r.berg, sp = r.spieler, V = r.verkehr, i, v;
+    var B = Rennen.BergVerkehr, L = r.strecke.segLaenge, h = Rennen.Technik.hoechstTempo, V = r.verkehr, i, k, v, da;
+    // Wer den Vordermann nicht sehen kann, bekommt eigenen Verkehr
+    var leute = Rennen.Rennlauf.menschen(r).sort(function (a, b) { return b.weg - a.weg; }), weit = (B.VORAUS + 60) * L;
+    for (i = 0; i < leute.length; i = k) {
+      for (k = i + 1; k < leute.length && leute[k - 1].weg - leute[k].weg <= weit;) k++;
+      B.fuellen(r, leute[i], leute.slice(i, k));
+    }
+
+    for (i = 0; i < V.length; i++) {
+      v = V[i];
+      if (!v.aktiv) continue;
+      da = false;
+      for (k = 0; k < leute.length && !da; k++) {
+        var rel = v.weg - leute[k].weg;
+        da = !(rel < -(v.richtung > 0 ? 30 : 14) * L || rel > weit);
+      }
+      if (!da) { v.aktiv = false; continue; }
+      var ziel = v.wunsch;
+      if (v.richtung > 0) ziel = B.ausweichen(r, v, ziel, dt);
+      ziel = Math.min(ziel, B.tempoHinter(r, v));
+      v.tempo += Rennen.Werkzeug.begrenze(ziel - v.tempo, -2 * h * dt, 0.3 * h * dt);
+      if (v.tempo < 0) v.tempo = 0;
+      v.weg += v.richtung * v.tempo * dt;
+    }
+  },
+
+  // Neue Fahrzeuge ausser Sichtweite vor dem Menschen sp
+  fuellen: function (r, sp, trupp) {
+    var B = Rennen.BergVerkehr, S = r.strecke, L = S.segLaenge;
+    var z = !sp.fern ? r.berg : r.bergFern[sp.nr] || (r.bergFern[sp.nr] = B.zustand(r, sp.nr));
 
     // langsame Fahrzeuge nach Plan
     var plan = S.bergPlan;
@@ -280,7 +323,7 @@ Rennen.BergVerkehr = {
     if (r.zeit >= z.naechsteZeit) {
       var zf = z.zufall;
       if (z.tempoGegen === null) z.tempoGegen = B.TEMPO_GEGEN[0] + zf() * (B.TEMPO_GEGEN[1] - B.TEMPO_GEGEN[0]);
-      if (!B.gegenErlaubt(r, z.tempoGegen)) z.naechsteZeit = r.zeit + 0.25;
+      if (!B.gegenErlaubt(r, z.tempoGegen, sp, trupp)) z.naechsteZeit = r.zeit + 0.25;
       else {
         B.einsetzen(r, B.ENTGEGEN[Math.floor(zf() * 3)], sp.weg + B.VORAUS * L, z.tempoGegen);
         z.tempoGegen = null;
@@ -290,19 +333,6 @@ Rennen.BergVerkehr = {
         var mal = 1 + 0.7 * Math.max(0, 6 - niveau) / 6;            // niedriges Niveau: weniger Gegenverkehr
         z.naechsteZeit = r.zeit + (bereich[0] + zf() * (bereich[1] - bereich[0])) * mal;
       }
-    }
-
-    for (i = 0; i < V.length; i++) {
-      v = V[i];
-      if (!v.aktiv) continue;
-      var rel = v.weg - sp.weg;
-      if (rel < -(v.richtung > 0 ? 30 : 14) * L || rel > (B.VORAUS + 60) * L) { v.aktiv = false; continue; }
-      var ziel = v.wunsch;
-      if (v.richtung > 0) ziel = B.ausweichen(r, v, ziel, dt);
-      ziel = Math.min(ziel, B.tempoHinter(r, v));
-      v.tempo += Rennen.Werkzeug.begrenze(ziel - v.tempo, -2 * h * dt, 0.3 * h * dt);
-      if (v.tempo < 0) v.tempo = 0;
-      v.weg += v.richtung * v.tempo * dt;
     }
   },
 
@@ -322,7 +352,7 @@ Rennen.BergVerkehr = {
 
   // Langsames Fahrzeug: an Hindernis oder Rampe links vorbei. Gibt das Wunschtempo zurueck.
   ausweichen: function (r, v, ziel, dt) {
-    var B = Rennen.BergVerkehr, S = r.strecke, L = S.segLaenge, h = Rennen.Technik.hoechstTempo, sp = r.spieler;
+    var B = Rennen.BergVerkehr, S = r.strecke, L = S.segLaenge, h = Rennen.Technik.hoechstTempo, leute = Rennen.Rennlauf.menschen(r);
     var i, o, von, bis, zone = null, zVon = 0;
     for (i = 0; i < S.zonen.length; i++) {
       o = S.zonen[i];
@@ -335,9 +365,10 @@ Rennen.BergVerkehr = {
     if (zone) {
       if (v.xZiel > 0) {
         v.blinker = -1;
-        var dSp = B.rel(S, sp.weg, v.weg);
-        var platz = !B.belegt(r, true, v.weg - 40 * L, v.weg + 320 * L, v) && !(sp.x < 0.15 && dSp > -60 * L && dSp < 15 * L) &&
-          !B.gegnerLinks(r, v.weg - 20 * L, v.weg + 20 * L);
+        var platz = !B.belegt(r, true, v.weg - 40 * L, v.weg + 320 * L, v) && !leute.some(function (sp) {
+          var dSp = B.rel(S, sp.weg, v.weg);
+          return sp.x < 0.15 && dSp > -60 * L && dSp < 15 * L;
+        }) && !B.gegnerLinks(r, v.weg - 20 * L, v.weg + 20 * L);
         if (platz) v.xZiel = B.LINKS;
         else {                                                    // davor warten
           var weg = Math.max(0, zVon - 4 * L);
@@ -353,8 +384,10 @@ Rennen.BergVerkehr = {
         if (von + (o.bis - o.von) * L > 0 && von < 60 * L) ziel = Math.min(ziel, Math.sqrt(2 * 0.6 * h * Math.max(0, von - 4 * L)));
       }
       // nie knapp vor ein schnelleres Auto von hinten einscheren (Bremsweg, auch mit Turbo)
-      var d = B.rel(S, sp.weg, v.weg), dv = Math.max(0, (sp.turbo > 0 ? Math.max(sp.tempo, 1.35 * h) : sp.tempo) - v.tempo);
-      var neben = Math.abs(d) < 4 * L || (d < (sp.x > -0.15 ? 8 * L : 0) && d > -(dv * dv / (0.6 * h) + 5 * L));
+      var neben = leute.some(function (sp) {
+        var d = B.rel(S, sp.weg, v.weg), dv = Math.max(0, (sp.turbo > 0 ? Math.max(sp.tempo, 1.35 * h) : sp.tempo) - v.tempo);
+        return Math.abs(d) < 4 * L || (d < (sp.x > -0.15 ? 8 * L : 0) && d > -(dv * dv / (0.6 * h) + 5 * L));
+      });
       for (i = 0; i < r.gegner.length && !neben; i++)
         if (r.gegner[i].x > -0.15 && Math.abs(B.rel(S, r.gegner[i].weg, v.weg)) < 5 * L) neben = true;
       v.blinker = 1;

@@ -81,8 +81,7 @@
     c.drawImage(zi, zx + 36 * u - b / 2, M.hz + 72 * u - h, b, h);
   }
 
-  // Bahn eines Pferds auch während des Wechsels (weich)
-  function lage(p) { const w = p.w * p.w * (3 - 2 * p.w); return p.von + (p.bahn - p.von) * w; }
+  const lage = wurzel.Renn.lage;
 
   function bildNr(nr, x) {
     if (x <= 0) return STAND;
@@ -102,18 +101,29 @@
     c.lineCap = 'butt';
   }
 
+  // Pfeil über einer Reiterin: golden = du, blau = das andere Gerät
+  function pfeil(c, M, f, uhr, farbe, rand) {
+    const s = M.s, mx = f.x + 0.70 * f.b, my = Math.max(14 * M.u + 4, f.y - 0.06 * s + 0.05 * s * Math.sin(uhr * 5));
+    const g = 0.26 * s;
+    c.lineJoin = 'round';
+    c.beginPath(); c.moveTo(mx - g, my - 1.3 * g); c.lineTo(mx + g, my - 1.3 * g); c.lineTo(mx, my); c.closePath();
+    c.fillStyle = farbe; c.fill();
+    c.strokeStyle = rand; c.lineWidth = Math.max(2, 0.05 * s); c.stroke();
+  }
+
   // st: Zustand, rest: Zeit seit dem letzten Rechenschritt, uhr: laufende Zeit für Effekte
-  function zeichnen(c, M, L, st, rest, uhr) {
+  // versatz (nur zu zweit): je Pferd { x, l }, kleine Verschiebung, die weich verschwindet
+  function zeichnen(c, M, L, st, rest, uhr, versatz) {
     const laenge = wurzel.Renn.WERTE.laenge, s = M.s;
-    const xs = st.pferde.map(function (p) { return p.x + p.v * rest; });
-    const kam = xs[0] - ICH_BEI * SICHT;
+    const xs = st.pferde.map(function (p) { return p.x + p.v * rest + (versatz ? versatz[p.nr].x : 0); });
+    const kam = xs[st.ich] - ICH_BEI * SICHT;
     c.imageSmoothingQuality = 'high';
     hintergrund(c, M, L, kam);
     bahnBoden(c, M, kam, laenge);
     zielpfosten(c, M, kam, laenge);
     const boegen = B.pferde();
-    let ich = null;
-    const reihenfolge = st.pferde.map(function (p) { return { p: p, l: lage(p) }; }).sort(function (a, b) { return a.l - b.l; });
+    let ich = null, anderes = null;
+    const reihenfolge = st.pferde.map(function (p) { return { p: p, l: lage(p) + (versatz ? versatz[p.nr].l : 0) }; }).sort(function (a, b) { return a.l - b.l; });
     reihenfolge.forEach(function (e) {
       const p = e.p, bo = boegen && boegen[p.nr];
       if (!bo) return;
@@ -122,7 +132,8 @@
       const massstab = s / D.pixelJeMeter * gross;
       const b = D.zelle[0] * massstab, h = D.zelle[1] * massstab;
       const x = nx - bo.pferd.nase * massstab, y = g - bo.pferd.boden * massstab;
-      if (p.nr === 0) ich = { x: x, y: y, b: b, h: h, nx: nx, g: g };
+      if (p.nr === st.ich) ich = { x: x, y: y, b: b, h: h, nx: nx, g: g };
+      else if (p.mensch) anderes = { x: x, y: y, b: b, h: h, nx: nx, g: g };
       if (x > M.W || x + b < 0) return;
       c.fillStyle = 'rgba(20,48,30,0.45)';
       c.beginPath(); c.ellipse(nx - bo.pferd.nase * massstab * 0.5, g, 1.75 * s * gross, 0.15 * s * gross, 0, 0, Math.PI * 2); c.fill();
@@ -131,15 +142,8 @@
     });
     // Windschatten sichtbar machen
     if (st.wind && ich) streifen(c, M, ich.nx + 0.3 * s, ich.g, uhr);
-    // goldener Pfeil über der eigenen Reiterin
-    if (ich) {
-      const mx = ich.x + 0.70 * ich.b, my = Math.max(14 * M.u + 4, ich.y - 0.06 * s + 0.05 * s * Math.sin(uhr * 5));
-      const g = 0.26 * s;
-      c.lineJoin = 'round';
-      c.beginPath(); c.moveTo(mx - g, my - 1.3 * g); c.lineTo(mx + g, my - 1.3 * g); c.lineTo(mx, my); c.closePath();
-      c.fillStyle = '#ffc828'; c.fill();
-      c.strokeStyle = '#5a3c14'; c.lineWidth = Math.max(2, 0.05 * s); c.stroke();
-    }
+    if (anderes) pfeil(c, M, anderes, uhr, '#4fb4ff', '#123a5c');
+    if (ich) pfeil(c, M, ich, uhr, '#ffc828', '#5a3c14');
     gelaender(c, M, kam, M.H - 28 * M.u, 56 * M.u);
     return { kam: kam, ich: ich };
   }

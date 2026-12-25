@@ -177,10 +177,10 @@
   function neuesRennen(gemeinsam) {
     rennNummer++;
     var platz = Rennen.Garage.platz(platzNr);
-    if (gemeinsam) { regeln = Rennen.Fern.regeln(); Rennen.Inhalte.setzen(strecke, daten, regeln); }
+    if (gemeinsam) { regeln = Rennen.Fern.regeln(gemeinsam.nummern.length); Rennen.Inhalte.setzen(strecke, daten, regeln); }
     else regeln = Rennen.Niveau.vorbereiten(strecke, daten, platz.niveau);
     Rennen.Regeln = regeln;
-    lauf = Rennen.Rennlauf.neu(strecke, regeln, 1000 + rennNummer * 17, { form: Rennen.Autos.ERSATZ_FORM, farbe: platz.farbe }, gemeinsam);
+    lauf = Rennen.Rennlauf.neu(strecke, regeln, gemeinsam ? gemeinsam.samen : 1000 + rennNummer * 17, { form: Rennen.Autos.ERSATZ_FORM, farbe: platz.farbe }, gemeinsam);
     zeichner.saltoVorbereiten(platz.farbe);     // Salto-Bilder in der Wagenfarbe, vor dem Countdown
     Rennen.Lauf = lauf;
     Rennen.Zustand = lauf.spieler;
@@ -234,7 +234,8 @@
     var sp = lauf.spieler, k, text, neuText;
     elTempo.textContent = Rennen.Fahren.tempoAnzeige(sp);
     elPlatz.textContent = lauf.gegner.length ? 'Platz ' + Rennen.Rennlauf.platz(lauf) + ' von ' + (lauf.gegner.length + 1) : '';
-    text = lauf.fern && lauf.phase === 'rennen' && lauf.gegner.length === 1 ? Rennen.Fern.abstandText(lauf.gegner[0], sp) : '';
+    var fremd = lauf.fern && lauf.phase === 'rennen' ? lauf.gegner.filter(function (g) { return g.fern; }) : [];
+    text = fremd.length === 1 ? Rennen.Fern.abstandText(fremd[0], sp) : '';
     if (elAbstand.textContent !== text) elAbstand.textContent = text;
     elRunde.textContent = 'Runde ' + Math.max(1, sp.runde) + ' von ' + regeln.runden;
     elZeit.textContent = (lauf.phase === 'rennen' || lauf.phase === 'ziel') ? W.zeitText(lauf.zeit) : '';
@@ -375,8 +376,8 @@
     if (laeuft && lauf.fern) {
       zz.vorher(lauf, dt);
       if (quer) Rennen.Rennlauf.aktualisiere(lauf, Rennen.Eingabe, dt);
-      zz.nachher(lauf, dt);
-      for (var f = 0; f < lauf.gegner.length; f++) lauf.gegner[f].deckung = Rennen.Fern.deckung(lauf.gegner[f], lauf.spieler);
+      zz.nachher(lauf, dt, quer);
+      for (var f = 0; f < lauf.gegner.length; f++) if (lauf.gegner[f].fern) lauf.gegner[f].deckung = Rennen.Fern.deckung(lauf.gegner[f], lauf.spieler);
     } else if (laeuft && quer) Rennen.Rennlauf.aktualisiere(lauf, Rennen.Eingabe, dt);
     zeichner.zeichne(lauf.spieler, lauf);
     anzeigen(jetzt);
@@ -742,10 +743,10 @@
     menueZu: function () {
       elEin.style.display = elStart.style.display = elZiel.style.display = 'none';
     },
-    aufstellen: function (nummer, nummern, ich) {
+    aufstellen: function (nummer, nummern, ich, id) {
       laeuft = false;
       streckeZeigen(nummer);
-      neuesRennen({ nummern: nummern, ich: ich });
+      neuesRennen({ nummern: nummern, ich: ich, samen: nummer + id * 17, fuehrt: ich === 1 });
       for (var k = 0; k < Rennen.Autos.WAHL_FARBEN; k++) zeichner.fernBild(k, false);      // jetzt faerben, nicht im Rennen
       return Rennen.Fern.abdruck(strecke);
     },
