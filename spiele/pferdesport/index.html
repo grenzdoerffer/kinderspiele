@@ -4,21 +4,24 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Pferdesport</title>
-<link rel="manifest" href="../../manifest.json?v=4.2">
+<link rel="manifest" href="../../manifest.json?v=5.0">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Pferdesport">
-<link rel="apple-touch-icon" href="../../icon-180.png?v=4.2">
+<link rel="apple-touch-icon" href="../../icon-180.png?v=5.0">
 <meta name="theme-color" content="#2e5d50">
-<link rel="stylesheet" href="../../css/leiste.css?v=4.2">
-<link rel="stylesheet" href="../../css/zurueck.css?v=4.2">
-<link rel="stylesheet" href="pferdesport.css?v=4.2">
-<style>#start-schirm { --platz: url(bilder/hintergrund.webp?v=4.2); }</style>
+<link rel="stylesheet" href="../../css/leiste.css?v=5.0">
+<link rel="stylesheet" href="../../css/zurueck.css?v=5.0">
+<link rel="stylesheet" href="pferdesport.css?v=5.0">
+<link rel="stylesheet" href="renn.css?v=5.0">
+<style>#start-schirm { --platz: url(bilder/hintergrund.webp?v=5.0); }
+  #renn-start { --platz: url(bilder/renn-landschaft-04.webp?v=5.0); }</style>
 </head>
 <body>
 <div class="ios-leiste" aria-hidden="true" style="background-color: #ccd6de"></div>
 <div id="spiel">
   <canvas id="buehne"></canvas>
+  <canvas id="rennbahn" hidden></canvas>
 
   <div id="leiste" hidden>
     <button type="button" id="ende-knopf" class="zurueck-knopf">Zurück</button>
@@ -34,7 +37,7 @@
     <button type="button" id="menue-knopf" class="zurueck-knopf">Zurück</button>
     <div id="vorschau-kasten">
       <h1>Pferdesport</h1>
-      <div class="unter">Springreiten</div>
+      <div class="sportwahl" role="group" aria-label="Sportart"><button type="button" data-sport="springen">Springreiten</button><button type="button" data-sport="galopp">Galopprennen</button></div>
       <img id="vorschau" alt="" draggable="false">
       <div id="rekord"></div>
     </div>
@@ -46,7 +49,7 @@
         <button id="start-knopf" class="gross">Start</button>
       </div>
     </div>
-    <div class="version">Version 4.2</div>
+    <div class="version">Version 5.0</div>
   </div>
 
   <div id="ergebnis-schirm" class="schirm" hidden>
@@ -72,17 +75,76 @@
     <div class="karte"><div id="lade-text">Lädt ...</div></div>
   </div>
 
+  <div id="renn-leiste" hidden>
+    <div class="renn-reihe">
+      <button type="button" id="renn-ende" class="zurueck-knopf">Zurück</button>
+      <div class="tafel">Platz <b id="r-platz">1</b> von 6</div>
+      <div class="tafel">Noch <b id="r-rest">800</b> m</div>
+      <div id="kraft"><div id="kraft-fuell"></div><div id="kraft-wort">Kraft</div></div>
+    </div>
+    <div id="strecke"></div>
+  </div>
+  <div id="wind" hidden>Windschatten</div>
+  <div id="hinweis" aria-live="polite" hidden></div>
+  <button type="button" id="bahn-hoch" class="bahnknopf" aria-label="Bahn nach hinten" hidden>▲</button>
+  <button type="button" id="bahn-runter" class="bahnknopf" aria-label="Bahn nach vorn" hidden>▼</button>
+  <button type="button" id="renn-gas" class="reitknopf" hidden>Schneller</button>
+
+  <div id="renn-start" class="schirm" hidden>
+    <button type="button" id="renn-menue" class="zurueck-knopf">Zurück</button>
+    <div id="renn-kasten">
+      <h1>Pferdesport</h1>
+      <div class="sportwahl" role="group" aria-label="Sportart"><button type="button" data-sport="springen">Springreiten</button><button type="button" data-sport="galopp">Galopprennen</button></div>
+      <canvas id="renn-vorschau" width="516" height="326"></canvas>
+      <div id="renn-rekord"></div>
+    </div>
+    <div id="renn-wahl">
+      <div class="kreihe" id="renn-pferde" role="group" aria-label="Pferd"></div>
+      <div class="kreihe" id="renn-trikots" role="group" aria-label="Trikot"></div>
+      <div class="kreihe" id="renn-stufen" role="group" aria-label="Stufe"></div>
+      <div class="knoepfe"><button type="button" id="renn-start-knopf" class="gross">Start</button></div>
+    </div>
+    <div class="version">Version 5.0</div>
+  </div>
+
+  <div id="renn-ergebnis" class="schirm" hidden>
+    <button type="button" id="renn-zurueck" class="zurueck-knopf">Zurück</button>
+    <div class="karte">
+      <div class="re-links">
+        <div id="re-krone" hidden><svg viewBox="0 0 100 60" aria-label="Krone"><path d="M10 52 L6 12 L30 30 L50 4 L70 30 L94 12 L90 52 Z" fill="#f0b323" stroke="#8a5f0e" stroke-width="4" stroke-linejoin="round"/><circle cx="50" cy="38" r="6" fill="#a92f45"/><circle cx="27" cy="41" r="4" fill="#2a4d86"/><circle cx="73" cy="41" r="4" fill="#2a4d86"/></svg></div>
+        <div id="re-sterne"></div>
+        <h1 id="re-titel">Im Ziel!</h1>
+        <div id="re-platz"></div>
+        <div id="re-zeit"></div>
+        <div id="re-rekord"></div>
+        <button type="button" id="renn-nochmal" class="gross">Nochmal</button>
+      </div>
+      <ol id="re-liste"></ol>
+    </div>
+  </div>
+
+  <div id="renn-lade" class="schirm" hidden>
+    <button type="button" id="renn-lade-zurueck" class="zurueck-knopf">Zurück</button>
+    <div class="karte"><div id="renn-lade-text">Lädt ...</div></div>
+  </div>
+
   <div id="quer-hinweis" hidden>Bitte das Gerät quer halten.</div>
 </div>
 
-<script src="daten.js?v=4.2"></script>
-<script src="logik.js?v=4.2"></script>
-<script src="bildmasse.js?v=4.2"></script>
-<script src="geometrie.js?v=4.2"></script>
-<script src="bilder.js?v=4.2"></script>
-<script src="hindernisse.js?v=4.2"></script>
-<script src="bild.js?v=4.2"></script>
-<script src="ton.js?v=4.2"></script>
-<script src="spiel.js?v=4.2"></script>
+<script src="daten.js?v=5.0"></script>
+<script src="sport.js?v=5.0"></script>
+<script src="logik.js?v=5.0"></script>
+<script src="bildmasse.js?v=5.0"></script>
+<script src="geometrie.js?v=5.0"></script>
+<script src="bilder.js?v=5.0"></script>
+<script src="hindernisse.js?v=5.0"></script>
+<script src="bild.js?v=5.0"></script>
+<script src="ton.js?v=5.0"></script>
+<script src="spiel.js?v=5.0"></script>
+<script src="renn-daten.js?v=5.0"></script>
+<script src="renn-logik.js?v=5.0"></script>
+<script src="renn-bilder.js?v=5.0"></script>
+<script src="renn-bild.js?v=5.0"></script>
+<script src="renn-spiel.js?v=5.0"></script>
 </body>
 </html>

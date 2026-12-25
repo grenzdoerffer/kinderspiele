@@ -3,7 +3,7 @@
   'use strict';
   const R = window.Regeln, D = window.Daten, Bild = window.Bild, Ton = window.Ton, Bilder = window.Bilder;
   const $ = function (id) { return document.getElementById(id); };
-  const MENUE = '../../index.html?v=4.2';
+  const MENUE = '../../index.html?v=5.0';
   const VOR = 'kinderspiele.pferdesport.';
   const DISZIPLIN = 'springen', STUFE = 'leicht';
   const REKORD_KEY = VOR + 'rekord3.' + DISZIPLIN + '.' + STUFE;
@@ -210,6 +210,7 @@
   function setzen(bild, url) { if (bild.getAttribute('src') !== url) bild.setAttribute('src', url); }
   // Jedes Pferd mit der gewählten Reiterin, jede Reiterin als Brustbild auf dem gewählten Pferd.
   function auswahlZeichnen() {
+    if (window.Sport.galopp()) return;               // nur die Bilder der gewählten Sportart laden
     Array.prototype.forEach.call(document.querySelectorAll('.figur'), function (b) {
       const art = b.dataset.art, gew = paar[art].id === b.dataset.id;
       b.classList.toggle('gewaehlt', gew);
@@ -248,7 +249,7 @@
   canvas.addEventListener('pointerdown', function (e) { e.preventDefault(); Ton.wecken(); });
 
   window.addEventListener('keydown', function (e) {
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (window.Sport.galopp() || e.ctrlKey || e.metaKey || e.altKey) return;
     const taste = e.code || e.key;
     const springt = taste === 'Space' || taste === 'ArrowUp';
     if (springt || taste === 'ArrowRight' || taste === 'Enter') {
@@ -300,6 +301,7 @@
   window.addEventListener('resize', formPruefen);
   document.addEventListener('visibilitychange', function () { allesLos(); letzte = 0; });
 
+  window.Sport.beiWechsel(function (art) { if (art === 'springen') { rekordZeigen(); auswahlZeichnen(); } else Bilder.freigeben(); });
   auswahlBauen($('wahl-pferd'), D.PFERDE, 'pferd');
   auswahlBauen($('wahl-reiterin'), D.REITERINNEN, 'reiterin');
   rekordZeigen();
