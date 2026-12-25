@@ -4,18 +4,18 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Pferdesport</title>
-<link rel="manifest" href="../../manifest.json?v=5.0">
+<link rel="manifest" href="../../manifest.json?v=5.1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Pferdesport">
-<link rel="apple-touch-icon" href="../../icon-180.png?v=5.0">
+<link rel="apple-touch-icon" href="../../icon-180.png?v=5.1">
 <meta name="theme-color" content="#2e5d50">
-<link rel="stylesheet" href="../../css/leiste.css?v=5.0">
-<link rel="stylesheet" href="../../css/zurueck.css?v=5.0">
-<link rel="stylesheet" href="pferdesport.css?v=5.0">
-<link rel="stylesheet" href="renn.css?v=5.0">
-<style>#start-schirm { --platz: url(bilder/hintergrund.webp?v=5.0); }
-  #renn-start { --platz: url(bilder/renn-landschaft-04.webp?v=5.0); }</style>
+<link rel="stylesheet" href="../../css/leiste.css?v=5.1">
+<link rel="stylesheet" href="../../css/zurueck.css?v=5.1">
+<link rel="stylesheet" href="pferdesport.css?v=5.1">
+<link rel="stylesheet" href="renn.css?v=5.1">
+<style>#start-schirm { --platz: url(bilder/hintergrund.webp?v=5.1); }
+  #renn-start { --platz: url(bilder/renn-landschaft-04.webp?v=5.1); }</style>
 </head>
 <body>
 <div class="ios-leiste" aria-hidden="true" style="background-color: #ccd6de"></div>
@@ -49,7 +49,7 @@
         <button id="start-knopf" class="gross">Start</button>
       </div>
     </div>
-    <div class="version">Version 5.0</div>
+    <div class="version">Version 5.1</div>
   </div>
 
   <div id="ergebnis-schirm" class="schirm" hidden>
@@ -102,9 +102,10 @@
       <div class="kreihe" id="renn-pferde" role="group" aria-label="Pferd"></div>
       <div class="kreihe" id="renn-trikots" role="group" aria-label="Trikot"></div>
       <div class="kreihe" id="renn-stufen" role="group" aria-label="Stufe"></div>
-      <div class="knoepfe"><button type="button" id="renn-start-knopf" class="gross">Start</button></div>
+      <div id="renn-duo-stufe"></div>
+      <div class="knoepfe"><button type="button" id="renn-start-knopf" class="gross">Start</button><button type="button" id="renn-zuzweit" class="gross leise">Zu zweit</button></div>
     </div>
-    <div class="version">Version 5.0</div>
+    <div class="version">Version 5.1</div>
   </div>
 
   <div id="renn-ergebnis" class="schirm" hidden>
@@ -117,6 +118,7 @@
         <div id="re-platz"></div>
         <div id="re-zeit"></div>
         <div id="re-rekord"></div>
+        <div id="re-warten"></div>
         <button type="button" id="renn-nochmal" class="gross">Nochmal</button>
       </div>
       <ol id="re-liste"></ol>
@@ -128,23 +130,57 @@
     <div class="karte"><div id="renn-lade-text">Lädt ...</div></div>
   </div>
 
+  <!-- Galopprennen zu zweit (renn-zuzweit.js) -->
+  <div id="zz-start" class="schirm zz" hidden>
+    <button type="button" id="zz-start-zurueck" class="zurueck-knopf">Zurück</button>
+    <h1>Zu zweit reiten</h1>
+    <p>Jeder nimmt ein eigenes Gerät. Beide müssen im selben WLAN sein.</p>
+    <p class="zz-meldung" role="alert"></p>
+    <div class="zz-knoepfe">
+      <button type="button" id="zz-erstellen" class="gross">Code erstellen</button>
+      <button type="button" id="zz-eingeben" class="gross">Code eingeben</button>
+    </div>
+  </div>
+  <div id="zz-code" class="schirm zz" hidden>
+    <button type="button" id="zz-code-zurueck" class="zurueck-knopf">Zurück</button>
+    <h1>Dein Code</h1>
+    <div id="zz-code-zahl" class="zz-zahl"></div>
+    <p id="zz-code-text"></p>
+    <p class="zz-meldung" role="alert"></p>
+  </div>
+  <div id="zz-eingabe" class="schirm zz" hidden>
+    <button type="button" id="zz-eingabe-zurueck" class="zurueck-knopf">Zurück</button>
+    <div class="zz-spalten">
+      <div>
+        <h1>Code eingeben</h1>
+        <div id="zz-eingabe-zahl" class="zz-zahl" aria-live="polite"></div>
+        <p class="zz-meldung" role="alert"></p>
+        <button type="button" id="zz-verbinden" class="gross" disabled>Verbinden</button>
+      </div>
+      <div id="zz-tasten"></div>
+    </div>
+  </div>
+
   <div id="quer-hinweis" hidden>Bitte das Gerät quer halten.</div>
 </div>
 
-<script src="daten.js?v=5.0"></script>
-<script src="sport.js?v=5.0"></script>
-<script src="logik.js?v=5.0"></script>
-<script src="bildmasse.js?v=5.0"></script>
-<script src="geometrie.js?v=5.0"></script>
-<script src="bilder.js?v=5.0"></script>
-<script src="hindernisse.js?v=5.0"></script>
-<script src="bild.js?v=5.0"></script>
-<script src="ton.js?v=5.0"></script>
-<script src="spiel.js?v=5.0"></script>
-<script src="renn-daten.js?v=5.0"></script>
-<script src="renn-logik.js?v=5.0"></script>
-<script src="renn-bilder.js?v=5.0"></script>
-<script src="renn-bild.js?v=5.0"></script>
-<script src="renn-spiel.js?v=5.0"></script>
+<script src="daten.js?v=5.1"></script>
+<script src="sport.js?v=5.1"></script>
+<script src="logik.js?v=5.1"></script>
+<script src="bildmasse.js?v=5.1"></script>
+<script src="geometrie.js?v=5.1"></script>
+<script src="bilder.js?v=5.1"></script>
+<script src="hindernisse.js?v=5.1"></script>
+<script src="bild.js?v=5.1"></script>
+<script src="ton.js?v=5.1"></script>
+<script src="spiel.js?v=5.1"></script>
+<script src="renn-daten.js?v=5.1"></script>
+<script src="renn-logik.js?v=5.1"></script>
+<script src="renn-bilder.js?v=5.1"></script>
+<script src="renn-bild.js?v=5.1"></script>
+<script src="renn-duell.js?v=5.1"></script>
+<script src="verbindung.js?v=5.1"></script>
+<script src="renn-zuzweit.js?v=5.1"></script>
+<script src="renn-spiel.js?v=5.1"></script>
 </body>
 </html>

@@ -4,6 +4,7 @@
   const KEY = 'kinderspiele.pferdesport.sportart';
   let art = 'springen';
   try { if (localStorage.getItem(KEY) === 'galopp') art = 'galopp'; } catch (e) { /* ignorieren */ }
+  if (/[?&]zuzweit\b/.test(location.search)) art = 'galopp';     // über die Seite "Zu zweit", wird nicht gemerkt
   const hoerer = [];
   wurzel.Sport = {
     art: function () { return art; },
