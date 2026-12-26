@@ -18,6 +18,7 @@
       aktion: 'frei', t: 0, tHit: 0, tEnde: 0, getroffen: false, verfehltGemeldet: false,
       duckt: false, decken: false, lauf: 0, phase: 0, uhr: x > 0 ? 1.3 : 0, landT: 0,
       puffer: null, folge: 0, folgeAlter: 99, schutz: 0, schub: 0, nr: 0, benommen: 0, klemme: 0,
+      ausSprung: false, antwortBis: -9, angriffZu: -9, letzte: 'schlag',     // Sprungangriff; so lange wehrt die Antwort ab; Ende und Art des letzten Angriffs
       ueber: 0, vonPose: null, pose: null, zustandsName: 'frei', funken: 0, blind: 0, los: false, weit: 0,
       plus: { kraft: 1, tempo: 1, panzer: 1, akku: BK.WERTE.akku }     // Ausbau aus der Werkstatt
     };
@@ -114,6 +115,8 @@
     f.tHit = Math.max(d.tHit, ausholen || 0);
     f.tEnde = d.tEnde + (f.tHit - d.tHit);
     f.schwung = !!(rob(f).anlauf && f.anlauf >= rob(f).anlauf.zeit);
+    f.ausSprung = f.y > 0; f.letzte = art;
+    if (s.kaempfer[1 - i].y > 0 && s.zeit - f.angriffZu >= BK.KONTER.ruhe) f.antwortBis = s.zeit + BK.KONTER.fenster[s.duell ? 'duell' : s.stufe || 'leicht'] + d.tHit / 2 + 1e-9;
     f.nr++; f.getroffen = false; f.verfehltGemeldet = false; f.decken = false; f.duckt = false;
     melde(s, art, i);
   }
@@ -224,6 +227,39 @@
     if (g.akku <= 0) leer(s, 1 - i);
   }
 
+  // ---- Sprungangriffe abwehren (Werte: BK.KONTER) ----
+  const mensch = (s, i) => s.duell || (i === 0 && !s.ki[0]);
+  const springtAn = g => angriff(g) && g.ausSprung && !g.getroffen;
+  function fliegtAn(s, j) {
+    const g = s.kaempfer[j], f = s.kaempfer[1 - j];
+    return (springtAn(g) && g.t < g.tHit + BK.WERTE.aktiv) || (frei(g) && g.y > 0 && g.vx * (f.x - g.x) > 0);
+  }
+  // Der Sprungangriff von 1 - i kommt gerade an: Hat i schnell genug geantwortet?
+  function wehrtAb(s, i) {
+    const f = s.kaempfer[i];
+    return mensch(s, i) && (angriff(f) || frei(f)) && s.zeit <= f.antwortBis && springtAn(s.kaempfer[1 - i]);
+  }
+  function fliegZurueck(s, i) {
+    const K = BK.KONTER, f = s.kaempfer[i], g = s.kaempfer[1 - i], weg = g.x >= f.x ? 1 : -1;
+    if (g.aktion !== 'getroffen') return;                // Akku leer: Er sitzt schon
+    g.schub = weg * Math.max(Math.abs(g.schub), K.weg * BK.WERTE.reibung);
+    g.y = Math.max(g.y, 0.01); g.vy = K.hoch; g.vx = 0; g.benommen = Math.max(g.benommen, K.benommen);
+  }
+  function wehreAb(s, i, wo) {
+    const f = s.kaempfer[i];
+    f.antwortBis = -9;
+    if (frei(f)) { wechsel(f, f.letzte); f.decken = f.duckt = false; }     // ein kurzer Schlag war schon vorbei: Er kommt noch einmal
+    f.t = Math.max(f.t, f.tHit);                         // der Arm oder das Bein ist im Bild jetzt ausgestreckt
+    treffe(s, i, wo); fliegZurueck(s, i);
+    melde(s, 'konter', i, { x: wo.x, y: wo.y });
+  }
+  // Beide wehren im selben Augenblick ab: Beide fliegen zurück, keiner verliert Akku
+  function prallen(s, wo) {
+    for (const f of s.kaempfer) { wechsel(f, 'getroffen'); f.benommen = 0; f.puffer = null; f.decken = f.duckt = false; f.lauf = 0; f.schub = 0; f.antwortBis = -9; }
+    for (const i of [0, 1]) { fliegZurueck(s, i); melde(s, 'konter', i, { x: wo.x, y: wo.y }); }
+    s.still = 0.08;
+  }
+
   function leer(s, j) {
     const g = s.kaempfer[j];
     g.akku = 0; setzeHin(g);
@@ -246,7 +282,9 @@
     starteAngriff(s, 1, zufall(s) < 0.6 ? 'schlag' : 'tritt', art.ausholen);
   }
 
-  function tue(s, i, k) {
+  // hoch: Ein Mensch hält "hoch". Schlag und Tritt vom Boden aus werden dann zum Sprungangriff.
+  function tue(s, i, k, hoch) {
+    if (hoch && s.kaempfer[i].y <= 0 && (k === 'schlag' || k === 'tritt')) springe(s, i);
     if (k === 'sprung') springe(s, i); else if (k === 'spezial') BK.Spezial.starte(s, i, melde); else starteAngriff(s, i, k);
   }
 
@@ -260,7 +298,9 @@
     for (const k of h.drueck || []) {
       if (f.aktion === 'sitzen' || (k === 'spezial' && !BK.Spezial.bereit(f))) continue;
       if (frei(f) && (f.y <= 0 || k === 'schlag' || k === 'tritt')) {
-        tue(s, i, k);
+        tue(s, i, k, h.hoch);
+      } else if (k === 'sprung' && h.hoch && angriff(f) && f.y <= 0 && f.t <= W.absprung && f.t < f.tHit) {
+        springe(s, i); f.ausSprung = true;      // Knopf und "hoch" fast gleichzeitig: der eben begonnene Angriff geht mit in die Luft
       } else if (restZeit(f) <= W.puffer + 1e-9 || (k === 'spezial' && (frei(f) || angriff(f)))) {
         f.puffer = k;       // Spezial wird auch während eines Schlags gemerkt, damit der Tipp nicht verloren geht
       }
@@ -268,8 +308,10 @@
     // gepufferten Knopf ausführen
     if (f.puffer && frei(f) && (f.y <= 0 || f.puffer === 'schlag' || f.puffer === 'tritt')) {
       const k = f.puffer; f.puffer = null;
-      if (k !== 'spezial' || BK.Spezial.bereit(f)) tue(s, i, k);
+      if (k !== 'spezial' || BK.Spezial.bereit(f)) tue(s, i, k, h.hoch);
     }
+    // Gehalten: springt, sobald es wieder geht. Der Computer-Gegner hält "hoch" nie, für ihn ändert sich nichts.
+    if (h.hoch && frei(f) && f.y <= 0) springe(s, i);
 
     const amBoden = f.y <= 0;
     f.decken = false;
@@ -313,7 +355,7 @@
         melde(s, 'landung', i);
       }
     }
-    if (angriff(f) && f.t >= f.tEnde - 1e-9) wechsel(f, 'frei');
+    if (angriff(f) && f.t >= f.tEnde - 1e-9) { wechsel(f, 'frei'); f.angriffZu = s.zeit; }
     else if (f.aktion === 'getroffen' && f.t >= f.benommen - 1e-9) wechsel(f, 'frei');
     else if (f.aktion === 'deckstarre' && f.t >= W.deckStarre - 1e-9) wechsel(f, 'frei');
     else if (f.aktion === 'aufstehen' && f.t >= W.aufstehen - 1e-9) wechsel(f, 'frei');
@@ -377,7 +419,7 @@
       s.still -= dt;
       [ein, ein2].forEach((e, i) => {
         const f = s.kaempfer[i];
-        for (const k of (e && e.drueck) || []) if (f.aktion !== 'sitzen' && restZeit(f) <= W.puffer + 1e-9) f.puffer = k;
+        for (const k of (e && e.drueck) || []) if (f.aktion !== 'sitzen' && (restZeit(f) <= W.puffer + 1e-9 || (frei(f) && k !== 'sprung'))) f.puffer = k;
       });
       return;
     }
@@ -408,6 +450,12 @@
       const wo = beruehrt(f, g);
       if (wo) funde.push([i, wo, f.aktion]);
     }
+    // Sprungangriff rechtzeitig beantwortet? Dann zählt nur die Antwort.
+    const ab = [0, 1].map(i => funde.some(d => d[0] === 1 - i) && wehrtAb(s, i));
+    // auch ein eigener Treffer in den Sprungangriff oder den Anflug hinein wirft zurück
+    const hinein = [0, 1].map(i => mensch(s, i) && funde.length === 1 && funde[0][0] === i && fliegtAn(s, 1 - i));
+    if (funde.length && wehrtAb(s, 0) && wehrtAb(s, 1)) { prallen(s, funde[0][1]); funde.length = 0; }
+    else for (const i of [0, 1]) if (ab[i] || hinein[i]) { wehreAb(s, i, funde.find(d => ab[i] ? d[0] === 1 - i : d[0] === i)[1]); funde.length = 0; break; }
     for (const [i, wo, art] of funde) {
       // wer im selben Schritt selbst getroffen wurde, trifft trotzdem noch (beide)
       const f = s.kaempfer[i], alt = f.aktion, tAlt = f.t;

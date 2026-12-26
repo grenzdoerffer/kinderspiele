@@ -10,6 +10,7 @@
     arenaBreite: 900,
     schwerkraft: 1800,
     akku: 100,
+    absprung: 0.12,            // so kurz nach Schlag oder Tritt wird "hoch" noch zum Sprungangriff (nur Menschen)
     puffer: 0.15,              // so kurz vor dem Ende einer Bewegung gedrückte Knöpfe werden danach ausgeführt
     ueberblenden: 0.06,        // weicher Übergang zwischen zwei Bewegungen
     strecken: 0.06,            // so lang dauert das Ausfahren von Arm oder Bein vor dem Treffer
@@ -35,6 +36,11 @@
     uebungAusholen: 1.6,       // Übung: so langsam holt der Gegner beim Decken aus
     funkenVoll: 7              // so viele Treffer oder Deckungen füllen die Funkenleiste (Spezialangriff)
   };
+
+  // Abwehren: Wer auf einen Sprungangriff schnell mit Schlag oder Tritt antwortet, bricht ihn ab, und der Springer
+  // fliegt zurück. fenster: so lange nach dem Drücken wirkt es (dazu die halbe Ausholzeit des Roboters, langsame
+  // brauchen mehr). ruhe: so lange vorher kein Angriff, sonst würde blindes Hämmern reichen. Nur Menschen wehren so ab.
+  BK.KONTER = { fenster: { leicht: 0.36, mittel: 0.32, schwer: 0.23, meister: 0.16, duell: 0.23 }, ruhe: 0.25, weg: 110, hoch: 300, benommen: 0.42 };
 
   // Arenen: Hintergrundbild (bilder/<bild>.webp) und Gefahr. Reihenfolge = Reihenfolge auf dem Startbild.
   BK.ARENEN = {

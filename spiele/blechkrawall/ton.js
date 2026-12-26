@@ -57,6 +57,9 @@
       case 'anlauf':                        // Straßenbahnklingel
         [0, 0.13].forEach(w => { ton(1568, 1500, 0.22, 0.2, 'triangle', w); ton(2350, 2300, 0.16, 0.08, 'sine', w); });
         break;
+      case 'konter':                        // abgewehrt: heller Metallklang und Schwung nach oben
+        ton(1319, 1290, 0.4, 0.22, 'triangle'); ton(1976, 1940, 0.3, 0.12, 'sine', 0.03); zisch(500, 2600, 0.28, 0.28);
+        break;
       case 'gedeckt':                       // dumpf
         ton(110 * h, 60 * h, 0.14, 0.45);
         zisch(300 * h, 150 * h, 0.08, 0.3, 'lowpass');
