@@ -51,6 +51,10 @@ Rennen.Technik = (function () {
   t.seitenGrenze = 1.45;   // weiter hinaus kommt das Auto nicht
   // Breite und Spurenzahl sind Eigenschaften der Welt (Landschaft mit "strassenBreite" und "spuren"). Alle Fahrzeuge
   // bleiben dabei gleich gross: x zaehlt in halben Strassenbreiten, deshalb wachsen ihre x-Masse auf schmalen Strassen.
+  // Eigene Fahrwerte einer Welt (Landschaft mit "fahren", bisher nur der Bergpass): Anteil der Beschleunigung, weiche
+  // Lenkung, Bremse (je Sekunde vom Hoechsttempo: von "bremseStart" in "bremseAnlauf" Sekunden auf "bremseVoll").
+  // Ohne Angabe gilt das hier. Die Fliehkraft einer Welt setzt inhalte.js in die Regeln (so rechnen auch die Gegner damit).
+  t.fahrenNormal = { beschleunigung: 1, lenkWeich: t.lenkWeich, bremseStart: 1, bremseVoll: 1, bremseAnlauf: 1 };
   t.normalBreite = t.strassenBreite;
   t.normalSpuren = t.spuren;
   t.breitenFaktor = 1;
@@ -92,6 +96,7 @@ Rennen.Fahren = {
       // Waende (Landschaft mit "wand"): so lange schleift das Auto schon, so lange ist es frei, Funken (Sekunden und Seite)
       wandKontakt: 0, wandFrei: 9, wandNach: 0, funken: 0, funkSeite: 0,
       bremst: false,
+      bremsZeit: 0,      // so lange wird schon gebremst (die Bremse packt allmaehlich fester zu)
       nebenStrasse: false,
       grasZeit: 0,       // gezaehlte Sekunden neben der Strasse (bestimmt die Bremswirkung)
       grasNach: 0,       // Restzeit der schwachen Beschleunigung nach dem Gras
@@ -125,7 +130,7 @@ Rennen.Fahren = {
 
   schritt: function (z, eingabe, dt) {
     var T = Rennen.Technik, W = Rennen.Werkzeug, R = z.regeln;
-    var strecke = z.strecke;
+    var strecke = z.strecke, D = strecke.daten.fahren || T.fahrenNormal;
     var teil = Rennen.Strecke.finde(strecke, z.position + T.autoZ);
     var hoechst = T.hoechstTempo;
     var grenze = hoechst * (z.turbo > 0 ? R.turbo.faktor : 1);
@@ -154,7 +159,7 @@ Rennen.Fahren = {
     // Stufenlos (Neigungssteuerung): eingabe.lenkAnalog von -1 bis 1. Sonst Tasten: links, rechts.
     var wunsch = (typeof eingabe.lenkAnalog === 'number') ? W.begrenze(eingabe.lenkAnalog, -1, 1)
                                                          : (eingabe.links ? -1 : 0) + (eingabe.rechts ? 1 : 0);
-    var weich = T.lenkWeich;
+    var weich = D.lenkWeich;
     if (z.schleudern > 0) { wunsch = 0; weich = 3; }
     else if (z.rutschen > 0) wunsch = wunsch * 0.35 + z.rutschRichtung * 0.8 * (z.rutschen / R.rutschZeit);
     var weg = wunsch - z.lenkung;
@@ -173,12 +178,13 @@ Rennen.Fahren = {
     // Gas und Bremse (Bremse gewinnt). Beim Schleudern rollt das Auto aus.
     z.bremst = !!eingabe.bremse && z.schleudern <= 0 && !inLuft;
     var tempoVorher = z.tempo;
+    z.bremsZeit = z.bremst ? Math.min(D.bremseAnlauf, z.bremsZeit + dt) : 0;
     if (z.schleudern > 0)
       z.tempo += T.ausrollen * 0.4 * dt;
     else if (eingabe.bremse)
-      z.tempo += T.bremsen * dt;
+      z.tempo += T.bremsen * (D.bremseStart + (D.bremseVoll - D.bremseStart) * Math.max(0, z.bremsZeit - dt / 2) / D.bremseAnlauf) * dt;
     else if (eingabe.gas)
-      z.tempo += T.beschleunigung * (z.turbo > 0 ? 2.4 : 1) * (z.nebenStrasse ? T.grasBeschleunigung : (z.grasNach > 0 ? T.grasNachFaktor : 1)) * (z.wandNach > 0 && z.tempo > hoechst * strecke.daten.wand.nachAb ? strecke.daten.wand.nachFaktor : 1) * dt;
+      z.tempo += T.beschleunigung * D.beschleunigung * (z.turbo > 0 ? 2.4 : 1) * (z.nebenStrasse ? T.grasBeschleunigung : (z.grasNach > 0 ? T.grasNachFaktor : 1)) * (z.wandNach > 0 && z.tempo > hoechst * strecke.daten.wand.nachAb ? strecke.daten.wand.nachFaktor : 1) * dt;
     else
       z.tempo += T.ausrollen * dt;
 
@@ -273,6 +279,19 @@ Rennen.Fahren = {
     z.wandKontakt = Math.min(D.schleifenAnlauf, z.wandKontakt + dt);
     var bremse = D.schleifen * (z.wandKontakt / D.schleifenAnlauf) + D.schleifenDruck * Math.min(3, quer);
     schleift(bremse);
+  },
+
+  // Zu schnell fuer die naechste scharfe Kurve? (nur Welten mit eigenen Fahrwerten; die Tempoanzeige wird dann orange.)
+  // Wahr, sobald es Zeit zum Bremsen ist, und solange man in der Kurve schneller ist, als die Lenkung halten kann.
+  zuSchnell: function (z) {
+    var S = z.strecke, D = S.daten.fahren, h = Rennen.Technik.hoechstTempo, N = S.teile.length, L = S.segLaenge, n0, k, g;
+    if (!D || z.flug) return false;
+    n0 = Math.floor(z.position / L + Rennen.Technik.autoZ / L);
+    for (k = 0; k <= D.warnWeit; k++) {
+      g = D.warnAb / (Math.abs(S.teile[(n0 + k) % N].kurve) * z.regeln.fliehkraft + 1e-6) * h;
+      if (g < h && z.tempo * z.tempo > g * g + 2 * D.warnBremse * h * k * L) return true;
+    }
+    return false;
   },
 
   // Tempoanzeige (wie bei einem Auto, Hoechsttempo ohne Turbo = 120)

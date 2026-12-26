@@ -21,6 +21,12 @@ Rennen.Landschaften.bergpass = {
   spurMitten: [-0.5, 0.5],          // Mitte jeder Spur (1 = Fahrbahnrand)
   wiese: { farben: ['#5c8540', '#7ca653', '#4e7438', '#8d8a5c'] },
 
+  // Eigene Fahrwerte (fahren.js): In den Kehren (Staerke um 7,5) haelt die Lenkung das Auto bis rund 84 km/h in der Spur,
+  // darueber traegt es allmaehlich nach aussen. Sanfteres Gas, die Bremse packt nach und nach zu (in knapp 2 Sekunden zum
+  // Stand). warn...: ab wann die Tempoanzeige orange wird (Grenztempo mal warnAb, Bremskraft, Vorausschau in Teilstuecken).
+  fahren: { fliehkraft: 0.19, beschleunigung: 0.7, lenkWeich: 6.5, bremseStart: 0.35, bremseVoll: 0.7, bremseAnlauf: 0.6,
+            warnAb: 0.95, warnBremse: 0.38, warnWeit: 100 },
+
   wand: {
     abstand: 1.07,                  // Lage der Wandflaeche (1 = Fahrbahnrand)
     fels: 2500,                     // Hoehe der Felswand auf der Bergseite (Welteinheiten)
@@ -29,8 +35,8 @@ Rennen.Landschaften.bergpass = {
     bilder: { fels: 'bilder/bergpass/felswand-fein.webp', mauer: 'bilder/bergpass/steinmauer-fein.webp' },
     // Beruehrung (fahren.js): Stoss beim Aufprall (Tempoverlust je Querfahrt), Schleifen (Verlust je Sekunde,
     // auch in kurzen Luecken beim Abprallen), danach kurz schwaecheres Beschleunigen (nachZeit, nachFaktor)
-    stossGrund: 0.015, stossJe: 0.2, stossAb: 0.3, stossMax: 0.45,
-    schleifen: 0.9, schleifenDruck: 0.22, schleifenAnlauf: 0.4, schleifenLuecke: 0.25, nachZeit: 2.5, nachFaktor: 0.15, nachAb: 0.35, mindestTempo: 0.24,
+    stossGrund: 0.015, stossJe: 0.16, stossAb: 0.3, stossMax: 0.45,
+    schleifen: 0.9, schleifenDruck: 0.22, schleifenAnlauf: 0.4, schleifenLuecke: 0.25, nachZeit: 1.5, nachFaktor: 0.3, nachAb: 0.35, mindestTempo: 0.3,
     abprall: 0.3, abprallJe: 0.25, abprallMax: 0.9
   },
 

@@ -36,7 +36,7 @@
   var lauf = null;
   var zz = null;                  // Rennen zu zweit (zuzweit.js), weiter unten angelegt
 
-  var elTempo = document.getElementById('tempo-zahl');
+  var elTempo = document.getElementById('tempo-zahl'), tempoWarnt = false;
   var elPlatz = document.getElementById('platz');
   var elRunde = document.getElementById('runde');
   var elZeit = document.getElementById('zeit');
@@ -234,6 +234,8 @@
   function anzeigen(jetzt) {
     var sp = lauf.spieler, k, text, neuText;
     elTempo.textContent = Rennen.Fahren.tempoAnzeige(sp);
+    var warnt = Rennen.Fahren.zuSchnell(sp);
+    if (warnt !== tempoWarnt) { tempoWarnt = warnt; elTempo.parentNode.classList.toggle('zu-schnell', warnt); }
     elPlatz.textContent = lauf.gegner.length ? 'Platz ' + Rennen.Rennlauf.platz(lauf) + ' von ' + (lauf.gegner.length + 1) : '';
     var fremd = lauf.fern && lauf.phase === 'rennen' ? lauf.gegner.filter(function (g) { return g.fern; }) : [];
     text = fremd.length === 1 ? Rennen.Fern.abstandText(fremd[0], sp) : '';

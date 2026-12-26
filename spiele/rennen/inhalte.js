@@ -21,6 +21,9 @@ Rennen.Inhalte = {
     strecke.sterne = [];
     strecke.ereignisse = [];
 
+    // Schub nach aussen in Kurven: Eigenschaft der Welt, gilt fuer Spieler, Gegner und Kurvenangaben
+    regeln.fliehkraft = daten.fahren ? daten.fahren.fliehkraft : Rennen.Schwierigkeit.stufen.mittel.fliehkraft;
+
     // Enge Welt (Bergpass): keine Hindernisse, Rampen oder Verkehr, nur eigene Sterne
     if (daten.eng) {
       daten.sterneSetzen(strecke, daten, regeln);

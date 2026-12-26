@@ -35,6 +35,8 @@ button { border: none; font-family: inherit; font-size: inherit; font-weight: 70
 }
 #tempo-zahl { font-size: 9vmin; font-weight: 800; min-width: 3ch; text-align: right; font-variant-numeric: tabular-nums; }
 #tempo .einheit { font-size: 3vmin; font-weight: 700; }
+/* Bergpass: zu schnell fuer die naechste Kehre (fahren.js, zuSchnell) */
+#tempo.zu-schnell { color: #ffb02e; text-shadow: 0 0 3px #5a2300, 0 2px 6px rgba(0,0,0,0.8); }
 #anzeige {
   position: absolute;
   top: calc(var(--oben) + 10px);

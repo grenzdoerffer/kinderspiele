@@ -32,6 +32,7 @@ Rennen.BergVerkehr = {
   NAMEN: ['heuwagen', 'bergbus', 'lkw-vorn', 'gelb-vorn', 'camper-vorn'],      // Reihenfolge fuer die Nachrichten zu zweit
   LANGSAM: ['heuwagen', 'bergbus'],
   ENTGEGEN: ['lkw-vorn', 'gelb-vorn', 'camper-vorn'],
+  BREMSEN: 0.3,                     // so sanft halten Fahrzeuge vor einem Hindernis (Anteil je Sekunde): der Spieler dahinter bremst auch sanft
   TEMPO_LANGSAM: [0.35, 0.45],
   TEMPO_GEGEN: [0.2, 0.4],
   // Sekunden zwischen zwei Fahrzeugen des Gegenverkehrs: dicht oder mit Luecke (nie mehr als zweimal dicht)
@@ -372,7 +373,7 @@ Rennen.BergVerkehr = {
         if (platz) v.xZiel = B.LINKS;
         else {                                                    // davor warten
           var weg = Math.max(0, zVon - 4 * L);
-          ziel = Math.min(ziel, Math.sqrt(2 * 0.6 * h * weg));
+          ziel = Math.min(ziel, Math.sqrt(2 * B.BREMSEN * h * weg));
         }
       }
     } else if (v.xZiel < 0) {
@@ -381,12 +382,12 @@ Rennen.BergVerkehr = {
         o = S.zonen[i];
         if (o.x > 0) continue;
         von = B.rel(S, B.zonenWeg(S, o.von), v.weg);
-        if (von + (o.bis - o.von) * L > 0 && von < 60 * L) ziel = Math.min(ziel, Math.sqrt(2 * 0.6 * h * Math.max(0, von - 4 * L)));
+        if (von + (o.bis - o.von) * L > 0 && von < 60 * L) ziel = Math.min(ziel, Math.sqrt(2 * B.BREMSEN * h * Math.max(0, von - 4 * L)));
       }
       // nie knapp vor ein schnelleres Auto von hinten einscheren (Bremsweg, auch mit Turbo)
       var neben = leute.some(function (sp) {
         var d = B.rel(S, sp.weg, v.weg), dv = Math.max(0, (sp.turbo > 0 ? Math.max(sp.tempo, 1.35 * h) : sp.tempo) - v.tempo);
-        return Math.abs(d) < 4 * L || (d < (sp.x > -0.15 ? 8 * L : 0) && d > -(dv * dv / (0.6 * h) + 5 * L));
+        return Math.abs(d) < 4 * L || (d < (sp.x > -0.15 ? 8 * L : 0) && d > -(dv * dv / (0.6 * h) + 0.4 * dv + 5 * L));
       });
       for (i = 0; i < r.gegner.length && !neben; i++)
         if (r.gegner[i].x > -0.15 && Math.abs(B.rel(S, r.gegner[i].weg, v.weg)) < 5 * L) neben = true;
@@ -406,7 +407,7 @@ Rennen.BergVerkehr = {
       var d = B.rel(S, weg, v.weg) * v.richtung;
       if (d <= 0 || d > 40 * L) return;
       var frei = Math.max(0, d - 5 * L), t = gegen ? 0 : tempo;
-      best = Math.min(best, Math.sqrt(t * t + 2 * 0.8 * h * frei) + (frei > 0 ? 0 : 0));
+      best = Math.min(best, Math.sqrt(t * t + 2 * 0.45 * h * frei) + (frei > 0 ? 0 : 0));
     }
     var i, o;
     for (i = 0; i < r.verkehr.length; i++) {

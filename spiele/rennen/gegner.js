@@ -289,7 +289,7 @@ Rennen.Gegner = {
 
     if (g.warte > 0) { g.warte -= dt; }
     else if (g.schleudern > 0) g.tempo -= T.beschleunigung * 0.4 * dt;
-    else if (g.tempo < g.zielTempo) g.tempo = Math.min(g.zielTempo, g.tempo + T.beschleunigung * dt);
+    else if (g.tempo < g.zielTempo) g.tempo = Math.min(g.zielTempo, g.tempo + T.beschleunigung * (r.strecke.daten.fahren || T.fahrenNormal).beschleunigung * dt);
     else g.tempo = Math.max(g.zielTempo, g.tempo - hoechst * dt);
     if (g.tempo < 0) g.tempo = 0;
 
