@@ -400,6 +400,9 @@ const LIEDER = [
       auftakt: 0,
       akkorde: 'C:4 G7:4 C:4 C:4 C:4 G7:4 C:4 C:4 G7:4 G7:4 C:4 C:4 C:4 G7:4 C:4 C:4'
     },
+    text: [
+      'Häns- chen klein | ging al- lein | in die wei- te Welt hin- ein. | Stock und Hut | steht ihm gut, | ist gar wohl- ge- mut. | A- ber Mut- ter wei- net sehr, | hat ja nun kein Häns- chen mehr. | Da be- sinnt | sich das Kind, | läuft nach Haus ge- schwind.'
+    ],
     melodie: [
       'G4:1 E4:1 E4:2 F4:1 D4:1 D4:2 C4:1 D4:1 E4:1 F4:1 G4:1 G4:1 G4:2',
       'G4:1 E4:1 E4:2 F4:1 D4:1 D4:2 C4:1 E4:1 G4:1 G4:1 C4:4',
@@ -423,12 +426,15 @@ const LIEDER = [
       auftakt: 0,
       akkorde: 'C:4 C:4 F:4 C:4 F:4 C:4 G7:4 C:4 G7:4 C:4'
     },
+    text: [
+      'Al- le mei- ne Ent- chen | schwim- men auf dem See, | schwim- men auf dem See, | Köpf- chen in das Was- ser, | Schwänz- chen in die Höh.'
+    ],
     melodie: [
       'C4:1 D4:1 E4:1 F4:1 G4:2 G4:2',
       'A4:1 A4:1 A4:1 A4:1 G4:4',
       'A4:1 A4:1 A4:1 A4:1 G4:4',
       'F4:1 F4:1 F4:1 F4:1 E4:2 E4:2',
-      'D4:1 D4:1 D4:1 D4:1 C4:4'
+      'G4:1 G4:1 G4:1 G4:1 C4:4'
     ].join(' ')
   },
   {
@@ -447,6 +453,9 @@ const LIEDER = [
       auftakt: 0,
       akkorde: 'C:4 F:2 C:2 G7:2 C:2 G7:2 C:2 C:2 G7:2 C:2 G7:2 C:2 G7:2 C:2 G7:2 C:4 F:2 C:2 G7:2 C:2 G7:2 C:2'
     },
+    text: [
+      'Al- le Vö- gel sind schon _ da, | al- le Vö- gel, al- le! | Welch ein Sin- gen, Mu- si- _ ziern, | Pfei- fen, Zwit- schern, Ti- ri- _ liern! | Früh- ling will nun ein- mar- _ schiern, | kommt mit Sang und Schal- le.'
+    ],
     melodie: [
       'C4:1.5 E4:0.5 G4:1 C5:1 A4:1 C5:0.5 A4:0.5 G4:2 F4:1.5 G4:0.5 E4:1 C4:1 D4:2 C4:2',
       'G4:1 G4:1 F4:1 F4:1 E4:1 G4:0.5 E4:0.5 D4:2',
@@ -470,6 +479,9 @@ const LIEDER = [
       auftakt: 1,
       akkorde: 'C:1 G:1 C:1 F:1 C:1 G7:2 C:2 C:2 F:1 C:1 G7:2 C:2 C:2 F:1 C:1 G:3 C:1 G:1 C:1 F:1 C:1 G7:2 C:2 C:2 F:1 C:1 G7:2 C:2 C:2 F:1 C:1 G7:2 C:3'
     },
+    text: [
+      'Der Mond ist auf- ge- gan- gen, | die gold- nen Stern- lein pran- gen | am Him- mel hell und klar. | Der Wald steht schwarz und schwei- get, | und aus den Wie- sen stei- get | der wei- ße Ne- bel wun- der- bar.'
+    ],
     melodie: [
       'C4:1',
       'D4:1 C4:1 F4:1 E4:1 D4:2 C4:1',
@@ -496,6 +508,9 @@ const LIEDER = [
       auftakt: 1,
       akkorde: 'C:1 C:4 C:4 C:4 C:4 C:2 G7:2 C:4 G7:4 G7:4 G7:4 G7:4 F:4 C:2 Am:2 G7:4 C:3'
     },
+    text: [
+      'Das Wan- dern ist des Mül- lers Lust, | das Wan- dern ist des Mül- lers Lust, | das Wan- _ dern! | Das muss ein schlech- _ ter _ Mül- ler sein, | dem nie- mals fiel _ das _ Wan- dern ein, | dem nie- mals fiel das Wan- dern ein, | das Wan- _ dern!'
+    ],
     melodie: [
       'G4:1 C5:1.5 G4:0.5 E4:1 F4:1 G4:1.5 A4:0.5 G4:1 C5:1',
       'E5:1.5 G4:0.5 C5:1 D5:1 E5:1.5 F5:0.5 E5:1 C5:1 E5:2 D5:2 C5:3 G4:1',
@@ -520,10 +535,13 @@ const LIEDER = [
       auftakt: 1,
       akkorde: 'C:1 C:3 C:3 G7:3 C:3 C:3 C:3 G7:3 C:3 G7:3 C:3 G7:3 C:3 F:3 C:3 C:2 G7:1 C:2'
     },
+    text: [
+      'Die Ge- dan- ken sind _ frei, | wer kann sie er- ra- ten? | Sie flie- hen vor- _ bei | wie nächt- li- che Schat- ten. | Kein Mensch kann sie wis- sen, | kein Jä- ger er- schie- ßen. | Es blei- bet da- _ bei: | Die Ge- dan- _ ken sind frei.'
+    ],
     melodie: [
       'G4:0.5 G4:0.5 C5:1 C5:1 E5:0.5 C5:0.5 G4:2 G4:1 F4:1 D4:1 G4:1 E4:1 C4:1',
       'G4:1 C5:1 C5:1 E5:0.5 C5:0.5 G4:2 G4:1 F4:1 D4:1 G4:1 E4:1 C4:1',
-      'C5:1 H4:1 D5:1 D5:1 C5:1 E5:1 E5:1 H4:1 D5:1 D5:1 C5:1 E5:1 C5:1',
+      'C5:1 H4:1 D5:1 H4:1 C5:1 E5:1 C5:1 H4:1 D5:1 H4:1 C5:1 E5:1 C5:1',
       'A4:1 A4:1 C5:0.5 A4:0.5 G4:2 G4:0.5 E5:0.5 E5:0.5 D5:0.5 C5:1 H4:1 C5:2'
     ].join(' ')
   },
@@ -533,7 +551,7 @@ const LIEDER = [
     name: 'Menuett G-Dur',
     gruppe: 'klassik',
     hintergrund: 'sterne',
-    tempo: 108,
+    tempo: 76,
     einzaehlen: 3,
     zuordnung: {
       5: { D4: 0, E4: 1, 'F#4': 0, G4: 1, A4: 1, H4: 2, C5: 3, 'C#5': 2, D5: 3, E5: 2, 'F#5': 3, G5: 4, A5: 3, H5: 4 }
@@ -614,7 +632,7 @@ const LIEDER = [
     name: 'Melodie von Schumann',
     gruppe: 'klassik',
     hintergrund: 'sterne',
-    tempo: 96,
+    tempo: 76,
     einzaehlen: 4,
     zuordnung: {
       5: { G4: 0, A4: 0, H4: 0, C5: 1, D5: 2, E5: 1, F5: 3, G5: 3, A5: 4 }
@@ -672,7 +690,7 @@ const LIEDER = [
     name: 'Fröhlicher Landmann',
     gruppe: 'klassik',
     hintergrund: 'sterne',
-    tempo: 100,
+    tempo: 76,
     einzaehlen: 4,
     zuordnung: {
       5: { C4: 0, D4: 1, E4: 0, F4: 1, G4: 1, A4: 2, B4: 3, C5: 2, D5: 3, F5: 4 }
@@ -730,7 +748,7 @@ const LIEDER = [
     name: 'Präludium C-Dur',
     gruppe: 'klassik',
     hintergrund: 'sterne',
-    tempo: 56,
+    tempo: 42,
     einzaehlen: 4,
     zuordnung: {
       5: { C4: 0, D4: 0, E4: 0, 'F#4': 1, G4: 1, A4: 2, H4: 2, C5: 2, D5: 3, E5: 3, F5: 4, G5: 4, A5: 4 }

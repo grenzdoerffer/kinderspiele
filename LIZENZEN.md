@@ -23,6 +23,7 @@
 ## Liedtexte (spiele/rhythmus/lieder.js, Feld text)
 
 - Stille Nacht: Text von Joseph Mohr, 1816, gemeinfrei.
+- Volkslieder, je erste Strophe, alle gemeinfrei: "Hänschen klein" (Franz Wiedemann, gest. 1882), "Alle meine Entchen" (Verfasser unbekannt), "Alle Vögel sind schon da" (Hoffmann von Fallersleben, gest. 1874), "Der Mond ist aufgegangen" (Matthias Claudius, gest. 1815), "Das Wandern ist des Müllers Lust" (Wilhelm Müller, gest. 1827), "Die Gedanken sind frei" (Volkslied, um 1800).
 
 ## Klavier-Töne (klang/klavier/)
 
@@ -78,14 +79,14 @@ SOFTWARE.
 
 ## Volkslieder im Rhythmusspiel (spiele/rhythmus/lieder.js)
 
-Alle Melodien sind gemeinfrei. Töne und Längen maschinell mit den Noten auf de.wikipedia verglichen, dazu mit einer zweiten Fassung. Die Akkorde sind selbst gesetzt, Liedtexte sind nicht enthalten.
+Alle Melodien sind gemeinfrei. Töne und Längen maschinell mit den Noten auf de.wikipedia verglichen, dazu mit einer zweiten Fassung. Die Akkorde sind selbst gesetzt. Liedtexte siehe oben.
 
 - "Hänschen klein": alte Volksweise, Niederschrift 1784; zweite Fassung: Deutsches Volksliedarchiv.
-- "Alle meine Entchen": Volksweise, Verfasser unbekannt; zweite Fassung: Essener Volksliedsammlung.
+- "Alle meine Entchen": Volksweise, Verfasser unbekannt; zweite Fassung: Essener Volksliedsammlung. Letzte Zeile in der ebenso verbreiteten Fassung G G G G C (abcnotation.com, "Alle meine Entchen").
 - "Alle Vögel sind schon da": Melodie 18. Jahrhundert; zweite Fassung: ingeb.org.
 - "Der Mond ist aufgegangen": Johann Abraham Peter Schulz (1747 bis 1800), 1790; zweite Fassung: Böhme sowie Frank Nordberg.
 - "Das Wandern ist des Müllers Lust": Carl Friedrich Zöllner (1800 bis 1860), 1844; Schluss vereinfacht nach "Frau Nachtigall" (Straßburg 1928).
-- "Die Gedanken sind frei": Volksweise, Fassung der Schlesischen Volkslieder von 1842; zweite Fassung: ingeb.org, mit kleinen Abweichungen.
+- "Die Gedanken sind frei": Volksweise, Fassung der Schlesischen Volkslieder von 1842; zweite Fassung: ingeb.org, mit kleinen Abweichungen. Mittelteil ("Kein Mensch kann sie wissen") H D H C E C nach de.wikibooks (Liederbuch) und zwei älteren Drucken der Essener Volksliedsammlung.
 
 ## Klassiker im Rhythmusspiel (spiele/rhythmus/lieder.js)
 
