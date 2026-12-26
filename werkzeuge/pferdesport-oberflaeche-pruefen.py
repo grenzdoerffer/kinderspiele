@@ -136,7 +136,11 @@ zeiger('pointerup',7); bild(240); sag('Loslassen: das Pferd wird wieder ruhiger'
 $('ende-knopf').click(); await start(); bild(10);
 const w0=Z().v; taste('keydown','ArrowRight'); bild(40); const w1=Z().v; taste('keyup','ArrowRight');
 sag('Pfeil rechts = Schneller', w1>w0+0.5);
-for(const t of ['Space','ArrowUp']){ bild(120); bisNah(5); const e=taste('keydown',t); bild(2); sag((t==='Space'?'Leertaste':'Pfeil hoch')+' springt', Z().modus==='sprung'&&e.defaultPrevented); bild(25); taste('keyup',t); }
+{ bild(120); bisNah(5); const e=taste('keydown','ArrowUp'); bild(2); sag('Pfeil hoch springt', Z().modus==='sprung'&&e.defaultPrevented); bild(25); taste('keyup','ArrowUp'); }
+bild(120); { taste('keydown','Space'); taste('keyup','Space'); const x=Z().x, z=Z().zeit; bild(60);
+  sag('Leertaste = Pause: Ritt und Zeit stehen, kein Sprung', !$('pause').hidden&&Z().x===x&&Z().zeit===z&&Z().modus==='galopp');
+  taste('keydown','ArrowUp'); bild(2); taste('keyup','ArrowUp'); sag('in der Pause wirkt keine Taste', Z().x===x&&!Z().wunsch);
+  taste('keydown','Space'); taste('keyup','Space'); bild(30); sag('noch einmal: weiter ohne Sprung in der Zeit', $('pause').hidden&&Z().x>x&&Z().zeit-z>0.4&&Z().zeit-z<0.6, (Z().zeit-z).toFixed(2)+' s'); }
 zeiger('pointerdown',7,$('gas-knopf')); window.dispatchEvent(new Event('blur')); bild(2);
 sag('Fensterwechsel: nichts bleibt gedrückt', !$('gas-knopf').classList.contains('gedrueckt')&&!Z().gas);
 $('ende-knopf').click(); sag('Zurück im Ritt führt zum Startbild', T().phase()==='start'&&!$('start-schirm').hidden&&localStorage.getItem('kinderspiele.pferdesport.rekord3.springen.leicht')===null);

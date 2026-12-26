@@ -54,7 +54,7 @@ function rechenteil() {
     const g = [1, 2].map(ich => { const b = bauen(nummer, 0); return { ich, r: RL.neu(b.s, F.regeln(2), nummer + 17, { form: 'flitzer', farbe: ich }, { nummern: [1, 2], ich, samen: 1, fuehrt: ich === 1 }), post: [], zeit: null }; });
     g.forEach(a => { a.r.gegner[6].farbe = 3 - a.ich; F.faerben(a.r); a.r.spieler.vorliebe = 0; a.r.phase = 'rennen'; a.vk = []; a.r.gesamtWeg = Math.min(a.r.gesamtWeg, 1400000); });
     const farben = g.map(a => a.r.ki.map(k => k.farbe).join()), tempo = fall === 'weit' ? [1, 0.8] : [0.97, 0.95];
-    let kiFehler = 0, vkFehler = 0, geplatzt = 0, stoss = 0, gesehen = [0, 0], fuehrer = g[0], steckt = 0, warWeg = g.map(() => []);
+    let kiFehler = 0, vkFehler = 0, beideVk = 0, geplatzt = 0, stoss = 0, gesehen = [0, 0], fuehrer = g[0], steckt = 0, warWeg = g.map(() => []);
     const kiAn = (a, m) => { if (!a.zeit) F.empfangenKi(a.r, m); else F.zeitenKi(a.r, m.k.map(k => k[9])); };
     for (let i = 0; i < 60 * 260 && g.some(a => !a.zeit); i++) {
       const t = i * 1000 / 60;
@@ -87,14 +87,14 @@ function rechenteil() {
       if (fall === 'stumm' && t > 41500 && !g[1].r.fuehrt) { F.uebernehmen(g[1].r); }
       if (!g[0].zeit && !g[1].zeit && t > 3000) {
         g[0].r.ki.forEach((q, n) => { kiFehler = Math.max(kiFehler, Math.abs(q.weg - g[1].r.ki[n].weg)); });
-        g[0].r.verkehr.forEach((q, n) => { const p = g[1].r.verkehr[n]; if (q.aktiv && p.aktiv && (q.nr || q.runde) === (p.nr || p.runde)) vkFehler = Math.max(vkFehler, Math.abs(q.weg - p.weg) / L + Math.abs(q.x - p.x)); });
+        g[0].r.verkehr.forEach((q, n) => { const p = g[1].r.verkehr[n]; if (q.aktiv && p.aktiv && (q.nr || q.runde) === (p.nr || p.runde)) beideVk++, vkFehler = Math.max(vkFehler, Math.abs(q.weg - p.weg) / L + Math.abs(q.x - p.x)); });
       }
     }
     g.forEach(a => { a.post.forEach(m => m.tu()); });
     const zeiten = g.map(a => F.zeiten(a.r)), platz = g.map((a, i) => F.platz(a.zeit, zeiten[i].concat(g[1 - i].zeit)));
     const gleich = zeiten[0].every((z, n) => z === null || z === zeiten[1][n]), vor = g[1].r.ki.filter((q, n) => q.ziel && zeiten[0][n] === null && q.zielZeit <= g[0].zeit).length;
     const passt = fall === 'stumm' ? g[1].zeit > 0 && zeiten[1].length === 6 : gleich && !vor && platz[0] !== platz[1];
-    ok(farben[0] === farben[1] && !/(^|,)[12](,|$)/.test(farben[0]) && passt && kiFehler < 1500 && vkFehler < 6 && !geplatzt && gesehen[0] > 0 && gesehen[1] > 0,
+    ok(farben[0] === farben[1] && !/(^|,)[12](,|$)/.test(farben[0]) && passt && kiFehler < 1500 && vkFehler < 6 && !geplatzt && gesehen[0] > 0 && (fall === 'weit' ? beideVk > 0 : gesehen[1] > 0),
       land + ' (' + fall + '): Gegner höchstens ' + (kiFehler / 360).toFixed(1) + ' m, Verkehr ' + (vkFehler * L / 360).toFixed(1) + ' m verschieden, aufgetaucht im Bild ' + geplatzt + ', Platz ' + platz.join(' und ') + ', Verkehr im Bild ' + gesehen.map(q => Math.round(q / 60) + ' s').join(' / '));
   }
   ok(groessteNachricht < 1150, 'größte Nachricht ' + groessteNachricht + ' Zeichen');
@@ -192,6 +192,40 @@ const kurz = (f, weg) => f.js(`Rennen.Lauf.gesamtWeg = ${weg}`);
 const mitschreiben = f => f.js(`(()=>{const m=window.__m=[];(function n(){const l=Rennen.Lauf;if(l.fern&&l.phase==='rennen')m.push([performance.timeOrigin+performance.now(),l.spieler.weg,(l.gegner[6]||{weg:null}).weg,l.zeit,...l.ki.map(g=>g.weg)]);requestAnimationFrame(n)})()})()`);
 function bei(m, t, k) { for (let i = 1; i < m.length; i++) if (m[i][0] >= t) { const q = (t - m[i - 1][0]) / (m[i][0] - m[i - 1][0]); return m[i - 1][k] + (m[i][k] - m[i - 1][k]) * q; } return null; }
 
+// Pause zu zweit: beide stehen, beide fahren zusammen weiter, egal wer drückt
+async function pausen(a, b) {
+  const lage = f => f.js('[Rennen.Lauf.zeit, !document.getElementById("pause").hidden, Rennen.Lauf.gegner.find(g => g.fern).weg, Rennen.Lauf.spieler.weg, document.getElementById("pause-weiter").hidden]');
+  const beide = () => Promise.all([lage(a), lage(b)]);
+  const leer = async f => { for (const type of ['rawKeyDown', 'keyUp']) await f.ruf('Input.dispatchKeyEvent', { type, code: 'Space', key: ' ', windowsVirtualKeyCode: 32 }); };
+  const steht = async was => {
+    await warte(400); const x = await beide(); await warte(1200); const y = await beide();
+    ok(y[0][1] && y[1][1] && x[0][0] === y[0][0] && x[1][0] === y[1][0] && x[0][2] === y[0][2], was + ': beide stehen');
+    return y;
+  };
+  const faehrt = async (was, vorher) => {
+    await warte(2100 + 1500);
+    const [z, l] = [await Promise.all([a, b].map(f => f.js('[Date.now(), Rennen.Lauf.zeit]'))), await beide()];
+    const d = z[0][1] - vorher[0][0], u = Math.abs((z[0][0] - z[1][0]) / 1000 - (z[0][1] - z[1][1]));
+    ok(!l[0][1] && !l[1][1] && d > 0.8 && d < 2.4 && u < 0.1, was + ': beide fahren, Pause nicht mitgezählt (' + d.toFixed(2) + ' s), Rennzeiten ' + Math.round(u * 1000) + ' ms auseinander');
+    ok(Math.abs(l[0][2] - l[1][3]) < 1500 && Math.abs(l[1][2] - l[0][3]) < 1500, was + ': Autos stehen auf beiden Geräten gleich');
+  };
+  await warte(1500);
+  await a.tipp('#pause-knopf'); let v = await steht('Gerät 1 drückt Pause'); await a.foto('13-pause'); await b.foto('13-pause-handy');
+  await b.tipp('#pause-weiter'); await faehrt('Gerät 2 drückt Weiter', v);
+  await leer(b); v = await steht('Gerät 2 drückt die Leertaste');
+  await leer(a); await warte(900); await leer(b); v = await steht('während 3, 2, 1 wieder angehalten');
+  await leer(a); await faehrt('Gerät 1 drückt die Leertaste', v);
+  await Promise.all([a.tipp('#pause-knopf'), b.tipp('#pause-knopf')]); v = await steht('beide drücken gleichzeitig');
+  await Promise.all([a.tipp('#pause-weiter'), b.tipp('#pause-weiter')]); await faehrt('beide drücken gleichzeitig Weiter', v);
+  await a.tipp('#pause-knopf'); await warte(300); await b.tipp('#pause-zurueck');
+  ok(await b.bisDa('zz-farbe') && await a.js('!document.getElementById("pause").hidden'), 'Gerät 2 geht aus der Pause zurück, Gerät 1 steht noch');
+  await a.tipp('#pause-weiter');
+  ok(await a.bis('document.getElementById("pause").hidden && Rennen.Lauf.gegner.length === 6', 5000), 'Gerät 1 fährt allein weiter');
+  await a.tipp('#zurueck'); await a.bisDa('start-zurueck');
+  await a.bis('!/fährt noch/.test(document.getElementById("startstatus").textContent)');
+  await a.tipp('[data-land="planet"]'); ok(await imRennen(a) && await imRennen(b), 'danach ein neues Rennen');
+}
+
 // Verbunden bleiben: "Zurück" in jeder Reihenfolge, kurze und lange Unterbrechungen
 async function halten(a, b) {
   console.log('   Verbunden bleiben');
@@ -208,6 +242,7 @@ async function halten(a, b) {
   const starte = async text => { await a.tipp('[data-land="planet"]'); ok(await imRennen(a) && await imRennen(b), text); };
   const beideZurueck = async () => { await a.tipp('#zurueck'); await b.tipp('#zurueck'); await a.bisDa('start-zurueck'); await b.bisDa('zz-farbe'); await warte(300); };
   await starte('nächstes Rennen ohne neuen Code');
+  await pausen(a, b);
   // 1. Gerät 2 schläft 9 Sekunden mitten im Rennen, die Leitung bleibt
   await b.ruf('Debugger.enable'); b.ruf('Debugger.pause'); await warte(9000);
   ok(/kurz weg/.test(await a.text('meldung')), 'Gerät 2 schläft 9 s: Hinweis auf Gerät 1, das Rennen läuft'); await a.foto('12-kurz-weg');
@@ -345,6 +380,15 @@ async function lauf() {
   const n = vermittlung(b).length + 1, d = await Fenster.neu('Allein', 1180, 820);
   await d.tipp('[data-land="wueste"]');
   ok(await d.bis('Rennen.Lauf.phase === "rennen"', 25000) && await d.js('!Rennen.Lauf.fern && Rennen.Lauf.gegner.length === 7 && !document.getElementById("abstand").textContent') && !vermittlung(d).length && n > 0, 'allein: sieben Gegner wie bisher, kein Netzwerkzugriff');
+  // Pause allein: App-Wechsel hält an, hochkant geht es nicht weiter
+  const sicht = weg => d.js(`Object.defineProperty(document, 'hidden', { value: ${weg}, configurable: true }); document.dispatchEvent(new Event('visibilitychange'))`);
+  const drehD = (width, height) => d.ruf('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+  await sicht(true); await warte(300); await sicht(false); const zd = await d.js('Rennen.Lauf.zeit'); await warte(800);
+  ok(await d.js('!document.getElementById("pause").hidden && Rennen.Lauf.zeit') === zd, 'allein: nach einem App-Wechsel steht das Rennen in der Pause');
+  await drehD(820, 1180); await warte(400); await d.tipp('#pause-weiter'); await warte(300);
+  ok(/quer/.test(await d.text('pause-hinweis')) && await d.js('!document.getElementById("pause-weiter").hidden'), 'allein: hochkant kein Weiter, Hinweis zum Drehen');
+  await drehD(1180, 820); await warte(400); await d.tipp('#pause-weiter');
+  ok(await d.bis('document.getElementById("pause").hidden && Rennen.Lauf.zeit > ' + (zd + 0.3), 5000), 'allein: wieder quer geht es weiter');
   const alle = [a, b, c, d];
   ok(!alle.flatMap(f => f.anfragen).some(u => !/^(data:|blob:|about:|https:\/\/(verbinden\.)?spiele-ag\.de\/)/.test(u)), 'keine fremden Adressen');
   ok(!alle.flatMap(f => f.konsole).length, 'keine Skriptfehler ' + alle.flatMap(f => f.konsole).join(' | '));

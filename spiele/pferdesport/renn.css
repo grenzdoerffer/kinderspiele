@@ -19,7 +19,7 @@
 .kachelwahl.stufe { font-size: min(1.3rem, 4.8vh); }
 
 #renn-leiste { position: absolute; top: calc(var(--st) + 0.6rem); left: calc(var(--sl) + 0.7rem); right: calc(var(--sr) + 0.7rem); pointer-events: none; }
-.renn-reihe { display: flex; align-items: center; gap: 0.6rem; min-height: 52px; padding-left: 120px; }   /* oben links steht "Zurück" */
+.renn-reihe { display: flex; align-items: center; gap: 0.6rem; min-height: 52px; padding-left: calc(var(--ps-breite) - 0.7rem); }   /* oben links stehen "Zurück" und Pause */
 #renn-leiste .zurueck-knopf { position: static; pointer-events: auto; flex: none; }
 #kraft { flex: 1 1 0; min-width: 130px; position: relative; height: 40px; border-radius: 20px; background: var(--tafel); border: 2px solid var(--gold); box-shadow: 0 3px 8px rgba(40,30,15,0.25); overflow: hidden; }
 #kraft-fuell { position: absolute; left: 0; top: 0; bottom: 0; background: #3f9b4f; }
@@ -77,8 +77,17 @@
   #hinweis { top: calc(var(--st) + 7rem); }
 }
 @media (max-height: 560px) and (max-width: 700px) {
+  .renn-reihe .lang { display: none; }
   #renn-start { grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.5fr); }
-  #renn-kasten h1 { margin-top: 3.5rem; }
+}
+/* schmale Handys quer: Überschrift und Sportwahl unter den Zurück-Knopf */
+@media (max-height: 560px) and (max-width: 800px) {
+  #vorschau-kasten h1, #renn-kasten h1 { margin-top: 3.5rem; }
+}
+@media (max-height: 340px) and (min-width: 600px) and (max-width: 800px) {
+  #vorschau-kasten h1 { margin-top: 0; }
+  #vorschau-kasten .sportwahl { margin-top: 38px; }
+  #vorschau-kasten .sportwahl button { min-height: 46px; }
 }
 
 /* Galopprennen zu zweit (renn-zuzweit.js) */
@@ -110,4 +119,16 @@
   .zz-spalten .zz-zahl { font-size: 54px; }
   #zz-tasten { grid-template-columns: repeat(3, 72px); gap: 8px; }
   #zz-tasten button { height: 60px; font-size: 1.6rem; }
+}
+@media (max-height: 560px) and (max-width: 700px) {
+  .zz-spalten { flex-wrap: nowrap; }
+  .zz-spalten > div:first-child { width: 200px; padding-top: 48px; }
+  .zz-spalten h1 { font-size: 1.3rem; }
+  .zz-spalten .gross { min-width: 0; width: 100%; }
+  #zz-tasten { grid-template-columns: repeat(3, 60px); }
+  #zz-tasten button { height: 56px; }
+}
+@media (max-height: 330px) {
+  .zz { padding-top: calc(var(--st) + 66px); justify-content: flex-start; }
+  #zz-eingabe { padding-top: calc(var(--st) + 10px); }
 }

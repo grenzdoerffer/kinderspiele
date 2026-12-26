@@ -203,6 +203,7 @@
     if (schluessel !== groesseAlt) {
       groesseAlt = schluessel;
       zeichner.groesse(BILDBREITE, h);
+      neuMalen = true;
     }
     zeichner.flach = hoehe < 500;     // Handy quer: Fahrzeuge kleiner (siehe fahrzeugMassPruefen)
   }
@@ -210,7 +211,7 @@
   function zeigeMeldung(text, sekunden, lang) {
     elMeldung.textContent = text;
     elMeldung.className = 'sichtbar' + (lang ? ' lang' : '');
-    meldungBis = performance.now() + sekunden * 1000;
+    meldungBis = (pauseSeit || performance.now()) + sekunden * 1000;
   }
 
   function ereignisseVerarbeiten() {
@@ -363,6 +364,53 @@
     }
   }
 
+  // --- Pause (js/pause.js): Rennen, Uhr und Meldungen bleiben stehen. Zu zweit stehen beide Geraete (zuzweit.js) ---------
+  var pauseSeit = 0, pauseDa = false, neuMalen = false;
+  var pause = window.Pause.neu({
+    nach: document.getElementById('zurueck'),
+    vorzaehlen: 3,
+    anhalten: function () {
+      pauseSeit = performance.now();
+      Rennen.Eingabe.loslassen();
+      if (lauf.fern) zz.anhalten();
+    },
+    weiter: function () {
+      var dauer = performance.now() - pauseSeit;
+      if (meldungBis) meldungBis += dauer;
+      if (kunstBis) kunstBis += dauer;
+      pauseSeit = 0;
+      letzteZeit = null;
+      Rennen.Eingabe.loslassen();
+      haltungNeu();
+    },
+    zurueck: function () { zumStartbild({ preventDefault: function () {} }); },
+    darfWeiter: function () {
+      if (lauf.fern && !zz.pausiert()) return true;      // laengst fuer beide entschieden
+      return quer && (!lauf.fern || zz.darfWeiter());
+    }
+  });
+  var elPauseHinweis = document.createElement('p');
+  elPauseHinweis.id = 'pause-hinweis';
+  document.getElementById('pause-text').insertAdjacentElement('afterend', elPauseHinweis);
+  var elPauseWeiter = document.getElementById('pause-weiter');
+
+  // Die Taste gibt es vom Countdown bis zum Ziel
+  function pauseTaste(an) {
+    if (an === pauseDa) return;
+    pauseDa = an;
+    if (!an) pauseSeit = 0;
+    pause.spielt(an);
+  }
+  // Einmal je Bild. true = alles steht
+  function pausePruefen() {
+    pauseTaste(laeuft && (lauf.phase === 'zaehlen' || lauf.phase === 'rennen' || pause.steht()));
+    if (!pause.steht()) return false;
+    if (lauf.fern && !zz.pausiert() && !elPauseWeiter.hidden) zz.anhalten();      // waehrend 3, 2, 1 wieder angehalten
+    var text = !quer ? 'Bitte das Gerät quer drehen.' : lauf.fern ? zz.pauseText() : '';
+    if (elPauseHinweis.textContent !== text) elPauseHinweis.textContent = text;
+    return true;
+  }
+
   function rahmen(jetzt) {
     requestAnimationFrame(rahmen);
     var beginn = performance.now();
@@ -370,6 +418,11 @@
     letzteZeit = jetzt;
     if (dt < 0) dt = 0;
     var echt = dt;
+    if (pausePruefen()) {
+      if (neuMalen) zeichner.zeichne(lauf.spieler, lauf);
+      neuMalen = false;
+      return;
+    }
     if (dt > 0.1) dt = 0.1;   // nach einer Pause nicht aufholen
     // Neigung auslesen (im Countdown gilt die Haltung als Mitte), dann fahren. Im Hochformat pausiert alles.
     if (laeuft) Rennen.Eingabe.bild(dt, lauf.phase === 'zaehlen');
@@ -563,6 +616,7 @@
   function zumStartbild(ev) {
     ev.preventDefault();          // nicht dem Link zur Startseite folgen
     laeuft = false;
+    pauseTaste(false);
     modus = 'tasten';
     Rennen.Eingabe.setzeModus(modus);
     Rennen.Eingabe.bild(0, false);   // Werte der Neigungssteuerung leeren
@@ -750,6 +804,8 @@
       for (var k = 0; k < Rennen.Autos.WAHL_FARBEN; k++) zeichner.fernBild(k, false);      // jetzt faerben, nicht im Rennen
       return Rennen.Fern.abdruck(strecke);
     },
+    pauseAn: function () { pauseTaste(true); pause.anhalten(); },
+    pauseWeiter: function () { pause.weiter(); },
     losfahren: function () {
       elLade.style.display = 'none';
       modus = gewaehlt !== 'tasten' && neigungDa === 'ja' ? gewaehlt : 'tasten';
@@ -788,12 +844,16 @@
   window.addEventListener('orientationchange', function () { setTimeout(anzeigeAendern, 150); });
   document.addEventListener('visibilitychange', function () {
     letzteZeit = null;
-    // Nach einem App-Wechsel: Sensor neu anschliessen, Haltung neu als Mitte nehmen
-    if (!document.hidden && laeuft && modus !== 'tasten') {
-      Rennen.Neigung.neuVerbinden();
-      haltenBis = performance.now() + Rennen.NeigungWerte.ausrichtenSekunden * 1000 + 300;
-    }
+    // App-Wechsel: allein anhalten. Zu zweit faehrt das andere Geraet weiter
+    if (document.hidden) { if (!lauf.fern) pause.anhalten(); }
+    else haltungNeu();
   });
+  // Nach App-Wechsel oder Pause: Sensor neu anschliessen, Haltung neu als Mitte nehmen
+  function haltungNeu() {
+    if (!laeuft || modus === 'tasten') return;
+    Rennen.Neigung.neuVerbinden();
+    haltenBis = performance.now() + Rennen.NeigungWerte.ausrichtenSekunden * 1000 + 300;
+  }
 
   gewaehlt = wahlLesen();
   Rennen.Neigung.pruefen(function (ja) {

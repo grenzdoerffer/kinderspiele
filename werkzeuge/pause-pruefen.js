@@ -27,6 +27,8 @@ const SPIELE = {
   rhythmus: { frage: '?test=1', start: [['', 1500], [klick('.lied-knopf'), 3000]], zeit: '__rhythmusTest.zeit()', amStart: '__rhythmusTest.phase()==="start"', zaehlt: 2100 },
   blechkrawall: { start: [['localStorage.setItem("kinderspiele.blechkrawall.uebung","fertig")', 100], [klick('#frei-knopf'), 300], [klick('#roboter-wahl [data-id=bo]'), 300], [klick('#start-knopf'), 5500]],
     zeit: 'BlechkrawallTest.spiel().zeit', amStart: '!document.getElementById("gegner-schirm").hidden', hinten: 'buehne' },
+  rennen: { start: [[klick('.welt'), 100], ['new Promise(r=>{const u=setInterval(()=>{if(Rennen.Lauf.phase==="rennen"){clearInterval(u);r()}},50)})', 1200]],
+    zeit: 'Rennen.Lauf.zeit', amStart: 'document.getElementById("startschirm").style.display!=="none"', zaehlt: 2100 },
   modenschau: { start: [['', 2500], [klick('#zu-schau'), 400], [klick('[data-stufe=leicht]'), 400], [klick('#motto-liste button'), 400], [klick('#motto-los'), 900], [klick('#fertig'), 3500]],
     zeit: 'SCHAU.test().zeit', amStart: '!document.getElementById("start").hidden', zaehlt: 2100 },
 };
