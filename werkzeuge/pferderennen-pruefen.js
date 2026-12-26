@@ -61,7 +61,7 @@ for (const s of Object.keys(R.STUFEN)) {
     const m = (f) => l.reduce((n, q) => n + f(q), 0) / l.length;
     erg[s][a] = { zeit: m((q) => q.zeit), platz: m((q) => q.platz), siege: 100 * m((q) => (q.platz === 1 ? 1 : 0)), podest: 100 * m((q) => (q.platz <= 3 ? 1 : 0)), wind: m((q) => q.wind) };
     const e = erg[s][a];
-    console.log(`      ${s.padEnd(7)}${a.padEnd(10)} Zeit ${e.zeit.toFixed(2)}  Platz ${e.platz.toFixed(2)}  Siege ${e.siege.toFixed(0)} %  Podest ${e.podest.toFixed(0)} %  Windschatten ${e.wind.toFixed(1)} s`);
+    console.log(`      ${s.padEnd(8)}${a.padEnd(10)} Zeit ${e.zeit.toFixed(2)}  Platz ${e.platz.toFixed(2)}  Siege ${e.siege.toFixed(0)} %  Podest ${e.podest.toFixed(0)} %  Windschatten ${e.wind.toFixed(1)} s`);
   }
 }
 for (const s of Object.keys(erg)) {
@@ -74,9 +74,10 @@ const quote = (n, w, von, bis) => sag(n + ' ' + von + ' bis ' + bis + ' %', w >=
 quote('Leicht, wildes Drücken: Siege', erg.leicht.wild.siege, 50, 75);
 quote('Mittel, Einteilen: Siege', erg.mittel.einteilen.siege, 50, 75);
 quote('Schwer, Einteilen und Windschatten: Siege', erg.schwer.profi.siege, 45, 70);
+quote('Meister (im Spiel allein "Schwer"), Einteilen und Windschatten: Siege', erg.meister.profi.siege, 20, 40);
 sag('nie zwei Pferde derselben Bahn ineinander', engste >= W.mindest - 0.001, 'engster Abstand ' + engste.toFixed(3) + ' m');
 sag('kein Pferd läuft durch ein anderes hindurch', hindurch === 0, String(hindurch));
-sag('jedes Rennen endet, alle kommen ins Ziel', offen === 0, ANZAHL * 15 + ' Rennen');
+sag('jedes Rennen endet, alle kommen ins Ziel', offen === 0, ANZAHL * 5 * Object.keys(erg).length + ' Rennen');
 
 // Einzelne Regeln
 let st = R.neu('leicht', 5); st.pferde[1].bahn = st.pferde[1].von = 1; st.pferde[1].x = 0;

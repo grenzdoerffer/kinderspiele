@@ -26,8 +26,13 @@
   const STUFEN = {
     leicht: { name: 'Leicht', zeiten: [54.2, 55.0, 55.8, 56.6, 57.6] },
     mittel: { name: 'Mittel', zeiten: [53.1, 53.7, 54.4, 55.1, 56.0] },
-    schwer: { name: 'Schwer', zeiten: [52.5, 52.9, 53.3, 53.8, 54.6] }
+    schwer: { name: 'Schwer', zeiten: [52.5, 52.9, 53.3, 53.8, 54.6] },
+    meister: { name: 'Meister', zeiten: [52.2, 52.6, 53.0, 53.5, 54.3] }
   };
+  // Angezeigte Stufen: allein ohne die leichteste, dafür mit "meister" als Schwer; zu zweit mit den alten Namen.
+  // An den Kennungen hängen die Rekorde, nie ändern.
+  const ALLEIN = [['mittel', 'Leicht'], ['schwer', 'Mittel'], ['meister', 'Schwer']];
+  const ZU_ZWEIT = [['leicht', 'Leicht'], ['mittel', 'Mittel'], ['schwer', 'Schwer']];
   // Einteilung der Gegner: positiv = vorn schneller, negativ = hinten schneller
   const EINTEILUNG = [-0.035, -0.02, 0, 0.02, 0.035];
 
@@ -236,10 +241,10 @@
     });
   }
   function sterne(p) { return p <= 3 ? 4 - p : 0; }
-  function krone(st) { return st.stufe === 'schwer' && platz(st) === 1; }
+  function krone(st) { return st.stufe === (st.pferde[1].mensch ? 'schwer' : 'meister') && platz(st) === 1; }
   function besser(neuE, alt) { return !alt || neuE.platz < alt.platz || (neuE.platz === alt.platz && neuE.zeit < alt.zeit); }
 
-  const Renn = { WERTE: WERTE, STUFEN: STUFEN, neu: neu, schritt: schritt, weiter: weiter, gas: gas, bahnwechsel: bahnwechsel,
+  const Renn = { WERTE: WERTE, STUFEN: STUFEN, ALLEIN: ALLEIN, ZU_ZWEIT: ZU_ZWEIT, neu: neu, schritt: schritt, weiter: weiter, gas: gas, bahnwechsel: bahnwechsel,
     platz: platz, rangliste: rangliste, sterne: sterne, krone: krone, besser: besser, frei: frei, belegt: belegt, zufall: zufall, kopie: kopie, lage: lage };
   if (typeof module !== 'undefined' && module.exports) module.exports = Renn;
   else wurzel.Renn = Renn;

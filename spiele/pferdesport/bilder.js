@@ -2,7 +2,7 @@
 // freigegeben. Während eines Ritts wird nichts nachgeladen.
 (function (wurzel) {
   'use strict';
-  const M = wurzel.Masse, V = '?v=5.2';
+  const M = wurzel.Masse, V = '?v=6.0';
   const URL = function (name) { return 'bilder/' + name + '.webp' + V; };
   const UMGEBUNG = ['hintergrund', 'sand', 'staender-rot', 'staender-blau', 'mauer', 'hecke', 'blumen'];
   const fest = {};            // Umgebung, bleibt geladen
