@@ -1,7 +1,7 @@
 // Die Figur auf dem Laufsteg geht: Jede Bildebene (1296 x 1728) liegt auf einem Netz, das über Gelenke
 // gebogen wird (WebGL 1, keine neuen Bilder). Die ganze Figur wird nie gedreht, gespiegelt oder gestaucht.
 // GANG.start(canvas) -> { ebenen(liste), zeichne(stellung), frei(), verloren() } oder null ohne WebGL.
-//   liste: [{ bild, art, hinten }], art: koerper hose rock kleid anzug schuhe oben haar kopf kette tasche
+//   liste: [{ bild, art, hinten }], art: koerper hose rock kleid anzug schuhe oben haar kopf kette tasche ruecken
 //   stellung: { ph (1 = ein Schritt), st (0 stehen, 1 gehen), ruhe, lam, pose: { h, s, a, v } }
 (function (root) {
   'use strict';
@@ -183,7 +183,7 @@
       return i >= 0 && j >= 0 && i < aw && j < ah && alpha[j * aw + i] > 24;
     }
     function armAnteil(x, y) {
-      if (art === 'hose' || art === 'rock' || art === 'kette' || art === 'haar' || art === 'kopf' || art === 'tasche' || y <= 395 || y >= 1040) return 0;
+      if (art === 'hose' || art === 'rock' || art === 'kette' || art === 'haar' || art === 'kopf' || art === 'tasche' || art === 'ruecken' || y <= 395 || y >= 1040) return 0;
       var xl = x < MX ? x : 2 * MX - x;
       var wd = y < 560 ? 46 : y < 640 ? 46 - (y - 560) * 0.5 : 6, a = sm(-wd, wd, armlinie(y) - xl);
       if (art === 'aermel') return y < 640 ? a : 1;       // ausgeschnittener langer Ärmel
@@ -217,7 +217,7 @@
   }
 
   function biege(N, B, aus) {
-    var V = N.V, k = B.k, stoff = N.art === 'rock' || N.art === 'kleid', haar = N.art === 'haar';
+    var V = N.V, k = B.k, stoff = N.art === 'rock' || N.art === 'kleid' || N.art === 'ruecken', haar = N.art === 'haar';
     for (var i = 0; i < V.length; i++) {
       var v = V[i], g = v.g, X = 0, Y = 0;
       for (var j = 0; j < g.length; j += 2) {

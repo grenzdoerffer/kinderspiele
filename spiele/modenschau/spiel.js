@@ -1,13 +1,13 @@
 (function () {
   'use strict';
-  var ANHANG = '?v=1.11';
+  var ANHANG = '?v=1.12';
   var SPEICHER = 'kinderspiele.modenschau.looks';
   var HOECHSTENS = 30;
   var REITER = [['frisur', 'Frisur'], ['kopfschmuck', 'Kopf'], ['oberteil', 'Oberteil'], ['unterteil', 'Unterteil'], ['kleid', 'Kleid'],
     ['schuhe', 'Schuhe'], ['extras', 'Extras']];
   // Im Reiter "Extras" darf aus jeder dieser Gruppen ein Teil gleichzeitig getragen werden.
-  var EXTRAS = [['brille', 'Brille'], ['kette', 'Kette'], ['tasche', 'Tasche']];
-  var GRUPPEN = ['frisur', 'kopfschmuck', 'oberteil', 'unterteil', 'kleid', 'schuhe', 'brille', 'kette', 'tasche'];
+  var EXTRAS = [['brille', 'Brille und Maske'], ['kette', 'Kette und Schal'], ['ohrringe', 'Ohrringe'], ['ruecken', 'Flügel und Umhang'], ['tasche', 'Tasche']];
+  var GRUPPEN = ['frisur', 'kopfschmuck', 'oberteil', 'unterteil', 'kleid', 'schuhe', 'brille', 'kette', 'ohrringe', 'ruecken', 'tasche'];
   // Alle Maße in Bildpunkten der großen Bilder (1296 x 1728). Die Bilder in klein/ sind genau ein Drittel
   // davon, deshalb müssen alle Zahlen hier durch 3 teilbar bleiben.
   var BREITE = 1296, HOEHE = 1728, KLEIN_TEILER = 3;
@@ -18,10 +18,11 @@
   var AUSSCHNITT = {
     frisur: [444, 84, 408, 555], oberteil: [255, 309, 786, 639], unterteil: [312, 690, 672, 855],
     kleid: [105, 354, 1086, 1284], schuhe: [501, 1392, 294, 279], kopfschmuck: [468, 51, 360, 360],
-    brille: [540, 171, 216, 165], kette: [540, 318, 216, 222], tasche: [150, 882, 240, 462]
+    brille: [540, 171, 216, 165], kette: [540, 318, 216, 222], tasche: [150, 882, 240, 462],
+    ohrringe: [558, 180, 180, 210], ruecken: [105, 105, 1086, 1530]
   };
   // Bei diesen Gruppen liegt in der Vorschau der Körper darunter (bis zu dieser Höhe).
-  var UNTERLAGE = { frisur: 540, kopfschmuck: 411, brille: 336, kette: 540 };
+  var UNTERLAGE = { frisur: 540, kopfschmuck: 411, brille: 336, kette: 540, ohrringe: 540, ruecken: 1728 };
   // So viele große Bilder bleiben höchstens im Speicher (ein Bild belegt etwa 9 MB).
   var HOECHSTENS_GROSS = 14;
   var FEST = ['koerper.webp', 'gesicht.webp', 'hand-links.webp'];
@@ -41,7 +42,7 @@
   // ---------- Zustand ----------
   function leer() {
     return { frisur: null, oberteil: null, unterteil: null, kleid: null, schuhe: null,
-      kopfschmuck: null, brille: null, kette: null, tasche: null,
+      kopfschmuck: null, brille: null, kette: null, ohrringe: null, ruecken: null, tasche: null,
       lippen: { farbe: null, staerke: 1 }, lid: { farbe: null, staerke: 1 }, rouge: { farbe: null, staerke: 1 } };
   }
   function kopie(z) { return JSON.parse(JSON.stringify(z)); }
@@ -197,6 +198,7 @@
     var schuhe = z.schuhe || (z.kleid ? GRUND.schuheZumKleid : GRUND.schuhe);
     var eng = z.kleid ? eigen(z.kleid).eng : (!z.unterteil || eigen(z.unterteil).eng);
     var stiefelDrueber = eng && eigen(z.schuhe).hoherSchaft;
+    dazu(z.ruecken, 0, 'ruecken'); // Flügel und Umhänge liegen hinter allem
     if (eigen(z.kopfschmuck).hinten) dazu(hintenName(z.kopfschmuck), 0, 'hinten');
     dazu('koerper.webp', 0, 'koerper');
     if (!z.tasche) dazu('hand-links.webp', 0, 'hand'); // das Taschenbild bringt seine eigene Hand mit
@@ -206,6 +208,7 @@
     if (!z.kleid) dazu(z.oberteil || GRUND.oberteil, 0, 'oberteil');
     dazu(z.kette, 0, 'kette');
     dazu(z.frisur, eigen(z.kopfschmuck).haareAbY, 'frisur');
+    dazu(z.ohrringe, 0, 'ohrringe');
     dazu(z.brille, 0, 'brille');
     dazu(z.kopfschmuck, 0, 'kopfschmuck');
     dazu(z.tasche, 0, 'tasche');
@@ -240,8 +243,8 @@
       else if (e.g === 'kleid') art = eigen(e.n).eng ? 'anzug' : 'kleid';
       else if (e.g === 'oberteil') art = 'oben';
       else if (e.g === 'frisur') art = 'haar';
-      else if (e.g === 'brille' || e.g === 'kopfschmuck' || e.g === 'hinten') art = 'kopf';
-      aus.push({ bild: bild, art: art, hinten: e.g === 'hinten' });
+      else if (e.g === 'brille' || e.g === 'kopfschmuck' || e.g === 'ohrringe' || e.g === 'hinten') art = 'kopf';
+      aus.push({ bild: bild, art: art, hinten: e.g === 'hinten' || e.g === 'ruecken' });
     });
     return aus;
   }
@@ -298,7 +301,7 @@
 
   // ---------- Gestalten ----------
   function vorschau(g, datei) {
-    var a = AUSSCHNITT[g].map(function (v) { return v / KLEIN_TEILER; }), c = neu('canvas');
+    var a = (eigen(datei).ausschnitt || AUSSCHNITT[g]).map(function (v) { return v / KLEIN_TEILER; }), c = neu('canvas');
     c.width = a[2]; c.height = a[3];
     var x = c.getContext('2d');
     function teileFuer(d) { return eigen(d).hinten ? [hintenName(d), d] : [d]; }
@@ -307,11 +310,19 @@
       var l = teileFuer(d);
       if (l.length > 1) x.drawImage(klein[l[0]].bild, a[0], a[1], a[2], a[3], 0, 0, a[2], a[3]);
       // Vom Körper nur so viel wie nötig, sonst ragen unten die Arme ins Bild.
-      if (UNTERLAGE[g]) {
-        var h = Math.min(a[3], UNTERLAGE[g] / KLEIN_TEILER - a[1]);
+      function koerper() {
+        var bis = eigen(d).ausschnitt || g === 'kette' ? HOEHE : UNTERLAGE[g];
+        if (!bis) return;
+        var h = Math.min(a[3], bis / KLEIN_TEILER - a[1]);
         x.drawImage(klein['koerper.webp'].bild, a[0], a[1], a[2], h, 0, 0, a[2], h);
+        // Bei Ketten, Schals, Flügeln und Umhängen mit den grauen Grundsachen, sonst fehlt der Oberkörper.
+        if (g === 'kette' || g === 'ruecken') [GRUND.unterteil, GRUND.oberteil].forEach(function (n) {
+          x.drawImage(klein[n].bild, a[0], a[1], a[2], h, 0, 0, a[2], h);
+        });
       }
+      if (g !== 'ruecken') koerper();
       x.drawImage(klein[d].bild, a[0], a[1], a[2], a[3], 0, 0, a[2], a[3]);
+      if (g === 'ruecken') koerper(); // Flügel und Umhänge liegen hinter der Figur
     }
     // Ist die Farbe noch nicht geladen, steht so lange die Grundfarbe da.
     if (teileFuer(datei).every(kleinDa)) malen(datei);
@@ -496,10 +507,12 @@
         z.schuhe = zufallsTeil('schuhe', 0.1, benutzt);
         // Ohne gewählte Schuhe zum Kleid trägt die Figur die goldenen Sandalen: passt immer.
         z.frisur = zufallsFrisur(benutzt);
-        // Nicht jedes Mal: Kopfschmuck in 40 %, Brille 20 %, Kette 35 %, Tasche 35 % der Fälle.
+        // Nicht jedes Mal: Kopfschmuck in 40 %, Brille 20 %, Kette 35 %, Ohrringe 35 %, Flügel 12 %, Tasche 35 %.
         z.kopfschmuck = zufallsTeil('kopfschmuck', 0.6, benutzt);
         z.brille = zufallsTeil('brille', 0.8, benutzt);
         z.kette = zufallsTeil('kette', 0.65, benutzt);
+        z.ohrringe = zufallsTeil('ohrringe', 0.65, benutzt);
+        z.ruecken = zufallsTeil('ruecken', 0.88, benutzt);
         z.tasche = zufallsTeil('tasche', 0.65, benutzt);
         ARTEN.forEach(function (a) {
           var l = SCHMINKE.ARTEN[a].farben.filter(function (f) { return passt(f[0], benutzt); });

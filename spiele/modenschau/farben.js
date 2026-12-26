@@ -401,5 +401,143 @@ var FARBEN = {
     ['Rosa', '#e58fab', 'kopf-blumenkranz-bunt.webp'],
     ['Blau', '#7faee8', 'kopf-blumenkranz-bunt--blau.webp'],
     ['Orange', '#efa75c', 'kopf-blumenkranz-bunt--orange.webp']
+  ],
+  'kopf-krone-kristall.webp': [
+    ['Silber', '#c9ced6', 'kopf-krone-kristall.webp']
+  ],
+  'kopf-muschelkranz.webp': [
+    ['Perlweiß', '#ead6c2', 'kopf-muschelkranz.webp']
+  ],
+  'kopf-federband.webp': [
+    ['Schwarz', '#292c25', 'kopf-federband.webp']
+  ],
+  'kopf-dreispitz.webp': [
+    ['Schwarz', '#26211c', 'kopf-dreispitz.webp']
+  ],
+  'kopf-safarihut.webp': [
+    ['Beige', '#d7c1a5', 'kopf-safarihut.webp']
+  ],
+  'kopf-schleife-rot.webp': [
+    ['Rot', '#b22319', 'kopf-schleife-rot.webp'],
+    ['Schwarz', '#2d2a31', 'kopf-schleife-rot--schwarz.webp'],
+    ['Rosa', '#ea92b2', 'kopf-schleife-rot--rosa.webp'],
+    ['Nachtblau', '#2b3e85', 'kopf-schleife-rot--nachtblau.webp'],
+    ['Weiß', '#ede8e7', 'kopf-schleife-rot--weiss.webp'],
+    ['Violett', '#713f9e', 'kopf-schleife-rot--violett.webp']
+  ],
+  'kopf-kirschblueten.webp': [
+    ['Rosa', '#f0b6c6', 'kopf-kirschblueten.webp']
+  ],
+  'acc-maske-blau.webp': [
+    ['Nachtblau', '#132c4c', 'acc-maske-blau.webp'],
+    ['Weinrot', '#621d34', 'acc-maske-blau--weinrot.webp'],
+    ['Violett', '#4c2e78', 'acc-maske-blau--violett.webp'],
+    ['Smaragd', '#16574c', 'acc-maske-blau--smaragd.webp'],
+    ['Schwarz', '#262933', 'acc-maske-blau--schwarz.webp']
+  ],
+  'acc-federmaske-rot.webp': [
+    ['Rot', '#9c1b18', 'acc-federmaske-rot.webp'],
+    ['Violett', '#743e96', 'acc-federmaske-rot--violett.webp'],
+    ['Blau', '#3358a2', 'acc-federmaske-rot--blau.webp'],
+    ['Schwarz', '#342d34', 'acc-federmaske-rot--schwarz.webp'],
+    ['Pink', '#d15c8d', 'acc-federmaske-rot--pink.webp']
+  ],
+  'acc-herzbrille-rot.webp': [
+    ['Rot', '#bf241c', 'acc-herzbrille-rot.webp'],
+    ['Pink', '#dd6291', 'acc-herzbrille-rot--pink.webp'],
+    ['Sonnengelb', '#e1af3d', 'acc-herzbrille-rot--sonnengelb.webp'],
+    ['Weiß', '#e5d5d3', 'acc-herzbrille-rot--weiss.webp'],
+    ['Schwarz', '#392a2f', 'acc-herzbrille-rot--schwarz.webp'],
+    ['Türkis', '#3d9a9d', 'acc-herzbrille-rot--tuerkis.webp']
+  ],
+  'acc-katzenbrille-schwarz.webp': [
+    ['Schwarz', '#2a3030', 'acc-katzenbrille-schwarz.webp']
+  ],
+  'acc-fliegerbrille.webp': [
+    ['Gold', '#c79a52', 'acc-fliegerbrille.webp']
+  ],
+  'acc-collier-saphir.webp': [
+    ['Saphir', '#163572', 'acc-collier-saphir.webp'],
+    ['Rot', '#891c34', 'acc-collier-saphir--rot.webp'],
+    ['Smaragd', '#16745d', 'acc-collier-saphir--smaragd.webp'],
+    ['Violett', '#5f3599', 'acc-collier-saphir--violett.webp']
+  ],
+  'acc-muschelkette.webp': [
+    ['Perlweiß', '#efe6d6', 'acc-muschelkette.webp']
+  ],
+  'acc-bluetenkette-pink.webp': [
+    ['Pink', '#b31476', 'acc-bluetenkette-pink.webp'],
+    ['Violett', '#8244ae', 'acc-bluetenkette-pink--violett.webp'],
+    ['Orange', '#e08236', 'acc-bluetenkette-pink--orange.webp'],
+    ['Blau', '#4772c1', 'acc-bluetenkette-pink--blau.webp']
+  ],
+  'acc-halstuch-rot.webp': [
+    ['Rot', '#ae221a', 'acc-halstuch-rot.webp'],
+    ['Blau', '#3056a7', 'acc-halstuch-rot--blau.webp'],
+    ['Sonnengelb', '#e7be44', 'acc-halstuch-rot--sonnengelb.webp'],
+    ['Schwarz', '#2e2c32', 'acc-halstuch-rot--schwarz.webp'],
+    ['Rosa', '#e997b4', 'acc-halstuch-rot--rosa.webp'],
+    ['Türkis', '#30a2a7', 'acc-halstuch-rot--tuerkis.webp']
+  ],
+  'acc-federboa-weiss.webp': [
+    ['Weiß', '#e1e2e0', 'acc-federboa-weiss.webp'],
+    ['Rosa', '#efa8c2', 'acc-federboa-weiss--rosa.webp'],
+    ['Rot', '#bd2434', 'acc-federboa-weiss--rot.webp'],
+    ['Schwarz', '#34323a', 'acc-federboa-weiss--schwarz.webp'],
+    ['Türkis', '#46b3b8', 'acc-federboa-weiss--tuerkis.webp'],
+    ['Violett', '#8652b5', 'acc-federboa-weiss--violett.webp']
+  ],
+  'acc-schal-beige.webp': [
+    ['Beige', '#b08753', 'acc-schal-beige.webp'],
+    ['Rot', '#b32a35', 'acc-schal-beige--rot.webp'],
+    ['Petrol', '#24727b', 'acc-schal-beige--petrol.webp'],
+    ['Creme', '#e8deca', 'acc-schal-beige--creme.webp'],
+    ['Rosa', '#e8a1b7', 'acc-schal-beige--rosa.webp'],
+    ['Schwarz', '#35333a', 'acc-schal-beige--schwarz.webp']
+  ],
+  'acc-ohrperlen.webp': [
+    ['Perlweiß', '#e9e1da', 'acc-ohrperlen.webp']
+  ],
+  'acc-creolen.webp': [
+    ['Gold', '#d8a94a', 'acc-creolen.webp']
+  ],
+  'acc-sternohrringe.webp': [
+    ['Gold', '#d8a63f', 'acc-sternohrringe.webp']
+  ],
+  'acc-schmetterling-blau.webp': [
+    ['Blau', '#1f82cc', 'acc-schmetterling-blau.webp'],
+    ['Violett', '#822fcc', 'acc-schmetterling-blau--violett.webp'],
+    ['Rosa', '#cb4a88', 'acc-schmetterling-blau--rosa.webp'],
+    ['Orange', '#cb6a27', 'acc-schmetterling-blau--orange.webp'],
+    ['Grün', '#41cc68', 'acc-schmetterling-blau--gruen.webp']
+  ],
+  'acc-federfluegel-weiss.webp': [
+    ['Weiß', '#d0d2d0', 'acc-federfluegel-weiss.webp'],
+    ['Schwarz', '#3a3841', 'acc-federfluegel-weiss--schwarz.webp'],
+    ['Rosa', '#efb2c8', 'acc-federfluegel-weiss--rosa.webp'],
+    ['Gold', '#d5ab5e', 'acc-federfluegel-weiss--gold.webp'],
+    ['Himmelblau', '#a5cbe8', 'acc-federfluegel-weiss--himmelblau.webp']
+  ],
+  'acc-umhang-schwarz.webp': [
+    ['Schwarz', '#131313', 'acc-umhang-schwarz.webp'],
+    ['Weinrot', '#7c192f', 'acc-umhang-schwarz--weinrot.webp'],
+    ['Nachtblau', '#263679', 'acc-umhang-schwarz--nachtblau.webp'],
+    ['Violett', '#5a2e8c', 'acc-umhang-schwarz--violett.webp'],
+    ['Smaragd', '#17614b', 'acc-umhang-schwarz--smaragd.webp']
+  ],
+  'acc-laterne.webp': [
+    ['Schwarz', '#3c3424', 'acc-laterne.webp']
+  ],
+  'acc-blumenkorb.webp': [
+    ['Rosa', '#ee9db4', 'acc-blumenkorb.webp']
+  ],
+  'acc-muscheltasche.webp': [
+    ['Perlweiß', '#ece6dc', 'acc-muscheltasche.webp']
+  ],
+  'acc-abenteuertasche-braun.webp': [
+    ['Braun', '#914c29', 'acc-abenteuertasche-braun.webp'],
+    ['Schwarz', '#2f2c2f', 'acc-abenteuertasche-braun--schwarz.webp'],
+    ['Weinrot', '#7a1c2f', 'acc-abenteuertasche-braun--weinrot.webp'],
+    ['Senfgelb', '#d39e37', 'acc-abenteuertasche-braun--senfgelb.webp']
   ]
 };

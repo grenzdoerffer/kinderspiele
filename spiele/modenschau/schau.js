@@ -481,7 +481,7 @@
     var passend = teile.filter(function (e) { return e.teil.merkmale.some(function (x) { return m.merkmale.indexOf(x) >= 0; }); });
     var offen = runde.wuensche.filter(function (w) { return !L.erfuellt(w, z); });
     // Am liebsten ein Kleidungsstück nennen
-    var RANG = ['kleid', 'oberteil', 'unterteil', 'schuhe', 'kopfschmuck', 'frisur', 'kette', 'brille', 'tasche'];
+    var RANG = ['kleid', 'oberteil', 'unterteil', 'schuhe', 'kopfschmuck', 'frisur', 'ruecken', 'kette', 'brille', 'ohrringe', 'tasche'];
     passend.sort(function (a, b) { return RANG.indexOf(a.gruppe) - RANG.indexOf(b.gruppe); });
     var bestes = passend.length ? passend[0].teil.name : '';
     var mottoSatz = p[0] >= 9 ? bestes + ': wie gemacht für „' + m.name + '“!'

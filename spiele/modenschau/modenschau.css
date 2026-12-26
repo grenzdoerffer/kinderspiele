@@ -159,8 +159,8 @@ button { font-family: var(--ohne); color: inherit; cursor: pointer; }
 .hintergrund:not([src]) { display: none; }
 #motto:not(.mit-bild) .hintergrund { display: none; }
 #motto .leiste, #jury .leiste { z-index: 2; }
-.motto-liste { display: grid; grid-template-columns: repeat(2, minmax(0, 300px)); gap: 12px; justify-content: center; width: 100%; }
-.motto-liste .knopf { min-width: 0; }
+.motto-liste { display: grid; grid-template-columns: repeat(4, minmax(0, 240px)); gap: 12px; justify-content: center; width: 100%; }
+.motto-liste .knopf { min-width: 0; padding-left: 8px; padding-right: 8px; }
 .karte { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 18px 40px; max-height: 100%; overflow-y: auto;
   background: rgba(255,250,243,.94); border: 1px solid var(--gold); border-radius: 24px; box-shadow: 0 14px 44px rgba(20,10,30,.4); }
 .karte ul { list-style: none; margin: 0; padding: 0; text-align: center; font: 400 1.35rem/1.6 var(--serif); }
@@ -297,4 +297,7 @@ button { font-family: var(--ohne); color: inherit; cursor: pointer; }
   #gestalten .leiste .rechts { gap: 4px; }
   #gestalten .leiste .knopf { padding: 0 7px; font-size: .8rem; }
   #gestalten .umschalter button { padding: 0 6px; font-size: .8rem; }
+}
+@media (max-width: 620px) {
+  .motto-liste { grid-template-columns: repeat(2, minmax(0, 240px)); }
 }
