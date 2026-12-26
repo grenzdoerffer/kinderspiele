@@ -1,7 +1,7 @@
-// Galopprennen zu zweit, Ablauf: Code erstellen oder eingeben, Pferd und Trikot wählen, gemeinsamer Start, Ergebnis.
+// Galopprennen und Hindernisrennen zu zweit, Ablauf: Code erstellen oder eingeben, Pferd und Trikot wählen, gemeinsamer Start, Ergebnis.
 // Die Verbindung macht verbindung.js (unveränderte Kopie aus der Verbindungsprobe), gerechnet wird in renn-duell.js,
 // Rennen und Startbild bleiben in renn-spiel.js. Ins Netz geht erst etwas nach einem Tipp auf "Code erstellen" oder "Verbinden".
-// Gerät 1 (es hat den Code erstellt) wählt die Stufe und gibt den Start.
+// Gerät 1 (es hat den Code erstellt) wählt Rennen und Stufe und gibt den Start.
 // Die Verbindung hält über viele Rennen und kurze Unterbrechungen ("halten" in verbindung.js). Antwortet ein Gerät nicht oder
 // liegt es im Hintergrund, macht ein laufendes Rennen von selbst Pause.
 (function (wurzel) {
@@ -23,9 +23,10 @@
   };
   const WEG = 'Das andere Gerät ist kurz weg. Es wird gesucht.';
   const SCHIRME = ['zz-start', 'zz-verbunden', 'zz-code', 'zz-eingabe'];
+  const stufen = function (hindernis) { return hindernis === true ? R.HUERDEN : R.STUFEN; };
   const zahl = function (n, bis) { return typeof n === 'number' && Math.floor(n) === n && n >= 0 && n < bis; };
 
-  // spiel: { wahl() -> {p, t, s}, setzen(p, t), startbild(text), einzeln(), laden(paare, fertig), losreiten(duell),
+  // spiel: { wahl() -> {p, t, s, h}, setzen(p, t), startbild(text), einzeln(), laden(paare, fertig), losreiten(duell),
   //          hinweis(text), ergebnis(), anhalten(an), pauseText(text), ladeText(text) }
   function neu(spiel) {
     const el = function (id) { return document.getElementById(id); };
@@ -87,7 +88,7 @@
       clearInterval(codeTakt);
       verbunden = true; suche = false;
       ich = nummer; runde = 0;
-      er = { p: -1, t: -1, s: '', reitet: false, bereit: 0 };
+      er = { p: -1, t: -1, s: '', h: false, reitet: false, bereit: 0 };
       uhr = Duell.uhr(); versatz = 0;
       if (ich !== 1) {
         const fragen = function () { if (v && phase !== 'rennen') v.senden({ a: 'uhr', s: Date.now() }); };
@@ -133,8 +134,8 @@
       if (m.a === 'uhrzeit') { if (ich !== 1 && phase !== 'rennen') { uhr.probe(m.s, m.h, Date.now()); versatz = uhr.versatz; } return; }
       if (m.a === 'hallo') { if (m.v !== VERSION) ende('version'); return; }
       if (m.a === 'wahl') {
-        if (!zahl(m.p, D.PFERDE.length) || !zahl(m.t, D.TRIKOTS.length) || !R.STUFEN[m.s]) return;
-        er.p = m.p; er.t = m.t; er.s = m.s;
+        if (!zahl(m.p, D.PFERDE.length) || !zahl(m.t, D.TRIKOTS.length) || !stufen(m.h)[m.s]) return;
+        er.p = m.p; er.t = m.t; er.s = m.s; er.h = m.h === true;
         if (ich !== 1) ausweichen();
         if (phase === 'wahl') wahlZeigen('');
         return;
@@ -149,7 +150,7 @@
       else if (m.a === 'raus') {
         if (duell && m.d) duell.empfangen(m.d);
         if (phase === 'laden') { sicher({ a: 'raus', id: runde }); er.reitet = false; zurWahl('Das andere Gerät ist zurückgegangen.'); }
-        else if (phase === 'rennen') alleinWeiter('Das andere Gerät hat aufgehört. Sein Pferd läuft weiter.');
+        else if (phase === 'rennen') alleinWeiter('Das andere Gerät hat aufgehört.' + (duell.schau().pferde[2 - ich].raus ? '' : ' Sein Pferd läuft weiter.'));
         else { er.reitet = false; auffrischen(); }
       }
       else if (m.a === 'pause') {
@@ -167,7 +168,7 @@
     }
 
     // ---------- Wahl ----------
-    function wahlSenden() { const w = spiel.wahl(); sicher({ a: 'wahl', p: w.p, t: w.t, s: w.s }); }
+    function wahlSenden() { const w = spiel.wahl(); sicher({ a: 'wahl', p: w.p, t: w.t, s: w.s, h: w.h }); }
     // Beide dasselbe gewählt: Gerät 1 behält es, Gerät 2 bekommt das nächste freie.
     function ausweichen() {
       const w = spiel.wahl(), p = w.p === er.p ? (w.p + 1) % D.PFERDE.length : w.p, t = w.t === er.t ? (w.t + 1) % D.TRIKOTS.length : w.t;
@@ -181,7 +182,7 @@
     // Nur die Texte auffrischen, "Ihr seid noch verbunden" bleibt dabei offen
     function wahlZeigen(text) {
       el('zz-verbunden').querySelector('.zz-meldung').textContent = fehlt ? WEG : er.reitet ? 'Das andere Gerät reitet noch.' : '';
-      spiel.startbild(text || (fehlt ? WEG : er.reitet ? 'Das andere Gerät reitet noch.' : ich === 1 ? 'Verbunden! Wählt aus, dann tippe auf Start.' : 'Verbunden! Das andere Gerät wählt die Stufe und startet.'));
+      spiel.startbild(text || (fehlt ? WEG : er.reitet ? 'Das andere Gerät reitet noch.' : ich === 1 ? 'Verbunden! Wählt aus, dann tippe auf Start.' : 'Verbunden! Das andere Gerät wählt das Rennen und startet.'));
     }
 
     // ---------- Rennen ----------
@@ -190,7 +191,7 @@
         const l = m.paare.map(function (p) { return p[i]; });
         return l.every(function (n, k) { return zahl(n, bis) && l.indexOf(n) === k; });
       };
-      return zahl(m.id, 1e6) && zahl(m.saat, 1e9) && !!R.STUFEN[m.stufe] && Array.isArray(m.paare) && m.paare.length === 6 &&
+      return zahl(m.id, 1e6) && zahl(m.saat, 1e9) && !!stufen(m.h)[m.stufe] && Array.isArray(m.paare) && m.paare.length === 6 &&
         m.paare.every(Array.isArray) && einmalig(0, D.PFERDE.length) && einmalig(1, D.TRIKOTS.length);
     }
     // Nur Gerät 1. Es würfelt auch das Aussehen der Computerpferde, damit beide dasselbe sehen.
@@ -202,7 +203,7 @@
         return [meins, seins === meins ? rest.pop() : seins].concat(rest);
       };
       const p = ordnen(D.PFERDE.length, w.p, er.p), t = ordnen(D.TRIKOTS.length, w.t, er.t);
-      const m = { a: 'start', id: runde + 1, saat: Math.floor(Math.random() * 1e9), stufe: w.s, paare: p.map(function (n, i) { return [n, t[i]]; }) };
+      const m = { a: 'start', id: runde + 1, saat: Math.floor(Math.random() * 1e9), stufe: w.s, h: w.h, paare: p.map(function (n, i) { return [n, t[i]]; }) };
       sicher(m);
       beginne(m);
       return true;
@@ -228,7 +229,7 @@
       // Sicherheitsnetz, falls die Uhren nicht abgeglichen werden konnten
       startUm = typeof um === 'number' && um - jetzt() < 5000 && jetzt() - um < 180000 ? um : jetzt() + VORLAUF;     // auch nachgeliefert nach einer Unterbrechung
       phase = 'rennen'; gesendet = 0; weiterBei = 0;
-      duell = Duell.neu(start.stufe, start.saat, ich - 1);
+      duell = Duell.neu(start.stufe, start.saat, ich - 1, start.h);
       spiel.losreiten(duell);
       if (fehlt) stoerung();
     }
@@ -290,7 +291,7 @@
     }
     function zurueckSchirm() {
       if (schirm !== 'zz-start') { oeffnen(); return; }
-      if (vonAuswahl) { location.href = '../../zuzweit/index.html?v=9.1'; return; }
+      if (vonAuswahl) { location.href = '../../zuzweit/index.html?v=9.4'; return; }
       zeige('');
     }
     function zeigeEingabe() {
@@ -342,6 +343,8 @@
       erster: function () { return ich === 1; },
       reitetNoch: function () { return !!er && er.reitet; },
       belegt: function (art, nr) { return phase !== 'aus' && !!er && nr === (art === 'pferd' ? er.p : er.t); },
+      // Hindernisrennen? Im Rennen gilt, was Gerät 1 beim Start geschickt hat, davor seine Wahl.
+      hindernis: function () { return phase !== 'wahl' && start ? start.h === true : ich === 1 ? !!spiel.wahl().h : !!er && er.h; },
       stufe: function () { return ich === 1 ? spiel.wahl().s : er.s; },
       phase: function () { return phase; },
       schirm: function () { return schirm; },

@@ -37,6 +37,7 @@ Rennen.Tunnel = {
     strecke.tunnel = [];
     for (n = 0; n < N; n++) { teile[n].tunnel = null; teile[n].ohneStadt = false; teile[n].frei = false; teile[n].kristallZu = 0; }
     if (!daten.tunnel) return;
+    if (daten.hang) { Rennen.Hangtunnel.setzen(strecke, daten); return; }     // Bergpass
     var zufall = Rennen.Werkzeug.zufallsfolge((Math.imul(daten.inhaltSamen | 0, 3266489917) + 7177) >>> 0);
     var soll = zufall() < 0.45 ? T.ZAHL[1] : T.ZAHL[0];
     var versuch, laenge, liste, s;

@@ -11,7 +11,7 @@ window.Rennen = Rennen;
 Rennen.Umschau = (function () {
   var TIEFE = 0.35;             // so weit hinter der Wand stecken die Szenen im Eis
   var ZURUECK = 0.95;           // so weit tritt man fuer ein Bild an die Gegenwand
-  var RUECK = 4.5;              // so schnell rollt man rueckwaerts (halbe Strassenbreiten je Sekunde)
+  var RUECK = 4.5;              // so schnell rollt man rueckwaerts (halbe Strassenbreiten je Sekunde), auf weiten Wegen schneller
   var DREH = 2.1;               // Drehtempo (Bogenmass je Sekunde)
   var PLAETZE = 4;              // so viele Szenen zugleich im Bild
   var gl = null, geht = null, prog, spriteProg, puffer, leinwand, wurzel, el = {};
@@ -22,7 +22,7 @@ Rennen.Umschau = (function () {
     'precision highp float;',
     'varying vec2 q;',
     'uniform vec3 C, vorn, rechts, dunkel, wand[6], decke[6];',
-    'uniform vec2 weite; uniform float zeit;',
+    'uniform vec2 weite; uniform float zeit, eis; uniform vec3 ton[7];',
     'uniform vec4 lage[4]; uniform vec4 art[4];',          // lage: Mitte z, Breite, Hoehe, Fuss; art: Seite, Spiegel, Deckung
     'uniform sampler2D b0, b1, b2, b3;',
     'const float H = 1.75, K = 1.0115, R = 1.1685;',
@@ -52,39 +52,40 @@ Rennen.Umschau = (function () {
     '  float neb = exp(-t * 0.085), nah = exp(-t * 0.16); vec3 c;',
     '  if (boden) {',
     '    float r = rausch(P.xz * 9.0) * 0.5 + rausch(P.xz * 31.0) * 0.3 + rausch(vec2(P.x * 3.0, P.z * 0.7)) * 0.2;',
-    '    c = mix(vec3(0.62, 0.72, 0.89), vec3(0.86, 0.93, 1.0), r);',
+    '    c = mix(ton[0], ton[1], r);',
     '    float ax = abs(P.x), sp = 0.0; sp += 1.0 - smoothstep(0.02, 0.05, abs(ax - 0.56)); sp += 1.0 - smoothstep(0.02, 0.05, abs(ax - 0.74)); sp += 1.0 - smoothstep(0.02, 0.05, abs(ax - 0.09));',
-    '    c *= 1.0 - 0.2 * sp; c = mix(c, vec3(0.42, 0.55, 0.75), 0.5 * (1.0 - smoothstep(0.02, 0.06, abs(ax - 1.04))));',
-    '    float gl1 = zz(floor(P.xz * 60.0)); c += step(0.988, gl1) * nah * (0.35 + 0.35 * sin(zeit * 0.9 + gl1 * 900.0));',
+    '    c = mix(mix(c, ton[6] * (0.8 + 0.4 * r), 1.0 - smoothstep(0.99, 1.01, ax)), c, eis);',
+    '    c *= 1.0 - 0.2 * sp * eis; c = mix(c, ton[2], (1.0 - 0.5 * eis) * (1.0 - smoothstep(0.02, 0.06, abs(ax - 1.04))));',
+    '    float gl1 = zz(floor(P.xz * 60.0)); c += eis * step(0.988, gl1) * nah * (0.35 + 0.35 * sin(zeit * 0.9 + gl1 * 900.0));',
     '    c *= 0.62 + 0.38 * smoothstep(0.0, 0.5, H - ax);',
     '  } else {',
     '    float se = P.x < 0.0 ? -1.0 : 1.0; vec2 p = vec2(P.z * 0.95 + se * 31.7, s * 1.25);',
     '    vec3 v = platten(p); vec2 id = v.yz; float z1 = zz(id + 3.1), z2 = zz(id + 9.7);',
     '    float fein = rausch(vec2(P.z, s) * 7.0) * 0.6 + rausch(vec2(P.z, s) * 23.0) * 0.4;',
-    '    c = farbeAus(z1, id.y > 0.5); c *= 0.82 + 0.3 * z2 + 0.22 * (fein - 0.5);',
+    '    c = farbeAus(z1, id.y > 0.5); c *= 0.82 + 0.3 * z2 + mix(0.7, 0.22, eis) * (fein - 0.5);',
     // Tiefe: eine zweite, verschobene Lage Platten scheint durch
     '    vec3 tief = platten(p * 1.7 + vec2(d.z * se, d.y) * 0.9 / max(abs(d.x), 0.35) + 4.0);',
-    '    c += vec3(0.10, 0.20, 0.24) * (1.0 - smoothstep(0.0, 0.09, tief.x)) * 0.6 * nah;',
-    '    c = mix(c, vec3(0.36, 0.25, 0.62), 0.22 * smoothstep(0.55, 0.0, P.y));',
+    '    c += eis * vec3(0.10, 0.20, 0.24) * (1.0 - smoothstep(0.0, 0.09, tief.x)) * 0.6 * nah;',
+    '    c = mix(c, vec3(0.36, 0.25, 0.62), 0.22 * eis * smoothstep(0.55, 0.0, P.y));',
     // die Szenen: Blick weiter bis zur Ebene hinter der Wand
-    '    float drin = 0.0; vec2 knick = (vec2(z1, z2) - 0.5) * 0.012;',
+    '    float drin = 0.0; vec2 knick = (vec2(z1, z2) - 0.5) * 0.012 * eis;',
     '    if (d.x * se > 0.0) { float tt = (se * (H + ' + TIEFE.toFixed(2) + ') - C.x) / d.x; vec3 B = C + d * tt; float fern = exp(-tt * 0.05);',
     '      for (int i = 0; i < 4; i++) { if (art[i].x * se < 0.5) continue; vec4 l = lage[i];',
     '        vec2 u = vec2(-se * (B.z - l.x) / l.y + 0.5, (B.y - l.w) / l.z);',
     '        vec2 m = (u - 0.5) * 2.0; float hof = 1.0 - smoothstep(0.25, 1.35, length(m * vec2(0.95, 0.85)));',
-    '        c = mix(c, vec3(0.62, 0.90, 0.98), hof * 0.62 * art[i].z * fern);',
+    '        c = mix(c, ton[4], hof * mix(0.8, 0.62, eis) * art[i].z * fern);',
     '        u += knick; if (u.x < 0.0 || u.x > 1.0 || u.y < 0.0 || u.y > 1.0) continue;',
     '        if (art[i].y > 0.5) u.x = 1.0 - u.x; vec4 f = bild(i, vec2(u.x, 1.0 - u.y));',
     '        c = mix(c, f.rgb / max(f.a, 0.004), f.a * 0.96 * art[i].z); drin = f.a; } }',
     // Oberflaeche davor: Kanten, Reif, Glanz
     '    float kante = 1.0 - smoothstep(0.006, 0.028 + t * 0.003, v.x);',
-    '    c = mix(c, vec3(0.86, 0.97, 1.0), kante * (0.42 - 0.26 * drin));',
-    '    float reif = smoothstep(0.62, 0.95, rausch(vec2(P.z, s) * 2.3 + 11.0)) * fein; c += vec3(0.16, 0.2, 0.22) * reif * 0.55;',
+    '    c = mix(c, ton[3], kante * mix(0.6 - 0.6 * drin, 0.42 - 0.26 * drin, eis));',
+    '    float reif = smoothstep(0.62, 0.95, rausch(vec2(P.z, s) * 2.3 + 11.0)) * fein; c += eis * vec3(0.16, 0.2, 0.22) * reif * 0.55;',
     '    vec3 nn = normalize(vec3(-se * 1.0, oben ? -0.8 : 0.0, 0.0) + (vec3(z1, z2, zz(id + 21.0)) - 0.5) * 0.7);',
-    '    float gz = pow(max(dot(reflect(d, nn), normalize(vec3(-d.x, 0.25, -d.z))), 0.0), 18.0); c += vec3(0.55, 0.75, 0.85) * gz * 0.16;',
+    '    float gz = pow(max(dot(reflect(d, nn), normalize(vec3(-d.x, 0.25, -d.z))), 0.0), 18.0); c += vec3(0.55, 0.75, 0.85) * gz * 0.16 * eis;',
     '    c *= 0.78 + 0.3 * smoothstep(0.0, 0.7, P.y);',
     '  }',
-    '  vec3 ferne = mix(dunkel, vec3(0.42, 0.66, 0.92), 0.45 * pow(max(abs(d.z), 0.0), 24.0));',
+    '  vec3 ferne = mix(dunkel, ton[5], 0.45 * pow(max(abs(d.z), 0.0), 24.0));',
     '  c = mix(ferne, c, neb); c *= 1.06 - 0.16 * dot(q, q) * 0.5;',
     '  gl_FragColor = vec4(c, 1.0); }'
   ].join('\n');
@@ -149,7 +150,7 @@ Rennen.Umschau = (function () {
   }
 
   function rgb(hex) { return [1, 3, 5].map(function (i) { return parseInt(hex.substr(i, 2), 16) / 255; }); }
-  function szenenPfad(art) { return 'bilder/winterberge/eisszene-' + Rennen.Eistunnel.SZENEN[art].bild + '.webp'; }
+  function szenenPfad(art) { return Rennen.Eistunnel.pfad(S.D, art); }
   function weich(a, b, x) { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); }
   function naeher(x, ziel, zeit, dt) { return ziel + (x - ziel) * Math.exp(-dt / zeit); }
 
@@ -224,7 +225,7 @@ Rennen.Umschau = (function () {
   function voriges() {
     var ziel = S && vorigesBild();
     if (!ziel) return;
-    S.fahrt = ziel; S.rollt = 0; S.schnell = true;
+    S.fahrt = ziel; S.rollt = 0; S.rueck = Math.max(RUECK, (S.kz - ziel.z) / 1.3); S.schnell = true;
     S.wunsch = Math.round(S.blick / (2 * Math.PI)) * 2 * Math.PI;
   }
   // Selbst gedreht oder gewischt: hier stehen bleiben
@@ -259,7 +260,7 @@ Rennen.Umschau = (function () {
     S = { blick: 0, wunsch: null, knopf: 0, taste: {}, finger: null, fingerX: 0, alter: 0, schau: null, titel: null, tu: tu,
       kx: Math.max(-1, Math.min(1, quer)), ky: 0.52, weit: 1, neig: 0, F: F, D: D, daten: strecke.daten };
     S.bilder = E.szenenVon(strecke, tu).map(function (o) {
-      var a = E.SZENEN[o.art], b = Rennen.Bilder.holen(szenenPfad(o.art)), v = b ? b.naturalWidth / b.naturalHeight : 2;
+      var a = E.motive(D)[o.art], b = Rennen.Bilder.holen(szenenPfad(o.art)), v = b ? b.naturalWidth / b.naturalHeight : 2;
       var breit = Math.min(4.3, (a.bild === 'kinderfund' ? 1.3 : 2) * v), hoch = breit / v;
       return { art: o.art, z: (o.seg - tu.von) * F, seite: o.seite, spiegel: o.spiegel, da: !!b, b: breit, h: hoch, fuss: a.flug ? 0.45 : 0.12 };
     }).filter(function (o) { return o.da; });
@@ -298,8 +299,8 @@ Rennen.Umschau = (function () {
     for (z = -6, i = 0; z < ende + 6; z += 0.8, i++) [-1, 1].forEach(function (s) {
       var frei = S.bilder.every(function (o) { return o.seite !== s || Math.abs(o.z - z) > o.b / 2 + 0.35; });
       var r = E.zahl(i, 700 + s);
-      if (frei && r < 0.75) liste.push({ bild: S.D.kristalle[Math.floor(E.zahl(i, 710 + s) * S.D.kristalle.length)], x: s * (1.42 + 0.15 * r), y: -0.02, z: z, h: 0.3 + 0.4 * E.zahl(i, 720 + s), unten: true, seite: r < 0.4 ? 1 : -1 });
-      if (r > 0.45) { var u = s * (0.25 + 0.85 * E.zahl(i, 730 + s)), oben = 1.0115 + 1.1685 * Math.sqrt(1 - u * u / 3.0625); liste.push({ bild: S.D.zapfen[Math.floor(E.zahl(i, 740 + s) * S.D.zapfen.length)], x: u, y: oben + 0.03, z: z + 0.3, h: 0.2 + 0.3 * E.zahl(i, 750 + s), unten: false, seite: 1 }); }
+      if (frei && r < 0.75 && S.D.kristalle.length) liste.push({ bild: S.D.kristalle[Math.floor(E.zahl(i, 710 + s) * S.D.kristalle.length)], x: s * (1.42 + 0.15 * r), y: -0.02, z: z, h: 0.3 + 0.4 * E.zahl(i, 720 + s), unten: true, seite: r < 0.4 ? 1 : -1 });
+      if (r > 0.45 && S.D.zapfen.length) { var u = s * (0.25 + 0.85 * E.zahl(i, 730 + s)), oben = 1.0115 + 1.1685 * Math.sqrt(1 - u * u / 3.0625); liste.push({ bild: S.D.zapfen[Math.floor(E.zahl(i, 740 + s) * S.D.zapfen.length)], x: u, y: oben + 0.03, z: z + 0.3, h: 0.2 + 0.3 * E.zahl(i, 750 + s), unten: false, seite: 1 }); }
     });
     return liste;
   }
@@ -307,7 +308,7 @@ Rennen.Umschau = (function () {
   function beschriften(o) {
     if (o === S.titel && el.name.textContent) return;
     S.titel = o;
-    var a = o && Rennen.Eistunnel.SZENEN[o.art];
+    var a = o && Rennen.Eistunnel.motive(S.D)[o.art];
     el.name.textContent = a ? a.name : 'Schau dich um!';
     el.text.textContent = a ? a.text : 'Dreh dich nach links oder rechts. Das Rennen wartet auf dich.';
   }
@@ -322,7 +323,7 @@ Rennen.Umschau = (function () {
     }
     if (S.rollt > 0.01) { S.kz += S.rollt * dt * Math.exp(-S.alter * 2.2); }
     if (S.fahrt && Math.cos(S.blick) > 0.93) {              // erst nach vorn gedreht, dann rollen
-      S.stand = S.kz = Math.max(S.fahrt.z, S.kz - RUECK * dt * Math.min(1, 0.25 + (S.kz - S.fahrt.z) / 1.5));
+      S.stand = S.kz = Math.max(S.fahrt.z, S.kz - S.rueck * dt * Math.min(1, 0.25 + (S.kz - S.fahrt.z) / 1.5));
       if (S.kz - S.fahrt.z < 0.4) { var da = S.fahrt; S.fahrt = null; hindrehen(da); }
     }
     var vor = !vorigesBild();
@@ -368,6 +369,10 @@ Rennen.Umschau = (function () {
     gl.uniform3f(u('vorn'), sx, 0, cz); gl.uniform3f(u('rechts'), cz, 0, -sx);
     gl.uniform2f(u('weite'), wx, wy); gl.uniform1f(u('zeit'), jetzt / 1000 % 1000);
     gl.uniform3fv(u('dunkel'), dunkel);
+    var fels = !!D.motive, L = S.daten.farben, hof = fels ? D.farben.schein.split(',').map(function (x) { return x / 255; }) : [0.62, 0.90, 0.98];
+    gl.uniform1f(u('eis'), fels ? 0 : 1);
+    gl.uniform3fv(u('ton[0]'), [].concat.apply([], fels ? [rgb(F.boden).map(function (x) { return x * 0.75; }), rgb(F.boden), rgb(L.randstein.hell), rgb(F.kante), hof, hof, rgb(L.strasse.hell)]
+      : [[0.62, 0.72, 0.89], [0.86, 0.93, 1], [0.42, 0.55, 0.75], [0.86, 0.97, 1], hof, [0.42, 0.66, 0.92], [0, 0, 0]]));
     gl.uniform3fv(u('wand[0]'), [].concat.apply([], F.wand.map(rgb))); gl.uniform3fv(u('decke[0]'), [].concat.apply([], F.decke.map(rgb)));
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
@@ -413,6 +418,6 @@ Rennen.Umschau = (function () {
       bewegen(dt);
       zeichnen(jetzt);
     },
-    test: function () { return S && { nr: S.bilder.indexOf(S.schau), blick: S.blick, kz: S.kz, schau: S.schau && Rennen.Eistunnel.SZENEN[S.schau.art].bild, bilder: S.bilder.length, skala: skala, ms: langsam, bild: function (ms) { bewegen(ms / 1000); } }; }
+    test: function () { return S && { nr: S.bilder.indexOf(S.schau), blick: S.blick, kz: S.kz, schau: S.schau && Rennen.Eistunnel.motive(S.D)[S.schau.art].bild, bilder: S.bilder.length, skala: skala, ms: langsam, bild: function (ms) { bewegen(ms / 1000); } }; }
   };
 })();

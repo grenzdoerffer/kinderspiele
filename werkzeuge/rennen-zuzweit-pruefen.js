@@ -20,7 +20,7 @@ function rechenteil() {
   const g = { console, Math, Float64Array, Uint8Array, document: { createElement: () => ({ getContext: () => new Proxy({}, { get: () => () => ({ addColorStop() {} }) }) }) } };
   g.window = g; vm.createContext(g);
   const html = fs.readFileSync(path.join(R, 'index.html'), 'utf8');
-  ['werkzeug', 'schwierigkeit', 'autos', 'strecke-daten', ...html.match(/landschaft-[\w-]+(?=\.js)/g), 'strecke', 'fahren', 'inhalte', 'tunnel', 'eistunnel', 'hochstrasse', 'kunststuecke', 'rampen', 'verkehr', 'bergverkehr',
+  ['werkzeug', 'schwierigkeit', 'autos', 'strecke-daten', ...html.match(/landschaft-[\w-]+(?=\.js)/g), 'strecke', 'fahren', 'inhalte', 'hoehlen', 'tunnel', 'hangtunnel', 'eistunnel', 'hochstrasse', 'kunststuecke', 'rampen', 'verkehr', 'bergverkehr',
     'strecke-zufall', 'landschaften', 'niveau', 'gegner', 'fernautos', 'rennlauf'].forEach(d => vm.runInContext(fs.readFileSync(path.join(R, d + '.js'), 'utf8'), g, { filename: d }));
   const S = g.Rennen, W = S.LandschaftWahl;
   const bauen = (n, vorher) => {
@@ -230,7 +230,7 @@ async function pausen(a, b) {
   for (const [wer, andere, name] of [[a, b, 'Gerät 1'], [b, a, 'Gerät 2']]) {
     await inTunnel(a); await inTunnel(b); await wer.bisDa('umschau-knopf'); await wer.tipp('#umschau-knopf');
     v = await steht(name + ' schaut Bilder an');
-    ok(await wer.js('Rennen.Umschau.an()') && /Bilder im Eis/.test(await andere.text('pause-hinweis')), name + ' schaut, das andere Gerät sagt es an'); await andere.foto('14-schaut-' + andere.name);
+    ok(await wer.js('Rennen.Umschau.an()') && /Bilder angeschaut/.test(await andere.text('pause-hinweis')), name + ' schaut, das andere Gerät sagt es an'); await andere.foto('14-schaut-' + andere.name);
     if (wer === a) await a.tipp('#umschau-weiter'); else await andere.tipp('#pause-weiter');
     await faehrt(wer === a ? 'Gerät 1 fährt weiter' : 'Gerät 1 beendet das Anschauen von Gerät 2', v);
     ok(!await wer.js('Rennen.Umschau.an()'), name + ': das Umschauen ist zu');
