@@ -4,7 +4,7 @@
   'use strict';
   const R = window.Ritt, D = window.Daten, Bild = window.RittBild, Ton = window.Ton, Sport = window.Sport;
   const $ = function (id) { return document.getElementById(id); };
-  const MENUE = '../../index.html?v=8.1';
+  const MENUE = '../../index.html?v=9.0';
   const VOR = 'kinderspiele.pferdesport.';
   const MESSEN = /[?&]messen\b/.test(location.search);
 
@@ -237,7 +237,7 @@
   $('buehne').addEventListener('pointerdown', function (e) { e.preventDefault(); Ton.wecken(); });
 
   window.addEventListener('keydown', function (e) {
-    if (Sport.galopp() || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (Sport.rennen() || e.ctrlKey || e.metaKey || e.altKey) return;
     const taste = e.code || e.key;
     if (TASTEN[taste] || taste === 'Space') {        // im Ritt gehört die Leertaste der Pause
       if (phase === 'spiel') {
@@ -276,8 +276,8 @@
   document.addEventListener('dblclick', function (e) { e.preventDefault(); });
 
   // ---------- Startbild und Auswahl ----------
-  const vorschauUrl = function (pferd, reiterin) { return 'bilder/vorschau-' + pferd.bild + '-' + reiterin.bild + '.webp?v=8.1'; };
-  const ortUrl = function (ort) { return 'bilder/ritt-fern_' + ort.id + '.webp?v=8.1'; };
+  const vorschauUrl = function (pferd, reiterin) { return 'bilder/vorschau-' + pferd.bild + '-' + reiterin.bild + '.webp?v=9.0'; };
+  const ortUrl = function (ort) { return 'bilder/ritt-fern_' + ort.id + '.webp?v=9.0'; };
   function auswahlBauen(feld, liste, art) {
     liste.forEach(function (eintrag) {
       const b = document.createElement('button');
