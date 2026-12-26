@@ -130,6 +130,7 @@ try:
     time.sleep(1)
     (ziel / 'fremd.txt').write_text('x')
     a = fenster('einrichten', dict(zug, seite2='anders'), dict(zug, seite1='kurz', seite2='kurz'), dict(zug, passwort='falsch'), dict(zug, ordner='gibtsnicht'), zug)
+    if a[3][0] is not False or a[4][0] is not False or 'fremd' not in a[4][1]: print([x[:2] for x in a])
     ok('verschieden' in a[0][1] and 'mindestens 8' in a[1][1] and not (tmp / 'konfig').exists(), 'Seitenpasswort: verschieden oder zu kurz')
     ok(a[2][0] is False and 'Passwort ist falsch' in a[2][1] and a[2][2]['server'] == zug['server'] and a[2][2]['seite1'] == SEITE, 'falsches FTP-Passwort: klare Meldung, Eingaben bleiben')
     ok('gibt es nicht' in a[3][1] and not (tmp / 'server/gibtsnicht').exists(), 'falscher Ordner: klare Meldung')

@@ -62,7 +62,7 @@ class Ftp:
     def lauf(self, zeilen, zeit=900):
         # Benutzer und Passwort gehen nur über die Standardeingabe an curl
         k = ['user = ' + z(self.g['name'] + ':' + self.g['passwort']), 'ssl-reqd', 'silent', 'show-error', 'fail-early',
-             'connect-timeout = 20', 'speed-limit = 1', 'speed-time = 60', 'ftp-create-dirs']
+             'connect-timeout = 20', 'speed-limit = 1', 'speed-time = 60']
         if CACERT:
             k += ['cacert = ' + z(CACERT), 'ssl-revoke-best-effort']
         r = subprocess.run([str(CURL), '-K', '-'], input='\n'.join(k + zeilen).encode('utf-8'), capture_output=True, timeout=zeit)
@@ -86,7 +86,7 @@ class Ftp:
         return None if erg[0] in (78, 9) else self.pruefe(erg)
 
     def senden(self, paare):
-        zeilen = []
+        zeilen = ['ftp-create-dirs']
         for datei, rel in paare:
             zeilen += ['upload-file = ' + z(str(datei).replace('\\', '/')), 'url = ' + z(self.url(rel))]
         self.pruefe(self.lauf(zeilen))
