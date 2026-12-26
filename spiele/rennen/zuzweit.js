@@ -171,7 +171,7 @@ Rennen.ZuZweit = (function () {
       } else if (m.a === 'pause') {
         if (phase !== 'rennen' || m.k !== pausen || typeof m.um !== 'number' || !isFinite(m.um)) return;
         if (pause) pause.seit = Math.min(pause.seit, m.um);        // beide haben gleichzeitig gedrueckt
-        else { pause = { seit: m.um }; spiel.pauseAn(); }
+        else { pause = { seit: m.um, schaut: m.schaut === 1 }; spiel.pauseAn(); }
       } else if (m.a === 'weiterbitte') {
         if (ich === 1 && phase === 'rennen' && pause && m.k === pausen) { gemeinsamWeiter(); spiel.pauseWeiter(); }
       } else if (m.a === 'weiter') {
@@ -235,10 +235,11 @@ Rennen.ZuZweit = (function () {
 
     // ---------- Pause ----------
     // Hier wurde angehalten (auch waehrend 3, 2, 1)
-    function anhalten() {
+    // schaut: Hier werden die Bilder im Eistunnel angeschaut (umschau.js), das andere Geraet sagt es an
+    function anhalten(schaut) {
       if (phase !== 'rennen' || pause) return;
       pause = { seit: Math.max(jetzt(), weiterUm) };
-      if (einerFaehrt()) sicher({ a: 'pause', id: runde, k: pausen, um: pause.seit });
+      if (einerFaehrt()) sicher({ a: 'pause', id: runde, k: pausen, um: pause.seit, schaut: schaut ? 1 : 0 });
     }
     function weiterAb(seit, um) {
       startUm += um - seit;
@@ -264,7 +265,7 @@ Rennen.ZuZweit = (function () {
     }
     function pauseText() {
       if (!verbunden || !einerFaehrt()) return '';
-      return fehlt ? 'Das andere Gerät ist kurz weg. Es wird gesucht.' : 'Beide Autos stehen.';
+      return fehlt ? 'Das andere Gerät ist kurz weg. Es wird gesucht.' : pause && pause.schaut ? 'Auf dem anderen Gerät werden gerade die Bilder im Eis angeschaut.' : 'Beide Autos stehen.';
     }
 
     // ---------- Rennen ----------
@@ -475,7 +476,7 @@ Rennen.ZuZweit = (function () {
       else if (ev.key === 'Enter') { ev.preventDefault(); verbinden(); }
     });
     el('zz-start-zurueck').addEventListener('click', function () {
-      if (vonAuswahl) { location.href = '../../zuzweit/index.html?v=9.0'; return; }
+      if (vonAuswahl) { location.href = '../../zuzweit/index.html?v=9.1'; return; }
       zeige('');
       spiel.startbild();
     });

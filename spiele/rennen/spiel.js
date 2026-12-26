@@ -374,7 +374,7 @@
     anhalten: function () {
       pauseSeit = performance.now();
       Rennen.Eingabe.loslassen();
-      if (lauf.fern) zz.anhalten();
+      if (lauf.fern) zz.anhalten(Rennen.Umschau.an());
     },
     weiter: function () {
       var dauer = performance.now() - pauseSeit;
@@ -413,6 +413,35 @@
     return true;
   }
 
+  // --- Umschauen im Eistunnel (umschau.js): Das Rennen steht wie in der Pause, auch zu zweit. Geoeffnet mit dem Knopf oder
+  // durch Bremsen bis zum Stand. Danach zaehlt die Pause 3, 2, 1, und das Auto hat wieder sein Tempo von vorher.
+  var elUmschau = document.getElementById('umschau-knopf'), umschauTempo = 0;
+  function tunnelHier() {
+    if (!daten.tunnel || daten.tunnel.form !== 'bogen' || !strecke.tunnel) return null;
+    var t = strecke.teile[Math.floor(Rennen.Rennlauf.weltZ(lauf, lauf.spieler) / strecke.segLaenge) % strecke.teile.length];
+    return t && t.tunnel;
+  }
+  function umschauAuf() {
+    var tu = laeuft && quer && lauf.phase === 'rennen' && !pause.steht() && tunnelHier(), sp = lauf.spieler;
+    if (!tu || !Rennen.Umschau.oeffnen(strecke, tu, Rennen.Rennlauf.weltZ(lauf, sp) / strecke.segLaenge, sp.x, sp.tempo / strecke.segLaenge, umschauZu)) return;
+    pause.anhalten();
+    elUmschau.hidden = true;
+    sp.tempo = Math.max(sp.tempo, umschauTempo);
+  }
+  function umschauZu() {
+    Rennen.Umschau.schliessen();
+    pause.weiter();
+  }
+  // Einmal je Bild im Rennen: Knopf zeigen, Stand erkennen
+  function umschauPruefen() {
+    var sp = lauf.spieler, da = laeuft && lauf.phase === 'rennen' && !sp.flug && !!tunnelHier() && Rennen.Umschau.moeglich();
+    if (elUmschau.hidden === da) elUmschau.hidden = !da;
+    if (!Rennen.Eingabe.bremse) umschauTempo = sp.tempo;
+    else if (da && sp.tempo < 0.03 * T.hoechstTempo) umschauAuf();
+  }
+  elUmschau.addEventListener('pointerdown', function (ev) { if (ev.button > 0) return; ev.preventDefault(); ev.stopPropagation(); umschauAuf(); });
+  elUmschau.addEventListener('click', umschauAuf);
+
   function rahmen(jetzt) {
     requestAnimationFrame(rahmen);
     var beginn = performance.now();
@@ -421,6 +450,10 @@
     if (dt < 0) dt = 0;
     var echt = dt;
     if (pausePruefen()) {
+      if (Rennen.Umschau.an()) {
+        if (elPauseWeiter.hidden) Rennen.Umschau.schliessen();      // auf dem anderen Geraet geht es weiter
+        else if (quer) Rennen.Umschau.bild(jetzt);
+      }
       if (neuMalen) zeichner.zeichne(lauf.spieler, lauf);
       neuMalen = false;
       return;
@@ -434,6 +467,7 @@
       zz.nachher(lauf, dt, quer);
       for (var f = 0; f < lauf.gegner.length; f++) if (lauf.gegner[f].fern) lauf.gegner[f].deckung = Rennen.Fern.deckung(lauf.gegner[f], lauf.spieler);
     } else if (laeuft && quer) Rennen.Rennlauf.aktualisiere(lauf, Rennen.Eingabe, dt);
+    umschauPruefen();
     zeichner.zeichne(lauf.spieler, lauf);
     anzeigen(jetzt);
     var rechnen = performance.now() - beginn;
@@ -618,6 +652,7 @@
   function zumStartbild(ev) {
     ev.preventDefault();          // nicht dem Link zur Startseite folgen
     laeuft = false;
+    Rennen.Umschau.schliessen();
     pauseTaste(false);
     modus = 'tasten';
     Rennen.Eingabe.setzeModus(modus);

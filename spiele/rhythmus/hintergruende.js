@@ -335,11 +335,14 @@
   let laeuft = false, letzte = 0, modusMenue = null;
   const ruhig = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+  function menueOffen() {
+    return ['start-schirm', 'wahl-schirm', 'ergebnis-schirm'].some(function (id) { const s = document.getElementById(id); return !!s && !s.hidden; });
+  }
   function messen() {
     const r = flaecheEl.getBoundingClientRect();
     const d = Math.min(window.devicePixelRatio || 1, 2);
     const b = Math.max(1, Math.round(r.width)), h = Math.max(1, Math.round(r.height));
-    const schirmAn = (function () { const a = document.getElementById('start-schirm'), e = document.getElementById('ergebnis-schirm'); return !!((a && !a.hidden) || (e && !e.hidden)); })();
+    const schirmAn = menueOffen();
     if (b === bildB && h === bildH && schirmAn === modusMenue) return;
     bildB = b; bildH = h;
     flaecheEl.width = Math.round(b * d);
@@ -347,9 +350,8 @@
     g.setTransform(d, 0, 0, d, 0, 0);
     // Mitte des Spielfelds (ohne Begleiter-Spalte), damit der Sternenkreis über den Spuren sitzt
     // Beim Start und im Ergebnis liegt der Kreis um die Auswahl (ganzes Spielfeld), im Spiel über den Spuren.
-    const schirm = document.getElementById('start-schirm'), erg = document.getElementById('ergebnis-schirm');
-    const menue = (schirm && !schirm.hidden) || (erg && !erg.hidden);
-    modusMenue = !!menue;
+    const menue = menueOffen();
+    modusMenue = menue;
     const feld = document.getElementById(menue ? 'feld' : 'buehne');
     const fr = feld ? feld.getBoundingClientRect() : r;
     mitte = { x: fr.left - r.left + fr.width / 2, y: fr.top - r.top + fr.height / 2, breite: fr.width, hoehe: fr.height };

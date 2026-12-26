@@ -41,7 +41,7 @@ const frei=(a,b)=>{const x=a.getBoundingClientRect(),y=b.getBoundingClientRect()
 const name=e=>e.id||e.textContent, paare=(l,aus)=>{const s=[];l.forEach((a,i)=>l.slice(i+1).forEach(b=>{if(!frei(a,b)&&!(aus||[]).includes(name(a)+'/'+name(b)))s.push(name(a)+'/'+name(b));}));return s;};
 const eng=l=>l.filter(b=>b.scrollWidth>b.clientWidth+1||b.scrollHeight>b.clientHeight+1||b.getBoundingClientRect().height<43.5).map(name).join(',');
 const sichtbarOk=(was,l)=>{sag(was+' passt ins Fenster '+innerWidth+'x'+innerHeight+', nichts überlappt',l.every(drin)&&!paare(l).length,l.filter(e=>!drin(e)).map(name).join(',')+' '+paare(l).join(' '));const k=eng(l.filter(e=>e.tagName==='BUTTON'));sag(was+': Text passt in die Knöpfe, alles mindestens 44 px hoch',!k,k);};
-sag('Zuerst nur die Sportarten', !$('haupt').hidden&&$('ort-schirm').hidden&&[...document.querySelectorAll('.sportkarte')].map(b=>b.textContent.trim()).join()==='Springreiten,Galopprennen');
+sag('Zuerst nur die Sportarten', !$('haupt').hidden&&$('ort-schirm').hidden&&[...document.querySelectorAll('.sportkarte')].map(b=>b.textContent.trim()).join()==='Springreiten,Galopprennen,Hindernisrennen');
 sichtbarOk('Sportarten',[$('menue-knopf'),$('haupt').querySelector('h1'),...document.querySelectorAll('.sportkarte'),$('haupt').querySelector('.version')]);
 $('sport-galopp').click(); sag('Galopprennen zeigt seine Orte', $('ort-titel').textContent==='Galopprennen'&&$('orte').children.length===5); $('ort-zurueck').click();
 sag('Zurück von den Orten führt zu den Sportarten', !$('haupt').hidden&&$('ort-schirm').hidden);

@@ -1,21 +1,24 @@
-// Oberfläche vom Galopprennen: Startbild, Zählen, Rennen mit drei Knöpfen, Anzeige, Ergebnis.
+// Oberfläche vom Galopprennen und vom Hindernisrennen (dieselben Regeln mit Hürden, nur aus dem Sattel und nur allein): Startbild, Zählen, Rennen mit drei Knöpfen, Anzeige, Ergebnis.
 // Allein rechnet dieses Gerät selbst (st), zu zweit kommt st aus renn-duell.js; den Ablauf dafür macht renn-zuzweit.js (duo).
 (function () {
   'use strict';
   const R = window.Renn, D = window.RennDaten, Seite = window.RennBild, Sattel = window.RennSattel, B = window.RennBilder, Ton = window.Ton, Sport = window.Sport, Duell = window.RennDuell;
   const $ = function (id) { return document.getElementById(id); };
-  const MENUE = '../../index.html?v=8.1';
-  const VOR = 'kinderspiele.pferdesport.galopp.';
+  const MENUE = '../../index.html?v=9.0';
+  const VOR = 'kinderspiele.pferdesport.galopp.', HVOR = 'kinderspiele.pferdesport.hindernis.';
 
   function lesen(k) { try { return localStorage.getItem(VOR + k); } catch (e) { return null; } }
-  function merken(k, w) { try { localStorage.setItem(VOR + k, w); } catch (e) { /* ignorieren */ } }
+  function hlesen(k) { try { return localStorage.getItem(HVOR + k); } catch (e) { return null; } }
+  function merken(k, w, hindernis) { try { localStorage.setItem((hindernis ? HVOR : VOR) + k, w); } catch (e) { /* ignorieren */ } }
   const finde = function (liste, id) { return liste.filter(function (e) { return e.id === id; })[0] || liste[0]; };
-  const wahl = { pferd: finde(D.PFERDE, lesen('pferd')), trikot: finde(D.TRIKOTS, lesen('trikot')), ort: finde(D.ORTE, lesen('ort')), stufe: 'mittel', duoStufe: 'leicht' };
+  const wahl = { pferd: finde(D.PFERDE, lesen('pferd')), trikot: finde(D.TRIKOTS, lesen('trikot')), ort: finde(D.ORTE, lesen('ort')), stufe: 'mittel', duoStufe: 'leicht',
+    hOrt: finde(D.ORTE.filter(function (o) { return o.id !== 'seite'; }), hlesen('ort')), hStufe: R.HUERDEN[hlesen('stufe')] ? hlesen('stufe') : 'leicht' };
+  const hin = function () { return Sport.hindernis(); }, ortId = function () { return hin() ? wahl.hOrt.id : wahl.ort.id; };
   const kennt = function (stufen, id) { return stufen.some(function (s) { return s[0] === id; }); };
   if (kennt(R.ALLEIN, lesen('stufe'))) wahl.stufe = lesen('stufe');
   if (kennt(R.ZU_ZWEIT, lesen('zuzweit.stufe'))) wahl.duoStufe = lesen('zuzweit.stufe');
-  function rekord(stufe) {
-    try { const r = JSON.parse(lesen('rekord.' + stufe)); return r && typeof r.platz === 'number' && typeof r.zeit === 'number' ? r : null; } catch (e) { return null; }
+  function rekord(stufe, hindernis) {
+    try { const r = JSON.parse((hindernis ? hlesen : lesen)('rekord.' + stufe)); return r && typeof r.platz === 'number' && typeof r.zeit === 'number' ? r : null; } catch (e) { return null; }
   }
   function zeitText(s) {
     const z = Math.round(s * 100);
@@ -65,7 +68,21 @@
     setze('kraft', st.leer ? 'muede' : st.kraft < 0.3 ? 'knapp' : st.kraft < 0.55 ? 'halb' : 'voll', function (el, w) { el.className = w; });
     setze('kraft-wort', st.leer ? 'Müde!' : 'Kraft', text);
     setze('wind', !!st.wind && phase === 'lauf', function (el, w) { el.hidden = !w; });
+    if (st.huerden.length) absprungZeigen(ich);
     st.pferde.forEach(function (p, i) { punkte[i].style.left = (Math.max(0, Math.min(1, p.x / R.WERTE.laenge)) * 100).toFixed(2) + '%'; });
+  }
+
+  // Auf "Leicht" zählen Kreis und Töne die letzten Galoppsprünge bis zum Absprung, dann leuchtet der Knopf.
+  let gezaehlt = 9;
+  function absprungZeigen(ich) {
+    const h = R.naechste(st, ich), z = h ? (h.rest - 0.5) / Sattel.SPRUNGWEITE : 99, an = st.stufe === 'leicht' && !ich.sprung && phase === 'lauf' && z <= 3.02 && z > -0.45;
+    setze('zaehler', an, function (el, w) { el.style.opacity = w ? 1 : 0; });
+    const k = an ? Math.max(0, Math.ceil(z - 0.02)) : 9;
+    sprungKnopf.classList.toggle('jetzt', k === 0);
+    if (!an) { gezaehlt = 9; return; }
+    setze('zaehler-zahl', k || 'Hopp', function (el, w) { el.textContent = w; el.classList.toggle('hopp', w === 'Hopp'); });
+    $('zaehler-ring').style.transform = 'scale(' + (1 + Math.max(0, z) * 0.4).toFixed(3) + ')';
+    if (k !== gezaehlt) { gezaehlt = k; Ton.note(0, k ? 880 : 1320, k ? 0.09 : 0.16, 0.14, 'square'); }
   }
 
   // ---------- Ablauf ----------
@@ -92,7 +109,7 @@
     Sport.zeigen(''); $('renn-ergebnis').hidden = true; $('renn-leiste').hidden = true;
     $('renn-lade').hidden = false; canvas.hidden = false;
     groesse();
-    (imSattel() ? Sattel.bereit(paare, wahl.ort.id, duo.an() && !duo.erster() ? 1 : 0) : B.bereit(paare, M.s * dpr * 1.08 / D.pixelJeMeter)).then(function () {
+    (imSattel() ? Sattel.bereit(paare, ortId(), duo.an() && !duo.erster() ? 1 : 0, hin()) : B.bereit(paare, M.s * dpr * 1.08 / D.pixelJeMeter)).then(function () {
       if (nr !== ladeNr) return;
       if (duo.an()) $('renn-lade-text').textContent = 'Gleich geht es los ...';
       dann();
@@ -104,22 +121,24 @@
 
   // Ansicht nach der Ortswahl; die Bilder der anderen Ansicht werden freigegeben. Im Sattel wechselt man die Bahn mit links und rechts.
   function ansichtSetzen() {
-    Bild = wahl.ort.id === 'seite' ? Seite : Sattel;
+    Bild = ortId() === 'seite' ? Seite : Sattel;
     if (imSattel()) B.freigeben(); else Sattel.freigeben();
     $('spiel').classList.toggle('sattel', imSattel());
+    $('spiel').classList.toggle('hindernis', hin());
     hoch.textContent = imSattel() ? '◀' : '▲'; runter.textContent = imSattel() ? '▶' : '▼';
   }
 
   // neuesDuell: nur zu zweit
   function starten(neuesDuell) {
     duell = neuesDuell || null;
-    st = duell ? duell.schau() : R.neu(wahl.stufe, Math.floor(Math.random() * 1e9));
+    st = duell ? duell.schau() : hin() ? R.neu(wahl.hStufe, Math.floor(Math.random() * 1e9), 1, 0, true) : R.neu(wahl.stufe, Math.floor(Math.random() * 1e9));
     $('renn-lade').hidden = true;
     gemeldet = {}; zaehlStand = -1; vorlauf = 0; angehalten = false;
     Sport.pauseText(''); Sport.pause.spielt(true);
     phase = 'zaehlen'; rest = 0; zaehler = 0; zielIn = 0; hufStelle = 0; feldUhr = 0; gezeigt = {};
     const leiste = $('strecke');
     leiste.textContent = '';
+    st.huerden.forEach(function (x) { const h = document.createElement('b'); h.style.left = (x / R.WERTE.laenge * 100).toFixed(2) + '%'; leiste.appendChild(h); });
     punkte = paare.map(function (p, i) {
       const s = document.createElement('i');
       s.style.background = rgb(p.trikot.farbe);
@@ -152,8 +171,8 @@
     st.ereignisse.length = 0;
     phase = 'ergebnis'; knoepfeZeigen(false); Sport.pause.spielt(false);
     const ich = st.pferde[st.ich], platz = R.platz(st), sterne = R.sterne(platz), krone = R.krone(st);
-    const erg = { platz: platz, zeit: ich.zeit }, alt = rekord(st.stufe), neuer = !duell && R.besser(erg, alt);
-    if (neuer) merken('rekord.' + st.stufe, JSON.stringify(erg));
+    const erg = { platz: platz, zeit: ich.zeit }, huerden = st.huerden.length > 0, alt = rekord(st.stufe, huerden), neuer = !duell && R.besser(erg, alt);
+    if (neuer) merken('rekord.' + st.stufe, JSON.stringify(erg), huerden);
     $('re-sterne').innerHTML = [0, 1, 2].map(function (i) { return i < sterne ? '<span>★</span>' : '<span class="leer">★</span>'; }).join('');
     $('re-sterne').setAttribute('aria-label', sterne + ' von 3 Sternen');
     $('re-krone').hidden = !krone;
@@ -163,7 +182,7 @@
     if (duell) duoErgebnis();
     else {
       $('re-rekord').textContent = neuer ? 'Neuer Rekord!' : 'Rekord: Platz ' + alt.platz + ' in ' + zeitText(alt.zeit);
-      $('re-warten').textContent = ''; $('renn-nochmal').hidden = false;
+      $('re-warten').textContent = huerden ? sprungText(ich.zahl) : ''; $('renn-nochmal').hidden = false;
     }
     const liste = $('re-liste');
     liste.textContent = '';
@@ -181,6 +200,10 @@
     $('renn-leiste').hidden = true;
     $('meldung').className = ''; $('meldung').textContent = '';
     $('renn-ergebnis').hidden = false;
+  }
+
+  function sprungText(z) {
+    return 'Sprünge: ' + [[z.perfekt, 'perfekt'], [z.gut, 'gut'], [z.gestreift, 'gestreift'], [z.rumpler, 'verpasst']].filter(function (q) { return q[0]; }).map(function (q) { return q[0] + ' ' + q[1]; }).join(', ');
   }
 
   // Zu zweit: wer von euch war schneller? Wird aufgefrischt, wenn das andere Gerät fertig oder weg ist.
@@ -214,6 +237,17 @@
       const e = st.ereignisse.shift();
       if (e.art === 'belegt') { Ton.belegt(); hinweis('Die Bahn ist belegt!'); }
       else if (e.art === 'muede') hinweis('Dein Pferd ist müde – loslassen!');
+      else if (e.art === 'zufrueh') hinweis('Zu früh!');
+      else if (e.art === 'ab') {
+        if (e.wie === 'rumpler') continue;
+        Ton.absprung();
+        if (e.wie === 'perfekt') { Ton.perfekt(); meldung('Perfekt!', 'perfekt'); } else if (e.wie === 'gut') { Ton.gut(); meldung('Gut!'); }
+      }
+      else if (e.art === 'drueber') {
+        if (e.wie === 'gestreift') { Ton.stange(); meldung('Gestreift!', 'schlecht'); }
+        else if (e.wie === 'rumpler') { Ton.stange(); Ton.landung(); meldung('Sprung verpasst!', 'schlecht'); }
+      }
+      else if (e.art === 'land') Ton.landung();
       else if (e.art === 'spurt') { meldung('Endspurt!', 'perfekt'); Ton.jubelAn(0.05); }
       else if (e.art === 'ziel') {
         phase = 'ziel'; zielIn = 2.4; knoepfeZeigen(false);
@@ -234,7 +268,7 @@
   function klang(dt) {
     const ich = st.pferde[st.ich];
     const jetzt = ich.x / Bild.SPRUNGWEITE;
-    [0.40, 0.52, 0.66].forEach(function (a, i) { if (Math.floor(jetzt - a) > Math.floor(hufStelle - a)) Ton.huf(i); });
+    [0.40, 0.52, 0.66].forEach(function (a, i) { if (Math.floor(jetzt - a) > Math.floor(hufStelle - a) && !ich.sprung) Ton.huf(i); });
     hufStelle = jetzt;
     feldUhr -= dt;
     if (feldUhr <= 0 && ich.x > 1) {
@@ -310,7 +344,7 @@
   }
 
   // ---------- Knöpfe im Rennen ----------
-  const gasKnopf = $('renn-gas'), hoch = $('bahn-hoch'), runter = $('bahn-runter');
+  const gasKnopf = $('renn-gas'), sprungKnopf = $('renn-sprung'), hoch = $('bahn-hoch'), runter = $('bahn-runter');
   const gasHalter = new Set();
   function gasSetzen(wer, an) {
     const war = gasHalter.size > 0;
@@ -324,13 +358,16 @@
     if (duell) { duell.eingabe(richtung < 0 ? Duell.HOCH : Duell.RUNTER); duo.schicken(true); return; }
     R.bahnwechsel(st, richtung); ereignisse();
   }
+  function springen() { if (phase === 'lauf' && !hochkant && !angehalten && st.huerden.length) { R.springen(st); ereignisse(); } }
   function allesLos() {
     Array.from(gasHalter).forEach(function (w) { gasSetzen(w, false); });
-    [hoch, runter].forEach(function (k) { k.classList.remove('gedrueckt'); });
+    [hoch, runter, sprungKnopf].forEach(function (k) { k.classList.remove('gedrueckt'); });
   }
   function knoepfeZeigen(an) {
     if (!an) allesLos();
     gasKnopf.hidden = hoch.hidden = runter.hidden = !an;
+    sprungKnopf.hidden = !an || !hin(); sprungKnopf.classList.remove('jetzt');
+    if (!an) { $('zaehler').style.opacity = 0; gezeigt.zaehler = false; }
     if (!an) { $('wind').hidden = true; $('hinweis').hidden = true; gezeigt.wind = false; }
   }
   function knopfAn(knopf, start) {
@@ -344,11 +381,12 @@
     });
   }
   knopfAn(gasKnopf, function (wer) { gasSetzen(wer, true); });
+  knopfAn(sprungKnopf, springen);
   knopfAn(hoch, function () { bahn(-1); });
   knopfAn(runter, function () { bahn(1); });
   const zeigerAus = function (e) {
     gasSetzen('p' + e.pointerId, false);
-    if (e.target === hoch || e.target === runter) e.target.classList.remove('gedrueckt');
+    if (e.target === hoch || e.target === runter || e.target === sprungKnopf) e.target.classList.remove('gedrueckt');
   };
   window.addEventListener('pointerup', zeigerAus, true);
   window.addEventListener('pointercancel', zeigerAus, true);
@@ -358,10 +396,10 @@
   canvas.addEventListener('pointerdown', function (e) { e.preventDefault(); Ton.wecken(); });
 
   window.addEventListener('keydown', function (e) {
-    if (!Sport.galopp() || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!Sport.rennen() || e.ctrlKey || e.metaKey || e.altKey) return;
     if (duo.schirm()) { duo.tasteAn(e); return; }
     const taste = e.code || e.key;
-    if (['Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Enter'].indexOf(taste) >= 0) {       // im Rennen gehört die Leertaste der Pause
+    if (['Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Enter', 'NumpadEnter'].indexOf(taste) >= 0) {       // im Rennen gehört die Leertaste der Pause
       e.preventDefault();
       if (e.repeat) return;
       if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
@@ -370,6 +408,7 @@
         if (taste !== 'Enter' && taste !== 'Space') return;
         if (phase === 'start' && !duo.an() && Sport.seite() === 'haupt') Sport.zeigen('ort'); else los();
       }
+      else if (hin() && (taste === 'Enter' || taste === 'NumpadEnter')) springen();
       else if (taste === (imSattel() ? 'ArrowLeft' : 'ArrowUp')) bahn(-1);
       else if (taste === (imSattel() ? 'ArrowRight' : 'ArrowDown')) bahn(1);
       else if (taste === (imSattel() ? 'ArrowUp' : 'ArrowRight')) gasSetzen('k' + taste, true);
@@ -381,7 +420,7 @@
   });
   window.addEventListener('keyup', function (e) {
     const taste = e.code || e.key;
-    if (Sport.galopp() && (taste === 'ArrowRight' || taste === 'ArrowUp')) { e.preventDefault(); gasSetzen('k' + taste, false); }
+    if (Sport.rennen() && (taste === 'ArrowRight' || taste === 'ArrowUp')) { e.preventDefault(); gasSetzen('k' + taste, false); }
   });
   window.addEventListener('blur', allesLos);
   window.addEventListener('pagehide', allesLos);
@@ -408,8 +447,10 @@
   let duoText = '';
   function startZeigen() {
     B.vorschau($('haupt-galopp'), wahl.pferd.id, wahl.trikot).catch(function () {});
+    B.vorschau($('haupt-hindernis'), wahl.pferd.id, wahl.trikot, true).catch(function () {});
+    $('sport-hindernis').style.backgroundImage = 'url(' + B.url(wahl.hOrt.bild) + ')';
     $('sport-galopp').style.backgroundImage = 'url(' + B.url(wahl.ort.bild) + ')';
-    if (!Sport.galopp()) return;
+    if (!Sport.rennen()) return;
     if (duo.an()) Sport.zeigen('wahl');              // zu zweit gibt es nur die gemeinsame Wahl
     Array.prototype.forEach.call(document.querySelectorAll('.kachelwahl'), function (b) {
       const art = b.dataset.art;
@@ -420,7 +461,8 @@
       b.disabled = !gew && duo.belegt(art, nr);                      // hat schon das andere Gerät
       if (art === 'pferd') B.vorschau(b.querySelector('canvas'), b.dataset.id, wahl.trikot).catch(function () {});
     });
-    B.vorschau($('renn-vorschau'), wahl.pferd.id, wahl.trikot).catch(function () {});
+    $('renn-titel').textContent = hin() ? 'Hindernisrennen' : 'Galopprennen';
+    B.vorschau($('renn-vorschau'), wahl.pferd.id, wahl.trikot, hin()).catch(function () {});
     const an = duo.an(), wartet = an && !duo.erster();
     $('renn-orte').hidden = !an;                     // allein wählt man den Ort vorher (sport.js)
     $('renn-stufen').hidden = $('renn-start-knopf').hidden = !an || wartet;
@@ -431,9 +473,9 @@
 
   // Sportart wählen: nur deren Bilder bleiben geladen.
   function sportZeigen() {
-    const galopp = Sport.galopp();
+    const rennen = Sport.rennen();
     startZeigen();
-    if (!galopp) { B.freigeben(); Sattel.freigeben(); }
+    if (!rennen) { B.freigeben(); Sattel.freigeben(); }
   }
   Sport.beiWechsel(sportZeigen);
 
@@ -447,6 +489,18 @@
     rekord: function () { const r = rekord(wahl.stufe); return r ? 'Rekord: Platz ' + r.platz + ' in ' + zeitText(r.zeit) : 'noch kein Rekord'; },
     tipp: function () { return R.ALLEIN.some(function (s) { return !!rekord(s[0]); }) ? '' : 'Halte „Schneller“, aber teile dir die Kraft ein. Mit den Pfeilen wechselst du die Bahn. '; },
     tasten: 'Pfeil hoch ist schneller, Pfeil links und rechts wechseln die Bahn, Leertaste macht Pause.',
+    los: los
+  });
+  Sport.menue('hindernis', {
+    titel: 'Hindernisrennen',
+    stufen: Object.keys(R.HUERDEN).map(function (k) { return { id: k, name: R.HUERDEN[k].name }; }),
+    orte: D.ORTE.filter(function (o) { return o.id !== 'seite'; }).map(function (o) { return { id: o.id, name: o.name, url: B.url(o.bild) }; }),
+    ort: function () { return wahl.hOrt.id; }, stufe: function () { return wahl.hStufe; },
+    waehleOrt: function (id) { wahl.hOrt = finde(D.ORTE, id); merken('ort', id, true); startZeigen(); },
+    waehleStufe: function (id) { wahl.hStufe = id; merken('stufe', id, true); },
+    rekord: function () { const r = rekord(wahl.hStufe, true); return r ? 'Rekord: Platz ' + r.platz + ' in ' + zeitText(r.zeit) : 'noch kein Rekord'; },
+    tipp: function () { return Object.keys(R.HUERDEN).some(function (k) { return !!rekord(k, true); }) ? '' : 'Drücke „Sprung“, wenn der goldene Streifen unter deinem Pferd verschwindet. Halte „Schneller“, aber teile dir die Kraft ein. '; },
+    tasten: 'Enter springt, Pfeil hoch ist schneller, Pfeil links und rechts wechseln die Bahn, Leertaste macht Pause.',
     los: los
   });
   $('renn-start-knopf').addEventListener('click', los);
@@ -463,7 +517,7 @@
     angehalten = an;
     if (an) Sport.pause.anhalten(); else Sport.pause.weiter();        // Pausenbild, auch wenn das andere Gerät angehalten hat
   }
-  Sport.pauseFuer('galopp', {
+  const pausenregeln = {
     anhalten: function () { if (duell) duo.anhalten(); else anhalten(true); },
     weiter: function () { angehalten = false; },
     zurueck: zurueck,
@@ -472,7 +526,8 @@
       if (duell && duo.pausiert()) { if (!hochkant) duo.weitermachen(); return false; }
       return !!duell || !hochkant;
     }
-  });
+  };
+  Sport.pauseFuer('galopp', pausenregeln); Sport.pauseFuer('hindernis', pausenregeln);
 
   duo = window.RennZuZweit.neu({
     wahl: function () { return { p: D.PFERDE.indexOf(wahl.pferd), t: D.TRIKOTS.indexOf(wahl.trikot), s: wahl.duoStufe }; },

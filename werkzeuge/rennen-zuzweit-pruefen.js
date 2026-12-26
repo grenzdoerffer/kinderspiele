@@ -223,7 +223,18 @@ async function pausen(a, b) {
   ok(await a.bis('document.getElementById("pause").hidden && Rennen.Lauf.gegner.length === 6', 5000), 'Gerät 1 fährt allein weiter');
   await a.tipp('#zurueck'); await a.bisDa('start-zurueck');
   await a.bis('!/fährt noch/.test(document.getElementById("startstatus").textContent)');
-  await a.tipp('[data-land="planet"]'); ok(await imRennen(a) && await imRennen(b), 'danach ein neues Rennen');
+  await a.tipp('[data-land="winterberge"]'); ok(await imRennen(a) && await imRennen(b), 'danach ein neues Rennen');
+  // Bilder im Eistunnel anschauen (umschau.js): hält beide an, egal wer schaut
+  const inTunnel = f => f.js('(()=>{const l=Rennen.Lauf,s=l.strecke,L=s.segLaenge;let w=(s.tunnel[0].von+90-s.ziellinie)*L;if(w<0)w+=s.laenge;l.spieler.weg=w;l.spieler.x=0;l.spieler.tempo=6000})()');
+  await warte(800);
+  for (const [wer, andere, name] of [[a, b, 'Gerät 1'], [b, a, 'Gerät 2']]) {
+    await inTunnel(a); await inTunnel(b); await wer.bisDa('umschau-knopf'); await wer.tipp('#umschau-knopf');
+    v = await steht(name + ' schaut Bilder an');
+    ok(await wer.js('Rennen.Umschau.an()') && /Bilder im Eis/.test(await andere.text('pause-hinweis')), name + ' schaut, das andere Gerät sagt es an'); await andere.foto('14-schaut-' + andere.name);
+    if (wer === a) await a.tipp('#umschau-weiter'); else await andere.tipp('#pause-weiter');
+    await faehrt(wer === a ? 'Gerät 1 fährt weiter' : 'Gerät 1 beendet das Anschauen von Gerät 2', v);
+    ok(!await wer.js('Rennen.Umschau.an()'), name + ': das Umschauen ist zu');
+  }
 }
 
 // Verbunden bleiben: "Zurück" in jeder Reihenfolge, kurze und lange Unterbrechungen

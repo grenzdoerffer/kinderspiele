@@ -14,7 +14,7 @@
 - Selbst mit KI erzeugt, Dezember 2026. Pferd und Galopp mit Google Gemini, übrige Bewegungen mit Wan 2.2 (Apache 2.0) und Umgebung mit Z-Image-Turbo (Apache 2.0) auf dem eigenen PC.
 - Springreiten aus der Reitersicht (`ritt-*.webp`: Pferdekopf mit Zügeln, Landschaften, Böden, Pflanzen, Hecke, Mauer, Blumen): selbst erzeugt mit Z-Image-Turbo und Wan 2.2 (beide Apache 2.0) auf dem eigenen PC, Dezember 2026. Die Melodie zum Galopp ist selbst geschrieben und wird im Code erzeugt.
 
-- Galopprennen (`renn-*.webp`: Pferde mit Reiterin, Trikots, Landschaft, Buschreihe, Rasen, Blumenhecke, Zielpfosten, Pferde von hinten, Landschaften und Böden für die Sicht aus dem Sattel): selbst erzeugt mit Z-Image-Turbo und Wan 2.2 (beide Apache 2.0) auf dem eigenen PC, Dezember 2026. Die Töne werden im Code erzeugt.
+- Galopprennen (`renn-*.webp`: Pferde mit Reiterin, Trikots, Landschaft, Buschreihe, Rasen, Blumenhecke, Zielpfosten, Pferde von hinten, Landschaften und Böden für die Sicht aus dem Sattel, Hürden und springende Pferde vom Hindernisrennen): selbst erzeugt mit Z-Image-Turbo und Wan 2.2 (beide Apache 2.0) auf dem eigenen PC, Dezember 2026. Die Töne werden im Code erzeugt.
 
 ## Fahrzeuge mit Fahrer und Salto-Bilder im Rennspiel (spiele/rennen/bilder/)
 
@@ -85,7 +85,7 @@ Alle Melodien sind gemeinfrei. Töne und Längen maschinell mit den Noten auf de
 - "Alle meine Entchen": Volksweise, Verfasser unbekannt; zweite Fassung: Essener Volksliedsammlung. Letzte Zeile in der ebenso verbreiteten Fassung G G G G C (abcnotation.com, "Alle meine Entchen").
 - "Alle Vögel sind schon da": Melodie 18. Jahrhundert; zweite Fassung: ingeb.org.
 - "Der Mond ist aufgegangen": Johann Abraham Peter Schulz (1747 bis 1800), 1790; zweite Fassung: Böhme sowie Frank Nordberg.
-- "Das Wandern ist des Müllers Lust": Carl Friedrich Zöllner (1800 bis 1860), 1844; Schluss vereinfacht nach "Frau Nachtigall" (Straßburg 1928).
+- "Das Wandern ist des Müllers Lust": Carl Friedrich Zöllner (1800 bis 1860), 1844; einstimmige Volksliedfassung wie bei Böhme (Essener Liedsammlung) und Musica Viva, Schluss ohne die Wiederholungen des Chorsatzes.
 - "Die Gedanken sind frei": Volksweise, Fassung der Schlesischen Volkslieder von 1842; zweite Fassung: ingeb.org, mit kleinen Abweichungen. Mittelteil ("Kein Mensch kann sie wissen") H D H C E C nach de.wikibooks (Liederbuch) und zwei älteren Drucken der Essener Volksliedsammlung.
 
 ## Klassiker im Rhythmusspiel (spiele/rhythmus/lieder.js)
@@ -114,7 +114,7 @@ Alle Stücke sind gemeinfrei. Übernommen sind nur Töne und Längen, die Melodi
 - KI-generiert mit Googles Bildgenerator Gemini nach eigenem Konzept, Dezember 2026. Keine Rechte Dritter bekannt.
 - Panorama, Rand-Objekte, Tiere, Hindernisse, Schneemobile und Pistenraupen (keine Markenfahrzeuge); zugeschnitten, freigestellt und verkleinert (tools/bilder-verarbeiten.py).
 - Eistunnel (eisberg-einfahrt.webp, eiszapfen-1 bis -5.webp, eiskristall-1 bis -5.webp): selbst erzeugt mit Z-Image-Turbo (Apache 2.0), Dezember 2026; freigestellt. Wände, Decke und Licht im Tunnel zeichnet das Spiel selbst.
-- Urzeittier-Szenen im Eistunnel (bilder/winterberge/eisszene-*.webp): selbst erzeugt mit Z-Image-Turbo und Wan 2.2 (beide Apache 2.0), Dezember 2026; freigestellt, kühl getönt, mit Schnee und Luftblasen zusammengesetzt.
+- Szenen und Funde im Eistunnel (bilder/winterberge/eisszene-*.webp): selbst erzeugt mit Z-Image-Turbo, die ersten sieben auch mit Wan 2.2 (beide Apache 2.0), Dezember 2026; freigestellt, kühl getönt, mit Schnee und Luftblasen zusammengesetzt.
 
 ## Bilder der Rennwelt "Bergpass" (spiele/rennen/bilder/bergpass/)
 

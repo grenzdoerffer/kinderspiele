@@ -26,7 +26,41 @@ const STUFEN = {
     tempoFaktor: 1,
     fallzeit: 2.0,
     fenster: { super: 0.10, gut: 0.20, daneben: 0.30 }
+  },
+  // Nur die linke Hand (Feld "linke"); die Melodie spielt das Spiel dazu.
+  links: {
+    name: 'Linke Hand',
+    klaviatur: true,
+    nurLinke: true,
+    spuren: 0,
+    tasten: [],
+    tempoFaktor: 1,
+    fallzeit: 2.0,
+    fenster: { super: 0.10, gut: 0.20, daneben: 0.30 }
+  },
+  // Beide Hände auf einer Tastatur: melodie = rechte Hand (R), linke = linke Hand (L). Gibt es nur bei
+  // Liedern mit dem Feld "linke", sonst gilt "Klavier".
+  // linkeSpielen = true: das Kind spielt auch die linke Hand. false: sie ist nur zu sehen und spielt von allein.
+  beide: {
+    name: 'Beide Hände',
+    klaviatur: true,
+    beideHaende: true,
+    linkeSpielen: true,
+    spuren: 0,
+    tasten: [],
+    tempoFaktor: 1,
+    fallzeit: 2.0,
+    fenster: { super: 0.10, gut: 0.20, daneben: 0.30 }
   }
+};
+
+// Tempowahl vor dem Lied, gilt für alle Lieder und auch beim Anhören; die Tonhöhe bleibt gleich.
+// Der Schlüssel hängt an den Rekorden und bleibt für immer ('normal' nutzt den Schlüssel ohne Zusatz).
+const TEMPI = {
+  langsam: { name: 'Langsam', faktor: 0.6 },
+  mittel: { name: 'Mittel', faktor: 0.8 },
+  normal: { name: 'Normal', faktor: 1 },
+  schnell: { name: 'Schnell', faktor: 1.25 }
 };
 
 // Ein Lied: Tempo in Schlägen pro Minute, Einzählen in Schlägen, dazu die Melodie.
@@ -367,7 +401,7 @@ const LIEDER = [
     name: 'Hänschen klein',
     gruppe: 'volkslieder',
     hintergrund: 'sterne',
-    tempo: 120,
+    tempo: 96,
     einzaehlen: 4,
     zuordnung: {
       5: { C4: 0, D4: 1, E4: 2, F4: 3, G4: 4 }
@@ -393,7 +427,7 @@ const LIEDER = [
     name: 'Alle meine Entchen',
     gruppe: 'volkslieder',
     hintergrund: 'sterne',
-    tempo: 110,
+    tempo: 92,
     einzaehlen: 4,
     zuordnung: {
       5: { C4: 0, D4: 0, E4: 1, F4: 2, G4: 3, A4: 4 }
@@ -420,7 +454,7 @@ const LIEDER = [
     name: 'Alle Vögel sind schon da',
     gruppe: 'volkslieder',
     hintergrund: 'sterne',
-    tempo: 108,
+    tempo: 76,
     einzaehlen: 4,
     zuordnung: {
       5: { C4: 0, D4: 1, E4: 1, F4: 2, G4: 3, A4: 3, C5: 4 }
@@ -475,7 +509,7 @@ const LIEDER = [
     name: 'Das Wandern ist des Müllers Lust',
     gruppe: 'volkslieder',
     hintergrund: 'sterne',
-    tempo: 120,
+    tempo: 76,
     einzaehlen: 3,
     zuordnung: {
       5: { E4: 0, F4: 0, G4: 0, A4: 1, H4: 1, C5: 1, 'C#5': 1, D5: 2, E5: 3, F5: 4, G5: 4 }
@@ -491,7 +525,7 @@ const LIEDER = [
     ],
     melodie: [
       'G4:1 C5:1.5 G4:0.5 E4:1 F4:1 G4:1.5 A4:0.5 G4:1 C5:1',
-      'E5:1.5 G4:0.5 C5:1 D5:1 E5:1.5 F5:0.5 E5:1 C5:1 E5:2 D5:2 C5:3 G4:1',
+      'E5:1.5 D5:0.5 C5:1 D5:1 E5:1.5 F5:0.5 E5:1 C5:1 E5:2 D5:2 C5:3 G4:1',
       'D5:1 D5:1 E5:0.5 D5:0.5 C#5:0.5 D5:0.5 H4:1 D5:1 G4:1 G4:1',
       'D5:1 D5:1 E5:0.5 D5:0.5 C#5:0.5 D5:0.5 H4:1 D5:1 G4:1 G4:1',
       'A4:1 H4:1 C5:1 D5:1 E5:1.5 D5:0.5 C5:1 E5:1 G5:2 H4:2 C5:3'
@@ -502,7 +536,7 @@ const LIEDER = [
     name: 'Die Gedanken sind frei',
     gruppe: 'volkslieder',
     hintergrund: 'sterne',
-    tempo: 116,
+    tempo: 76,
     einzaehlen: 2,
     zuordnung: {
       5: { C4: 0, D4: 0, E4: 1, F4: 1, G4: 2, A4: 2, H4: 2, C5: 3, D5: 4, E5: 4 }

@@ -152,4 +152,5 @@ dd { margin: 0; font-size: min(2.4rem, 8.5vh); font-weight: 800; font-variant-nu
 .zurueck-knopf { --zk-grund: var(--tafel); --zk-farbe: var(--gruen); --zk-rand: 2px solid var(--gold); --zk-schatten: 0 4px 10px rgba(40,30,15,0.3); }
 /* oben links steht "Zurück": Ist die linke Spalte schmal, rückt die Überschrift nach rechts */
 @media (max-width: 1300px) { #vorschau-kasten h1, #renn-kasten h1 { align-self: flex-end; } }
+@media (min-width: 951px) and (max-width: 1300px) { #renn-titel { font-size: min(2.4rem, 10vh); line-height: min(4.2rem, 13.5vh); } }
 @media (max-width: 700px) { #vorschau-kasten h1, #renn-kasten h1 { font-size: 1.45rem; padding: 0 0.4rem; } }
