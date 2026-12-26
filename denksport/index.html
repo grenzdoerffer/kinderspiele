@@ -15,7 +15,7 @@
 <link rel="stylesheet" href="../css/stil.css?v=6.17">
 <style>
 /* Kacheln wie auf der Startseite (css/stil.css), hier mittig nebeneinander, Platz für sechs */
-#kacheln { --spalten: 3; --reihen: 2; display: flex; flex-wrap: wrap; width: 100%; padding: 0 var(--rand) 14px; }
+#kacheln { --spalten: 3; --reihen: 2; display: flex; flex-wrap: wrap; box-sizing: content-box; width: calc(var(--spalten) * var(--k) + (var(--spalten) - 1) * var(--luecke) + 2px); max-width: 100%; padding: 0 0 14px; }
 #menue #titel { padding: 0 var(--zk-breite); }
 .zurueck-knopf { z-index: 10; }
 #titel span:nth-child(6) { color: #ff5d9e; }
@@ -25,7 +25,7 @@
 }
 @media (orientation: portrait) {
   #kacheln { --spalten: 2; --reihen: 3; }
-  #menue #titel { padding: 0; }
+  #menue #titel { padding: 48px 0 0; }
 }
 </style>
 </head>
