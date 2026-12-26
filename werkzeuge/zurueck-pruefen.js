@@ -2,7 +2,7 @@
 // genau ein Knopf, 10 px vom sicheren Rand, 112 x 52 px, ganz antippbar; kein Text und kein Knopf liegt darunter.
 // Vier Fenstergrößen, jeweils ohne und mit nachgestelltem Geräterand.
 // Aufruf:  node werkzeuge/zurueck-pruefen.js [seite,seite] [Ordner für Bildschirmfotos]   -> "GESAMT: OK"
-// Seiten: seifenblasen sudoku orca frechdachse pferdesport rhythmus daecherkatze wuerfel himmelsbahn rennen modenschau
+// Seiten: seifenblasen sudoku orca frechdachse pferdesport fantasiepferde rhythmus daecherkatze wuerfel himmelsbahn rennen modenschau
 //         blechkrawall ballduell vierballons dreier zuzweit denksport bilderraetsel lichteraus leitungen schiebebild wimmelbild verbindungsprobe liederheft startseite. Neues Spiel: unten bei SEITEN eintragen.
 'use strict';
 const fs = require('fs'), path = require('path'), http = require('http'), os = require('os');
@@ -28,6 +28,7 @@ const SEITEN = {
   frechdachse: ['spiele/frechdachse/', [['start', '', 1500], ['spiel', klick('#stufe-mittel'), 900],
     ['pause', 'window.dispatchEvent(new Event("blur"))', 400], ['ergebnis', zeig(['ergebnis-schirm'], ['pause', 'anzeige', 'lade-knopf'])],
     ['laden', zeig(['lade-schirm'], ['ergebnis-schirm'])]]],
+  fantasiepferde: ['spiele/pferdesport/fantasie/', [['stall', '', 4500], ['pferde', klick('#reiter-7'), 400], ['stufen', klick('#los'), 500], ['spiel', klick('[data-stufe=leicht]'), 1500], ['pause', klick('#pause-knopf'), 300]]],
   pferdesport: ['spiele/pferdesport/', [['start', '', 1200], ['orte', klick('#sport-springen'), 500], ['auswahl', klick('#aussehen-knopf'), 500],
     ['orte-galopp', klick('#wahl-zurueck') + ';' + klick('#ort-zurueck') + ';' + klick('#sport-galopp'), 500], ['auswahl-galopp', klick('#aussehen-knopf'), 600],
     ['spiel', klick('#renn-menue') + ';' + klick('#sport-springen') + ';' + klick('#orte button'), 2500],

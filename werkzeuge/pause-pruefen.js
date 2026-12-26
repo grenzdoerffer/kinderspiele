@@ -35,6 +35,7 @@ const SPIELE = {
   pferdesport: { start: [[klick('#sport-springen'), 200], [klick('#orte button'), 2000], ['window.dispatchEvent(new KeyboardEvent("keydown",{code:"ArrowUp",key:"ArrowUp"}))', 1200]],
     zeit: 'PferdTest.zustand().t', amStart: 'PferdTest.phase()==="start"' },
   galopprennen: { ordner: 'pferdesport', start: [[klick('#sport-galopp'), 200], [klick('#orte button'), 6500]], zeit: 'RennTest.zustand().t', amStart: 'RennTest.phase()==="start"' },
+  fantasiepferde: { ordner: 'pferdesport/fantasie', start: [['new Promise(r=>{const u=setInterval(()=>{if(window.Fantasiepferde){clearInterval(u);r()}},50)})', 300], [klick('#los'), 300], [klick('[data-stufe=leicht]'), 1500]], zeit: 'Fantasiepferde.ritt().uhr', amStart: 'Fantasiepferde.lage()==="stufen"' },
   hindernisrennen: { ordner: 'pferdesport', start: [[klick('#sport-hindernis'), 200], [klick('#orte button'), 6500]], zeit: 'RennTest.zustand().t', amStart: 'RennTest.phase()==="start"' },
   modenschau: { start: [['', 2500], [klick('#zu-schau'), 600], [klick('#motto-los'), 900], [klick('#fertig'), 3500]],
     zeit: 'SCHAU.test().zeit', amStart: '!document.getElementById("start").hidden', zaehlt: 2100 },

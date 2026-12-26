@@ -217,3 +217,8 @@ Alle Stücke sind gemeinfrei. Übernommen sind nur Töne und Längen, die Melodi
 
 - 3D-Bibliothek three.js r160 (`three.min.js`): MIT-Lizenz, Text in `three-LIZENZ.txt`. Mitgeliefert, kein Nachladen aus dem Netz.
 - Strecken, Fahrzeuge, Umgebungen und Klänge: selbst entworfen und im Spiel berechnet. Streckenbilder sind Aufnahmen aus dem Spiel. Kachelbild selbst erzeugt mit Z-Image-Turbo (Apache 2.0), Dezember 2026.
+
+## Fantasiepferde (spiele/pferdesport/fantasie/)
+
+- 3D-Bibliothek three.js r160 (`three.min.js`): MIT-Lizenz, Text in `three-LIZENZ.txt`. Mitgeliefert, kein Nachladen aus dem Netz.
+- Pferd, Ausstattung, Landschaft, Muster und Klänge: selbst entworfen und im Spiel berechnet. Das Kartenbild ist eine Aufnahme aus dem Spiel.

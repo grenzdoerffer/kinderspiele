@@ -71,7 +71,7 @@
     el('tipp-pc').textContent = m.tasten;
     el('tipp').hidden = !tipp && document.body.classList.contains('touch');
   }
-  Array.prototype.forEach.call(document.querySelectorAll('.sportkarte'), function (b) {
+  Array.prototype.forEach.call(document.querySelectorAll('.sportkarte[data-sport]'), function (b) {
     b.addEventListener('click', function () { wurzel.Ton.wecken(); wurzel.Sport.waehlen(b.dataset.sport); wurzel.Sport.zeigen('ort'); });
   });
   el('ort-zurueck').addEventListener('click', function () { wurzel.Sport.zeigen('haupt'); });

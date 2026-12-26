@@ -76,6 +76,7 @@ Mehrere Sitzungen arbeiten gleichzeitig, jede in ihrem Ordner, alle auf `main`, 
 | C:\SPIELE-SUDOKU | Sudoku | `sudoku` |
 | C:\SPIELE-WUERFEL | Würfel | `wuerfel` |
 | C:\SPIELE-PFERDESPORT | Pferdesport | `pferdesport` |
+| C:\SPIELE-FANTASIEPFERDE | Fantasiepferde, Teil vom Pferdesport in `spiele/pferdesport/fantasie/` (Auszug der Webseite in `online\`, dort ändern; nutzt als Ausnahme die mitgelieferte 3D-Bibliothek three.js) | `pferdesport` |
 | C:\SPIELE-MODENSCHAU | Modenschau | `modenschau` |
 | C:\SPIELE-KATZE | Dächerkatze | `daecherkatze` |
 | C:\SPIELE-FRECHDACHSE | Frechdachse | `frechdachse` |
