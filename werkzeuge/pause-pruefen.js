@@ -30,9 +30,9 @@ const SPIELE = {
     zeit: 'BlechkrawallTest.spiel().zeit', amStart: '!document.getElementById("gegner-schirm").hidden', hinten: 'buehne' },
   rennen: { start: [[klick('.welt'), 100], ['new Promise(r=>{const u=setInterval(()=>{if(Rennen.Lauf.phase==="rennen"){clearInterval(u);r()}},50)})', 1200]],
     zeit: 'Rennen.Lauf.zeit', amStart: 'document.getElementById("startschirm").style.display!=="none"', zaehlt: 2100 },
-  pferdesport: { start: [[klick('#start-springen'), 2000], ['window.dispatchEvent(new KeyboardEvent("keydown",{code:"ArrowUp",key:"ArrowUp"}))', 1200]],
+  pferdesport: { start: [[klick('#sport-springen'), 200], [klick('#orte button'), 2000], ['window.dispatchEvent(new KeyboardEvent("keydown",{code:"ArrowUp",key:"ArrowUp"}))', 1200]],
     zeit: 'PferdTest.zustand().t', amStart: 'PferdTest.phase()==="start"' },
-  galopprennen: { ordner: 'pferdesport', start: [[klick('#start-galopp'), 6500]], zeit: 'RennTest.zustand().t', amStart: 'RennTest.phase()==="start"' },
+  galopprennen: { ordner: 'pferdesport', start: [[klick('#sport-galopp'), 200], [klick('#orte button'), 6500]], zeit: 'RennTest.zustand().t', amStart: 'RennTest.phase()==="start"' },
   modenschau: { start: [['', 2500], [klick('#zu-schau'), 600], [klick('#motto-los'), 900], [klick('#fertig'), 3500]],
     zeit: 'SCHAU.test().zeit', amStart: '!document.getElementById("start").hidden', zaehlt: 2100 },
 };

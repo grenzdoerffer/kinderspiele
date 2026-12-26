@@ -310,7 +310,7 @@ async function versionen() {
   await verbinden(b, c);
   ok(await b.bis('/alte Spiel/.test(document.querySelector("#zz-start .zz-meldung").textContent)', 20000) && await c.bis('/alte Spiel/.test(document.querySelector("#zz-start .zz-meldung").textContent)'), 'Hinweis auf beiden, wenn ein Gerät noch die alte Version hat');
   const d = await Fenster.neu('Allein', 1180, 820);
-  await d.tipp('#start-galopp');
+  await d.tipp('#sport-galopp'); await d.tipp('#orte button');
   ok(await d.bis(T + 'phase()==="lauf"', 25000) && await d.js('!RennTest.duell() && RennTest.zustand().pferde.filter(p=>p.mensch).length===1') && !vermittlung(d).length, 'allein: fünf Computerpferde wie bisher, kein Netzwerkzugriff');
 }
 async function lauf() {

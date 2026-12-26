@@ -133,7 +133,7 @@ Würfel für Brettspiele in `spiele/wuerfel/` (1 bis 6 Würfel, einzelne festhal
 Rechenteil in `spiele/sudoku/logik.js` (Stufen `mittel` 6×6, `schwer` 9×9, `meister` 9×9 mit weniger Vorgaben), Oberfläche in `spiel.js`. Nach Änderungen `node werkzeuge/sudoku-pruefen.js`; es muss "GESAMT: OK" melden. Speicher: `kinderspiele.sudoku.stufe`, `kinderspiele.sudoku.bestzeit.<stufe>`. Kennungen nie ändern: `mittel` heißt im Spiel Leicht, `schwer` heißt Mittel, `meister` heißt Schwer. Ein Tipp auf die Stufe startet sofort.
 
 ## Pferdesport
-Zwei Sportarten auf einem Startbild (`sport.js`), jede mit eigener Stufe; "Pferd, Farbe, Ort" öffnet die Auswahl.
+Einstieg (`sport.js`, ab 8.1): zuerst die Sportart (`#haupt`), dann Stufe und Ort (`#ort-schirm`); der Tipp auf den Ort startet sofort. "Pferd und Farbe" öffnet die Auswahl der Sportart. "Zurück" aus Ritt und Ergebnis führt zu den Orten. Eine Sportart meldet sich mit `Sport.menue` an.
 
 Springreiten (ab 7.0 aus der Reitersicht, frei geritten): Regeln `logik.js` (`Ritt`, feste Rechenschritte, Stellwerte `STUFE` und `W`), sieben Parcours `kurse.js` (je zehn Hindernisse, zufällig gewählt und gespiegelt), Zeichnung `bild.js` (WebGL 1, liest nur), Auswahl `daten.js`, Ton `ton.js`, Oberfläche `spiel.js`.
 - Die Spielerin steuert alles: links/rechts lenken, Schneller, Langsamer, Sprung (PC: Pfeiltasten, Enter; Leertaste = Pause). Lässt sie "Schneller" los, wird das Pferd von selbst langsamer. Ohne Absprung oder zu langsam scheut es, weicht zurück und muss neu anreiten.
