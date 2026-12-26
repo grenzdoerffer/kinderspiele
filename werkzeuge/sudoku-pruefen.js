@@ -2,7 +2,7 @@
 // Aufruf:  node werkzeuge/sudoku-pruefen.js
 const path = require('path');
 const S = require(path.join(__dirname, '..', 'spiele', 'sudoku', 'logik.js'));
-const SOLL = { leicht: [4, 2, 2, 8], mittel: [6, 2, 3, 18], schwer: [9, 3, 3, 36] };
+const SOLL = { mittel: [6, 2, 3, 18], schwer: [9, 3, 3, 36], meister: [9, 3, 3, 28] };
 let fehler = 0;
 function pruefe(ok, text) {
   if (ok) return;
