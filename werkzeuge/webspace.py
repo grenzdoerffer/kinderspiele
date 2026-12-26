@@ -6,7 +6,7 @@
 # Welche Dateien oben sind, merkt sich .htstand.json auf dem Webspace. Was nicht von hier stammt, bleibt unberührt.
 import sys
 sys.stdout.reconfigure(encoding='utf-8')
-import contextlib, ctypes, ctypes.wintypes, hashlib, io, json, msvcrt, os, pathlib, secrets, shutil, subprocess, tarfile, tempfile, time, unicodedata
+import contextlib, ctypes, ctypes.wintypes, hashlib, io, json, msvcrt, os, pathlib, re, secrets, shutil, subprocess, tarfile, tempfile, time, unicodedata
 import urllib.error, urllib.request
 from urllib.parse import quote
 
@@ -61,20 +61,22 @@ class Ftp:
 
     def lauf(self, zeilen, zeit=900):
         # Benutzer und Passwort gehen nur über die Standardeingabe an curl
-        k = ['user = ' + z(self.g['name'] + ':' + self.g['passwort']), 'ssl-reqd', 'silent', 'show-error', 'fail-early',
+        k = ['user = ' + z(self.g['name'] + ':' + self.g['passwort']), 'ssl-reqd', 'silent', 'show-error', 'verbose', 'fail-early',
              'connect-timeout = 20', 'speed-limit = 1', 'speed-time = 60']
         if CACERT:
             k += ['cacert = ' + z(CACERT), 'ssl-revoke-best-effort']
         r = subprocess.run([str(CURL), '-K', '-'], input='\n'.join(k + zeilen).encode('utf-8'), capture_output=True, timeout=zeit)
-        return r.returncode, r.stdout, r.stderr.decode('utf-8', 'replace')
+        # Aus dem Verlauf nur die Antworten des Servers ("< 530 ..."); was wir senden, auch das Passwort, fliegt sofort weg.
+        antworten = [t[2:].strip() for t in r.stderr.decode('utf-8', 'replace').splitlines() if re.match(r'< [45]\d\d[ -]', t)]
+        return r.returncode, r.stdout, antworten[-1] if antworten else ''
 
     def pruefe(self, erg):
         code, aus, err = erg
         if code:
             text = {6: 'Der Server wurde nicht gefunden. Stimmt der Servername?', 7: 'Keine Verbindung zum Server.', 28: 'Der Server antwortet nicht.',
                     9: 'Den Ordner auf dem Webspace gibt es nicht.', 60: 'Das Zertifikat des Servers passt nicht. Servernamen genau wie bei all-inkl eintragen.',
-                    64: 'Der Server bietet keine Verschlüsselung an.', 67: 'Benutzername oder Passwort ist falsch.'}.get(code, 'Die Übertragung ist abgebrochen.')
-            raise Fehler('%s (curl %d)' % (text, code))
+                    64: 'Der Server bietet keine Verschlüsselung an.', 67: 'Der Server lehnt Benutzername oder Passwort ab.'}.get(code, 'Die Übertragung ist abgebrochen.')
+            raise Fehler('%s (curl %d)%s' % (text, code, '\nWörtliche Antwort des Servers: ' + err if err else ''))
         return aus
 
     def namen(self):
@@ -220,7 +222,17 @@ def zugang_pruefen(server, name, passwort, ordner):
         raise Fehler('Server, Benutzername und FTP-Passwort werden gebraucht.')
     if any(ord(c) < 32 for t in g.values() for c in t):
         raise Fehler('In einem Feld steckt ein unsichtbares Zeichen. Bitte das Feld leeren und neu ausfüllen.')
-    Ftp(g).namen()          # meldet Anmeldefehler, bevor irgendetwas übertragen wird
+    try:
+        Ftp(g).namen()      # meldet Anmeldefehler, bevor irgendetwas übertragen wird
+    except Fehler as f:
+        if '(curl 67)' not in str(f):
+            raise
+        zusatz = '\nGesendet wurde ein Passwort mit %d Zeichen.' % len(g['passwort'])
+        if passwort != passwort.strip():
+            zusatz += ' Leerzeichen am Anfang oder Ende habe ich weggelassen.'
+        if not g['passwort'].isascii():
+            zusatz += ' Es enthält Umlaute oder andere besondere Zeichen. Nimm im KAS besser nur Buchstaben und Ziffern.'
+        raise Fehler(str(f) + zusatz) from None
     return g
 
 

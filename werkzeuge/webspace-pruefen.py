@@ -64,7 +64,7 @@ subprocess.run([openssl, 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days
                 '-subj', '/CN=localhost', '-addext', 'subjectAltName=DNS:localhost'], check=True, capture_output=True)
 ziel = tmp / 'server/spiele'; ziel.mkdir(parents=True)
 # mit allem, was beim Übergeben schiefgehen kann
-PW, SEITE = 'Ä ß§"\\%€:#\'$&' + secrets.token_urlsafe(8), 'Grün ß"\\%€&+' + secrets.token_urlsafe(6)
+PW, SEITE = '!"#$%&\'()*+,-./:;<=>?@[\\]^_`{|}~Ä ß§"\\%€:#\'$&' + secrets.token_urlsafe(8), 'Grün ß"\\%€&+' + secrets.token_urlsafe(6)
 cfg = tmp / 'cfg.json'
 cfg.write_text(json.dumps({'cert': str(tmp / 'a.pem'), 'key': str(tmp / 'a.key'), 'user': 'test', 'pass': PW, 'log': str(tmp / 'ftp.log')}))
 (tmp / 'router.php').write_text(ROUTER, encoding='utf-8')
@@ -129,10 +129,10 @@ zug = {'server': 'localhost:%d' % F, 'name': 'test', 'passwort': PW, 'ordner': '
 try:
     time.sleep(1)
     (ziel / 'fremd.txt').write_text('x')
-    a = fenster('einrichten', dict(zug, seite2='anders'), dict(zug, seite1='kurz', seite2='kurz'), dict(zug, passwort='falsch'), dict(zug, ordner='gibtsnicht'), zug)
+    a = fenster('einrichten', dict(zug, seite2='anders'), dict(zug, seite1='kurz', seite2='kurz'), dict(zug, passwort=' fälsch '), dict(zug, ordner='gibtsnicht'), zug)
     if a[3][0] is not False or a[4][0] is not False or 'fremd' not in a[4][1]: print([x[:2] for x in a])
     ok('verschieden' in a[0][1] and 'mindestens 8' in a[1][1] and not (tmp / 'konfig').exists(), 'Seitenpasswort: verschieden oder zu kurz')
-    ok(a[2][0] is False and 'Passwort ist falsch' in a[2][1] and a[2][2]['server'] == zug['server'] and a[2][2]['seite1'] == SEITE, 'falsches FTP-Passwort: klare Meldung, Eingaben bleiben')
+    ok(a[2][0] is False and 'Antwort des Servers: 530 falsch' in a[2][1] and '6 Zeichen' in a[2][1] and 'Leerzeichen' in a[2][1] and 'Umlaute' in a[2][1] and 'fälsch' not in a[2][1] and a[2][2]['server'] == zug['server'] and a[2][2]['seite1'] == SEITE, 'falsches FTP-Passwort: klare Meldung, Eingaben bleiben')
     ok('gibt es nicht' in a[3][1] and not (tmp / 'server/gibtsnicht').exists(), 'falscher Ordner: klare Meldung')
     ok('etwas anderes: fremd.txt' in a[4][1] and not (ziel / '.htaccess').exists(), 'fremder Ordner: nichts geändert')
     ok(a[0][3] == '•', 'Passwörter sind verdeckt')
