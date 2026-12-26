@@ -116,6 +116,7 @@ Alle Stücke sind gemeinfrei. Übernommen sind nur Töne und Längen, die Melodi
 - Panorama, Rand-Objekte, Tiere, Hindernisse, Schneemobile und Pistenraupen (keine Markenfahrzeuge); zugeschnitten, freigestellt und verkleinert (tools/bilder-verarbeiten.py).
 - Eistunnel (eisberg-einfahrt.webp, eiszapfen-1 bis -5.webp, eiskristall-1 bis -5.webp): selbst erzeugt mit Z-Image-Turbo (Apache 2.0), Dezember 2026; freigestellt. Wände, Decke und Licht im Tunnel zeichnet das Spiel selbst.
 - Szenen und Funde im Eistunnel (bilder/winterberge/eisszene-*.webp): selbst erzeugt mit Z-Image-Turbo, die ersten sieben auch mit Wan 2.2 (beide Apache 2.0), Dezember 2026; freigestellt, kühl getönt, mit Schnee und Luftblasen zusammengesetzt.
+- Tunnel der übrigen Rennwelten (bilder/*/tunnel-*.webp und bilder/tunnel/): selbst erzeugt mit Z-Image-Turbo (Apache 2.0), Dezember 2026; freigestellt. Wände, Decke und Licht zeichnet das Spiel selbst.
 
 ## Bilder der Rennwelt "Bergpass" (spiele/rennen/bilder/bergpass/)
 
@@ -187,6 +188,10 @@ Alle Stücke sind gemeinfrei. Übernommen sind nur Töne und Längen, die Melodi
 ## Vier Ballons (spiele/vierballons/)
 
 - Alle Bilder samt Kachel (kachel.webp) sind selbst im Code gezeichnet, die Töne im Code erzeugt.
+
+## Denksport und Bilderrätsel (denksport/, spiele/bilderraetsel/)
+
+- Alle Motive und beide Kacheln (kachel.webp) sind selbst im Code gezeichnet, die Töne im Code erzeugt.
 
 ## Tic-Tac-Toe (spiele/dreier/)
 

@@ -265,7 +265,7 @@ Rennen.ZuZweit = (function () {
     }
     function pauseText() {
       if (!verbunden || !einerFaehrt()) return '';
-      return fehlt ? 'Das andere Gerät ist kurz weg. Es wird gesucht.' : pause && pause.schaut ? 'Auf dem anderen Gerät werden gerade die Bilder im Eis angeschaut.' : 'Beide Autos stehen.';
+      return fehlt ? 'Das andere Gerät ist kurz weg. Es wird gesucht.' : pause && pause.schaut ? 'Auf dem anderen Gerät werden gerade Bilder angeschaut.' : 'Beide Autos stehen.';
     }
 
     // ---------- Rennen ----------
@@ -476,7 +476,7 @@ Rennen.ZuZweit = (function () {
       else if (ev.key === 'Enter') { ev.preventDefault(); verbinden(); }
     });
     el('zz-start-zurueck').addEventListener('click', function () {
-      if (vonAuswahl) { location.href = '../../zuzweit/index.html?v=9.2'; return; }
+      if (vonAuswahl) { location.href = '../../zuzweit/index.html?v=10.0'; return; }
       zeige('');
       spiel.startbild();
     });
