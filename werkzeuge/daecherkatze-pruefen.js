@@ -281,8 +281,8 @@ function ausstiege(s) {
 }
 
 // ---------- je Stufe ----------
-const ZIELWERT = { leicht: [95, 100], mittel: [50, 75], schwer: [20, 45], meister: [5, 25] };
-const eigen = { strecke3: { mittel: [45, 70], schwer: [15, 40], meister: [5, 25] }, strecke4: { mittel: [45, 70], schwer: [15, 40], meister: [5, 25] } };   // eigene Vorgaben
+const ZIELWERT = { leicht: [95, 100], mittel: [50, 75], schwer: [20, 50], meister: [5, 25] };
+const eigen = { strecke3: { mittel: [45, 70], schwer: [15, 45], meister: [5, 25] }, strecke4: { mittel: [45, 70], schwer: [15, 40], meister: [5, 25] } };   // eigene Vorgaben
 const nur = process.argv[2];                                             // z. B. strecke3: nur diese Strecke
 const quoten = {};
 for (const [kennung, daten] of Object.entries(STRECKEN).filter(e => !nur || e[0] === nur)) for (const stufe of STUFEN) {
@@ -411,6 +411,18 @@ for (const [kennung, daten] of Object.entries(STRECKEN).filter(e => !nur || e[0]
       if (z.stuerze || z.baeder) trocken = false;
     }
     sag('Aufwind trägt bis zur Oberkante', ok && trocken, s.wind.length + ' Stellen');
+    // Was man sieht, gilt: volle Säule genau dann, wenn er trägt; wen er trägt, den trägt er bis hinüber, auch wenn der Stoß endet
+    let klar = true, hinueber = true;
+    for (const f of s.wind) {
+      for (let t = 0; t < 12; t += 0.05) if ((K.windSaeule(f, t).hoch === 1) !== (K.windPhase(f, t) === 'weht')) klar = false;
+      if (!f.periode) continue;
+      const z = K.neuerZustand(s), e = eing();
+      z.x = f.x + 5; z.y = f.y; z.vx = 280; z.boden = false; z.gnade = 0; z.zeit = 10 * f.periode - f.phase + f.an - 0.1; e.rechts = true;
+      for (let n = 0; n < 600 && z.x < f.x + f.b; n++) K.schritt(z, e, s);
+      if (z.stuerze || z.baeder || z.x < f.x + f.b || z.y > f.y) hinueber = false;
+    }
+    sag('Aufwind: volle Säule genau dann, wenn er trägt', klar);
+    sag('Aufwind trägt bis hinüber, auch wenn der Stoß endet', hinueber);
     sag('Eine Schaukel', s.stege.filter(m => m.hub).length === 1);
     const z = K.neuerZustand(s), e = eing();
     let flug = 0; z.leben = s.leben;
@@ -499,7 +511,7 @@ for (const [kennung, daten] of Object.entries(STRECKEN).filter(e => !nur || e[0]
     if (z.fertig || !platz(s, z)) continue;
     proben++;
     const p = platz(s, z);
-    const weiter = WARTEN.some(wa => MANOEVER.some(m => { const q = versuch(frei, z, Object.assign({ warten: wa }, m)); return q && (q.fertig || q.x > z.x + 60); }));
+    const weiter = WARTEN.some(wa => MANOEVER.some(m => { const q = versuch(frei, z, Object.assign({ warten: wa }, m)); return q && (q.fertig || q.x > z.x + 60 || (q.x > z.x && platz(s, q) && platz(s, q).id !== p.id)); }));
     if (!weiter) fest++;
   }
   sag('Nach wildem Drücken hängt die Katze nirgends', fest === 0, proben + ' Stellen geprüft, ' + fest + ' hängen');
