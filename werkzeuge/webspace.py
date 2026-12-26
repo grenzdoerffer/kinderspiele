@@ -79,7 +79,7 @@ class Ftp:
 
     def namen(self):
         aus = self.pruefe(self.lauf(['list-only', 'url = ' + z(self.basis)])).decode('utf-8', 'replace')
-        return [n for n in (t.strip().rsplit('/', 1)[-1] for t in aus.splitlines()) if n not in ('', '.', '..')]
+        return [n for n in (t.strip().rsplit('; ', 1)[-1].rsplit('/', 1)[-1] for t in aus.splitlines()) if n not in ('', '.', '..')]
 
     def holen(self, rel):
         erg = self.lauf(['url = ' + z(self.url(rel))])
