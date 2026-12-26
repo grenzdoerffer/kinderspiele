@@ -3,7 +3,7 @@
 ## Bilder der Liedkacheln und Liedhintergründe (spiele/rhythmus/bilder/lieder/)
 
 - Die Bilder der Liedkacheln und Liedhintergründe sind selbst erzeugt mit Googles Bildgenerator Gemini (KI-generiert), Dezember 2026.
-- Ausnahme "Für Elise" (`fuer-elise-*`): selbst erzeugt auf dem eigenen PC mit Z-Image-Turbo (KI-generiert), Dezember 2026.
+- Ausnahmen "Für Elise" (`fuer-elise-*`) und die Volkslieder (`haenschen-klein-*`, `alle-meine-entchen-*`, `alle-voegel-*`, `der-mond-*`, `das-wandern-*`, `die-gedanken-*`): selbst erzeugt auf dem eigenen PC mit Z-Image-Turbo (KI-generiert), Dezember 2026.
 
 ## App-Symbole (icon-180.png, icon-192.png, icon-512.png, icon-maskable-192.png, icon-maskable-512.png)
 
@@ -75,6 +75,17 @@ SOFTWARE.
 - "Jingle Bells": Lied von James Lord Pierpont, gemeinfrei; Melodie der Strophe nach dem Wikibooks-Liederbuch (https://de.wikibooks.org/wiki/Liederbuch/_Jingle_Bells, CC BY-SA).
 - "Maria durch ein Dornwald ging": Volksweise, Verfasser unbekannt, erster Druck 1850 (Haxthausen); Notenfolge abgeglichen mit wiki.jurtenland.eu und liederprojekt.org.
 - "Für Elise" (WoO 59): Ludwig van Beethoven (1770 bis 1827), gemeinfrei. Takte 1 bis 22, rechte und linke Hand nach der gemeinfreien Notenausgabe des Mutopia-Projekts Nr. 931 (Notensatz Stelios Samelis, nach Breitkopf & Härtel 1888, "Public Domain"), verglichen mit der ABC-Fassung von Frank Nordberg (musicaviva.com). Ohne Wiederholungen, ein Ton (hohes E in Takt 13) eine Oktave tiefer.
+
+## Volkslieder im Rhythmusspiel (spiele/rhythmus/lieder.js)
+
+Alle Melodien sind gemeinfrei. Töne und Längen maschinell mit den Noten auf de.wikipedia verglichen, dazu mit einer zweiten Fassung. Die Akkorde sind selbst gesetzt, Liedtexte sind nicht enthalten.
+
+- "Hänschen klein": alte Volksweise, Niederschrift 1784; zweite Fassung: Deutsches Volksliedarchiv.
+- "Alle meine Entchen": Volksweise, Verfasser unbekannt; zweite Fassung: Essener Volksliedsammlung.
+- "Alle Vögel sind schon da": Melodie 18. Jahrhundert; zweite Fassung: ingeb.org.
+- "Der Mond ist aufgegangen": Johann Abraham Peter Schulz (1747 bis 1800), 1790; zweite Fassung: Böhme sowie Frank Nordberg.
+- "Das Wandern ist des Müllers Lust": Carl Friedrich Zöllner (1800 bis 1860), 1844; Schluss vereinfacht nach "Frau Nachtigall" (Straßburg 1928).
+- "Die Gedanken sind frei": Volksweise, Fassung der Schlesischen Volkslieder von 1842; zweite Fassung: ingeb.org, mit kleinen Abweichungen.
 
 ## Bilder der Rennwelt "Versunkene Stadt" (spiele/rennen/bilder/versunkene-stadt/)
 

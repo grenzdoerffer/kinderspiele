@@ -77,6 +77,7 @@ const STUFEN = {
 // eigenen Knopf (bild = Lied, dessen Kachelbild der Knopf zeigt).
 const GRUPPEN = {
   klassik: { name: 'Klassiker', start: true },
+  volkslieder: { name: 'Volkslieder', bild: 'alle-voegel' },
   weihnachten: { name: 'Weihnachtslieder', bild: 'kling-gloeckchen' }
 };
 const LIEDER = [
@@ -358,6 +359,149 @@ const LIEDER = [
       'A4:1.5 C4:0.5 E4:0.5 A4:0.5',
       'H4:1.5 E4:0.5 C5:0.5 H4:0.5',
       'A4:2'
+    ].join(' ')
+  },
+  {
+    id: 'haenschen-klein',
+    name: 'Hänschen klein',
+    gruppe: 'volkslieder',
+    hintergrund: 'sterne',
+    tempo: 120,
+    einzaehlen: 4,
+    zuordnung: {
+      5: { C4: 0, D4: 1, E4: 2, F4: 3, G4: 4 }
+    },
+    begleitung: {
+      stil: 'flott',
+      takt: 4,
+      auftakt: 0,
+      akkorde: 'C:4 G7:4 C:4 C:4 C:4 G7:4 C:4 C:4 G7:4 G7:4 C:4 C:4 C:4 G7:4 C:4 C:4'
+    },
+    melodie: [
+      'G4:1 E4:1 E4:2 F4:1 D4:1 D4:2 C4:1 D4:1 E4:1 F4:1 G4:1 G4:1 G4:2',
+      'G4:1 E4:1 E4:2 F4:1 D4:1 D4:2 C4:1 E4:1 G4:1 G4:1 C4:4',
+      'D4:1 D4:1 D4:1 D4:1 D4:1 E4:1 F4:2 E4:1 E4:1 E4:1 E4:1 E4:1 F4:1 G4:2',
+      'G4:1 E4:1 E4:2 F4:1 D4:1 D4:2 C4:1 E4:1 G4:1 G4:1 C4:4'
+    ].join(' ')
+  },
+  {
+    id: 'alle-meine-entchen',
+    name: 'Alle meine Entchen',
+    gruppe: 'volkslieder',
+    hintergrund: 'sterne',
+    tempo: 110,
+    einzaehlen: 4,
+    zuordnung: {
+      5: { C4: 0, D4: 0, E4: 1, F4: 2, G4: 3, A4: 4 }
+    },
+    begleitung: {
+      stil: 'flott',
+      takt: 4,
+      auftakt: 0,
+      akkorde: 'C:4 C:4 F:4 C:4 F:4 C:4 G7:4 C:4 G7:4 C:4'
+    },
+    melodie: [
+      'C4:1 D4:1 E4:1 F4:1 G4:2 G4:2',
+      'A4:1 A4:1 A4:1 A4:1 G4:4',
+      'A4:1 A4:1 A4:1 A4:1 G4:4',
+      'F4:1 F4:1 F4:1 F4:1 E4:2 E4:2',
+      'D4:1 D4:1 D4:1 D4:1 C4:4'
+    ].join(' ')
+  },
+  {
+    id: 'alle-voegel',
+    name: 'Alle Vögel sind schon da',
+    gruppe: 'volkslieder',
+    hintergrund: 'sterne',
+    tempo: 108,
+    einzaehlen: 4,
+    zuordnung: {
+      5: { C4: 0, D4: 1, E4: 1, F4: 2, G4: 3, A4: 3, C5: 4 }
+    },
+    begleitung: {
+      stil: 'flott',
+      takt: 4,
+      auftakt: 0,
+      akkorde: 'C:4 F:2 C:2 G7:2 C:2 G7:2 C:2 C:2 G7:2 C:2 G7:2 C:2 G7:2 C:2 G7:2 C:4 F:2 C:2 G7:2 C:2 G7:2 C:2'
+    },
+    melodie: [
+      'C4:1.5 E4:0.5 G4:1 C5:1 A4:1 C5:0.5 A4:0.5 G4:2 F4:1.5 G4:0.5 E4:1 C4:1 D4:2 C4:2',
+      'G4:1 G4:1 F4:1 F4:1 E4:1 G4:0.5 E4:0.5 D4:2',
+      'G4:1 G4:1 F4:1 F4:1 E4:1 G4:0.5 E4:0.5 D4:2',
+      'C4:1.5 E4:0.5 G4:1 C5:1 A4:1 C5:0.5 A4:0.5 G4:2 F4:1.5 G4:0.5 E4:1 C4:1 D4:2 C4:2'
+    ].join(' ')
+  },
+  {
+    id: 'der-mond',
+    name: 'Der Mond ist aufgegangen',
+    gruppe: 'volkslieder',
+    hintergrund: 'sterne',
+    tempo: 76,
+    einzaehlen: 3,
+    zuordnung: {
+      5: { C4: 0, D4: 1, E4: 2, F4: 3, G4: 3, A4: 4 }
+    },
+    begleitung: {
+      stil: 'feierlich',
+      takt: 4,
+      auftakt: 1,
+      akkorde: 'C:1 G:1 C:1 F:1 C:1 G7:2 C:2 C:2 F:1 C:1 G7:2 C:2 C:2 F:1 C:1 G:3 C:1 G:1 C:1 F:1 C:1 G7:2 C:2 C:2 F:1 C:1 G7:2 C:2 C:2 F:1 C:1 G7:2 C:3'
+    },
+    melodie: [
+      'C4:1',
+      'D4:1 C4:1 F4:1 E4:1 D4:2 C4:1',
+      'E4:1 E4:1 E4:1 A4:1 G4:1 F4:2 E4:1',
+      'E4:1 E4:1 E4:1 F4:1 E4:1 D4:3',
+      'C4:1 D4:1 C4:1 F4:1 E4:1 D4:2 C4:1',
+      'E4:1 E4:1 E4:1 A4:1 G4:1 F4:2 E4:1',
+      'E4:1 E4:1 E4:1 F4:1 E4:1 D4:1 D4:1 C4:3'
+    ].join(' ')
+  },
+  {
+    id: 'das-wandern',
+    name: 'Das Wandern ist des Müllers Lust',
+    gruppe: 'volkslieder',
+    hintergrund: 'sterne',
+    tempo: 120,
+    einzaehlen: 3,
+    zuordnung: {
+      5: { E4: 0, F4: 0, G4: 0, A4: 1, H4: 1, C5: 1, 'C#5': 1, D5: 2, E5: 3, F5: 4, G5: 4 }
+    },
+    begleitung: {
+      stil: 'flott',
+      takt: 4,
+      auftakt: 1,
+      akkorde: 'C:1 C:4 C:4 C:4 C:4 C:2 G7:2 C:4 G7:4 G7:4 G7:4 G7:4 F:4 C:2 Am:2 G7:4 C:3'
+    },
+    melodie: [
+      'G4:1 C5:1.5 G4:0.5 E4:1 F4:1 G4:1.5 A4:0.5 G4:1 C5:1',
+      'E5:1.5 G4:0.5 C5:1 D5:1 E5:1.5 F5:0.5 E5:1 C5:1 E5:2 D5:2 C5:3 G4:1',
+      'D5:1 D5:1 E5:0.5 D5:0.5 C#5:0.5 D5:0.5 H4:1 D5:1 G4:1 G4:1',
+      'D5:1 D5:1 E5:0.5 D5:0.5 C#5:0.5 D5:0.5 H4:1 D5:1 G4:1 G4:1',
+      'A4:1 H4:1 C5:1 D5:1 E5:1.5 D5:0.5 C5:1 E5:1 G5:2 H4:2 C5:3'
+    ].join(' ')
+  },
+  {
+    id: 'die-gedanken',
+    name: 'Die Gedanken sind frei',
+    gruppe: 'volkslieder',
+    hintergrund: 'sterne',
+    tempo: 116,
+    einzaehlen: 2,
+    zuordnung: {
+      5: { C4: 0, D4: 0, E4: 1, F4: 1, G4: 2, A4: 2, H4: 2, C5: 3, D5: 4, E5: 4 }
+    },
+    begleitung: {
+      stil: 'wiegend',
+      takt: 3,
+      auftakt: 1,
+      akkorde: 'C:1 C:3 C:3 G7:3 C:3 C:3 C:3 G7:3 C:3 G7:3 C:3 G7:3 C:3 F:3 C:3 C:2 G7:1 C:2'
+    },
+    melodie: [
+      'G4:0.5 G4:0.5 C5:1 C5:1 E5:0.5 C5:0.5 G4:2 G4:1 F4:1 D4:1 G4:1 E4:1 C4:1',
+      'G4:1 C5:1 C5:1 E5:0.5 C5:0.5 G4:2 G4:1 F4:1 D4:1 G4:1 E4:1 C4:1',
+      'C5:1 H4:1 D5:1 D5:1 C5:1 E5:1 E5:1 H4:1 D5:1 D5:1 C5:1 E5:1 C5:1',
+      'A4:1 A4:1 C5:0.5 A4:0.5 G4:2 G4:0.5 E5:0.5 E5:0.5 D5:0.5 C5:1 H4:1 C5:2'
     ].join(' ')
   }
 ];
