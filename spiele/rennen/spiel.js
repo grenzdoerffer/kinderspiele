@@ -35,6 +35,7 @@
   var rennNummer = 0;
   var lauf = null;
   var zz = null;                  // Rennen zu zweit (zuzweit.js), weiter unten angelegt
+  var bl = null, rekordWelt = null;     // Bestenliste (bestenliste.js); rekordWelt: gerade wird deren feste Strecke gefahren
 
   var elTempo = document.getElementById('tempo-zahl'), tempoWarnt = false;
   var elPlatz = document.getElementById('platz');
@@ -178,9 +179,9 @@
     rennNummer++;
     var platz = Rennen.Garage.platz(platzNr);
     if (gemeinsam) { regeln = Rennen.Fern.regeln(gemeinsam.nummern.length); Rennen.Inhalte.setzen(strecke, daten, regeln); }
-    else regeln = Rennen.Niveau.vorbereiten(strecke, daten, platz.niveau);
+    else regeln = Rennen.Niveau.vorbereiten(strecke, daten, rekordWelt ? Rennen.Bestenliste.NIVEAU : platz.niveau);
     Rennen.Regeln = regeln;
-    lauf = Rennen.Rennlauf.neu(strecke, regeln, gemeinsam ? gemeinsam.samen : 1000 + rennNummer * 17, { form: Rennen.Autos.ERSATZ_FORM, farbe: platz.farbe }, gemeinsam);
+    lauf = Rennen.Rennlauf.neu(strecke, regeln, gemeinsam ? gemeinsam.samen : rekordWelt ? Rennen.Bestenliste.SAMEN : 1000 + rennNummer * 17, { form: Rennen.Autos.ERSATZ_FORM, farbe: platz.farbe }, gemeinsam);
     zeichner.saltoVorbereiten(platz.farbe);     // Salto-Bilder in der Wagenfarbe, vor dem Countdown
     Rennen.Lauf = lauf;
     Rennen.Zustand = lauf.spieler;
@@ -290,6 +291,11 @@
       document.getElementById('ziel-strecke').textContent = 'Strecke ' + streckenNummer + ' \u00b7 ' + daten.landschaftName;
       document.getElementById('ziel-warten').textContent = '';
       elZiel.style.display = 'flex';
+      if (rekordWelt) {       // zaehlt fuer die Bestenliste, nicht fuer das Niveau der Garage
+        document.getElementById('neue-strecke').style.display = 'none';
+        document.getElementById('ziel-warten').textContent = bl.fertig(erg.zeit);
+        return;
+      }
       // Das Rennen ist beendet: das Niveau fuer das naechste Rennen anpassen (abgebrochene Rennen kommen nie hierher)
       Rennen.Garage.rennenBeendet(platzNr, Rennen.Niveau.bewerten(lauf));
     }
@@ -632,6 +638,7 @@
     // Neue Strecke bei jedem "Los". Die Landschaft folgt aus der Nummer: bei fester Wahl passt sie immer, bei Zufall nach Moeglichkeit eine andere als zuvor.
     streckeZeigen(nummer);
     neuesRennen();
+    if (rekordWelt) bl.zu();
     elStart.style.display = 'none';
     startet = false;
     elStatus.textContent = '';
@@ -651,6 +658,8 @@
   // Ein abgebrochenes Rennen wird nicht gewertet (rennenBeendet wird nur im Ziel aufgerufen).
   function zumStartbild(ev) {
     ev.preventDefault();          // nicht dem Link zur Startseite folgen
+    var rekord = rekordWelt;
+    rekordWelt = null;
     laeuft = false;
     Rennen.Umschau.schliessen();
     pauseTaste(false);
@@ -669,6 +678,7 @@
     weltenMalen();
     anzeigeAendern();
     if (zz.an()) zz.zurueck();     // zu zweit: Geraet 1 waehlt die naechste Welt, das andere wartet
+    else if (rekord) { elStart.style.display = 'none'; bl.zeigen(rekord); }      // eine Stufe zurueck: von dort kam die Fahrt
   }
   document.getElementById('zurueck').addEventListener('click', zumStartbild);
   document.getElementById('ziel-zurueck').addEventListener('click', zumStartbild);
@@ -687,7 +697,8 @@
 
   // Tipp auf eine Welt: Das ist die Beruehrung, die iOS fuer Ton und Neigungssensor verlangt. Bei Kippen wird die Erlaubnis
   // deshalb sofort im Tipp erfragt (anfragen() unten), danach startet das Rennen.
-  function weltTippen(land) {
+  // rekordNummer: feste Strecke der Bestenliste
+  function weltTippen(land, rekordNummer) {
     var wunsch = gewaehlt;
     if (startet) return;
     if (zz.an()) {
@@ -696,10 +707,11 @@
       zz.starten(wuerfeln());
       return;
     }
-    landWahl = land;
+    rekordWelt = rekordNummer ? land : null;
+    if (!rekordWelt) landWahl = land;
     try { localStorage.setItem(LAND_SCHLUESSEL, landWahl); } catch (e) {}
     startet = true;
-    var nummer = Rennen.LandschaftWahl.nummerWuerfeln(streckenNummer, landWahl);
+    var nummer = rekordNummer || Rennen.LandschaftWahl.nummerWuerfeln(streckenNummer, landWahl);
     // Die Erlaubnis muss direkt im Tipp erfragt werden, deshalb vor dem Laden
     var erlaubnis = (wunsch === 'tasten' || !neigungMoeglich) ? null : Rennen.Neigung.anfragen();
     if (erlaubnis) elStatus.textContent = 'Einen Moment ...';
@@ -815,6 +827,7 @@
   var elUntertitel = document.querySelector('#start-titel p'), untertitel = elUntertitel.textContent;
   function weltwahl(an, text) {
     elStart.style.display = an ? '' : 'none';
+    document.getElementById('pille-liste').style.display = an ? 'none' : '';      // zu zweit gibt es keine Rekordfahrt
     elUntertitel.textContent = an ? 'Ihr seid verbunden. Tippe auf eine Welt, dann geht es für beide los.' : untertitel;
     elStatus.textContent = an ? text || '' : '';
     mehrSpaeter();
@@ -859,6 +872,11 @@
     meldung: function (text) { zeigeMeldung(text, 4, true); },
     ergebnis: gemeinsamesErgebnis
   });
+  bl = Rennen.Bestenliste.neu({
+    starten: weltTippen,
+    startbild: function () { elStart.style.display = ''; mehrSpaeter(); }
+  });
+  document.getElementById('pille-liste').addEventListener('click', function () { elStart.style.display = 'none'; bl.zeigen(landWahl === 'zufall' ? undefined : landWahl); });
   document.getElementById('start-zurueck').addEventListener('click', function (ev) {
     if (zz.an()) { ev.preventDefault(); zz.zurueck(); }
   });
