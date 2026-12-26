@@ -13,16 +13,16 @@ def auftrag(name, text, b, h, n, saat):
          "k": ["KSampler", {"model": ["s", 0], "seed": saat, "steps": 8, "cfg": 1.0, "sampler_name": "res_multistep", "scheduler": "simple", "positive": ["pos", 0], "negative": ["neg", 0], "latent_image": ["leer", 0], "denoise": 1.0}],
          "bilder": ["VAEDecode", {"samples": ["k", 0], "vae": ["vae", 0]}], "raus": ["SaveImage", {"images": ["bilder", 0], "filename_prefix": "wimmelbild/" + name}]}
     return json.loads(ruf('/prompt', {"front": vorn, "prompt": {k: {"class_type": v[0], "inputs": v[1]} for k, v in g.items()}}))['prompt_id']
-vorn = "--vorn" in sys.argv; arg = [a for a in sys.argv[1:] if a != "--vorn"]; opt = {'--saat': 11, '--n': 2}
+vorn = "--vorn" in sys.argv; arg = [a for a in sys.argv[1:] if a != "--vorn"]; opt = {'--saat': 11, '--n': 1}
 for o in list(opt):
     if o in arg: i = arg.index(o); opt[o] = int(arg[i + 1]); del arg[i:i + 2]
 szene, nur = arg[0], arg[1:]
 ziel = hier.parent / 'roh' / szene; ziel.mkdir(parents=True, exist_ok=True)
 liste = []
-for teil in ('', '-haeuser'):
+for teil in ('', '-haeuser', '-oben', '-oben2', '-oben3'):
     if szene + teil in kat.HINTER and (not nur or 'hintergrund' + teil in nur): liste.append(('hintergrund' + teil, *kat.HINTER[szene + teil]))
 for d in kat.SZENEN[szene]:
-    if not nur or d['id'] in nur:
+    if 'von' not in d and (not nur or d['id'] in nur):
         gross = d['art'] == 'g'; liste.append((d['id'], kat.STIL % (d['text'], d['grund']), 1024 if gross else 768, 1024 if gross else 768))
 offen = []
 for name, t, b, h in liste:

@@ -249,3 +249,30 @@ def lies(text):
         r.append(dict(id=k, h=int(h), art=a[0], leicht='*' in a, name=n, text=b[:-2] if gruen else b, grund='bright green' if gruen else 'bright magenta pink'))
     return r
 SZENEN = {'markt': lies(MARKT), 'wasser': lies(WASSER)}
+# Weitere Szenen aus wimmelbild-szenen-teile.txt. "von" nennt die Szene, in deren Ordner das Rohbild liegt.
+import pathlib as _p
+_s = None
+for _z in (_p.Path(__file__).resolve().parent / 'wimmelbild-szenen-teile.txt').read_text(encoding='utf8').splitlines():
+    if not _z.strip() or _z[0] == '#': continue
+    if _z[0] == '[': _s = _z[1:-1]; SZENEN[_s] = []; continue
+    if _z[0] == '=':
+        _q, *_ids = _z[1:].split(); _d = {t['id']: t for t in SZENEN[_q]}; _da = {t['id'] for t in SZENEN[_s]}
+        _ids = [j for i in _ids for j in (sorted(t for t in _d if t[0] == 'p' and t[1:].isdigit()) if i == 'p*' else [i])]   # p* = alle Leute
+        SZENEN[_s] += [dict(_d[i], von=_d[i].get('von', _q)) for i in _ids if i in _d and i not in _da]
+        for i in _ids:
+            if i not in _d: print('Hinweis: %s gibt es in %s nicht (Szene %s)' % (i, _q, _s))
+    else: SZENEN[_s] += lies(_z)
+_A = "Children's picture book illustration, gouache painting with fine ink outlines, warm colors. "
+_O = " No people, no animals, no text, no letters."
+_B = " The flat ground fills the entire picture edge to edge, seen from high above, even light, no objects, no horizon, no people, no text."
+for _n, _oben, _boden in [
+    ('hafen', "A wide harbor basin with calm blue water, far away a row of small colorful harbor houses and a few sailing boats, light blue sky with clouds. A long straight grey stone quay edge runs along the very bottom edge of the picture.", "Plain empty harbor quay pavement of large light grey beige stone slabs."),
+    ('garten', "A long straight green garden hedge and a white wooden picket fence seen exactly from the front, behind it trees, a cottage roof and light blue sky. A narrow strip of green lawn along the very bottom edge.", "Plain empty freshly mown light green lawn seen from far above, very fine short smooth grass texture like a golf course, soft watercolor, no flowers, no long blades, no leaves."),
+    ('weihnachten', "A long straight closed row of small old half-timbered town houses with snow covered roofs and warm glowing windows, winter evening, blue sky with stars, seen exactly from the front. A narrow strip of white snow along the very bottom edge.", "Plain empty trampled snow ground, white and light blue, a few soft footprints."),
+    ('haushalt', "A long interior wall of a cozy house seen exactly from the front, yellow wallpaper with small flowers, two windows with curtains, framed landscape paintings, a wooden skirting board along the very bottom edge.", "Plain empty light brown wooden plank floor, horizontal boards."),
+    ('tiere', "A wide savanna landscape with distant blue mountains, a green jungle edge and light sky with soft clouds. A straight strip of yellow green grass along the very bottom edge.", "Plain empty yellow green meadow ground with short grass and a few patches of earth."),
+    ('strand', "The blue turquoise sea with gentle waves up to a straight horizon, a small island and a white sailing boat far away, light blue summer sky. White foam of the waves and a strip of light yellow sand along the very bottom edge.", "Plain empty light yellow beach sand with soft small ripples."),
+]:
+    HINTER[_n] = [_A + _boden + _B, 2048, 1152]; HINTER[_n + '-oben'] = [_A + _oben + _O, 2048, 576]
+HINTER['haushalt-oben2'] = [_A + "A long interior wall of a cozy bedroom seen exactly from the front, light blue wallpaper with small stars, one window with white curtains, framed pictures of flowers, a white skirting board along the very bottom edge." + _O, 2048, 576]
+HINTER['haushalt-oben3'] = [_A + "A long interior wall of a cozy kitchen and bathroom seen exactly from the front, white and mint green wall tiles below, light green paint above, a small window with checkered curtains, a shelf with a few jars, a wooden skirting board along the very bottom edge." + _O, 2048, 576]

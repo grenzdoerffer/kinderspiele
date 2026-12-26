@@ -82,6 +82,8 @@
       const wie = orte(st.groesse); if (!(w.versuche(500, () => wie(t), st.von, st.bis) || w.versuche(1500, () => wie(t), st.von, 1))) ziele.delete(id); }
     for (const t of reste) { const wie = orte(st.groesse * 0.95), o = w.versuche(60, () => wie(t), 0.6, 1);
       if (o && ziele.size < st.zahl && t.name && (stufenName !== 'leicht' || t.leicht) && o.sicht / o.alle >= st.von) ziele.add(t.id); }
+    // Reicht es in einer engen Szene noch nicht, bekommen die übrigen Dinge etwas kleiner eine zweite Runde
+    if (ziele.size < st.zahl) for (const t of misch(kann.filter(t => t.art === 'z' && !liste.some(o => o.t === t)))) { if (ziele.size >= st.zahl) break; const wie = orte(Math.min(1, st.groesse)); if (w.versuche(1500, () => wie(t), st.von, 1)) ziele.add(t.id); }
     for (const id of [...ziele]) if (!liste.some(o => o.t.id === id)) ziele.delete(id);
     liste.forEach((o, i) => { o.nr = i; });
     return { B, H, liste, oben, stufe: stufenName, saat, reihenfolge: liste.slice().sort((a, b) => a.tief - b.tief || a.nr - b.nr), ziele: misch([...ziele]).map(id => liste.find(o => o.t.id === id)) };

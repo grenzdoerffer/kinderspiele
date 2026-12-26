@@ -1,14 +1,14 @@
 // Wimmelbild: Anzeige und Bedienung. Verschieben mit einem Finger oder der Maus, Größe mit zwei Fingern, Mausrad oder + und -.
 (function () {
   'use strict';
-  const $ = i => document.getElementById(i), L = window.WimmelLogik, S = window.WimmelSzenen, T = window.WimmelTon, DATEN = window.WimmelDaten;
-  const V = '?v=1.0', B = L.B, H = L.H, cv = $('bild'), cx = cv.getContext('2d'), wartezeit = 2600;
+  const $ = i => document.getElementById(i), L = window.WimmelLogik, S = window.WimmelSzenen, T = window.WimmelTon, DATEN = window.WimmelDaten = {};
+  const V = '?v=1.1', B = L.B, H = L.H, cv = $('bild'), cx = cv.getContext('2d'), wartezeit = 2600;
   let szene = 'markt', stufe = null, bild = null, bilder = {}, gefunden = new Set(), tipps = 0, tippRing = null, fertig = false;
   let breite = 0, hoehe = 0, dpr = 1, zoom = 1, ox = 0, oy = 0, flug = null, wellen = [], rahmen = 0, hTimer = 0, lauf = 0, leiste = 0;
   const merke = { lies(k) { try { return localStorage.getItem('kinderspiele.wimmelbild.' + k); } catch (e) { return null; } }, setze(k, w) { try { localStorage.setItem('kinderspiele.wimmelbild.' + k, w); } catch (e) { } } };
 
   // Trennstellen für schmale Karten
-  const TEILE = 'Quietsche-ente Schornstein-feger Garten-zwerg Hand-spiegel Nuss-knacker Lebkuchen-herz Geigen-spieler Eich-hörnchen Schild-kröte Schaukel-pferd Gummi-stiefel Regen-schirm Vogel-käfig Brief-träger Dal-matiner Flaschen-post Seepferd-chen Rettungs-ring Schreib-maschine Meeres-schild-kröte Einsiedler-krebs Perl-muschel Schwert-fisch Helm-taucher Kapitäns-mütze Schatz-truhe Schall-platte Glüh-birne Teddy-bär'.split(' ');
+  const TEILE = 'Quietsche-ente Schornstein-feger Garten-zwerg Hand-spiegel Nuss-knacker Lebkuchen-herz Geigen-spieler Eich-hörnchen Schild-kröte Schaukel-pferd Gummi-stiefel Regen-schirm Vogel-käfig Brief-träger Dal-matiner Flaschen-post Seepferd-chen Rettungs-ring Schreib-maschine Meeres-schild-kröte Einsiedler-krebs Perl-muschel Schwert-fisch Helm-taucher Kapitäns-mütze Schatz-truhe Schall-platte Glüh-birne Teddy-bär Flaschen-schiff Piraten-flagge Taschen-lampe Thermos-kanne Schmetter-ling Garten-schere Garten-schlauch Federball-schläger Weihnachts-mann Nacht-wächter Advents-kranz Zucker-stange Weihnachts-socke Schnee-kugel Lebkuchen-mann Schlitt-schuhe Hand-schuhe Christbaum-kugel Kakao-becher Spielzeug-zug Wellen-sittich Bügel-eisen Schnee-besen Näh-maschine Zahn-bürste Kaffee-mühle Frühstücks-ei Fliegen-klatsche Woll-knäuel Stachel-schwein Wild-schwein Ameisen-bär Fleder-maus Schatz-karte Tropen-helm Eis-verkäufer Sonnen-creme Sonnen-brille Muschel-kette Schwimm-tier Hai-flosse Kokos-drink Vogel-haus Schub-karre Bienen-korb Marien-käfer Chamä-leon Pudel-mütze Wasch-bär'.split(' ');
   const trennbar = {}; TEILE.forEach(t => { trennbar[t.replace(/-/g, '')] = t.replace(/-/g, '\u00AD'); });
 
   // ---------- Startbild ----------
@@ -26,8 +26,10 @@
   }
   function lade(id) {
     if (bilder[id]) return bilder[id];
-    const p = 'szenen/' + id + '/', namen = ['hintergrund']; for (let i = 0; i < DATEN[id].seiten; i++) namen.push('teile' + i);
-    const v = Promise.all(namen.map(n => new Promise((g, s) => { const b = new Image(); b.onload = () => g(b); b.onerror = s; b.src = p + n + '.webp' + V; })));
+    const p = 'szenen/' + id + '/';
+    const liste = DATEN[id] ? Promise.resolve() : new Promise((g, s) => { const k = document.createElement('script'); k.onload = g; k.onerror = s; k.src = p + 'daten.js' + V; document.head.append(k); });
+    const v = liste.then(() => { const namen = ['hintergrund']; for (let i = 0; i < DATEN[id].seiten; i++) namen.push('teile' + i);
+      return Promise.all(namen.map(n => new Promise((g, s) => { const b = new Image(); b.onload = () => g(b); b.onerror = s; b.src = p + n + '.webp' + V; }))); });
     bilder = { [id]: v }; v.catch(() => { delete bilder[id]; }); return v;   // nur eine Szene im Speicher halten
   }
   async function spielen(st, saat) {

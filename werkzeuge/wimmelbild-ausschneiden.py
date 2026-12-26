@@ -9,7 +9,7 @@ hier = pathlib.Path(__file__).resolve().parent; wurzel = hier.parent
 sp = importlib.util.spec_from_file_location('kat', hier / 'wimmelbild-katalog.py'); kat = importlib.util.module_from_spec(sp); sp.loader.exec_module(kat)
 DICHTE, ZELLE, SEITE = 1.8, 3, 2048   # Bildpunkte je Einheit; Kantenlänge einer Maskenzelle in Einheiten; Bogengröße
 
-EIGENFARBE = {'kaktus', 'karussell', 'stand-blumen', 'stand-stoff', 'korb2', 'topf1', 'p17', 'p33', 'hund2', 'krone', 'wal', 'seehund', 'tang1', 'tang2', 'koralle1', 'gras', 'schwein'}  # hier gehört die Grundfarbe auch zum Ding
+EIGENFARBE = {'kaktus', 'karussell', 'stand-blumen', 'stand-stoff', 'korb2', 'topf1', 'p17', 'p33', 'hund2', 'krone', 'wal', 'seehund', 'tang1', 'tang2', 'koralle1', 'gras', 'schwein', 'flusspferd'}  # hier gehört die Grundfarbe auch zum Ding
 def frei(pfad):
     a = np.asarray(Image.open(pfad).convert('RGB')).astype(np.float32); H, W, _ = a.shape
     rand = np.concatenate([a[:6].reshape(-1, 3), a[-6:].reshape(-1, 3), a[:, :6].reshape(-1, 3), a[:, -6:].reshape(-1, 3)])
@@ -50,11 +50,11 @@ def klein(im, h):
 def eins(p): return p, frei(p)
 
 if __name__ == '__main__':
-    szene = sys.argv[1]; dinge = kat.SZENEN[szene]; roh = wurzel / 'roh' / szene
+    szene = sys.argv[1]; dinge = kat.SZENEN[szene]; roh = wurzel / 'roh' / szene; ort = lambda d: d.get('von', szene)
     wahlpfad = hier / 'wimmelbild-auswahl.json'; wahl = json.loads(wahlpfad.read_text()) if wahlpfad.exists() else {}
-    dateien = [p for d in dinge for p in sorted(glob.glob(str(roh / (d['id'] + '-[0-9]*-[0-9].png'))))]
+    dateien = [p for d in dinge if 'von' not in d for p in sorted(glob.glob(str(roh / (d['id'] + '-[0-9]*-[0-9].png'))))]
     if '--nur-bogen' not in sys.argv:
-        dateien = [p for d in dinge for p in [str(roh / f"{d['id']}-{wahl.get(szene + '/' + d['id'], '11-0')}.png")]]
+        dateien = [p for d in dinge for p in [str(wurzel / 'roh' / ort(d) / f"{d['id']}-{wahl.get(ort(d) + '/' + d['id'], '11-0')}.png")]]
     with ProcessPoolExecutor(12) as ex: teile = dict(ex.map(eins, dateien))
     if '--nur-bogen' in sys.argv:                                     # Übersicht zum Aussuchen
         B, n = 200, 9
