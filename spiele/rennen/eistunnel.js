@@ -23,37 +23,58 @@ Rennen.Eistunnel = {
   // zugeschnitten. So liegt sie nie ueber der Fahrbahn oder in der Tunneloeffnung. Bewegung nur durchs Vorbeifahren.
   // ---------------------------------------------------------------------------------------------
   SZENE_ERSTE: 45,       // erste Szene so weit nach der Einfahrt (Teilstuecke)
-  SZENE_ALLE: 55,        // Abstand der Szenen, links und rechts im Wechsel
+  SZENE_ALLE: 40,        // Abstand der Szenen, links und rechts im Wechsel
   SZENE_ENDE: 20,        // letzte spaetestens so weit vor der Ausfahrt
-  FERN: 118,             // so weit weg beginnt das Einblenden; auf derselben Seite liegen Szenen 110 auseinander
+  FERN: 100,             // so weit weg beginnt das Einblenden; auf derselben Seite liegen Szenen 80 auseinander
   EINBLENDEN: 25,
   DECKUNG: 0.85,         // leicht durchsichtig: wie im Eis
   INNEN: 1.75,           // innerer Rand der Wandszenen (halbe Strassenbreiten ab Strassenmitte)
 
   // h: Hoehe, fuss: Hoehe ueber der Fahrbahn. Breite Bilder sind niedriger, damit die ganze Szene beim Heranfahren
-  // lange genug auf den Bildschirm passt. flug: ueber dem Gewoelbe.
+  // lange genug auf den Bildschirm passt. flug: ueber dem Gewoelbe. name und text stehen beim Anschauen (umschau.js) dabei;
+  // die Funde (Flugzeug 1946, Ski, Handschuh, Schuh, Kerzenkaestchen) gibt es wirklich.
   SZENEN: [
-    { bild: 'duell', h: 1.7, fuss: 0.12 },
-    { bild: 'mammut', h: 2.2, fuss: 0.1 },
-    { bild: 'jagd', h: 1.85, fuss: 0.2 },
-    { bild: 'flieger', h: 1.45, fuss: 2.2, flug: true },
-    { bild: 'schwanzhieb', h: 1.9, fuss: 0.1 },
-    { bild: 'langhals', h: 2.7, fuss: 0.1 },
-    { bild: 'fossilien', h: 1.95, fuss: 0.15 }
+    { bild: 'duell', h: 1.7, fuss: 0.12, name: 'Dreihorn und Raubsaurier', text: 'Mit seinen Hörnern konnte sich das Dreihorn gut wehren.' },
+    { bild: 'mammut', h: 2.2, fuss: 0.1, name: 'Mammut in Gefahr', text: 'Die Mutter stellt sich vor ihr Junges.' },
+    { bild: 'jagd', h: 1.85, fuss: 0.2, name: 'Raubkatze und Hirsch', text: 'Der Hirsch ist schnell. Ob er entkommt?' },
+    { bild: 'flieger', h: 1.45, fuss: 2.2, flug: true, name: 'Flugsaurier', text: 'Flugsaurier waren keine Vögel. Ihre Flügel waren aus Haut.' },
+    { bild: 'schwanzhieb', h: 1.9, fuss: 0.1, name: 'Stegosaurus', text: 'Mit den Stacheln am Schwanz konnte er sich verteidigen.' },
+    { bild: 'langhals', h: 2.7, fuss: 0.1, name: 'Langhals', text: 'Mit dem langen Hals kam er an Blätter hoch oben.' },
+    { bild: 'fossilien', h: 1.95, fuss: 0.15, name: 'Versteinerungen', text: 'Aus Knochen und Schneckenhäusern wurde in Millionen Jahren Stein.' },
+    { bild: 'baeren', h: 2.2, fuss: 0.1, name: 'Höhlenbären', text: 'Höhlenbären waren riesig, fraßen aber vor allem Pflanzen.' },
+    { bild: 'mammutherde', h: 1.9, fuss: 0.1, name: 'Mammutfamilie', text: 'Das dicke Fell hielt die Mammuts in der Eiszeit warm.' },
+    { bild: 'nest', h: 1.85, fuss: 0.1, name: 'Saurier-Nest', text: 'Saurier legten Eier. Hier schlüpfen gerade die Kleinen.' },
+    { bild: 'pinguine', h: 1.75, fuss: 0.1, name: 'Pinguine', text: 'Auf dem Bauch rutschen Pinguine schneller, als sie laufen.' },
+    { bild: 'urpferde', h: 1.6, fuss: 0.1, name: 'Wildpferde', text: 'Wildpferde lebten schon in der Eiszeit.' },
+    { bild: 'riesenhirsch', h: 2.6, fuss: 0.1, name: 'Riesenhirsch', text: 'Sein Geweih konnte über drei Meter breit werden.' },
+    { bild: 'woelfe', h: 2, fuss: 0.1, name: 'Wölfe', text: 'Mit ihrem Heulen rufen sich Wölfe über weite Strecken.' },
+    { bild: 'libellen', h: 2, fuss: 0.15, name: 'Riesenlibellen', text: 'Vor 300 Millionen Jahren waren manche Libellen so groß wie Möwen.' },
+    { bild: 'flugzeug', h: 1.6, fuss: 0.12, name: 'Echter Fund: ein Flugzeug', text: '1946 musste ein Flugzeug auf einem Gletscher in der Schweiz notlanden. Alle wurden gerettet.' },
+    { bild: 'ski', h: 2.4, fuss: 0.12, name: 'Echter Fund: alte Ski', text: 'In Norwegen lag ein Paar Ski ungefähr 1300 Jahre im Eis.' },
+    { bild: 'kinderfund', h: 1.15, fuss: 0.3, name: 'Verlorene Sachen', text: 'Handschuhe, Schuhe und Kerzenkästchen taute das Eis wirklich schon frei. Das Holzpferd ist erfunden.' },
+    { bild: 'rucksack', h: 1.8, fuss: 0.12, name: 'Bergsteiger-Rucksack', text: 'Was im Gletscher verschwindet, taucht oft erst nach vielen Jahren wieder auf.' },
+    { bild: 'schiff', h: 2.5, fuss: 0.1, name: 'Drachenschiff', text: 'Das ist erfunden. Aber wer weiß, was noch alles im Eis steckt?' },
+    { bild: 'kristalle', h: 2.2, fuss: 0.05, name: 'Kristalle', text: 'Manche Kristalle wachsen viele Tausend Jahre lang.' },
+    { bild: 'truhe', h: 2.1, fuss: 0.12, name: 'Schatztruhe', text: 'Der Schatz ist erfunden. Wem hat er wohl gehört?' }
   ],
 
-  // Welche Szene wo: fest aus der Lage des Tunnels; keine doppelt, solange es noch andere gibt
-  reihe: function (tu) {
-    var E = Rennen.Eistunnel, arten = [], stapel = [], out = [], i, s;
-    var seite = E.zahl(tu.von, 501) < 0.5 ? -1 : 1;
-    for (i = 0, s = E.SZENE_ERSTE; s <= tu.laenge - E.SZENE_ENDE; s += E.SZENE_ALLE, i++) {
-      if (!stapel.length) {
-        arten = E.SZENEN.map(function (x, j) { return j; });
-        while (arten.length) stapel.push(arten.splice(Math.floor(E.zahl(tu.von + out.length, 510 + arten.length) * arten.length), 1)[0]);
+  // Welche Szene wo: fest aus der Lage der Tunnel; auf der ganzen Strecke keine doppelt, solange es noch andere gibt
+  reihen: function (strecke) {
+    var E = Rennen.Eistunnel, stapel = [];
+    strecke.tunnel.forEach(function (tu) {
+      var arten, out = tu.szenen = [], i, s, seite = E.zahl(tu.von, 501) < 0.5 ? -1 : 1;
+      for (i = 0, s = E.SZENE_ERSTE; s <= tu.laenge - E.SZENE_ENDE; s += E.SZENE_ALLE, i++) {
+        if (!stapel.length) {
+          arten = E.SZENEN.map(function (x, j) { return j; });
+          while (arten.length) stapel.push(arten.splice(Math.floor(E.zahl(tu.von + out.length, 510 + arten.length) * arten.length), 1)[0]);
+        }
+        out.push({ seg: tu.von + s, art: stapel.shift(), seite: i % 2 ? -seite : seite, spiegel: E.zahl(tu.von + s, 520) < 0.5 });
       }
-      out.push({ seg: tu.von + s, art: stapel.shift(), seite: i % 2 ? -seite : seite, spiegel: E.zahl(tu.von + s, 520) < 0.5 });
-    }
-    return out;
+    });
+  },
+  szenenVon: function (strecke, tu) {
+    if (!tu.szenen) Rennen.Eistunnel.reihen(strecke);
+    return tu.szenen;
   },
 
   // Das Bild einer Szene mit feinen Rissen und kleinen Kristallen davor, einmal gezeichnet und gemerkt
@@ -62,6 +83,8 @@ Rennen.Eistunnel = {
     if (merk[art]) return merk[art];
     var bild = Rennen.Bilder.holen('bilder/winterberge/eisszene-' + o.bild + '.webp');
     if (!bild) return null;
+    var alt = Object.keys(merk);                         // hoechstens zwoelf behalten (Bildspeicher)
+    if (alt.length >= 12) for (var weg = 0; weg < 6; weg++) delete merk[alt[weg]];
     var c = document.createElement('canvas'), W = c.width = bild.naturalWidth, H = c.height = bild.naturalHeight;
     var x = c.getContext('2d'), i, j, px, py, winkel, lang;
     x.drawImage(bild, 0, 0);
@@ -95,7 +118,7 @@ Rennen.Eistunnel = {
     if (v.funde) return v.funde;
     var E = Rennen.Eistunnel, T = Rennen.Tunnel, out = (v.funde = []);
     var N = Z.strecke.teile.length, hier = v.teil(0).index, tu = v.teil(v.von).tunnel;
-    var szenen = tu.szenen || (tu.szenen = E.reihe(tu)), i;
+    var szenen = E.szenenVon(Z.strecke, tu), i;
     for (i = 0; i < szenen.length; i++) {
       var sz = szenen[i], k = (sz.seg - hier + N) % N, o = E.SZENEN[sz.art];
       if (k < 1 || k >= E.FERN) continue;
