@@ -102,7 +102,27 @@
       });
       silbenSetzen(liste.slice(k * eine.length), k);
     }
+    if (stufe.beideHaende) linkeDazu(liste);
     return liste;
+  }
+  // Stufe "Beide Hände": Noten der linken Hand (Feld "linke") dazu, alles nach Zeit sortiert.
+  // Treffen sich beide Hände gleichzeitig auf einer Taste, bleibt nur die Note der rechten Hand.
+  function linkeDazu(liste) {
+    const rechts = {};
+    liste.forEach(function (n) { n.hand = 'R'; rechts[n.schlag.toFixed(3) + '/' + n.spur] = true; });
+    for (let k = 0; k < strophen; k++) {
+      let schlag = k * strophenSchlaege;
+      lied.linke.trim().split(/\s+/).forEach(function (teil) {
+        const p = teil.split(':'), dauer = parseFloat(p[1]);
+        if (p[0] !== 'P') p[0].split('+').forEach(function (ton) {
+          const nr = halbtonNr(ton);
+          if (rechts[schlag.toFixed(3) + '/' + nr]) return;
+          liste.push({ ton: ton, typ: 'tipp', schlag: schlag, dauer: dauer, spur: nr, ergebnis: null, silbe: '', hand: 'L', nurZeigen: !stufe.linkeSpielen });
+        });
+        schlag += dauer;
+      });
+    }
+    liste.sort(function (a, b) { return a.schlag - b.schlag || a.spur - b.spur; });
   }
 
   // ---------- Tasten ----------
@@ -142,13 +162,20 @@
   let klaviatur = null;         // { tasten: [{ nr, schwarz, x, b }], weiss: Anzahl }; x und b in weißen Tasten
   function istWeiss(nr) { return WEISS[nr % 12] !== undefined; }
   // Vom tiefsten bis zum höchsten Ton des Lieds, je eine weiße Taste Rand, mindestens 8 weiße Tasten.
-  function klaviaturFuer(l) {
-    const nrs = l.melodie.split(/\s+/).filter(Boolean).map(function (t) { return halbtonNr(t.split(':')[0]); });
+  // Bei beiden Händen zählt die linke mit; der Rand entfällt, damit die Tasten breit bleiben.
+  function klaviaturFuer(l, st) {
+    const beide = !!st.beideHaende;
+    const nrs = [];
+    (l.melodie + (beide ? ' ' + l.linke : '')).split(/\s+/).filter(Boolean).forEach(function (t) {
+      const name = t.split(':')[0];
+      if (name !== 'P') name.split('+').forEach(function (x) { nrs.push(halbtonNr(x)); });
+    });
     let a = Math.min.apply(null, nrs), b = Math.max.apply(null, nrs);
     const tiefer = function () { do { a--; } while (!istWeiss(a)); };
     const hoeher = function () { do { b++; } while (!istWeiss(b)); };
     const zahl = function () { let z = 0; for (let n = a; n <= b; n++) if (istWeiss(n)) z++; return z; };
-    tiefer(); hoeher();
+    if (!beide || !istWeiss(a)) tiefer();
+    if (!beide || !istWeiss(b)) hoeher();
     for (let oben = true; zahl() < 8; oben = !oben) { if (oben) hoeher(); else tiefer(); }
     const liste = [];
     let w = 0;
@@ -159,13 +186,13 @@
     return { tasten: liste, weiss: w };
   }
   // Passen die weißen Tasten dieses Lieds mit mindestens 44 px nebeneinander?
-  function klavierPasst(l) {
+  function klavierPasst(l, st) {
     const m = $('mitte'), stil = getComputedStyle(m);
     const breit = m.clientWidth - parseFloat(stil.paddingLeft) - parseFloat(stil.paddingRight);
-    return breit / klaviaturFuer(l).weiss >= MIN_WEISS_PX;
+    return breit / klaviaturFuer(l, st).weiss >= MIN_WEISS_PX;
   }
   function klaviaturAufbauen() {
-    klaviatur = klaviaturFuer(lied);
+    klaviatur = klaviaturFuer(lied, stufe);
     tastenFeld.innerHTML = '';
     tasten = klaviatur.tasten.map(function (t) {
       const b = document.createElement('button');
@@ -180,7 +207,7 @@
         e.preventDefault();
         if (e.pointerType === 'mouse' && e.button !== 0) return;
         b.classList.add('an');
-        anschlagen(e.pointerId, t.nr);
+        anschlagen(e.pointerId, t.nr, handFuer(t.nr));
         tipp(t.nr, e.timeStamp);
       });
       const aus = function (e) { b.classList.remove('an'); loslassen(e.pointerId); };
@@ -213,7 +240,18 @@
     s.ende = ab + tau * 8;
     try { s.q.stop(s.ende); } catch (e) { /* ältere Safari-Versionen: der erste Stopp gilt */ }
   }
-  function anschlagen(finger, nr) {
+  // Welche Hand spielt diese Taste? Die der nächsten offenen Note darauf. Nur bei beiden Händen wichtig.
+  function handFuer(nr) {
+    if (!stufe.beideHaende) return 'R';
+    const t = spielzeit();
+    let hand = nr < 60 ? 'L' : 'R', nah = 1;
+    noten.forEach(function (n) {
+      const a = Math.abs(n.zeit - t);
+      if (n.spur === nr && !n.ergebnis && a < nah) { nah = a; hand = n.hand; }
+    });
+    return hand;
+  }
+  function anschlagen(finger, nr, hand) {
     if (phase !== 'spiel' || pausiert || !melBus) return;
     loslassen(finger);
     const jetzt = audio.currentTime;
@@ -221,17 +259,18 @@
     nachklang = nachklang.filter(function (s) { return s.ende > jetzt; });
     nachklang.forEach(function (s) {
       if (s.nr === nr) { ausblenden(s, jetzt, GLEICHE_TAU); s.blendet = true; }
-      else if (!s.blendet) { ausblenden(s, Math.max(jetzt + UEBERLAPP, s.ab), BLENDE_TAU); s.blendet = true; }
+      else if (!s.blendet && s.hand === hand) {   // die andere Hand klingt ungestört weiter
+        ausblenden(s, Math.max(jetzt + UEBERLAPP, s.ab), BLENDE_TAU); s.blendet = true; }
     });
     stimmen.forEach(function (s, f) {
-      if (s.nr !== nr) { s.ueberholt = true; return; }
+      if (s.nr !== nr) { if (s.hand === hand) s.ueberholt = true; return; }
       ausblenden(s, jetzt, GLEICHE_TAU);
       stimmen.delete(f);
       nachklang.push(s);
       s.blendet = true;
     });
     const v = audio.createGain();
-    let q, laut = 2.6;
+    let q, laut = hand === 'L' ? 1.9 : 2.6;   // die linke Hand begleitet und ist etwas leiser
     if (klavier) {
       let wurzel = null;
       Object.keys(klavier).forEach(function (k) {
@@ -255,7 +294,7 @@
       q.start(jetzt);
       q.stop(jetzt + 6);
     }
-    stimmen.set(finger, { q: q, v: v, nr: nr, start: jetzt, laut: laut });
+    stimmen.set(finger, { q: q, v: v, nr: nr, hand: hand, start: jetzt, laut: laut });
   }
   // Taste losgelassen: der Ton klingt langsam weiter aus (auch ein ganz kurzer Tipp trägt).
   // Kam inzwischen schon eine neue Taste, blendet er wie die anderen alten Töne aus.
@@ -492,14 +531,14 @@
       // Der Ton dauert so lange wie die Note (Viertel, Halbe, Ganze) und klingt dann aus.
       n.daempfer = klavierTon(halbtonNr(n.ton), n.zeit, n.dauer * sek, 2.6, melBus);
     });
-    begleitPlan = Begleitung.plan(lied, strophen, halbtonNr);
+    // Spielt das Kind die linke Hand selbst, läuft sie nicht noch einmal mit.
+    begleitPlan = stufe.beideHaende && stufe.linkeSpielen ? [] : Begleitung.plan(lied, strophen, halbtonNr);
     planNr = 0;
     if (begleitPlan.length) {
       begleitungPlanen();
       planer = setInterval(begleitungPlanen, 50);
     }
-    const letzte = noten[noten.length - 1];
-    endeZeit = letzte.zeit + letzte.dauer * sek + 1.6;
+    endeZeit = noten.reduce(function (z, n) { return Math.max(z, n.zeit + n.dauer * sek); }, 0) + 1.6;
 
     phase = 'spiel';
     dimmen(true);
@@ -562,7 +601,7 @@
     dimmen(false);
     planerStoppen();
     busseAbbauen(true);
-    const gesamt = noten.length;
+    const gesamt = noten.filter(function (n) { return !n.nurZeigen; }).length;
     const max = 2 * gesamt;
     $('e-punkte').textContent = punkte;
     $('e-max').textContent = max;
@@ -595,7 +634,7 @@
     let beste = null, bestAbstand = 1e9, fruehe = null;
     for (let i = 0; i < noten.length; i++) {
       const n = noten[i];
-      if (n.ergebnis || n.spur !== spur) continue;
+      if (n.ergebnis || n.nurZeigen || n.spur !== spur) continue;
       const a = Math.abs(t - n.zeit);
       if (a <= F.daneben && a < bestAbstand) { beste = n; bestAbstand = a; }
       if (a <= F.gut && (!fruehe || n.zeit < fruehe.zeit)) fruehe = n;
@@ -603,7 +642,7 @@
     if (fruehe) { beste = fruehe; bestAbstand = Math.abs(t - fruehe.zeit); }
     if (!beste) {
       // Klavier: falsche Taste, während eine andere Note dran ist, zählt als "Daneben".
-      if (stufe.klaviatur && noten.some(function (n) { return !n.ergebnis && Math.abs(t - n.zeit) <= F.daneben; })) falscheTaste();
+      if (stufe.klaviatur && noten.some(function (n) { return !n.ergebnis && !n.nurZeigen && Math.abs(t - n.zeit) <= F.daneben; })) falscheTaste();
       return; // sonst: Tipp ohne Note in der Nähe zählt nicht
     }
     if (bestAbstand <= F.super) bewerten(beste, 'super');
@@ -720,7 +759,7 @@
   function masse() {
     if (stufe.klaviatur) {
       const weiss = W / klaviatur.weiss;
-      const h = Math.max(14, Math.min(weiss * 0.4, H * 0.1, 36));
+      const h = Math.max(stufe.beideHaende ? 24 : 14, Math.min(weiss * 0.4, H * 0.1, 36));
       const orte = {};
       klaviatur.tasten.forEach(function (t, i) {
         const rand = t.schwarz ? weiss * 0.03 : weiss * 0.1;
@@ -766,6 +805,16 @@
     g.fillText(n.silbe, x, y + 1);
   }
 
+  // Beide Hände: jede Hand hat ihre Farbe und zusätzlich einen Buchstaben, damit es nicht nur an der Farbe hängt.
+  const HANDFARBEN = { L: '#6CB4EE', R: '#F4B942' };
+  function handZeichnen(n, o, y, h) {
+    g.font = '800 ' + Math.round(h * 0.72) + 'px system-ui, -apple-system, sans-serif';
+    g.textBaseline = 'middle';
+    g.textAlign = 'center';
+    g.fillStyle = '#10204a';
+    g.fillText(n.hand, o.x + o.b / 2, y + 1);
+  }
+
   function zeichnen() {
     if (phase !== 'spiel') return;
     bild = requestAnimationFrame(zeichnen);
@@ -781,16 +830,20 @@
       const n = noten[i];
       // Verpasste Noten abrechnen
       // Wer bis "gut" nichts getippt hat, kann die Note nicht mehr treffen: Ton leiser (Wertung folgt später).
-      if (!n.ergebnis && !n.leiser && sz > n.zeit + F.gut) tonLeiser(n);
-      if (!n.ergebnis && sz > n.zeit + F.daneben) bewerten(n, 'daneben');
+      if (n.nurZeigen) { if (sz >= n.zeit) continue; }   // spielt von allein, zählt nicht
+      else if (!n.ergebnis && !n.leiser && sz > n.zeit + F.gut) tonLeiser(n);
+      if (!n.ergebnis && !n.nurZeigen && sz > n.zeit + F.daneben) bewerten(n, 'daneben');
       if (n.ergebnis === 'super' || n.ergebnis === 'gut') continue;
       const y = linieY * (1 - (n.zeit - sz) / stufe.fallzeit);
       if (y < -h || y > H + h) continue;
       const o = m.ort(n.spur);
       rundRechteck(o.x, y - h / 2, o.b, h, h / 2);
-      g.fillStyle = n.ergebnis ? 'rgba(200,205,215,0.45)' : o.farbe;
+      g.fillStyle = n.ergebnis ? 'rgba(200,205,215,0.45)' : n.hand ? HANDFARBEN[n.hand] : o.farbe;
+      if (n.nurZeigen) g.globalAlpha = 0.55;
       g.fill();
       if (!n.ergebnis) { g.strokeStyle = '#fff'; g.lineWidth = 3; g.stroke(); }
+      if (n.hand) handZeichnen(n, o, y, h);
+      g.globalAlpha = 1;
       if (n.silbe) silbeZeichnen(n, o, y, h);
     }
 
@@ -827,6 +880,8 @@
     if (z !== anzeigeZaehler) { $('zaehler').textContent = z; anzeigeZaehler = z; }
     // Die Wahl war Klavier, es passt hier aber nicht: beim Einzählen kurz sagen.
     const hinweis = klavierErsetzt && seit < 0;
+    if (hinweis) $('klavier-hinweis').textContent = !stufe.klaviatur ? 'Klavier passt hier nicht. Du spielst mit 5 Tasten.'
+      : lied.linke ? 'Beide Hände passen hier nicht. Du spielst die rechte Hand.' : 'Dieses Lied gibt es nur für die rechte Hand.';
     if ($('klavier-hinweis').hidden === hinweis) $('klavier-hinweis').hidden = !hinweis;
 
     let s = '';
@@ -962,7 +1017,9 @@
   let klavierErsetzt = false;
   function stufeFuer(l) {
     if (wunschStufe === null) return STUFE_ID; // beim Aufbau: die Wahl ist noch nicht gelesen
-    return STUFEN[wunschStufe].klaviatur && !klavierPasst(l) ? 'leicht' : wunschStufe;
+    let id = wunschStufe;
+    if (STUFEN[id].beideHaende && !(l.linke && klavierPasst(l, STUFEN[id]))) id = 'klavier';
+    return STUFEN[id].klaviatur && !klavierPasst(l, STUFEN[id]) ? 'leicht' : id;
   }
   function stufeAnwenden() {
     if (wunschStufe === null) return;
@@ -980,7 +1037,7 @@
   function stufeAufbauen() {
     const wahl = $('stufe-wahl');
     // Nach Tastenzahl sortiert, Klavier zuletzt.
-    const rang = function (id) { return STUFEN[id].klaviatur ? 99 : STUFEN[id].spuren; };
+    const rang = function (id) { return STUFEN[id].beideHaende ? 100 : STUFEN[id].klaviatur ? 99 : STUFEN[id].spuren; };
     Object.keys(STUFEN).sort(function (a, b) { return rang(a) - rang(b); }).forEach(function (id) {
       const knopf = document.createElement('button');
       knopf.className = 'stufe-knopf';
