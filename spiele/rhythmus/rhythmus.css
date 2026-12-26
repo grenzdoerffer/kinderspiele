@@ -275,6 +275,25 @@ button:disabled { opacity: 0.6; }
 #start-schirm::before {
   right: calc(-1 * var(--sr)); background: radial-gradient(ellipse 60% 80% at 50% 50%, rgba(10,20,55,0.7) 0, rgba(10,20,55,0.45) 55%, rgba(10,20,55,0) 100%);
 }
+/* ---------- Anhören: Lautsprecher auf jeder Liedkachel ---------- */
+.lied-knopf { position: relative; }
+.hoer-knopf {
+  position: absolute; top: 6px; right: 6px; min-width: 48px; min-height: 48px; padding: 0 12px 0 8px; border-radius: 24px;
+  display: flex; align-items: center; justify-content: center; gap: 4px; background: rgba(255,255,255,0.94); color: #3D5A80;
+  font-size: 1rem; font-weight: 700; box-shadow: 0 2px 6px rgba(0,0,0,0.35);
+}
+.hoer-knopf svg { width: 28px; height: 28px; flex: none; }
+.hoer-knopf * { pointer-events: none; }
+#spiel.hoeren #punkte, #spiel.hoeren #serie { visibility: hidden; }
+/* ---------- Tempo ---------- */
+#tempo-knopf { flex-direction: column; gap: 0; line-height: 1.15; min-width: 130px; }
+#tempo-knopf span { font-size: 0.9rem; font-weight: 600; }
+@media (max-height: 560px), (max-width: 900px) {
+  .hoer-knopf { min-width: 44px; min-height: 44px; padding: 0; top: 2px; right: 2px; }
+  .hoer-knopf span { display: none; }
+  #tempo-knopf { min-width: 84px; }
+  #tempo-knopf span { font-size: 0.75rem; }
+}
 /* ---------- Begleiter "Keiner" ---------- */
 #spiel.ohne-begleiter { --hund-breite: 0px; }
 #spiel.ohne-begleiter #hund { display: none; }
