@@ -7,7 +7,7 @@ Einfache Browser-Spiele (nur HTML, CSS, JavaScript, keine externen Bibliotheken)
 - Keine Safari-Funktionen, die nur in den neuesten Versionen laufen. Bei neuen Funktionen die nötige Mindestversion nennen.
 
 ## Datenschutz und Inhalte
-- Kein Konto, keine Werbung, keine Käufe, keine Datenerfassung, keine Netzwerkzugriffe beim Spielen. Spielstände und Bestwerte nur lokal auf dem Gerät. Ausnahme von "keine Netzwerkzugriffe" nur für das Spielen mehrerer Personen an eigenen Geräten.
+- Kein Konto, keine Werbung, keine Käufe, keine Datenerfassung, keine Netzwerkzugriffe beim Spielen. Spielstände und Bestwerte nur lokal auf dem Gerät. Ausnahme von "keine Netzwerkzugriffe" nur für das Spielen mehrerer Personen an eigenen Geräten. Dazu das Feedback-Formular der Startseite: Es sendet nur beim Tippen auf "Absenden".
 - Öffentliches Repository: keine Namen, Fotos oder persönlichen Daten in Code, Inhalten oder Commits. Commits mit der noreply-Adresse.
 - Musik und Grafik nur selbst erzeugt oder lizenzfrei. Gekaufte MP3s nie ins Repository.
 - Keine Nachbauten bekannter Spiele, Figuren oder Marken (auch nicht Minecraft). Keine Pixel-Optik.
@@ -88,6 +88,9 @@ Mehrere Sitzungen arbeiten gleichzeitig, jede in ihrem Ordner, alle auf `main`, 
 
 ## Kacheln der Startseite
 Jedes Spiel hat auf der Startseite eine Kachel mit eigenem Bild `spiele/<spiel>/kachel.webp` (Liederheft: `liederheft/kachel.webp`): Hochformat 3:4, 720 × 960, ohne Schrift im Bild. Unten legt die Startseite einen dunklen Verlauf und den Namen darüber, also dort nichts Wichtiges zeichnen. Neues Spiel: Bild in den Spielordner, Block `<a class="kachel">` mit `<img>` und Name in `index.html` anfügen, Links mit `?v=` der Version des Spiels, Herkunft in `LIZENZEN.md`. Ein Spiel tauscht sein Bild selbst: Datei ersetzen und seine Version erhöhen. Rahmen, Größe und Schrift sind Sache der Startseite (`css/stil.css`); dort sind Spalten und Reihen (`--spalten`, `--reihen`) für bis zu 12 Kacheln eingestellt, darüber lässt sich wischen.
+
+## Feedback auf der Startseite
+Knopf und Formular nur auf der Startseite (`js/feedback.js`, `css/feedback.css`); die Liste der Spiele entsteht aus den Kacheln. Empfänger ist ein PHP-Skript auf dem eigenen Webspace, Quelle, Hochladeprogramm und Prüfung (`pruefen.py`) in `C:\SPIELE-LAUFMAPPE\rueckmeldung\`. Die E-Mail-Adresse steht nur in den Einstellungen auf dem Server, nie hier. Nach Änderungen `node werkzeuge/zurueck-pruefen.js startseite`.
 
 ## Bildschirme im Rhythmusspiel
 Die Lieder stehen in Gruppen (`GRUPPEN` und Feld `gruppe` in `lieder.js`): Das Startbild zeigt die Klassiker und je einen Knopf "Volkslieder" und "Weihnachtslieder", der dieselbe Seite mit den Liedern der Gruppe füllt (`gruppeZeigen` in `spiel.js`). "Zurück" führt aus einem Lied in dessen Gruppe, von den Gruppen zum Startbild, von dort zur Startseite. Je Gruppe passen bis zu 10 Kacheln ohne Scrollen, darunter die Tasten ("5 Tasten" oder "Klavier") und einen Knopf für den Begleiter, unten die Versionszeile mit der Klavier-Nennung (Lizenz, muss sichtbar bleiben). Eine Seite "Einstellungen" gibt es nicht. Ein Tipp auf ein Lied startet es; werden die Klaviertöne noch geladen, erscheint "Lädt ..." und das Lied startet von selbst. Der Liedtext ist immer an.

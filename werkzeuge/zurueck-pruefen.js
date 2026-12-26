@@ -3,7 +3,7 @@
 // Vier Fenstergrößen, jeweils ohne und mit nachgestelltem Geräterand.
 // Aufruf:  node werkzeuge/zurueck-pruefen.js [seite,seite] [Ordner für Bildschirmfotos]   -> "GESAMT: OK"
 // Seiten: seifenblasen sudoku orca frechdachse pferdesport rhythmus daecherkatze wuerfel rennen modenschau
-//         blechkrawall ballduell zuzweit verbindungsprobe liederheft. Neues Spiel: unten bei SEITEN eintragen.
+//         blechkrawall ballduell zuzweit verbindungsprobe liederheft startseite. Neues Spiel: unten bei SEITEN eintragen.
 'use strict';
 const fs = require('fs'), path = require('path'), http = require('http'), os = require('os');
 const { spawn } = require('child_process');
@@ -17,6 +17,7 @@ const klick = s => `document.querySelector(${JSON.stringify(s)}).click()`;
 const zeig = (an, aus) => `(()=>{${JSON.stringify(aus)}.forEach(i=>{const e=document.getElementById(i);if(e)e.hidden=true});${JSON.stringify(an)}.forEach(i=>{const e=document.getElementById(i);e.hidden=false})})()`;
 // Je Seite: Liste von [Name des Bildschirms, Schritt dorthin (JS), Wartezeit ms]
 const SEITEN = {
+  startseite: ['index.html', [['feedback', klick('#feedback-knopf'), 300], ['feedback-danke', zeig(['feedback-danke'], ['feedback-form'])]]],
   seifenblasen: ['spiele/seifenblasen/', [['start', ''], ['spiel', klick('.stufe-knopf'), 500],
     ['ergebnis', zeig(['ergebnis-schirm'], [])]]],
   sudoku: ['spiele/sudoku/', [['start', ''], ['spiel', klick('.stufe-knopf'), 500],
