@@ -24,8 +24,8 @@
   // auto: ein Tipp ist immer eine ganze Drehung (sonst dreht Salto nur, solange gehalten wird).
   // eile: höchstens so viel schneller dreht er, damit er noch fertig wird. rett: so wenig darf fehlen, dass er hilft;
   // genau: fehlt noch weniger, richtet er den Orca ganz genau aus ("Perfekt!").
-  // Die Kennungen hängen an den Rekorden und bleiben, nur die Namen sind aufgerückt. "leicht" ist nicht mehr wählbar
-  // (nur noch Meer hinter dem Startbild und Prüfwerkzeug).
+  // Die Kennungen hängen an den Rekorden und bleiben, nur die Namen sind aufgerückt.
+  // "leicht" heißt deshalb im Spiel "Sehr leicht": Dort taucht der Orca mit Hilfe ein.
   const STUFEN = {
     leicht: { name: 'Sehr leicht', folge: 0.8, tol: 1.0, rolle: 1.4, auto: true, eile: 1.25, rett: 1.5, genau: 0.6, ring: 2.3 },
     mittel: { name: 'Leicht', folge: 0.35, tol: 1.25, rolle: 1.1, auto: false, eile: 1.1, rett: 0, genau: 0, ring: 1.8 },
