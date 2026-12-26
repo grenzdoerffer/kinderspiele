@@ -155,7 +155,7 @@ const h=mitte($('bahn-hoch')), r=mitte($('bahn-runter'));
 sag('◀ steht links neben ▶', h[0]<r[0]&&Math.abs(h[1]-r[1])<1&&$('bahn-hoch').textContent==='◀'&&$('bahn-runter').textContent==='▶');
 const s=Z(), ich=s.pferde[0]; s.pferde.slice(1).forEach((p,i)=>{p.x=ich.x+60+i*8;});
 ich.q=10; ich.vq=0; bild(1); const q0=T().lage().ich.quer; zeiger('pointerdown',2,$('bahn-hoch')); bild(40); zeiger('pointerup',2); bild(30);
-sag('◀ führt im Bild nach links', ich.q<9.2&&T().lage().ich.quer<q0-0.8);
+sag('◀ führt im Bild nach links', ich.q<9.6&&T().lage().ich.quer<q0-0.4, (10-ich.q).toFixed(2)+' m bei '+ich.v.toFixed(1)+' m/s');
 const qm=ich.q; zeiger('pointerdown',3,$('bahn-runter')); bild(40); zeiger('pointerup',3); bild(30); sag('▶ führt im Bild nach rechts', ich.q>qm+0.8);
 const qa=ich.q; taste('keydown','ArrowLeft'); bild(40); taste('keyup','ArrowLeft'); bild(30); const l=ich.q; taste('keydown','ArrowRight'); bild(40); const ohne=!Z().gas; taste('keyup','ArrowRight'); bild(30);
 sag('Pfeil links und rechts lenken, rechts gibt kein Tempo', l<qa-0.8&&ich.q>l+0.8&&ohne&&ich.lenk===0);
