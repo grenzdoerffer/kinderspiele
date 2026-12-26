@@ -3,7 +3,7 @@
 // Vier Fenstergrößen, jeweils ohne und mit nachgestelltem Geräterand.
 // Aufruf:  node werkzeuge/zurueck-pruefen.js [seite,seite] [Ordner für Bildschirmfotos]   -> "GESAMT: OK"
 // Seiten: seifenblasen sudoku orca frechdachse pferdesport rhythmus daecherkatze wuerfel rennen modenschau
-//         blechkrawall ballduell zuzweit verbindungsprobe liederheft. Neues Spiel: unten bei SEITEN eintragen.
+//         blechkrawall ballduell vierballons zuzweit verbindungsprobe liederheft startseite. Neues Spiel: unten bei SEITEN eintragen.
 'use strict';
 const fs = require('fs'), path = require('path'), http = require('http'), os = require('os');
 const { spawn } = require('child_process');
@@ -17,6 +17,7 @@ const klick = s => `document.querySelector(${JSON.stringify(s)}).click()`;
 const zeig = (an, aus) => `(()=>{${JSON.stringify(aus)}.forEach(i=>{const e=document.getElementById(i);if(e)e.hidden=true});${JSON.stringify(an)}.forEach(i=>{const e=document.getElementById(i);e.hidden=false})})()`;
 // Je Seite: Liste von [Name des Bildschirms, Schritt dorthin (JS), Wartezeit ms]
 const SEITEN = {
+  startseite: ['index.html', [['feedback', klick('#feedback-knopf'), 300], ['feedback-danke', zeig(['feedback-danke'], ['feedback-form'])]]],
   seifenblasen: ['spiele/seifenblasen/', [['start', ''], ['spiel', klick('.stufe-knopf'), 500],
     ['ergebnis', zeig(['ergebnis-schirm'], [])]]],
   sudoku: ['spiele/sudoku/', [['start', ''], ['spiel', klick('.stufe-knopf'), 500],
@@ -26,12 +27,13 @@ const SEITEN = {
   frechdachse: ['spiele/frechdachse/', [['start', '', 1500], ['spiel', klick('#stufe-mittel'), 900],
     ['pause', 'window.dispatchEvent(new Event("blur"))', 400], ['ergebnis', zeig(['ergebnis-schirm'], ['pause', 'anzeige', 'lade-knopf'])],
     ['laden', zeig(['lade-schirm'], ['ergebnis-schirm'])]]],
-  pferdesport: ['spiele/pferdesport/', [['start', '', 1200], ['auswahl', klick('#aussehen-knopf'), 300], ['auswahl-galopp', klick('[data-sport=galopp]'), 600],
-    ['spiel', klick('#renn-menue') + ';' + klick('#start-springen'), 2500],
+  pferdesport: ['spiele/pferdesport/', [['start', '', 1200], ['orte', klick('#sport-springen'), 500], ['auswahl', klick('#aussehen-knopf'), 500],
+    ['orte-galopp', klick('#wahl-zurueck') + ';' + klick('#ort-zurueck') + ';' + klick('#sport-galopp'), 500], ['auswahl-galopp', klick('#aussehen-knopf'), 600],
+    ['spiel', klick('#renn-menue') + ';' + klick('#sport-springen') + ';' + klick('#orte button'), 2500],
     ['pause', klick('#pause-knopf'), 300], ['ergebnis', klick('#pause-weiter') + ';' + zeig(['ergebnis-schirm'], ['leiste', 'zuegel', 'pause-knopf'])],
     ['laden', zeig(['lade-schirm'], ['ergebnis-schirm'])],
-    ['galopp', zeig([], ['lade-schirm']) + ';' + klick('#ende-knopf'), 900],
-    ['galopp-spiel', klick('#start-galopp'), 3500], ['galopp-pause', klick('#pause-knopf'), 300],
+    ['galopp', zeig([], ['lade-schirm']) + ';' + klick('#ende-knopf') + ';' + klick('#sport-galopp'), 900],
+    ['galopp-spiel', klick('#orte button'), 3500], ['galopp-pause', klick('#pause-knopf'), 300],
     ['zu-zweit', klick('#pause-zurueck') + ';RennTest.duo.oeffnen()', 300], ['zz-verbunden', zeig(['zz-verbunden'], ['zz-start']), 300], ['zz-eingabe', zeig([], ['zz-verbunden']) + ';' + klick('#zz-eingeben'), 300],
     ['zz-code', zeig(['zz-code'], ['zz-eingabe']) + ';document.getElementById("zz-code-zahl").textContent="1234"', 300],
     ['galopp-ergebnis', zeig(['renn-ergebnis'], ['zz-code', 'renn-start'])], ['galopp-laden', zeig(['renn-lade'], ['renn-ergebnis'])]]],
@@ -58,6 +60,8 @@ const SEITEN = {
     ['zz-wahl', 'document.getElementById("zz-roboter").innerHTML=document.getElementById("roboter-wahl").innerHTML;document.getElementById("zz-arena").innerHTML=Object.values(BK.ARENEN).map(a=>`<button type="button" class="wahl"><b>${a.name}</b><small>${a.beschreibung}</small></button>`).join("");document.getElementById("zz-gegner").textContent="Du kämpfst links. Gegenüber: Nebelhorn";document.querySelector("#zz-wahl .zz-meldung").textContent="Das andere Gerät wählt noch.";' + zeig(['zz-wahl'], ['zz-eingabe'])], ['gegner', zeig(['start-schirm'], ['zz-wahl']) + ';' + klick('#frei-knopf'), 300]]],
   ballduell: ['spiele/ballduell/', [['start', ''], ['spiel', klick('#start-knopf'), 500],
     ['ergebnis', zeig(['ergebnis-schirm'], ['ende-knopf'])]]],
+  vierballons: ['spiele/vierballons/', [['start', ''], ['spiel', klick('[data-stufe=schwer]'), 500],
+    ['ergebnis', klick('#ende-knopf') + ';' + klick('[data-stufe=mittel]') + ';(async()=>{for(const k of "1212121"){dispatchEvent(new KeyboardEvent("keydown",{key:k}));await new Promise(r=>setTimeout(r,650))}})()', 300]]],
   zuzweit: ['zuzweit/', [['auswahl', '']]],
   verbindungsprobe: ['spiele/verbindungsprobe/', [['start', ''], ['eingabe', klick('#eingeben-knopf'), 300],
     ['code', zeig(['code-schirm'], ['eingabe-schirm'])], ['spiel', zeig(['spiel-schirm'], ['code-schirm'])]]],

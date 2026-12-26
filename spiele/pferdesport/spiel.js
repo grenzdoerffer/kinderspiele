@@ -1,10 +1,10 @@
-// Oberfläche vom Springreiten (Reitersicht): Startbild mit Auswahl, Knöpfe und Tasten, Bildschleife, Töne zum Galopp, Ergebnis.
+// Oberfläche vom Springreiten (Reitersicht): Auswahl, Knöpfe und Tasten, Bildschleife, Töne zum Galopp, Ergebnis.
 // Regeln: logik.js, Parcours: kurse.js, Zeichnung: bild.js. Menüs und Pause für beide Sportarten: sport.js.
 (function () {
   'use strict';
   const R = window.Ritt, D = window.Daten, Bild = window.RittBild, Ton = window.Ton, Sport = window.Sport;
   const $ = function (id) { return document.getElementById(id); };
-  const MENUE = '../../index.html?v=8.0';
+  const MENUE = '../../index.html?v=8.1';
   const VOR = 'kinderspiele.pferdesport.';
   const MESSEN = /[?&]messen\b/.test(location.search);
 
@@ -68,8 +68,7 @@
     st = null; phase = 'start'; ladeNr++; angehalten = false; Sport.pause.spielt(false);
     $('lade-schirm').hidden = true; $('ergebnis-schirm').hidden = true;
     zuegelZeigen(false); meldungWeg();
-    Sport.zeigen('haupt');
-    rekordZeigen(); auswahlZeichnen();
+    Sport.zeigen('ort'); auswahlZeichnen();
   }
   function fertig() {
     phase = 'ende'; Sport.pause.spielt(false);
@@ -244,16 +243,16 @@
       if (phase === 'spiel') {
         e.preventDefault();
         if (!e.repeat && TASTEN[taste]) { Ton.wecken(); druecken(TASTEN[taste], 'k' + taste); }
-      } else if ((taste === 'Space' || taste === 'Enter') && (phase === 'ende' || (phase === 'start' && Sport.seite() === 'haupt'))) {
+      } else if ((taste === 'Space' || taste === 'Enter') && (phase === 'ende' || (phase === 'start' && (Sport.seite() === 'haupt' || Sport.seite() === 'ort')))) {
         e.preventDefault();
         if (e.repeat) return;
         if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
-        los();
+        if (phase === 'start' && Sport.seite() === 'haupt') Sport.zeigen('ort'); else los();
       }
     } else if (e.key === 'Escape') {
       e.preventDefault();
       if (e.repeat) return;
-      if (phase !== 'start') zumStart(); else if (Sport.seite() === 'wahl') Sport.zeigen('haupt'); else window.location.href = MENUE;
+      if (phase !== 'start') zumStart(); else if (Sport.seite() === 'wahl') Sport.zeigen('ort'); else if (Sport.seite() === 'ort') Sport.zeigen('haupt'); else window.location.href = MENUE;
     }
   });
   window.addEventListener('keyup', function (e) { const t = e.code || e.key; if (TASTEN[t]) lassen(TASTEN[t], 'k' + t); });
@@ -277,8 +276,8 @@
   document.addEventListener('dblclick', function (e) { e.preventDefault(); });
 
   // ---------- Startbild und Auswahl ----------
-  const vorschauUrl = function (pferd, reiterin) { return 'bilder/vorschau-' + pferd.bild + '-' + reiterin.bild + '.webp?v=8.0'; };
-  const ortUrl = function (ort) { return 'bilder/ritt-fern_' + ort.id + '.webp?v=8.0'; };
+  const vorschauUrl = function (pferd, reiterin) { return 'bilder/vorschau-' + pferd.bild + '-' + reiterin.bild + '.webp?v=8.1'; };
+  const ortUrl = function (ort) { return 'bilder/ritt-fern_' + ort.id + '.webp?v=8.1'; };
   function auswahlBauen(feld, liste, art) {
     liste.forEach(function (eintrag) {
       const b = document.createElement('button');
@@ -293,40 +292,39 @@
   }
   function setzen(bild, url) { if (bild.getAttribute('src') !== url) bild.setAttribute('src', url); }
   function markieren(b, an) { b.classList.toggle('gewaehlt', an); b.setAttribute('aria-pressed', an ? 'true' : 'false'); }
-  // Jedes Pferd mit der gewählten Reiterin, jede Reiterin als Brustbild auf dem gewählten Pferd, jeder Ort mit seiner Landschaft.
+  // Jedes Pferd mit der gewählten Reiterin, jede Reiterin als Brustbild auf dem gewählten Pferd.
   function auswahlZeichnen() {
-    Array.prototype.forEach.call($('springen-stufen').children, function (b) { markieren(b, b.dataset.id === wahl.stufe.id); });
-    if (Sport.galopp()) return;                      // nur die Bilder der gewählten Sportart laden
+    setzen($('haupt-springen'), vorschauUrl(wahl.pferd, wahl.reiterin));
+    $('sport-springen').style.backgroundImage = 'url(' + ortUrl(wahl.ort) + ')';
+    if (Sport.art() !== 'springen' || Sport.seite() !== 'wahl') return;       // Auswahlbilder erst laden, wenn sie zu sehen sind
     Array.prototype.forEach.call(document.querySelectorAll('.figur'), function (b) {
       const art = b.dataset.art, id = b.dataset.id;
       markieren(b, wahl[art].id === id);
-      setzen(b.querySelector('img'), art === 'ort' ? ortUrl(finde(D.ORTE, id)) : art === 'pferd' ? vorschauUrl(finde(D.PFERDE, id), wahl.reiterin) : vorschauUrl(wahl.pferd, finde(D.REITERINNEN, id)));
+      setzen(b.querySelector('img'), art === 'pferd' ? vorschauUrl(finde(D.PFERDE, id), wahl.reiterin) : vorschauUrl(wahl.pferd, finde(D.REITERINNEN, id)));
     });
     setzen($('vorschau'), vorschauUrl(wahl.pferd, wahl.reiterin));
-    setzen($('haupt-springen'), vorschauUrl(wahl.pferd, wahl.reiterin));
-  }
-  function rekordZeigen() {
-    const r = rekord();
-    $('rekord').textContent = r ? rekordText(r) : 'noch kein Rekord';
-    // Die Erklärung steht nur bis zum ersten beendeten Ritt da, die Tasten am PC bleiben stehen
-    $('tipp-text').hidden = D.STUFEN.some(function (s) { return !!lesen(VOR + 'rekord4.springen.' + s.id); });
-    $('tipp').hidden = $('tipp-text').hidden && document.body.classList.contains('touch');
   }
   if ((window.matchMedia && window.matchMedia('(any-pointer: coarse)').matches) || navigator.maxTouchPoints > 0) document.body.classList.add('touch');
 
-  D.STUFEN.forEach(function (s) {
-    const b = document.createElement('button');
-    b.type = 'button'; b.dataset.id = s.id; b.textContent = s.name;
-    b.addEventListener('click', function () { Ton.wecken(); wahl.stufe = s; merken(VOR + 'springen.stufe', s.id); rekordZeigen(); auswahlZeichnen(); });
-    $('springen-stufen').appendChild(b);
+  Sport.menue('springen', {
+    titel: 'Springreiten', stufen: D.STUFEN,
+    orte: D.ORTE.map(function (o) { return { id: o.id, name: o.name, url: ortUrl(o) }; }),
+    ort: function () { return wahl.ort.id; }, stufe: function () { return wahl.stufe.id; },
+    waehleOrt: function (id) { wahl.ort = finde(D.ORTE, id); merken(VOR + 'ort', id); auswahlZeichnen(); },
+    waehleStufe: function (id) { wahl.stufe = finde(D.STUFEN, id); merken(VOR + 'springen.stufe', id); },
+    rekord: function () { const r = rekord(); return r ? rekordText(r) : 'noch kein Rekord'; },
+    tipp: function () {
+      return D.STUFEN.some(function (s) { return !!lesen(VOR + 'rekord4.springen.' + s.id); }) ? '' : 'Folge den blauen Pfeilen am Boden. Reite im Galopp gerade an und drücke am goldenen Strich „Sprung“, sonst scheut das Pferd. ';
+    },
+    tasten: 'Pfeiltasten lenken und ändern das Tempo, Enter springt, Leertaste macht Pause.',
+    los: los
   });
-  $('start-springen').addEventListener('click', function () { if (phase === 'laden') return; Sport.waehlen('springen'); los(); });
-  $('aussehen-knopf').addEventListener('click', function () { Ton.wecken(); Sport.zeigen('wahl'); });
-  $('wahl-zurueck').addEventListener('click', function () { Sport.zeigen('haupt'); });
+  $('wahl-zurueck').addEventListener('click', function () { Sport.zeigen('ort'); });
   $('nochmal-knopf').addEventListener('click', los);
   $('ende-knopf').addEventListener('click', zumStart);
   $('zurueck-knopf').addEventListener('click', zumStart);
   $('lade-knopf').addEventListener('click', zumStart);
+  $('aussehen-knopf').addEventListener('click', auswahlZeichnen);           // nach sport.js, die Seite ist dann schon offen
   $('menue-knopf').addEventListener('click', function () { window.location.href = MENUE; });
 
   function formPruefen() {
@@ -339,11 +337,9 @@
   window.addEventListener('resize', formPruefen);
   document.addEventListener('visibilitychange', function () { loslassen(); letzte = 0; if (document.hidden) Sport.pause.anhalten(); });
 
-  Sport.beiWechsel(function (art) { if (art === 'springen') { rekordZeigen(); auswahlZeichnen(); } else Bild.freigeben(); });
+  Sport.beiWechsel(function (art) { if (art === 'springen') auswahlZeichnen(); else Bild.freigeben(); });
   auswahlBauen($('wahl-pferd'), D.PFERDE, 'pferd');
   auswahlBauen($('wahl-reiterin'), D.REITERINNEN, 'reiterin');
-  auswahlBauen($('wahl-ort'), D.ORTE, 'ort');
-  rekordZeigen();
   formPruefen();
   requestAnimationFrame(takt);
   // Nur für das Prüfwerkzeug: Zustand ansehen.

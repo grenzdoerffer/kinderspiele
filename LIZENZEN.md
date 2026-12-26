@@ -85,7 +85,7 @@ Alle Melodien sind gemeinfrei. Töne und Längen maschinell mit den Noten auf de
 - "Alle meine Entchen": Volksweise, Verfasser unbekannt; zweite Fassung: Essener Volksliedsammlung. Letzte Zeile in der ebenso verbreiteten Fassung G G G G C (abcnotation.com, "Alle meine Entchen").
 - "Alle Vögel sind schon da": Melodie 18. Jahrhundert; zweite Fassung: ingeb.org.
 - "Der Mond ist aufgegangen": Johann Abraham Peter Schulz (1747 bis 1800), 1790; zweite Fassung: Böhme sowie Frank Nordberg.
-- "Das Wandern ist des Müllers Lust": Carl Friedrich Zöllner (1800 bis 1860), 1844; Schluss vereinfacht nach "Frau Nachtigall" (Straßburg 1928).
+- "Das Wandern ist des Müllers Lust": Carl Friedrich Zöllner (1800 bis 1860), 1844; einstimmige Volksliedfassung wie bei Böhme (Essener Liedsammlung) und Musica Viva, Schluss ohne die Wiederholungen des Chorsatzes.
 - "Die Gedanken sind frei": Volksweise, Fassung der Schlesischen Volkslieder von 1842; zweite Fassung: ingeb.org, mit kleinen Abweichungen. Mittelteil ("Kein Mensch kann sie wissen") H D H C E C nach de.wikibooks (Liederbuch) und zwei älteren Drucken der Essener Volksliedsammlung.
 
 ## Klassiker im Rhythmusspiel (spiele/rhythmus/lieder.js)
@@ -182,3 +182,7 @@ Alle Stücke sind gemeinfrei. Übernommen sind nur Töne und Längen, die Melodi
 ## Kacheln "Zu zweit" und Ballduell (zuzweit/kachel.webp, spiele/ballduell/kachel.webp)
 
 - Platzhalterbilder, im Code gezeichnet (werkzeuge/ballduell-kacheln.py). Die Töne in Ballduell werden ebenfalls im Code erzeugt.
+
+## Vier Ballons (spiele/vierballons/)
+
+- Alle Bilder samt Kachel (kachel.webp) sind selbst im Code gezeichnet, die Töne im Code erzeugt.
