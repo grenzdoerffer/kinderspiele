@@ -134,7 +134,8 @@ class Fenster {
     if (!trifft) throw new Error(this.name + ': ' + wahl + ' ist verdeckt oder nicht da');
     for (const type of ['mousePressed', 'mouseReleased']) await this.ruf('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
   }
-  taste(an, code = 39) { return this.ruf('Input.dispatchKeyEvent', { type: an ? 'keyDown' : 'keyUp', windowsVirtualKeyCode: code, key: { 38: 'ArrowUp', 39: 'ArrowRight', 40: 'ArrowDown' }[code], code: { 38: 'ArrowUp', 39: 'ArrowRight', 40: 'ArrowDown' }[code] }); }
+  // Tasten der Seitenansicht (39 Schneller, 38 und 40 Bahn); aus dem Sattel heißen sie hoch, links und rechts
+  taste(an, code = 39) { code = { 39: 38, 38: 37, 40: 39 }[code] || code; return this.ruf('Input.dispatchKeyEvent', { type: an ? 'keyDown' : 'keyUp', windowsVirtualKeyCode: code, key: { 37: 'ArrowLeft', 38: 'ArrowUp', 39: 'ArrowRight' }[code], code: { 37: 'ArrowLeft', 38: 'ArrowUp', 39: 'ArrowRight' }[code] }); }
   async leer() { for (const type of ['rawKeyDown', 'keyUp']) await this.ruf('Input.dispatchKeyEvent', { type, code: 'Space', key: ' ', windowsVirtualKeyCode: 32 }); }
   text(id) { return this.js(`document.getElementById("${id}").textContent`); }
   da(id) { return this.js(`(()=>{const e=document.getElementById("${id}"),r=e.getBoundingClientRect();if(!r.width)return false;const t=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return !!t&&(t===e||e.contains(t))})()`); }

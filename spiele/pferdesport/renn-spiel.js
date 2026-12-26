@@ -2,15 +2,15 @@
 // Allein rechnet dieses Gerät selbst (st), zu zweit kommt st aus renn-duell.js; den Ablauf dafür macht renn-zuzweit.js (duo).
 (function () {
   'use strict';
-  const R = window.Renn, D = window.RennDaten, Bild = window.RennBild, B = window.RennBilder, Ton = window.Ton, Sport = window.Sport, Duell = window.RennDuell;
+  const R = window.Renn, D = window.RennDaten, Seite = window.RennBild, Sattel = window.RennSattel, B = window.RennBilder, Ton = window.Ton, Sport = window.Sport, Duell = window.RennDuell;
   const $ = function (id) { return document.getElementById(id); };
-  const MENUE = '../../index.html?v=7.0';
+  const MENUE = '../../index.html?v=8.0';
   const VOR = 'kinderspiele.pferdesport.galopp.';
 
   function lesen(k) { try { return localStorage.getItem(VOR + k); } catch (e) { return null; } }
   function merken(k, w) { try { localStorage.setItem(VOR + k, w); } catch (e) { /* ignorieren */ } }
   const finde = function (liste, id) { return liste.filter(function (e) { return e.id === id; })[0] || liste[0]; };
-  const wahl = { pferd: finde(D.PFERDE, lesen('pferd')), trikot: finde(D.TRIKOTS, lesen('trikot')), stufe: 'mittel', duoStufe: 'leicht' };
+  const wahl = { pferd: finde(D.PFERDE, lesen('pferd')), trikot: finde(D.TRIKOTS, lesen('trikot')), ort: finde(D.ORTE, lesen('ort')), stufe: 'mittel', duoStufe: 'leicht' };
   const kennt = function (stufen, id) { return stufen.some(function (s) { return s[0] === id; }); };
   if (kennt(R.ALLEIN, lesen('stufe'))) wahl.stufe = lesen('stufe');
   if (kennt(R.ZU_ZWEIT, lesen('zuzweit.stufe'))) wahl.duoStufe = lesen('zuzweit.stufe');
@@ -24,6 +24,8 @@
   const rgb = function (f) { return 'rgb(' + f.join(',') + ')'; };
 
   const canvas = $('rennbahn'), c = canvas.getContext('2d', { alpha: false });
+  let Bild = Seite;                                // Zeichnung: Sattel (renn-sattel.js) oder Seite (renn-bild.js), gleiche Aufrufe
+  const imSattel = function () { return Bild === Sattel; };
   let M = null, L = null, dpr = 1, hochkant = false;
   let st = null, paare = null, phase = 'start';   // start | laden | zaehlen | lauf | ziel | ergebnis
   let rest = 0, letzte = 0, uhr = 0, zaehler = 0, zielIn = 0, ladeNr = 0;
@@ -85,11 +87,12 @@
     phase = 'laden'; st = null; duell = null; angehalten = false; Sport.pause.spielt(false);
     const nr = ++ladeNr;
     paare = neuePaare;
+    ansichtSetzen();
     $('renn-lade-text').textContent = 'Lädt ...';
     Sport.zeigen(''); $('renn-ergebnis').hidden = true; $('renn-leiste').hidden = true;
     $('renn-lade').hidden = false; canvas.hidden = false;
     groesse();
-    B.bereit(paare, M.s * dpr * 1.08 / D.pixelJeMeter).then(function () {
+    (imSattel() ? Sattel.bereit(paare, wahl.ort.id, duo.an() && !duo.erster() ? 1 : 0) : B.bereit(paare, M.s * dpr * 1.08 / D.pixelJeMeter)).then(function () {
       if (nr !== ladeNr) return;
       if (duo.an()) $('renn-lade-text').textContent = 'Gleich geht es los ...';
       dann();
@@ -97,6 +100,14 @@
       if (nr !== ladeNr) return;
       $('renn-lade-text').textContent = 'Die Bilder konnten nicht geladen werden. Tippe auf „Zurück“.';
     });
+  }
+
+  // Ansicht nach der Ortswahl; die Bilder der anderen Ansicht werden freigegeben. Im Sattel wechselt man die Bahn mit links und rechts.
+  function ansichtSetzen() {
+    Bild = wahl.ort.id === 'seite' ? Seite : Sattel;
+    if (imSattel()) B.freigeben(); else Sattel.freigeben();
+    $('spiel').classList.toggle('sattel', imSattel());
+    hoch.textContent = imSattel() ? '◀' : '▲'; runter.textContent = imSattel() ? '▶' : '▼';
   }
 
   // neuesDuell: nur zu zweit
@@ -350,15 +361,15 @@
     if (!Sport.galopp() || e.ctrlKey || e.metaKey || e.altKey) return;
     if (duo.schirm()) { duo.tasteAn(e); return; }
     const taste = e.code || e.key;
-    if (['Space', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Enter'].indexOf(taste) >= 0) {       // im Rennen gehört die Leertaste der Pause
+    if (['Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Enter'].indexOf(taste) >= 0) {       // im Rennen gehört die Leertaste der Pause
       e.preventDefault();
       if (e.repeat) return;
       if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
       Ton.wecken();
       if (phase === 'ergebnis' || (phase === 'start' && (duo.an() || Sport.seite() === 'haupt'))) { if (taste === 'Enter' || taste === 'Space') los(); }
-      else if (taste === 'ArrowUp') bahn(-1);
-      else if (taste === 'ArrowDown') bahn(1);
-      else if (taste === 'ArrowRight') gasSetzen('k' + taste, true);
+      else if (taste === (imSattel() ? 'ArrowLeft' : 'ArrowUp')) bahn(-1);
+      else if (taste === (imSattel() ? 'ArrowRight' : 'ArrowDown')) bahn(1);
+      else if (taste === (imSattel() ? 'ArrowUp' : 'ArrowRight')) gasSetzen('k' + taste, true);
     } else if (e.key === 'Escape') {
       e.preventDefault();
       if (e.repeat) return;
@@ -367,7 +378,7 @@
   });
   window.addEventListener('keyup', function (e) {
     const taste = e.code || e.key;
-    if (Sport.galopp() && taste === 'ArrowRight') { e.preventDefault(); gasSetzen('k' + taste, false); }
+    if (Sport.galopp() && (taste === 'ArrowRight' || taste === 'ArrowUp')) { e.preventDefault(); gasSetzen('k' + taste, false); }
   });
   window.addEventListener('blur', allesLos);
   window.addEventListener('pagehide', allesLos);
@@ -379,12 +390,13 @@
       b.type = 'button'; b.className = 'kachelwahl ' + art; b.dataset.id = eintrag.id; b.dataset.art = art;
       if (art === 'pferd') b.appendChild(document.createElement('canvas'));
       else if (art === 'trikot') { const i = document.createElement('i'); i.style.background = rgb(eintrag.farbe); b.appendChild(i); }
+      else if (art === 'ort') b.style.backgroundImage = 'url(' + B.url(eintrag.bild) + ')';
       const s = document.createElement('span'); s.textContent = eintrag.name; b.appendChild(s);
       b.addEventListener('click', function () {
         Ton.wecken();
         if (art === 'stufe') { wahl.duoStufe = eintrag.id; merken('zuzweit.stufe', eintrag.id); }
         else { wahl[art] = eintrag; merken(art, eintrag.id); }
-        if (duo.an()) duo.wahlSenden();
+        if (duo.an() && art !== 'ort') duo.wahlSenden();       // den Ort wählt jedes Gerät für sich
         startZeigen();
       });
       feld.appendChild(b);
@@ -428,7 +440,7 @@
       b.setAttribute('aria-pressed', gew ? 'true' : 'false');
     });
     startZeigen();
-    if (!galopp) B.freigeben();
+    if (!galopp) { B.freigeben(); Sattel.freigeben(); }
   }
   Array.prototype.forEach.call(document.querySelectorAll('.sportwahl button'), function (b) {
     b.addEventListener('click', function () { Ton.wecken(); Sport.waehlen(b.dataset.sport); });
@@ -480,6 +492,7 @@
 
   auswahlBauen($('renn-pferde'), D.PFERDE, 'pferd');
   auswahlBauen($('renn-trikots'), D.TRIKOTS, 'trikot');
+  auswahlBauen($('renn-orte'), D.ORTE, 'ort');
   auswahlBauen($('renn-stufen'), R.ZU_ZWEIT.map(function (s) { return { id: s[0], name: s[1] }; }), 'stufe');
   R.ALLEIN.forEach(function (s) {
     const b = document.createElement('button');
@@ -492,6 +505,6 @@
   formPruefen();
   if (duo.vonAuswahl) duo.oeffnen();
   // Nur für das Prüfwerkzeug: Zustand ansehen.
-  window.RennTest = { duo: duo, duell: function () { return duell; }, zustand: function () { return st; }, phase: function () { return phase; }, paare: function () { return paare; },
+  window.RennTest = { duo: duo, sattel: imSattel, duell: function () { return duell; }, zustand: function () { return st; }, phase: function () { return phase; }, paare: function () { return paare; },
     masse: function () { return M; }, landschaft: function () { return L; }, lage: function () { return lageInfo; } };
 })();
