@@ -222,6 +222,9 @@ for(let i=0;i<600&&T().phase()==='lauf';i++)bild(1); sag('Schwer, nicht gesprung
 sag('Ergebnis: ausgeschieden, kein Platz, kein Rekord, Noch einmal', T().phase()==='ergebnis'&&$('re-titel').textContent==='Ausgeschieden'&&$('re-platz').hidden&&$('re-sterne').hidden&&$('re-rekord').textContent===''&&$('renn-nochmal').textContent==='Noch einmal'&&localStorage.getItem(K+'hindernis.rekord.schwer')===null&&$('re-liste').lastChild.textContent.includes('raus'));
 sag('Ergebnis nach dem Ausscheiden passt', drin($('renn-nochmal'))&&drin($('re-zeit'))&&[...$('re-liste').children].every(drin));
 $('renn-nochmal').click(); await warte(); sag('Noch einmal startet neu', T().phase()==='zaehlen'&&!ich().raus); $('renn-ende').click();
+await start(); { bild(170); const l={}; let breit=new Set(),ruck=0,um=0,vor=null,dv=null; 
+for(let i=0;i<4000&&ich().x<280;i++){bild(1);const g=T().lage().landschaft;breit.add(g.breite);if(vor!==null){const d=g.x-vor;if(dv!==null){ruck=Math.max(ruck,Math.abs(d-dv));if(d*dv<0&&Math.abs(d)>0.3)um++;}dv=d;}vor=g.x;}
+sag('Bogen: Die Landschaft behält ihre Breite und dreht sich gleichmäßig', breit.size===1&&um===0&&ruck<innerWidth/1200, 'größter Ruck '+ruck.toFixed(2)+' px'); $('renn-ende').click(); }
 await start(); { bild(170); const l={}; for(const [x,n] of [[60,'gerade'],[215,'bogen'],[320,'zwischen'],[440,'bogen2'],[640,'ziel']]){for(let i=0;i<4000&&ich().x<x;i++)bild(1);l[n]=T().lage();} const r=Z().richtung;
 sag('Bahn biegt sich zweimal in dieselbe Richtung, der Zieleinlauf ist gerade', l.gerade.biegung===0&&l.bogen.biegung===r&&l.zwischen.biegung===0&&l.bogen2.biegung===r&&l.ziel.biegung===0&&Math.abs(l.ziel.dreht)<1e-6&&Math.abs(l.gerade.dreht)>2.5, 'dreht insgesamt '+(Math.abs(l.gerade.dreht)*57.3).toFixed(0)+' Grad');
 sag('die Leiste zeigt beide Bögen', $('strecke').querySelectorAll('u').length===2&&(r<0?'Linksbogen!':'Rechtsbogen!')===$('hinweis').textContent); }

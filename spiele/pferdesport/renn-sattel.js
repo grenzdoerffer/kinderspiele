@@ -3,7 +3,7 @@
 // Neuer Ort: Eintrag in ORT und in ORTE (renn-daten.js), Bilder renn-sattel-fern_<ort>, -<boden>1 (nah) und -<boden>4 (fern).
 (function (wurzel) {
   'use strict';
-  const D = wurzel.RennDaten, R = wurzel.Renn, V = '?v=9.3';
+  const D = wurzel.RennDaten, R = wurzel.Renn, V = '?v=9.4';
   const BAHN = 1.55, SPRUNGWEITE = 6.6, HOCH = 2.35;       // Bahnbreite, Meter je Galoppsprung, Augenhöhe
   const LINKS = -1.6, RECHTS = 5 * BAHN + 1.6;             // Geländer
   const WEISS = ['#fbfcfa', '#b9c2bd', '#e9eeea', '#f4f6f4'];
@@ -139,7 +139,7 @@
     const O = ORT[ort], W = M.W, H = M.H, laenge = R.WERTE.laenge, fern = zuschau >= 0, me = st.pferde[fern ? zuschau : st.ich];
     if (!boegen || !kopf) return { ich: null };
     const quer = function (p) { return R.lage(p) + (versatz ? versatz[p.nr].l : 0); };
-    const vorn = function (p) { return p.x + p.v * rest + (versatz ? versatz[p.nr].x : 0); };
+    const vorn = function (p) { return p.x + p.v * (p.zeit === null && !p.raus && !(p.halt > 0) ? R.bogenFaktor(st, p) : 1) * rest + (versatz ? versatz[p.nr].x : 0); };
     seite = quer(me) * BAHN;
     const mx = vorn(me), ph = rund(mx / SPRUNGWEITE, 1), gang = Math.min(1, me.v / 8);
     const zurueck = me.raus && stehtSeit ? 2.2 * Math.min(1, (uhr - stehtSeit) / 0.6) : 0;       // ausgeschieden: einen Schritt zurück vor die Hürde
@@ -153,15 +153,18 @@
     const sp = me.sprung, hinter = sp && sp.drueber && sp.wie === 'gestreift' ? mx - st.huerden[sp.nr] : -1;
     const wack = hinter >= 0 ? Math.sin(hinter * 5) * Math.exp(-hinter / 2.2) : 0;
     const hoch = HOCH + (fern ? 0.8 : 0) + wipp * 0.07 + flug * 0.95, hz = H * 0.36 + wipp * H * 0.008 + nick * H * 0.2 + wack * H * 0.025;
-    // Bogen: Der Blick geht etwas nach innen voraus, Pferd und Reiter legen sich hinein
+    // Bogen: Der Blick geht etwas nach innen voraus, das Pferd legt sich hinein. Der Horizont bleibt waagerecht: Eine gedrehte
+    // Zeichenfläche macht jede Bildzeile viel teurer (ohne Grafikkarte 50 statt 9 ms je Bild) und die Landschaft unruhig.
     const biegung = R.kruemmung(st, mx) * R.BOEGEN.radius;                    // -1 bis 1
     const neig = (me.w < 1 ? (me.bahn - me.von) * Math.sin(me.w * 3.14) * 0.022 : 0) + biegung * 0.06 * gang;
     const blick = (gedreht(st, mx + 18) - gedreht(st, mx)) * 0.55, drehe = gedreht(st, mx) + blick;
     wegRechnen(st, kam, seite, blick);
     c.imageSmoothingQuality = 'low';
-    c.save(); c.translate(W / 2, hz); c.rotate(-neig); c.scale(1.05, 1.05); c.translate(-W / 2, -hz);
+    c.save(); c.translate(W / 2, hz); c.scale(1.05, 1.05); c.translate(-W / 2, -hz);
     // Landschaft: rundherum abwechselnd richtig und gespiegelt, im Zieleinlauf steht das Bild in der Mitte
-    const f = bild['renn-sattel-fern_' + ort], hc = f.height * O.cut, fb = Math.max(W * 1.25, (hz + W * 0.06) * f.width / hc), fo = hz - fb * hc / f.width, fh = fb * f.height / f.width;
+    // Die Breite hängt nur vom Bildschirm ab, nie vom wippenden Horizont, sonst wandert die Landschaft bei jedem Galoppsprung
+    const f = bild['renn-sattel-fern_' + ort], hc = f.height * O.cut, fb = Math.max(W * 1.25, (H * 0.37 + W * 0.06) * f.width / hc);
+    const fo = Math.min(hz - fb * hc / f.width, -W * 0.03), fh = (hz - fo) / O.cut;
     const fx = (W - fb) / 2 - (seite - 3.9) * 4 - drehe * F;
     for (let i = Math.floor((-W * 0.08 - fx) / fb); fx + i * fb < W * 1.08; i++) {
       if (i & 1) { c.save(); c.translate(fx + i * fb + fb, 0); c.scale(-1, 1); c.drawImage(f, -0.5, fo, fb + 1, fh); c.restore(); }
@@ -281,7 +284,10 @@
     c.restore();
     // Eigener Pferdekopf
     const s = kopf.cv, zb = s.width / 3, zh = s.height / 4, i = flug ? (steil > 0.12 ? 1 : steil > -0.12 ? 3 : 2) : me.v > 0.2 ? Math.floor(ph * 12) : 1, sh = Math.min(W * 0.47, H * 0.72) * (1 + nick * 0.22);
-    if (!fern) c.drawImage(s, (i % 3) * zb, Math.floor(i / 3) * zh + 1, zb, zh - 1, -W * 0.01 + neig * W * 0.45, H - sh + 4 + Math.max(0, -nick) * H * 0.1, W * 1.02, sh);
+    const an = Math.abs(neig);
+    c.save(); c.translate(W / 2, H); c.rotate(neig); c.translate(-W / 2, -H + an * W * 0.52);
+    if (!fern) c.drawImage(s, (i % 3) * zb, Math.floor(i / 3) * zh + 1, zb, zh - 1, -W * (0.01 + an * 0.2) + neig * W * 0.2, H - sh + 4 + Math.max(0, -nick) * H * 0.1, W * (1.02 + an * 0.4), sh * (1 + an * 0.4));
+    c.restore();
     // Wer neben mir läuft, ist nicht zu sehen: Punkt in der Trikotfarbe am Rand
     neben.forEach(function (p, j) {
       if (!p) return;
@@ -291,7 +297,7 @@
       c.fillStyle = '#fff'; c.strokeStyle = 'rgba(0,0,0,0.55)'; c.lineWidth = 2; const r = j ? 1 : -1;
       c.beginPath(); c.moveTo(x + 11 * r, y); c.lineTo(x - 7 * r, y - 10); c.lineTo(x - 7 * r, y + 10); c.closePath(); c.stroke(); c.fill();
     });
-    return { kam: kam, ich: { quer: seite }, biegung: biegung, dreht: drehe, vor: vor, neben: neben, flug: flug, zuschau: fern };
+    return { kam: kam, ich: { quer: seite }, biegung: biegung, dreht: drehe, vor: vor, neben: neben, flug: flug, zuschau: fern, landschaft: { x: fx, breite: fb } };
   }
   // Hürde quer über die ganze Bahn. Aus dem Bogen sieht man sie schräg, dann wird sie in Streifen gezeichnet.
   function huerde(c, im, z, sx, sy, W) {
