@@ -83,6 +83,7 @@ Mehrere Sitzungen arbeiten gleichzeitig, jede in ihrem Ordner, alle auf `main`, 
 | C:\SPIELE-BALLDUELL | Ballduell (samt Auswahlseite `zuzweit/`) | `ballduell` |
 | C:\SPIELE-VIERBALLONS | Vier Ballons (zu zweit an einem Gerät) | `vierballons` |
 | C:\SPIELE-DENKSPORT | Bilderrätsel (samt Auswahlseite `denksport/`) | `bilderraetsel` |
+| C:\SPIELE-WIMMELBILD | Wimmelbild (Suchspiel, Kachel auf `denksport/`; neue Szene: Katalog, erzeugen, ausschneiden, `szenen.js`) | `wimmelbild` |
 | C:\SPIELE-DREIER | Tic-Tac-Toe (zu zweit an einem Gerät) | `dreier` |
 - Eine Sitzung ändert nur den Ordner ihres Spiels (`spiele/<spiel>/`) und höchstens dessen Kachel auf der Startseite. Anderes (Startseite, Gemeinsames, andere Spiele) nur in C:\SPIELE und nur, wenn der Auftrag es verlangt. Zum Rhythmusspiel gehören fachlich auch `werkzeuge/lied-pruefen.py` und `bilder/begleiter/`; beides darf aus C:\SPIELE-RHYTHMUS geändert werden.
 - Veröffentlichen nach dem Commit mit `python werkzeuge/veroeffentlichen.py`: holt den Stand, führt neuere Veröffentlichungen anderer Sitzungen zusammen, prüft, pusht (`HEAD:main`), wiederholt bei Ablehnung. Ohne Rückfrage; angehalten wird nur bei einem echten Konflikt (es nimmt das Zusammenführen zurück und nennt die Dateien). Ein Ordner auf einem anderen Zweig (Rennen: `rennen`) führt `origin/main` zuerst hinein; das Skript tut das ebenfalls.

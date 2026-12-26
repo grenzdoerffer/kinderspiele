@@ -56,3 +56,4 @@ h1, h2, p { margin: 0; }
 @media (max-height: 480px) { #fertig { padding: 12px 20px; gap: 8px; top: 40%; } #fertig h2 { font-size: 1.5rem; } #nochmal-knopf, #ansehen-knopf { min-height: 46px; font-size: 1.1rem; } }
 @media (max-width: 480px) { #hinweis { left: 126px; right: 108px; padding: 8px 12px; font-size: 1rem; } #suchliste button { font-size: 0.66rem; } }
 @media (max-height: 480px) { #rechts { flex-direction: row-reverse; } #hinweis { left: 134px; right: 232px; } }
+@media (max-height: 360px) { #szenen button { width: min(25vw, 54vh); } #fertig { width: min(320px, calc(100vw - 360px)); top: 38%; padding: 8px 14px; gap: 6px; } #fertig h2 { font-size: 1.25rem; } #fertig p { font-size: 1rem; } }
