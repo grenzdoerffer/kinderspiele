@@ -14,10 +14,12 @@
   const SCHRITT = 0.12;                     // Weg je Rechenschritt
   const TREFFER = 1.72;                     // Abstand der Mitten, ab dem die Blase anstößt
 
+  // Die Kennungen hängen an den Rekorden und bleiben. Nur die Namen sind aufgerückt, als das alte Leicht
+  // ("leicht", 4 Farben) wegfiel und ein schwereres Schwer ("meister") dazukam.
   const STUFEN = {
-    leicht: { name: 'Leicht', farben: 4, reihen: 7, fehler: 4, gleich: 0.35 },
-    mittel: { name: 'Mittel', farben: 5, reihen: 7, fehler: 4, gleich: 0.25 },
-    schwer: { name: 'Schwer', farben: 6, reihen: 7, fehler: 3, gleich: 0.35 }
+    mittel: { name: 'Leicht', farben: 5, reihen: 7, fehler: 4, gleich: 0.25 },
+    schwer: { name: 'Mittel', farben: 6, reihen: 7, fehler: 3, gleich: 0.35 },
+    meister: { name: 'Schwer', farben: 6, reihen: 9, fehler: 3, gleich: 0.35 }
   };
 
   const eingerueckt = (st, z) => (z + st.versatz) % 2 === 1;
