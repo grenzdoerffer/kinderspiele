@@ -3,7 +3,7 @@
 ## Bilder der Liedkacheln und Liedhintergründe (spiele/rhythmus/bilder/lieder/)
 
 - Die Bilder der Liedkacheln und Liedhintergründe sind selbst erzeugt mit Googles Bildgenerator Gemini (KI-generiert), Dezember 2026.
-- Ausnahmen "Für Elise" (`fuer-elise-*`), die weiteren Klassiker (`menuett-*`, `melodie-*`, `froehlicher-landmann-*`, `praeludium-*`) und die Volkslieder (`haenschen-klein-*`, `alle-meine-entchen-*`, `alle-voegel-*`, `der-mond-*`, `das-wandern-*`, `die-gedanken-*`): selbst erzeugt auf dem eigenen PC mit Z-Image-Turbo (KI-generiert), Dezember 2026.
+- Ausnahmen "Für Elise" (`fuer-elise-*`), die weiteren Klassiker (`menuett-*`, `melodie-*`, `froehlicher-landmann-*`, `praeludium-*`, `epistel-72-*`) und die Volkslieder (`haenschen-klein-*`, `alle-meine-entchen-*`, `alle-voegel-*`, `der-mond-*`, `das-wandern-*`, `die-gedanken-*`): selbst erzeugt auf dem eigenen PC mit Z-Image-Turbo (KI-generiert), Dezember 2026.
 
 ## App-Symbole (icon-180.png, icon-192.png, icon-512.png, icon-maskable-192.png, icon-maskable-512.png)
 
@@ -96,6 +96,7 @@ Alle Stücke sind gemeinfrei. Übernommen sind nur Töne und Längen, die Melodi
 - "Melodie" (op. 68 Nr. 1): Robert Schumann (1810 bis 1856). Töne nach der ABC-Fassung von Frank Nordberg (musicaviva.com) und dem Mutopia-Projekt, beide Hände verglichen.
 - "Fröhlicher Landmann" (op. 68 Nr. 10): Robert Schumann. Melodie wie oben verglichen; Akkorde nur nach einer Quelle (Mutopia-Projekt), tiefer gelegt und vereinfacht.
 - "Präludium C-Dur" (BWV 846): Johann Sebastian Bach (1685 bis 1750). Mutopia-Projekt (CC0), beide Hände verglichen mit der ABC-Fassung von Frank Nordberg. Takte 1 bis 11, Schluss mit Takt 1.
+- "Epistel 72 von Bellman": Melodie von Egidio Duni (1708 bis 1775), 1757; übernommen von Carl Michael Bellman (1740 bis 1795), beide gemeinfrei. Töne und Längen nach der gemeinfreien MIDI-Fassung auf Wikimedia Commons (CMB EP72.MID), Ton für Ton gleich mit dem Druck Bonniers, Stockholm 1920 (archive.org). Linke Hand selbst gesetzt, ohne Text.
 
 ## Bilder der Rennwelt "Versunkene Stadt" (spiele/rennen/bilder/versunkene-stadt/)
 
