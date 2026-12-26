@@ -3,14 +3,14 @@
 (function (wurzel) {
   'use strict';
   const D = wurzel.RennDaten, B = wurzel.RennBilder, R = wurzel.Renn;
-  const BAHN = R.BOEGEN.BREIT, LINKS = -1.6, RECHTS = 5 * BAHN + 1.6, MITTE = 2.5 * BAHN;   // Meter quer zur Bahn, 0 = hinterste Bahn
+  const LINKS = 0, RECHTS = R.WERTE.breite, MITTE = RECHTS / 2;   // Meter quer zur Bahn, 0 = hinteres Geländer
   const SPRUNGWEITE = 6.6;     // Meter je Galoppsprung (16 Bilder)
   const VERSATZ = [0, 0.31, 0.63, 0.19, 0.81, 0.47];   // damit die Pferde nicht im Gleichschritt laufen
   const STAND = 5;             // Bild an der Startlinie (Hufe am Boden)
-  // Kamera: so weit neben der Mitte der Bahn, so hoch, so viel nach vorn gedreht, so weit vor dem eigenen Pferd
-  const KAMERA = { weg: 26, hoch: 14, vor: 0.30, voraus: 4, neigung: 0.42 };
+  // Kamera: so weit neben dem eigenen Pferd (sie geht nur zu einem Teil mit, FOLGT), so hoch, so viel nach vorn gedreht, so weit vor dem eigenen Pferd
+  const KAMERA = { weg: 26, hoch: 14, vor: 0.30, voraus: 4, neigung: 0.42 }, FOLGT = 0.62;
   const FERNE = '#6f9a4c', HOLM = ['#fbfcfa', '#b9c2bd', '#eef1ee'];
-  const VON = -120, BIS = R.WERTE.laenge + 160;
+  const VON = -120, BIS = R.FLACH.laenge + 160;
 
   // ---------- Verlauf der Bahn in der Welt, je Meter: Ort (x, y) und Richtung a ----------
   const wx = [], wy = [], wa = [];
@@ -18,7 +18,7 @@
     let x = 0, y = 0, a = 0;
     for (let s = VON; s <= BIS; s++) {
       wx.push(x); wy.push(y); wa.push(a);
-      const k = R.kruemmung({ richtung: 1 }, s + 0.5), m = a + k / 2;
+      const k = R.kruemmung({ richtung: 1, strecke: R.FLACH }, s + 0.5), m = a + k / 2;
       x += Math.cos(m); y += Math.sin(m); a += k;
     }
   })();
@@ -62,11 +62,11 @@
   let kx = 0, ky = 0, ca = 1, sa = 0, F = 1, mitteX = 0, my = 0;
   const cn = Math.cos(KAMERA.neigung), sn = Math.sin(KAMERA.neigung);
   let SX = 0, SY = 0, SZ = 0;                               // Ergebnis von bild(): Stelle auf dem Bildschirm und Tiefe
-  function kameraSetzen(M, x) {
+  function kameraSetzen(M, x, quer) {
     let a = 0, n = 0;
     for (let i = -16; i <= 40; i += 4) { punkt(0, x + i); a += PA; n++; }    // weich gemittelt, damit sich das Bild ruhig dreht
     a = a / n + KAMERA.vor;                                  // Blick quer zur Bahn, etwas nach vorn, damit man den nächsten Bogen kommen sieht
-    punkt(MITTE, x + KAMERA.voraus);
+    punkt(MITTE + (quer - MITTE) * FOLGT, x + KAMERA.voraus);
     ca = Math.cos(a); sa = Math.sin(a);                      // rechts im Bild = (ca, sa), in die Tiefe = (sa, -ca)
     kx = PX - KAMERA.weg * sa; ky = PY + KAMERA.weg * ca;
     F = M.F; mitteX = M.W / 2; my = M.my;
@@ -181,10 +181,11 @@
   // st: Zustand, rest: Zeit seit dem letzten Rechenschritt, uhr: laufende Zeit für Effekte
   // versatz (nur zu zweit): je Pferd { x, l }, kleine Verschiebung, die weich verschwindet
   function zeichnen(c, M, L, st, rest, uhr, versatz) {
-    const laenge = R.WERTE.laenge, U = B.umgebung(), W = M.W, H = M.H;
+    const laenge = st.strecke.laenge, U = B.umgebung(), W = M.W, H = M.H;
     const xs = st.pferde.map(function (p) { return p.x + p.v * (p.zeit === null ? R.bogenFaktor(st, p) : 1) * rest + (versatz ? versatz[p.nr].x : 0); });
     ri = st.richtung;
-    const a = kameraSetzen(M, xs[st.ich]);
+    const querVon = function (p) { return lage(p) + (versatz ? versatz[p.nr].l : 0); };
+    const a = kameraSetzen(M, xs[st.ich], querVon(st.pferde[st.ich]));
     c.imageSmoothingQuality = 'medium';
     // Himmel und Landschaft am Horizont, die Breite hängt nur vom Bildschirm ab
     const f = U['renn-sattel-fern_park'];
@@ -203,7 +204,7 @@
     // Bahn: helleres Geläuf mit Mähstreifen
     for (let s = VON; s < BIS - 8; s += 8) matte(c, M, LINKS, RECHTS, s, s + 8, rund(s / 8, 2) < 1 ? 'rgba(214,240,140,0.22)' : 'rgba(150,196,84,0.10)');
     matte(c, M, LINKS, RECHTS, -0.15, 0.15, 'rgba(248,248,245,0.8)');
-    for (let i = 0; i < 12; i++) for (let j = 0; j < 2; j++) matte(c, M, LINKS + (RECHTS - LINKS) * i / 12, LINKS + (RECHTS - LINKS) * (i + 1) / 12, laenge + j * 0.8, laenge + j * 0.8 + 0.8, (i + j) & 1 ? '#23262a' : '#fafaf6');
+    for (let i = 0; i < 20; i++) for (let j = 0; j < 2; j++) matte(c, M, LINKS + (RECHTS - LINKS) * i / 20, LINKS + (RECHTS - LINKS) * (i + 1) / 20, laenge + j * 0.8, laenge + j * 0.8 + 0.8, (i + j) & 1 ? '#23262a' : '#fafaf6');
 
     const dinge = [];
     gaerten().forEach(function (g) {
@@ -233,7 +234,7 @@
         const x1 = SX, y1 = SY;
         if (Math.max(x0, x1) < -5 || Math.min(x0, x1) > W + 5 || Math.min(y0, y1) > H) continue;
         bahnBild(quer, s, 0); const fuss = SY, fussX = SX;
-        dinge.push([(z + SZ) / 2 + (quer < 0 ? 1.8 : -1.8), function () {       // hinten immer hinter, vorn immer vor den Pferden
+        dinge.push([(z + SZ) / 2 + (quer === LINKS ? 1.8 : -1.8), function () {       // hinten immer hinter, vorn immer vor den Pferden
           const d = Math.max(1, 0.11 * k);
           if (z < 150) { c.strokeStyle = 'rgba(18,40,14,0.28)'; c.lineWidth = d; c.beginPath(); c.moveTo(x0 + 0.35 * k, fuss); c.lineTo(x1 + 0.35 * k, fuss + y1 - y0); c.stroke(); c.fillStyle = HOLM[2]; c.fillRect(fussX - d * 0.4, y0, d * 0.8, fuss - y0); }
           c.lineCap = 'round'; c.strokeStyle = HOLM[1]; c.lineWidth = d * 1.25; c.beginPath(); c.moveTo(x0, y0 + d * 0.35); c.lineTo(x1, y1 + d * 0.35); c.stroke();
@@ -263,7 +264,7 @@
     st.pferde.forEach(function (p) {
       const bo = boegen && boegen[p.nr];
       if (!bo) return;
-      const quer = (lage(p) + (versatz ? versatz[p.nr].l : 0)) * BAHN, x = xs[p.nr];
+      const quer = querVon(p), x = xs[p.nr];
       bahnBild(quer, x - 3.2, 0); const hx = SX, hy = SY;
       bahnBild(quer, x - 0.6, 0); const vx = SX, vy = SY;
       bahnBild(quer, x - 1.9, 0); if (SZ < 3) return;

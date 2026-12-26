@@ -45,7 +45,7 @@
 .bahnknopf { position: absolute; left: calc(var(--sl) + 14px); width: clamp(66px, 13vmin, 104px); height: clamp(66px, 13vmin, 104px); border-radius: 1.2rem; font-size: clamp(1.7rem, 5.5vmin, 2.8rem); padding: 0; color: #fff; background: rgba(36,64,47,0.88); border: 3px solid #e3c67c; box-shadow: 0 5px 10px rgba(40,25,10,0.45); }
 #bahn-runter { bottom: calc(var(--sb) + 12px); }
 #bahn-hoch { bottom: calc(var(--sb) + 22px + clamp(66px, 13vmin, 104px)); }
-/* Aus dem Sattel: Bahnwechsel nach links und rechts nebeneinander */
+/* Aus dem Sattel: lenken nach links und rechts nebeneinander */
 .sattel #bahn-hoch { bottom: calc(var(--sb) + 12px); }
 .sattel #bahn-runter { left: calc(var(--sl) + 28px + clamp(66px, 13vmin, 104px)); }
 /* Hindernisrennen: "Sprung" ganz rechts, "Schneller" links daneben */

@@ -80,22 +80,23 @@ bild(60);
 const ich=T().lage().ich, hoch=$('bahn-hoch').getBoundingClientRect(), gas=$('renn-gas').getBoundingClientRect();
 sag('eigenes Pferd links der Mitte, nicht unter den Knöpfen', ich.nx<innerWidth*0.5&&ich.x>hoch.right&&ich.x+ich.b<gas.left, Math.round(ich.x)+' bis '+Math.round(ich.x+ich.b));
 sag('Gold-Pfeil und Pferd unter der Anzeige', ich.y>$('strecke').getBoundingClientRect().bottom-4, Math.round(ich.y));
-// Bahnwechsel
-const s=Z(); s.pferde.slice(1).forEach((p,i)=>{if(p.bahn===1||p.von===1){p.x=s.pferde[0].x+40+i*5;}});
-zeiger('pointerdown',2,$('bahn-hoch')); zeiger('pointerup',2); bild(30);
-sag('▲ wechselt nach hinten', s.pferde[0].bahn===1&&s.pferde[0].w===1);
-zeiger('pointerdown',3,$('bahn-runter')); zeiger('pointerup',3); bild(30); sag('▼ wechselt nach vorn', s.pferde[0].bahn===2);
-const n=s.pferde[1]; n.bahn=n.von=3; n.w=1; n.x=s.pferde[0].x; taste('keydown','ArrowDown'); bild(1);
-sag('belegte Bahn: Hinweis, kein Wechsel', s.pferde[0].bahn===2&&!$('hinweis').hidden&&$('hinweis').textContent.includes('belegt'));
+// Lenken: solange gehalten wird
+const s=Z(), me=s.pferde[0]; const weit=()=>s.pferde.slice(1).forEach((p,i)=>{p.x=me.x+60+i*9;}); weit(); me.q=10; me.vq=0;
+const q0=me.q; zeiger('pointerdown',2,$('bahn-hoch')); bild(30); const q1=me.q; bild(30); const q2=me.q; zeiger('pointerup',2); bild(40); const q3=me.q; bild(30);
+sag('▲ gehalten lenkt nach hinten, losgelassen läuft es geradeaus', q1<q0-0.4&&q2<q1-0.8&&me.q===q3&&!$('bahn-hoch').classList.contains('gedrueckt'), (q0-q3).toFixed(2)+' m');
+zeiger('pointerdown',3,$('bahn-runter')); bild(40); sag('▼ lenkt nach vorn, der Knopf leuchtet', me.q>q3+0.6&&$('bahn-runter').classList.contains('gedrueckt'));
+zeiger('pointerdown',4,$('bahn-hoch')); bild(60); const l1=me.lenk; zeiger('pointerup',4); bild(2); sag('zwei Finger: der letzte gilt, dann wieder der andere', l1===-1&&me.lenk===1); zeiger('pointerup',3); bild(30);
+const n=s.pferde[1]; n.x=me.x; n.v=me.v; n.q=n.zq=me.q+Renn.WERTE.platz+0.005; n.vq=0; taste('keydown','ArrowDown'); bild(4);
+sag('Pferd daneben: Hinweis, kein Hineinlaufen', Math.abs(n.q-me.q)>=Renn.WERTE.platz-1e-6&&!$('hinweis').hidden&&$('hinweis').textContent.includes('Pferd')); taste('keyup','ArrowDown'); bild(1);
 // Windschatten
-n.bahn=n.von=2; n.x=s.pferde[0].x+5; n.v=s.pferde[0].v; bild(3);
+n.q=n.zq=me.q; n.x=me.x+5; n.v=me.v; bild(3);
 sag('Windschatten wird angezeigt', !$('wind').hidden&&$('wind').textContent==='Windschatten'&&frei($('wind'),$('kraft')));
 taste('keydown','ArrowRight'); bild(2); const g1=Z().gas; taste('keyup','ArrowRight'); bild(2); sag('Pfeil rechts = Schneller', g1&&!Z().gas);
 { taste('keydown','ArrowRight'); bild(2); taste('keydown','Space'); taste('keyup','Space'); const x=Z().pferde.map(p=>p.x).join(), t=Z().t; bild(60);
   sag('Leertaste = Pause: alle Pferde stehen, "Schneller" ist losgelassen', !$('pause').hidden&&Z().pferde.map(p=>p.x).join()===x&&Z().t===t&&!Z().gas);
   taste('keyup','ArrowRight'); taste('keydown','Space'); taste('keyup','Space'); bild(30); sag('noch einmal: weiter', $('pause').hidden&&Z().t>t); }
 zeiger('pointerdown',9,$('renn-gas')); window.dispatchEvent(new Event('blur')); bild(2); sag('Fensterwechsel: nichts bleibt gedrückt', !Z().gas&&!$('renn-gas').classList.contains('gedrueckt'));
-$('renn-ende').click(); sag('Zurück im Rennen führt zu den Orten, Abbruch zählt nicht', T().phase()==='start'&&!$('ort-schirm').hidden&&$('rennbahn').hidden&&g('rekord.schwer')===null);
+$('renn-ende').click(); sag('Zurück im Rennen führt zu den Orten, Abbruch zählt nicht', T().phase()==='start'&&!$('ort-schirm').hidden&&$('rennbahn').hidden&&g('rekord2.schwer')===null);
 
 // Schräg von oben: ein ganzes Rennen lang Kamera, eigenes Pferd und Feld verfolgen
 const E0=__err.length; await start(); bild(170);
@@ -110,7 +111,7 @@ for(let i=0;i<9000&&T().phase()!=='ergebnis';i++){
   z.pferde.forEach(p=>{const q=l.feld[p.nr], a=p.x-z.pferde[0].x; if(p.nr&&a>-4&&a<14&&p.zeit===null){da++; if(!q||q.x<0||q.x>M.W||q.y<0||q.y>M.H)weg2++;}});
 }
 zeiger('pointerup',9);
-const soll=2*85/Renn.BOEGEN.radius;
+const soll=Renn.FLACH.stellen.reduce((n,b)=>n+(b[1]-b[0]-Renn.FLACH.weich)/Renn.FLACH.radius,0);
 sag('ganzes Rennen mit wechselndem Tempo', vmax-vmin>1.5, 'Tempo '+vmin.toFixed(1)+' bis '+vmax.toFixed(1));
 sag('Kamera dreht sich durch beide Bögen mit', Math.abs(Math.abs(dreh-dreht0)-soll)<0.02, (Math.abs(dreh-dreht0)*57.3).toFixed(0)+' Grad');
 sag('Kamera dreht sich ruhig, ohne Ruck', ruck<0.002, (ruck*57.3).toFixed(3)+' Grad je Bild');
@@ -123,8 +124,8 @@ const li=[...$('re-liste').children];
 sag('Rangliste mit sechs Zeilen und Trikotfarben', li.length===6&&li.every(l=>l.querySelector('i').style.background)&&$('re-liste').querySelectorAll('.ich').length===1);
 const platz=+$('re-platz').textContent.split(' ')[1];
 sag('Sterne passen zum Platz', document.querySelectorAll('#re-sterne span:not(.leer)').length===Math.max(0,4-platz), 'Platz '+platz+', '+$('re-zeit').textContent);
-const rek=JSON.parse(g('rekord.schwer')||'null');
-sag('Rekord je Stufe gespeichert', rek&&rek.platz===platz&&g('rekord.mittel')===null&&g('rekord.meister')===null);
+const rek=JSON.parse(g('rekord2.schwer')||'null');
+sag('Rekord je Stufe gespeichert', rek&&rek.platz===platz&&g('rekord2.mittel')===null&&g('rekord2.meister')===null);
 sag('Ergebnis: Knöpfe sichtbar', drin($('renn-nochmal'))&&drin($('renn-zurueck'))&&drin(li[5]));
 await start('renn-nochmal'); sag('Nochmal startet neu', T().phase()==='zaehlen'&&Z().pferde[0].x===0);
 $('renn-ende').click(); await start(); for(let i=0;i<9000&&T().phase()!=='ergebnis';i++)bild(1); $('renn-zurueck').click(); sag('Zurück aus dem Ergebnis zu den Orten', T().phase()==='start'&&!$('ort-schirm').hidden&&$('rekord').textContent.startsWith('Rekord: Platz'));
@@ -153,15 +154,15 @@ await start(); bild(170);
 const h=mitte($('bahn-hoch')), r=mitte($('bahn-runter'));
 sag('◀ steht links neben ▶', h[0]<r[0]&&Math.abs(h[1]-r[1])<1&&$('bahn-hoch').textContent==='◀'&&$('bahn-runter').textContent==='▶');
 const s=Z(), ich=s.pferde[0]; s.pferde.slice(1).forEach((p,i)=>{p.x=ich.x+60+i*8;});
-const b0=ich.bahn, q0=T().lage().ich.quer; zeiger('pointerdown',2,$('bahn-hoch')); zeiger('pointerup',2); bild(40);
-sag('◀ führt im Bild nach links', ich.bahn===b0-1&&T().lage().ich.quer<q0-1);
-zeiger('pointerdown',3,$('bahn-runter')); zeiger('pointerup',3); bild(40); sag('▶ führt im Bild nach rechts', ich.bahn===b0&&Math.abs(T().lage().ich.quer-q0)<0.01);
-taste('keydown','ArrowLeft'); taste('keyup','ArrowLeft'); bild(40); const l=ich.bahn; taste('keydown','ArrowRight'); taste('keyup','ArrowRight'); bild(40);
-sag('Pfeil links und rechts wechseln die Bahn, rechts gibt kein Tempo', l===b0-1&&ich.bahn===b0&&!Z().gas);
+ich.q=10; ich.vq=0; bild(1); const q0=T().lage().ich.quer; zeiger('pointerdown',2,$('bahn-hoch')); bild(40); zeiger('pointerup',2); bild(30);
+sag('◀ führt im Bild nach links', ich.q<9.2&&T().lage().ich.quer<q0-0.8);
+const qm=ich.q; zeiger('pointerdown',3,$('bahn-runter')); bild(40); zeiger('pointerup',3); bild(30); sag('▶ führt im Bild nach rechts', ich.q>qm+0.8);
+const qa=ich.q; taste('keydown','ArrowLeft'); bild(40); taste('keyup','ArrowLeft'); bild(30); const l=ich.q; taste('keydown','ArrowRight'); bild(40); const ohne=!Z().gas; taste('keyup','ArrowRight'); bild(30);
+sag('Pfeil links und rechts lenken, rechts gibt kein Tempo', l<qa-0.8&&ich.q>l+0.8&&ohne&&ich.lenk===0);
 taste('keydown','ArrowUp'); bild(2); const g=Z().gas; taste('keyup','ArrowUp'); bild(2); sag('Pfeil hoch = Schneller', g&&!Z().gas);
-const n=s.pferde[1]; n.x=ich.x; n.bahn=n.von=b0+1; n.w=1; bild(2); sag('Pferd daneben wird am rechten Rand gezeigt', T().lage().neben[1]===n||T().lage().neben[1].nr===n.nr);
+const n=s.pferde[1]; n.x=ich.x; n.q=n.zq=ich.q+1.6; bild(2); sag('Pferd daneben wird am rechten Rand gezeigt', T().lage().neben[1]===n||T().lage().neben[1].nr===n.nr);
 for(let i=0;i<9000&&T().phase()!=='ergebnis';i++){if(T().phase()==='lauf')reiten();bild(1);}
-sag('ganzes Rennen bis zum Ergebnis', T().phase()==='ergebnis'&&!!localStorage.getItem('kinderspiele.pferdesport.galopp.rekord.mittel'));
+sag('ganzes Rennen bis zum Ergebnis', T().phase()==='ergebnis'&&!!localStorage.getItem('kinderspiele.pferdesport.galopp.rekord2.mittel'));
 $('renn-zurueck').click(); await start(null,'seite'); bild(5);
 sag('„Von oben“: Ansicht von oben, Bilder aus dem Sattel freigegeben', !T().sattel()&&!RennSattel.geladen().length&&$('bahn-hoch').textContent==='▲'&&!!RennBilder.pferde());
 $('renn-ende').click(); await start(null,'park'); $('renn-ende').click(); $('ort-zurueck').click(); $('sport-springen').click();
@@ -198,22 +199,22 @@ for(let i=0;i<1500&&ich().zahl.verpasst<1;i++)bild(1); bild(8); sag('nicht gedr�
 { const x=ich().x; for(let i=0;i<400&&ich().halt>0;i++)bild(1); const zurueck=x-ich().x; bis(0.3); tipp('Enter'); bild(60); sag('geht zurück, der zweite Versuch klappt', zurueck>13&&zurueck<14.5&&ich().huerde===3, zurueck.toFixed(1)+' m'); }
 taste('keydown','ArrowUp'); bild(120); const v1=ich().v; taste('keyup','ArrowUp'); bild(60); sag('„Schneller“ loslassen: langsamer', ich().v<v1-0.5, v1.toFixed(1)+' auf '+ich().v.toFixed(1));
 { taste('keydown','Space'); taste('keyup','Space'); const t=Z().t; tipp('Enter'); bild(30); sag('Leertaste = Pause, in der Pause kein Sprung', !$('pause').hidden&&Z().t===t&&!ich().sprung); taste('keydown','Space'); taste('keyup','Space'); bild(5); sag('weiter', Z().t>t); }
-$('renn-ende').click(); sag('Abbruch zählt nicht, zurück zu den Orten', !$('ort-schirm').hidden&&localStorage.getItem(K+'hindernis.rekord.leicht')===null&&$('renn-sprung').hidden);
+$('renn-ende').click(); sag('Abbruch zählt nicht, zurück zu den Orten', !$('ort-schirm').hidden&&localStorage.getItem(K+'hindernis.rekord2.leicht')===null&&$('renn-sprung').hidden);
 await los('strand'); let ab=0; for(let i=0;i<9000&&T().phase()!=='ergebnis';i++){if(T().phase()==='lauf'){reiten();const n=Renn.naechste(Z(),ich());if(n&&n.rest<0.6&&!ich().sprung){tipp('Enter');ab++;}}bild(1);}
-const rek=JSON.parse(localStorage.getItem(K+'hindernis.rekord.leicht')||'null');
+const rek=JSON.parse(localStorage.getItem(K+'hindernis.rekord2.leicht')||'null');
 sag('ganzes Rennen: sechs perfekte Sprünge, Ergebnis nennt sie', T().phase()==='ergebnis'&&ab===6&&$('re-warten').textContent==='Sprünge: 6 perfekt', $('re-platz').textContent+' '+$('re-zeit').textContent+' '+$('re-warten').textContent);
-sag('eigener Rekord, der vom Galopprennen bleibt leer', rek&&rek.platz>=1&&localStorage.getItem(K+'galopp.rekord.mittel')===null&&localStorage.getItem(K+'hindernis.ort')==='strand');
+sag('eigener Rekord, der vom Galopprennen bleibt leer', rek&&rek.platz>=1&&localStorage.getItem(K+'galopp.rekord2.mittel')===null&&localStorage.getItem(K+'hindernis.ort')==='strand');
 sag('Ergebnis passt', drin($('renn-nochmal'))&&[...$('re-liste').children].every(drin)&&drin($('re-warten')));
 $('renn-zurueck').click(); sag('Rekord steht bei den Orten, die Erklärung ist weg, die Regel bleibt', $('rekord').textContent.startsWith('Rekord: Platz')&&!$('tipp').textContent.includes('Streifen')&&$('tipp').textContent.includes('zweimal nicht springt'));
 $('stufen').querySelector('[data-id=schwer]').click(); await los(); bild(170); let gez=false; bis(0.5,()=>{gez=gez||+$('zaehler').style.opacity>0;}); sag('Schwer: zehn Hürden, kein Zählen', Z().huerden.length===10&&!gez);
 for(let i=0;i<600&&T().phase()==='lauf';i++)bild(1); sag('Schwer, nicht gesprungen: ausgeschieden', T().phase()==='ziel'&&$('meldung').textContent==='Ausgeschieden!'&&ich().raus&&$('renn-gas').hidden); bild(170);
-sag('Ergebnis: ausgeschieden, kein Platz, kein Rekord, Noch einmal', T().phase()==='ergebnis'&&$('re-titel').textContent==='Ausgeschieden'&&$('re-platz').hidden&&$('re-sterne').hidden&&$('re-rekord').textContent===''&&$('renn-nochmal').textContent==='Noch einmal'&&localStorage.getItem(K+'hindernis.rekord.schwer')===null&&$('re-liste').lastChild.textContent.includes('raus'));
+sag('Ergebnis: ausgeschieden, kein Platz, kein Rekord, Noch einmal', T().phase()==='ergebnis'&&$('re-titel').textContent==='Ausgeschieden'&&$('re-platz').hidden&&$('re-sterne').hidden&&$('re-rekord').textContent===''&&$('renn-nochmal').textContent==='Noch einmal'&&localStorage.getItem(K+'hindernis.rekord2.schwer')===null&&$('re-liste').lastChild.textContent.includes('raus'));
 sag('Ergebnis nach dem Ausscheiden passt', drin($('renn-nochmal'))&&drin($('re-zeit'))&&[...$('re-liste').children].every(drin));
 $('renn-nochmal').click(); await warte(); sag('Noch einmal startet neu', T().phase()==='zaehlen'&&!ich().raus); $('renn-ende').click();
 await start(); { bild(170); const l={}; let breit=new Set(),ruck=0,um=0,vor=null,dv=null; 
-for(let i=0;i<4000&&ich().x<280;i++){bild(1);const g=T().lage().landschaft;breit.add(g.breite);if(vor!==null){const d=g.x-vor;if(dv!==null){ruck=Math.max(ruck,Math.abs(d-dv));if(d*dv<0&&Math.abs(d)>0.3)um++;}dv=d;}vor=g.x;}
+for(let i=0;i<4000&&ich().x<450;i++){bild(1);const g=T().lage().landschaft;breit.add(g.breite);if(vor!==null){const d=g.x-vor;if(dv!==null){ruck=Math.max(ruck,Math.abs(d-dv));if(d*dv<0&&Math.abs(d)>0.3)um++;}dv=d;}vor=g.x;}
 sag('Bogen: Die Landschaft behält ihre Breite und dreht sich gleichmäßig', breit.size===1&&um===0&&ruck<innerWidth/1200, 'größter Ruck '+ruck.toFixed(2)+' px'); $('renn-ende').click(); }
-await start(); { bild(170); const l={}; for(const [x,n] of [[60,'gerade'],[215,'bogen'],[320,'zwischen'],[440,'bogen2'],[640,'ziel']]){for(let i=0;i<4000&&ich().x<x;i++)bild(1);l[n]=T().lage();} const r=Z().richtung;
+await start(); { bild(170); const l={}; for(const [x,n] of [[60,'gerade'],[330,'bogen'],[510,'zwischen'],[680,'bogen2'],[960,'ziel']]){for(let i=0;i<4000&&ich().x<x;i++)bild(1);l[n]=T().lage();} const r=Z().richtung;
 sag('Bahn biegt sich zweimal in dieselbe Richtung, der Zieleinlauf ist gerade', l.gerade.biegung===0&&l.bogen.biegung===r&&l.zwischen.biegung===0&&l.bogen2.biegung===r&&l.ziel.biegung===0&&Math.abs(l.ziel.dreht)<1e-6&&Math.abs(l.gerade.dreht)>2.5, 'dreht insgesamt '+(Math.abs(l.gerade.dreht)*57.3).toFixed(0)+' Grad');
 sag('die Leiste zeigt beide Bögen', $('strecke').querySelectorAll('u').length===2&&(r<0?'Linksbogen!':'Rechtsbogen!')===$('hinweis').textContent); }
 sag('Galopprennen danach: keine Hürden, kein Sprungknopf', !Z().huerden.length&&$('renn-sprung').hidden&&!RennSattel.geladen().some(x=>x.includes('huerde'))); $('renn-ende').click();
@@ -227,7 +228,7 @@ FOTO = GEMEINSAM + r"""
 bild(3); auswahl(); kachel('pferd','fuchs').click(); kachel('trikot','gelb').click(); $('renn-menue').click(); stufe('schwer');
 const was='__WAS__';
 if(was!=='start'){ await start(); bild(170);
-  const bis={rennen:260,endspurt:640,ziel:796,ergebnis:9999}[was];
+  const bis={rennen:260,endspurt:960,ziel:1196,ergebnis:9999}[was];
   for(let i=0;i<9000&&T().phase()!=='ergebnis';i++){ if(Z().pferde[0].x>=bis)break; if(T().phase()==='lauf')reiten(); bild(1); }
 }
 for(let i=0;i<150;i++)await pause();

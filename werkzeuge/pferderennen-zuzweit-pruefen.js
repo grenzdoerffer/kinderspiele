@@ -3,7 +3,7 @@
 // läuft dabei auf diesem PC (php), spiele-ag.de und verbinden.spiele-ag.de werden abgefangen: Nichts geht ins Internet.
 // Braucht C:\SPIELE-LAUFMAPPE\verbinden\web. Aufruf: node werkzeuge/pferderennen-zuzweit-pruefen.js [Ordner für Bildschirmfotos | lang]
 // "lang" (etwa 4 Minuten) prüft nur, was geschieht, wenn ein Gerät für immer verschwindet.
-// Mehrere Fensterpaare prüfen gleichzeitig verschiedene Abläufe, zusammen etwa 90 Sekunden (ein Rennen dauert knapp eine Minute).
+// Mehrere Fensterpaare prüfen gleichzeitig verschiedene Abläufe, zusammen etwa zwei Minuten (ein Rennen dauert knapp anderthalb Minuten).
 'use strict';
 const fs = require('fs'), path = require('path'), os = require('os'), http = require('http'), net = require('net');
 const { spawn } = require('child_process');
@@ -18,14 +18,14 @@ let fehler = 0;
 const ok = (bed, text) => { console.log((bed ? '  ok     ' : '  FEHLER ') + text); if (!bed) fehler++; };
 
 // ---------- 1. Rechenteil ----------
-// Ob nach dem eigenen Ziel noch gedrückt wird, ist ohne Wirkung und darf verschieden sein.
-const abdruck = st => JSON.stringify([st.t, st.stufe, st.pferde.map(p => Object.assign({}, p, { gas: 0 }))]);
+// Ob nach dem eigenen Ziel noch gedrückt oder gelenkt wird, ist ohne Wirkung und darf verschieden sein.
+const abdruck = st => JSON.stringify([st.t, st.stufe, st.pferde.map(p => Object.assign({}, p, { gas: 0, lenk: 0, eng: 0 }))]);
 // Zwei Geräte in einem nachgestellten Netz. stoer: { ms, verlust }. Liefert beide Endstände.
 // sprung: undefined = Galopprennen, sonst Hindernisrennen, und so oft wird eine Hürde vergessen (Anteil)
 function duell(saat, stufe, stoer, wild, wegBei, sprung) {
   const z = R.zufall(saat * 31 + 7), g = [0, 1].map(i => ({ d: Duell.neu(stufe, saat, i, sprung !== undefined), nr: -1, post: [], versatz: (z() - 0.5) * 30, naechste: 0, an: false, groesst: 0, letzte: 0, bild: 0 }));
   let t = 0, streit = 0;
-  while (t < 90000 && !(g[0].d.entschieden() && g[1].d.entschieden())) {
+  while (t < 130000 && !(g[0].d.entschieden() && g[1].d.entschieden())) {
     t += 1000 / 120;
     if (wegBei && t > wegBei) { g[0].d.allein(); }
     g.forEach((q, i) => {
@@ -36,7 +36,7 @@ function duell(saat, stufe, stoer, wild, wegBei, sprung) {
       q.d.vor(Math.floor(Math.max(0, t + q.versatz) / 1000 * 60 + 1e-6), dt);
       let sofort = false;
       if (z() < wild) { q.an = !q.an; q.d.eingabe(q.an ? 1 : 0); sofort = true; }
-      if (z() < wild) { q.d.eingabe(z() < 0.5 ? 2 : 3); sofort = true; }
+      if (z() < wild) { q.d.eingabe([2, 3, 5][Math.floor(z() * 3)]); sofort = true; }
       const p = q.d.schau().pferde[i], h = sprung === undefined ? null : R.naechste(q.d.schau(), p);
       if (h && h.nr !== q.nr && h.rest < (h.nr % 3 - 1) * 2) { q.nr = h.nr; if (z() >= sprung) { q.d.eingabe(Duell.SPRUNG); sofort = true; } }
       if (p.halt > 0) q.nr = -1;
@@ -70,25 +70,25 @@ function rechenteil() {
   const hw = duell(3, 'schwer', { ms: 20, verlust: 0 }, 0, 20000, 0);
   ok(hw.a.pferde.every(p => p.zeit !== null), 'Hindernisrennen, ein Gerät fällt aus: sein Pferd springt von selbst weiter bis ins Ziel');
   const st = R.neu('mittel', 5, 2, 1);
-  ok(st.pferde.length === 6 && st.pferde.filter(p => p.mensch).length === 2 && new Set(st.pferde.map(p => p.bahn)).size === 6 && st.ich === 1, 'sechs Pferde auf sechs Bahnen, zwei davon reiten Menschen');
+  ok(st.pferde.length === 6 && st.pferde.filter(p => p.mensch).length === 2 && st.pferde.every((p, i) => st.pferde.every((q, j) => i === j || Math.abs(p.q - q.q) > R.WERTE.platz)) && st.ich === 1, 'sechs Pferde nebeneinander am Start, zwei davon reiten Menschen');
   let durch = 0, eng = 99;
   for (let saat = 1; saat <= 100; saat++) {
     const s = R.neu('leicht', saat, 2, 0), z = R.zufall(saat);
     while (!s.ende) {
-      for (const nr of [0, 1]) { if (z() < 0.02) R.gas(s, z() < 0.6, nr); if (z() < 0.02) R.bahnwechsel(s, z() < 0.5 ? -1 : 1, nr); }
-      const vor = s.pferde.map(p => [p.x, p.bahn]); R.schritt(s);
-      s.pferde.forEach((p, i) => s.pferde.forEach((q, j) => { if (i < j && (R.belegt(q, p.bahn) || (p.w < 1 && R.belegt(q, p.von)))) eng = Math.min(eng, Math.abs(p.x - q.x)); if (i < j && p.bahn === q.bahn && vor[i][1] === p.bahn && vor[j][1] === q.bahn && (vor[i][0] - vor[j][0]) * (p.x - q.x) < 0) durch++; }));
+      for (const nr of [0, 1]) { if (z() < 0.02) R.gas(s, z() < 0.6, nr); if (z() < 0.02) R.lenken(s, Math.floor(z() * 3) - 1, nr); }
+      const vor = s.pferde.map(p => p.x); R.schritt(s);
+      s.pferde.forEach((p, i) => s.pferde.forEach((q, j) => { if (i < j && Math.abs(p.q - q.q) < R.WERTE.platz - 1e-6) { eng = Math.min(eng, Math.abs(p.x - q.x)); if ((vor[i] - vor[j]) * (p.x - q.x) < 0) durch++; } }));
     }
   }
   ok(!durch && eng >= R.WERTE.mindest - 0.001, 'kein Pferd läuft in ein anderes, auch nicht in das der zweiten Reiterin (' + eng.toFixed(2) + ' m)');
   // gerecht: dieselbe Reitweise bringt beiden Plätzen im Mittel gleich viel
   let vorn = [0, 0];
-  for (let saat = 1; saat <= 400; saat++) { const s = R.neu('mittel', saat, 2, 0); while (!s.ende) { for (const p of s.pferde.slice(0, 2)) R.gas(s, R.WERTE.laenge - p.x < 200 || (p.gas ? p.kraft > 0.55 : p.kraft > 0.8), p.nr); R.schritt(s); } if (s.pferde[0].zeit !== s.pferde[1].zeit) vorn[s.pferde[0].zeit < s.pferde[1].zeit ? 0 : 1]++; }
-  ok(Math.abs(vorn[0] - vorn[1]) < 80, 'beide Startbahnen sind gleich gut (' + vorn.join(' : ') + ' bei gleicher Reitweise, sonst gleichauf)');
+  for (let saat = 1; saat <= 400; saat++) { const s = R.neu('mittel', saat, 2, 0); while (!s.ende) { for (const p of s.pferde.slice(0, 2)) R.gas(s, s.strecke.laenge - p.x < s.strecke.spurtAb || (p.gas ? p.kraft > 0.55 : p.kraft > 0.8), p.nr); R.schritt(s); } if (s.pferde[0].zeit !== s.pferde[1].zeit) vorn[s.pferde[0].zeit < s.pferde[1].zeit ? 0 : 1]++; }
+  ok(Math.abs(vorn[0] - vorn[1]) < 80, 'beide Startplätze sind gleich gut (' + vorn.join(' : ') + ' bei gleicher Reitweise, sonst gleichauf)');
   const w = duell(3, 'leicht', { ms: 20, verlust: 0 }, 0.02, 20000);
   ok(w.a.pferde.every(p => p.zeit !== null), 'ein Gerät fällt aus: das Rennen geht zu Ende, das andere Pferd läuft allein ins Ziel');
   const d = Duell.neu('leicht', 1, 0); d.vor(100, 0.1);
-  const schlecht = [null, {}, { t: 5, n: 1, e: [], q: 0 }, { t: 5, n: 0, e: [[9, 1]], q: 0 }, { t: 5, n: 0, e: [[3, 5]], q: 0 }, { t: 1e9, n: 0, e: [], q: 0 }, { t: 5, n: 0, e: [[4, 1], [2, 0]], q: 0 }, { t: 5, n: 0, e: [], q: 3 }, { t: 5, n: 0, e: 'x', q: 0 }];
+  const schlecht = [null, {}, { t: 5, n: 1, e: [], q: 0 }, { t: 5, n: 0, e: [[9, 1]], q: 0 }, { t: 5, n: 0, e: [[3, 6]], q: 0 }, { t: 1e9, n: 0, e: [], q: 0 }, { t: 5, n: 0, e: [[4, 1], [2, 0]], q: 0 }, { t: 5, n: 0, e: [], q: 3 }, { t: 5, n: 0, e: 'x', q: 0 }];
   ok(schlecht.every(p => !d.empfangen(p)) && d.empfangen({ t: 50, n: 0, e: [[20, 1]], q: 0 }) && d.empfangen({ t: 50, n: 0, e: [[20, 1]], q: 0 }), 'kaputte Nachrichten zählen nicht, doppelte schaden nicht');
   const u = Duell.uhr(); u.probe(100, 5130, 160); u.probe(200, 5210, 210); u.probe(300, 5390, 400);
   ok(Math.abs(u.versatz - 5005) < 1e-9, 'gemeinsame Uhr nimmt die schnellste Antwort');
@@ -172,7 +172,7 @@ async function verbinden(a, b) {
 }
 const imRennen = f => f.bis(T + 'phase() === "lauf" && !!RennTest.duell()', 25000);
 // Je Bild mitschreiben: Zeit, Rechenschritt, eigene und fremde Stelle, Ausgleich
-const mitschreiben = f => f.js(`(()=>{const m=window.__m=[];(function n(){const d=RennTest.duell();if(d&&RennTest.phase()==='lauf'){const s=d.schau(),i=s.ich;m.push([performance.timeOrigin+performance.now(),d.tick(),s.pferde[i].x,s.pferde[1-i].x+d.versatz[1-i].x,s.pferde[1-i].bahn])}requestAnimationFrame(n)})()})()`);
+const mitschreiben = f => f.js(`(()=>{const m=window.__m=[];(function n(){const d=RennTest.duell();if(d&&RennTest.phase()==='lauf'){const s=d.schau(),i=s.ich;m.push([performance.timeOrigin+performance.now(),d.tick(),s.pferde[i].x,s.pferde[1-i].x+d.versatz[1-i].x,s.pferde[1-i].q])}requestAnimationFrame(n)})()})()`);
 function bei(m, t, k) { for (let i = 1; i < m.length; i++) if (m[i][0] >= t) { const q = (t - m[i - 1][0]) / (m[i][0] - m[i - 1][0]); return m[i - 1][k] + (m[i][k] - m[i - 1][k]) * q; } return null; }
 const liste = f => f.js('[...document.querySelectorAll("#re-liste li")].map(l=>[...l.children].map(e=>e.textContent||e.style.background).join("|").replace(/ \\((du|anderes Gerät)\\)/,"")).join("\\n")');
 const kachel = (art, id) => `.kachelwahl[data-art="${art}"][data-id="${id}"]`;
@@ -219,12 +219,12 @@ async function ganzesRennen() {
     if (i === 4) await b.taste(true);
     if (i === 6) await a.taste(true);
     if (i === 7) await b.taste(false);
-    const vor = await f.js(T + 'zustand().pferde[RennTest.zustand().ich].bahn');
-    await f.taste(true, i % 4 < 2 ? 40 : 38); await f.taste(false, i % 4 < 2 ? 40 : 38);
-    await warte(1500);
-    if (await f.js(T + 'zustand().pferde[RennTest.zustand().ich].bahn') !== vor) gewechselt++;
+    const vor = await f.js(T + 'zustand().pferde[RennTest.zustand().ich].q');
+    await f.taste(true, i % 4 < 2 ? 40 : 38); await warte(900); await f.taste(false, i % 4 < 2 ? 40 : 38);
+    await warte(600);
+    if (Math.abs(await f.js(T + 'zustand().pferde[RennTest.zustand().ich].q') - vor) > 0.4) gewechselt++;
   }
-  ok(gewechselt > 2, gewechselt + ' von 9 Bahnwechseln gelungen (die anderen Bahnen waren belegt)');
+  ok(gewechselt > 2, gewechselt + ' von 9 Mal zur Seite gelenkt (sonst war kein Platz)');
   await a.foto('06-rennen-1'); await b.foto('06-rennen-2');
   await b.taste(true);
   console.log('4. Pause');
@@ -239,7 +239,7 @@ async function ganzesRennen() {
   await a.tipp('#pause-weiter'); await warte(3600);
   ok(await a.js(T + 'duell().tick()') > steht[0] && await b.js(T + 'duell().tick()') > steht[1] && Math.abs(await a.js(T + 'duell().tick()') - await b.js(T + 'duell().tick()')) < 20, 'weiter: beide laufen gemeinsam weiter');
   await a.taste(true); await b.taste(true);
-  ok(await a.bis('!document.getElementById("renn-ergebnis").hidden', 70000) && await b.bis('!document.getElementById("renn-ergebnis").hidden', 5000), 'beide sehen das Ergebnis'); await a.taste(false); await b.taste(false);
+  ok(await a.bis('!document.getElementById("renn-ergebnis").hidden', 100000) && await b.bis('!document.getElementById("renn-ergebnis").hidden', 5000), 'beide sehen das Ergebnis'); await a.taste(false); await b.taste(false);
   await warte(400);
   const [ma, mb] = [await a.js('__m'), await b.js('__m')], von = Math.max(ma[0][0], mb[0][0]) + 200, bis = Math.min(ma[ma.length - 1][0], mb[mb.length - 1][0]) - 100;
   let schritte = 0, lage = 0;
@@ -285,7 +285,7 @@ async function halten() {
     await weiter(a, 'Halten: es geht gemeinsam weiter');
   }
   await a.taste(true); await b.taste(true);
-  ok(await a.bis('!document.getElementById("renn-ergebnis").hidden', 80000) && await b.bis('!document.getElementById("renn-ergebnis").hidden', 5000) && await liste(a) === await liste(b), 'Halten: nach allen Unterbrechungen dieselbe Rangliste'); await a.taste(false); await b.taste(false);
+  ok(await a.bis('!document.getElementById("renn-ergebnis").hidden', 110000) && await b.bis('!document.getElementById("renn-ergebnis").hidden', 5000) && await liste(a) === await liste(b), 'Halten: nach allen Unterbrechungen dieselbe Rangliste'); await a.taste(false); await b.taste(false);
   await b.js('__zu()');
   ok(await a.bis('/kurz weg/.test(document.getElementById("re-warten").textContent)', 9000) && !await a.da('renn-nochmal') && await a.bis('!document.getElementById("re-warten").textContent', 30000) && await a.bisDa('renn-nochmal'), 'Halten: Unterbrechung beim Ergebnis, "Nochmal" erst danach');
 }
@@ -295,7 +295,7 @@ async function lang() {
   ok(await a.bis('/kurz weg/.test(document.getElementById("pause-zeile").textContent)', 9000), 'Lang: Gerät 1 wartet in der Pause');
   ok(await a.bis('/Verbindung ist weg/.test(document.getElementById("pause-zeile").textContent)', 185000), 'Lang: endgültig weg nach ' + Math.round((Date.now() - u) / 1000) + ' s'); 
   await a.tipp('#pause-weiter'); await a.taste(true);
-  ok(await a.bis('!document.getElementById("renn-ergebnis").hidden', 80000) && !await a.da('renn-nochmal'), 'Lang: mit "Weiter" allein ins Ziel');
+  ok(await a.bis('!document.getElementById("renn-ergebnis").hidden', 110000) && !await a.da('renn-nochmal'), 'Lang: mit "Weiter" allein ins Ziel');
 }
 async function aussteigen() {
   const [a, b] = await verbundenes('Aussteigen');
@@ -304,7 +304,7 @@ async function aussteigen() {
   ok(await a.bis('/aufgehört/.test(document.getElementById("hinweis").textContent)') && await a.js(T + 'phase()') === 'lauf', 'Hinweis, Gerät 1 reitet weiter');
   await a.leer(); ok(await steht(a), 'Pause auch, wenn das andere Gerät aufgehört hat'); await a.leer(); await warte(2600);
   await a.taste(true);
-  ok(await a.bis('!document.getElementById("renn-ergebnis").hidden', 80000) && (await liste(a)).split('\n').length === 6, 'Gerät 1 kommt allein ins Ziel'); await a.taste(false);
+  ok(await a.bis('!document.getElementById("renn-ergebnis").hidden', 110000) && (await liste(a)).split('\n').length === 6, 'Gerät 1 kommt allein ins Ziel'); await a.taste(false);
   ok(await b.bis('/Gerät wählt/.test(document.getElementById("renn-rekord").textContent)'), 'Gerät 2 wartet wieder auf den Start');
   await a.tipp('#renn-zurueck');
   ok(await a.bisDa('renn-start-knopf') && await a.js(T + 'duo.verbunden()'), 'Gerät 1 zurück zur Wahl, weiter verbunden');
@@ -314,7 +314,7 @@ async function abbruch() {
   await warte(1500); await a.ruf('Page.navigate', { url: 'about:blank' });
   ok(await b.bis('/Verbindung beendet/.test(document.getElementById("hinweis").textContent)', 12000) && await b.js(T + 'phase()') === 'lauf', 'Gerät 1 verlässt die Seite: Hinweis, das Rennen läuft weiter');
   await b.taste(true);
-  ok(await b.bis('!document.getElementById("renn-ergebnis").hidden', 80000) && !await b.da('renn-nochmal') && /Verbindung ist weg/.test(await b.text('re-warten')), 'allein ins Ziel, Ergebnis ohne "Nochmal"'); await b.taste(false);
+  ok(await b.bis('!document.getElementById("renn-ergebnis").hidden', 110000) && !await b.da('renn-nochmal') && /Verbindung ist weg/.test(await b.text('re-warten')), 'allein ins Ziel, Ergebnis ohne "Nochmal"'); await b.taste(false);
   await b.foto('08-allein-im-ziel');
   await b.tipp('#renn-zurueck');
   ok(await b.bisDa('zz-erstellen'), 'danach zurück zu "Zu zweit reiten"');
@@ -344,7 +344,7 @@ async function hindernis() {
   ok(await a.bis('/andere Gerät ist ausgeschieden/.test(document.getElementById("hinweis").textContent)', 3000) && await a.js(T + 'phase()') === 'lauf', 'Hindernis: Gerät 1 erfährt es und reitet weiter');
   ok(await b.bis('RennTest.lage().zuschau===true&&/schaust/.test(document.getElementById("hinweis").textContent)', 6000) && !await b.da('kraft'), 'Hindernis: Gerät 2 schaut dem anderen Pferd zu');
   await warte(3000); await a.foto('21-hindernis-1'); await b.foto('21-hindernis-2');
-  ok(await a.bis('!document.getElementById("renn-ergebnis").hidden', 80000) && await b.bis('!document.getElementById("renn-ergebnis").hidden', 5000), 'Hindernis: beide sehen das Ergebnis');
+  ok(await a.bis('!document.getElementById("renn-ergebnis").hidden', 110000) && await b.bis('!document.getElementById("renn-ergebnis").hidden', 5000), 'Hindernis: beide sehen das Ergebnis');
   await warte(600); await a.foto('22-hindernis-1'); await b.foto('22-hindernis-2');
   const l = [await liste(a), await liste(b)];
   ok(l[0] === l[1] && /–\|.*raus$/m.test(l[0]) && await a.text('re-rekord') === 'Das andere Gerät ist ausgeschieden.' && await b.text('re-titel') === 'Ausgeschieden' && /ins Ziel geschafft/.test(await b.text('re-rekord')) && /8 perfekt|Sprünge/.test(await a.text('re-warten')), 'Hindernis: gleiche Rangliste, wer ausgeschieden ist, steht dabei (' + await a.text('re-warten') + ')');

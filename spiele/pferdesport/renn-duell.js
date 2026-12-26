@@ -7,7 +7,7 @@
 (function (wurzel) {
   'use strict';
   const R = typeof module !== 'undefined' && module.exports ? require('./renn-logik.js') : wurzel.Renn;
-  const GAS_AUS = 0, GAS_AN = 1, HOCH = 2, RUNTER = 3, SPRUNG = 4;
+  const GAS_AUS = 0, GAS_AN = 1, LINKS = 2, RECHTS = 3, SPRUNG = 4, GERADE = 5;   // links, rechts: gelenkt wird, bis GERADE kommt
   const ganz = function (n) { return typeof n === 'number' && n >= 0 && n < 1e6 && Math.floor(n) === n; };
 
   function neu(stufe, saat, ich, huerden) {
@@ -29,7 +29,7 @@
             const art = l[z[nr]++][1];
             if (art === GAS_AUS || art === GAS_AN) R.gas(st, art === GAS_AN, nr);
             else if (art === SPRUNG) R.springen(st, nr);
-            else R.bahnwechsel(st, art === HOCH ? -1 : 1, nr);
+            else R.lenken(st, art === LINKS ? -1 : art === RECHTS ? 1 : 0, nr);
           }
           if (weg && nr === er && t >= wegAb) { const h = R.naechste(st, st.pferde[er]); if (h && h.rest < 0.4) R.springen(st, er); }     // ohne Reiterin springt es von selbst
         }
@@ -81,7 +81,7 @@
         let zuletzt = fremdBis;
         for (let i = 0; i < neue.length; i++) {
           const e = neue[i];
-          if (!Array.isArray(e) || !ganz(e[0]) || !ganz(e[1]) || e[1] > SPRUNG || e[0] < zuletzt || e[0] > p.t) return false;
+          if (!Array.isArray(e) || !ganz(e[0]) || !ganz(e[1]) || e[1] > GERADE || e[0] < zuletzt || e[0] > p.t) return false;
           zuletzt = e[0];
         }
         neue.forEach(function (e) { l.push([e[0], e[1]]); if (e[0] < tick) nachrechnen = true; });
@@ -93,7 +93,7 @@
       allein: function () {
         if (weg) return;
         weg = true; wegAb = fremdBis;
-        eingaben[er].push([fremdBis, GAS_AUS]);
+        eingaben[er].push([fremdBis, GAS_AUS], [fremdBis, GERADE]);
         if (fremdBis < tick) nachrechnen = true;
         fremdBis = Infinity;
       },
@@ -124,7 +124,7 @@
     };
   }
 
-  const Duell = { neu: neu, uhr: uhr, GAS_AUS: GAS_AUS, GAS_AN: GAS_AN, HOCH: HOCH, RUNTER: RUNTER, SPRUNG: SPRUNG };
+  const Duell = { neu: neu, uhr: uhr, GAS_AUS: GAS_AUS, GAS_AN: GAS_AN, LINKS: LINKS, RECHTS: RECHTS, GERADE: GERADE, SPRUNG: SPRUNG };
   if (typeof module !== 'undefined' && module.exports) module.exports = Duell;
   else wurzel.RennDuell = Duell;
 })(this);

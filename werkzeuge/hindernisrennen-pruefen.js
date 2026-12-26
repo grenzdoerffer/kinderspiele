@@ -3,20 +3,21 @@
 'use strict';
 const R = require('../spiele/pferdesport/renn-logik.js');
 const W = R.WERTE, S = R.SPRUNG, ANZAHL = 300;
+const { lenker } = require('./pferderennen-reiter.js');
 let alles = true;
 const sag = (n, ok, mehr) => { alles = alles && ok; console.log((ok ? 'ok    ' : 'FEHLER') + ' ' + n + (mehr ? '  (' + mehr + ')' : '')); };
 
 // Reiter: Kraft (immer, wild, einteilen, profi mit Windschatten), Streuung beim Tippen in Sekunden, Anteil vergessener Sprünge
 const ARTEN = { nieSpringen: ['einteilen', 0, 1], hämmern: ['einteilen', 'hammer', 0], dauergas: ['immer', 0.10, 0], anfang: ['wild', 0.18, 0.08], geübt: ['einteilen', 0.10, 0], sehrGut: ['profi', 0.06, 0] };
 function rennen(art, stufe, saat) {
-  const [gas, streu, vergisst] = ARTEN[art], st = R.neu(stufe, saat, 1, 0, true), r = R.zufall(saat * 7919 + 13), ich = st.pferde[0];
+  const [gas, streu, vergisst] = ARTEN[art], st = R.neu(stufe, saat, 1, 0, true), r = R.zufall(saat * 7919 + 13), ich = st.pferde[0], lenke = lenker(R, st, ich, gas);
   const gauss = () => { let s = 0; for (let i = 0; i < 12; i++) s += r(); return s - 6; };
-  let an = false, wart = 0, wz = 0, tipp = 0, plan = null, planNr = -1, hoch = 0;
+  let an = false, wart = 0, tipp = 0, plan = null, planNr = -1, hoch = 0;
   while (!st.ende) {
-    const rest = W.laenge - ich.x, dt = W.schritt, h = R.naechste(st, ich);
+    const rest = st.strecke.laenge - ich.x, dt = W.schritt, h = R.naechste(st, ich);
     if (gas === 'immer') an = true;
     else if (gas === 'wild') { wart -= dt; if (wart < 0) { an = !an; wart = 0.5 + r() * 2.5; } }
-    else if (rest < W.spurtAb) an = true;
+    else if (rest < st.strecke.spurtAb) an = true;
     else if (an && st.kraft < 0.55) an = false;
     else if (!an && st.kraft > 0.8) an = true;
     R.gas(st, an);
@@ -25,14 +26,7 @@ function rennen(art, stufe, saat) {
       if (streu === 'hammer') { tipp -= dt; if (tipp < 0) { tipp = 0.16; R.springen(st); } }
       else if (plan !== null && h.rest + ich.v * S.FINGER <= -plan * ich.v) { R.springen(st); }
     }
-    wz -= dt;
-    if (gas !== 'immer' && wz < 0 && ich.zeit === null && !ich.sprung) {
-      // vor und in den Bögen nach innen, wenn dort Platz ist
-      if (gas !== 'wild' && wz < 0 && R.BOEGEN.stellen.some((b) => ich.x > b[0] - 45 && ich.x < b[1] - 25) && R.frei(st, ich, ich.bahn + st.richtung, 7)) { R.bahnwechsel(st, st.richtung); wz = 0.6; }
-      const vorn = (b) => st.pferde.filter((p) => p !== ich && R.belegt(p, b) && p.x > ich.x).map((p) => p.x - ich.x), block = Math.min(99, ...vorn(ich.bahn));
-      if (gas === 'profi' && !st.wind) for (const d of [-1, 1]) if (R.frei(st, ich, ich.bahn + d) && vorn(ich.bahn + d).some((x) => x > 4 && x < 9)) { R.bahnwechsel(st, d); wz = 0.8; break; }
-      if (wz < 0 && (block < 4 || (block < 6.5 && rest < 220))) for (const d of [-1, 1]) if (R.frei(st, ich, ich.bahn + d, 6.5)) { R.bahnwechsel(st, d); wz = 0.6; break; }
-    }
+    if (gas !== 'immer') lenke(dt);
     R.schritt(st);
     st.pferde.forEach((p) => { hoch = Math.max(hoch, R.hoehe(st, p, p.x)); });
   }
@@ -69,7 +63,7 @@ sag('Hürden: 6, 8, 10', Object.values(R.HUERDEN).map((h) => h.stellen.length).j
 const vor = (d) => { const st = R.neu('leicht', 3, 1, 0, true), p = st.pferde[0]; p.v = 15; p.x = st.huerden[0] - S.VOR - d + 15 * S.FINGER; const ok = R.springen(st); return { st, p, ok, wie: p.sprung && p.sprung.wie }; };
 sag('am Punkt perfekt, daneben gut, weit daneben gestreift', vor(0).wie === 'perfekt' && vor(1.5).wie === 'perfekt' && vor(-1.5).wie === 'perfekt' && vor(3).wie === 'gut' && vor(-3).wie === 'gut' && vor(4.5).wie === 'gestreift' && vor(-4.5).wie === 'gestreift');
 { const q = vor(9); sag('viel zu früh: kein Sprung, Hinweis, danach geht es noch', !q.ok && !q.p.sprung && q.st.ereignisse.some((e) => e.art === 'zufrueh') && ((q.p.x += 9), R.springen(q.st))); }
-{ const q = vor(0); sag('im Sprung kein zweiter Sprung und kein Bahnwechsel', !R.springen(q.st) && !R.bahnwechsel(q.st, -1)); }
+{ const q = vor(0); const nein = !R.springen(q.st), wo = q.p.q; R.lenken(q.st, -1); for (let i = 0; i < 20; i++) R.schritt(q.st); sag('im Sprung kein zweiter Sprung, und es geht geradeaus', nein && q.p.q === wo && !!q.p.sprung); }
 { const q = vor(4.5); let v = 0, land = false; while (!land) { R.schritt(q.st); if (q.p.sprung && q.p.sprung.drueber && !v) v = q.p.v; land = q.st.ereignisse.some((e) => e.art === 'land'); } sag('gestreift bremst', v <= S.gestreift.v + 0.01 && q.p.sprung === null, v.toFixed(1) + ' m/s'); }
 { const st = R.neu('leicht', 3, 1, 0, true), p = st.pferde[0]; let kleinste = 999, art = []; while (!st.ende && p.zahl.verpasst < 2) { R.schritt(st); if (p.zahl.verpasst === 1 && p.x < st.huerden[0]) kleinste = Math.min(kleinste, p.halt > 0 ? p.x : 999); if (p.zahl.verpasst === 1 && !(p.halt > 0) && R.naechste(st, p).nr === 0 && p.x > st.huerden[0] - 7) R.springen(st); st.ereignisse.splice(0).forEach((e) => art.push(e.art)); }
   sag('Leicht: einmal verweigert, zurück, neuer Anlauf klappt, beim zweiten Mal ausgeschieden', p.zahl.perfekt === 1 && Math.abs(st.huerden[0] - kleinste - 15.2) < 0.4 && p.raus && p.zeit === null && art.filter((a) => a === 'weigert').length === 1 && art.includes('raus'), 'zurück bis ' + (st.huerden[0] - kleinste).toFixed(1) + ' m davor'); }
