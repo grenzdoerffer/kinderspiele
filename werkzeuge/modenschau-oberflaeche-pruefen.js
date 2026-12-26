@@ -250,7 +250,7 @@ async function lauf() {
     const NEU = f => 'Object.assign(ATELIER.L.leer(), { oberteil: "oberteil-bluse-smaragd.webp", unterteil: "unterteil-jeans-blau.webp", schuhe: "schuhe-lackstiefel-schwarz.webp", ruecken: "' + f + '", kopfschmuck: "kopf-dreispitz.webp", kette: "acc-federboa-weiss--rot.webp", ohrringe: "acc-creolen.webp", brille: "acc-maske-blau.webp", tasche: "acc-laterne.webp", frisur: "frisur-locken-rot.webp" })';
     // Der Ablauf ist zufällig; in etwa 3 von 100 fehlt eine der unten getippten Posen (kurz, kurz, halten, viermal kurz).
     // Solche Abläufe würfelt die Prüfung neu, sonst bricht sie ohne Fehler im Spiel ab.
-    await js(`{ const L = ATELIER.L, echt = L.ablauf; L.ablauf = (...a) => { for (;;) { const plan = echt(...a); let i = -1;
+    await js(`{ const L = ATELIER.L, echt = L.ablauf; L.ablauf = (...a) => { for (;;) { const plan = echt(...a); let i = -1; if (a[0] !== 'schwer') return plan;
       if ([false, false, true, false, false, false, false].every(h => (i = plan.posen.findIndex((p, j) => j > i && !!p.halten === h)) >= 0)) return plan; } }; }`);
     for (const [n, w, h, look] of [...GROESSEN.map(g => [...g, GROSS]), ['ipad-umhang', 1180, 820, NEU('acc-umhang-schwarz--weinrot.webp')], ['handy-schmetterling', 844, 390, NEU('acc-schmetterling-blau.webp')]]) {
       await groesse(w, h);
