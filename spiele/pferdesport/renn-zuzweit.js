@@ -290,7 +290,7 @@
     }
     function zurueckSchirm() {
       if (schirm !== 'zz-start') { oeffnen(); return; }
-      if (vonAuswahl) { location.href = '../../zuzweit/index.html?v=8.1'; return; }
+      if (vonAuswahl) { location.href = '../../zuzweit/index.html?v=9.1'; return; }
       zeige('');
     }
     function zeigeEingabe() {

@@ -14,7 +14,8 @@
 - Selbst mit KI erzeugt, Dezember 2026. Pferd und Galopp mit Google Gemini, übrige Bewegungen mit Wan 2.2 (Apache 2.0) und Umgebung mit Z-Image-Turbo (Apache 2.0) auf dem eigenen PC.
 - Springreiten aus der Reitersicht (`ritt-*.webp`: Pferdekopf mit Zügeln, Landschaften, Böden, Pflanzen, Hecke, Mauer, Blumen): selbst erzeugt mit Z-Image-Turbo und Wan 2.2 (beide Apache 2.0) auf dem eigenen PC, Dezember 2026. Die Melodie zum Galopp ist selbst geschrieben und wird im Code erzeugt.
 
-- Galopprennen (`renn-*.webp`: Pferde mit Reiterin, Trikots, Landschaft, Buschreihe, Rasen, Blumenhecke, Zielpfosten, Pferde von hinten, Landschaften und Böden für die Sicht aus dem Sattel): selbst erzeugt mit Z-Image-Turbo und Wan 2.2 (beide Apache 2.0) auf dem eigenen PC, Dezember 2026. Die Töne werden im Code erzeugt.
+- Zuschauer im Pferderennen (`spiele/pferdesport/klang/*.mp3`): selbst berechnet mit `werkzeuge/pferdesport-jubel.py`, keine Aufnahme, keine fremden Klänge.
+- Galopprennen (`renn-*.webp`: Pferde mit Reiterin, Trikots, Landschaft, Buschreihe, Rasen, Blumenhecke, Zielpfosten, Pferde von hinten, Landschaften und Böden für die Sicht aus dem Sattel, Hürden und springende Pferde vom Hindernisrennen): selbst erzeugt mit Z-Image-Turbo und Wan 2.2 (beide Apache 2.0) auf dem eigenen PC, Dezember 2026. Die Töne werden im Code erzeugt.
 
 ## Fahrzeuge mit Fahrer und Salto-Bilder im Rennspiel (spiele/rennen/bilder/)
 
@@ -190,3 +191,7 @@ Alle Stücke sind gemeinfrei. Übernommen sind nur Töne und Längen, die Melodi
 ## Denksport und Bilderrätsel (denksport/, spiele/bilderraetsel/)
 
 - Alle Motive und beide Kacheln (kachel.webp) sind selbst im Code gezeichnet, die Töne im Code erzeugt.
+
+## Tic-Tac-Toe (spiele/dreier/)
+
+- Alle Bilder samt Kachel (kachel.webp) sind selbst im Code gezeichnet, die Töne im Code erzeugt.

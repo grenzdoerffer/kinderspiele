@@ -23,16 +23,18 @@ const SPIELE = {
   ballduell: { start: [[klick('#start-knopf'), 300]], zeit: '__uhr', vorher: `window.__uhr=0;{const e=Duell.weiter;Duell.weiter=(z,dt)=>{__uhr+=dt;return e(z,dt)}}`,
     amStart: 'DuellTest.phase()==="start"', zaehlt: 2100, mitte: true },
   vierballons: { start: [[klick('[data-stufe=schwer]'), 300]], zeit: 'VierTest.zustand().rest', darunter: true, amStart: 'VierTest.phase()==="start"' },
+  dreier: { start: [[klick('[data-stufe=schwer]'), 300]], zeit: 'DreierTest.zustand().rest', darunter: true, amStart: 'DreierTest.phase()==="start"' },
   sudoku: { start: [[klick('.stufe-knopf'), 400]], zeit: '(t=>+t[0]*60+ +t[1])(document.getElementById("zeit").textContent.split(":"))', grob: true, darunter: true,
     amStart: '!document.getElementById("start-schirm").hidden' },
-  rhythmus: { frage: '?test=1', start: [['', 1500], [klick('.lied-knopf'), 3000]], zeit: '__rhythmusTest.zeit()', amStart: '__rhythmusTest.phase()==="start"', zaehlt: 2100 },
+  rhythmus: { frage: '?test=1', start: [['', 1500], [klick('.lied-knopf'), 700], [klick('#wahl-los'), 3000]], zeit: '__rhythmusTest.zeit()', amStart: '__rhythmusTest.phase()==="start"', zaehlt: 2100 },
   blechkrawall: { start: [['localStorage.setItem("kinderspiele.blechkrawall.uebung","fertig")', 100], [klick('#frei-knopf'), 300], [klick('#gegner-wahl [data-id=kralle]'), 5500]],
-    zeit: 'BlechkrawallTest.spiel().zeit', amStart: '!document.getElementById("gegner-schirm").hidden', hinten: 'buehne' },
+    zeit: 'BlechkrawallTest.spiel().zeit', amStart: '!document.getElementById("gegner-schirm").hidden', hinten: 'buehne', taste: ['KeyP', 'p', 80] },
   rennen: { start: [[klick('.welt'), 100], ['new Promise(r=>{const u=setInterval(()=>{if(Rennen.Lauf.phase==="rennen"){clearInterval(u);r()}},50)})', 1200]],
     zeit: 'Rennen.Lauf.zeit', amStart: 'document.getElementById("startschirm").style.display!=="none"', zaehlt: 2100 },
   pferdesport: { start: [[klick('#sport-springen'), 200], [klick('#orte button'), 2000], ['window.dispatchEvent(new KeyboardEvent("keydown",{code:"ArrowUp",key:"ArrowUp"}))', 1200]],
     zeit: 'PferdTest.zustand().t', amStart: 'PferdTest.phase()==="start"' },
   galopprennen: { ordner: 'pferdesport', start: [[klick('#sport-galopp'), 200], [klick('#orte button'), 6500]], zeit: 'RennTest.zustand().t', amStart: 'RennTest.phase()==="start"' },
+  hindernisrennen: { ordner: 'pferdesport', start: [[klick('#sport-hindernis'), 200], [klick('#orte button'), 6500]], zeit: 'RennTest.zustand().t', amStart: 'RennTest.phase()==="start"' },
   modenschau: { start: [['', 2500], [klick('#zu-schau'), 600], [klick('#motto-los'), 900], [klick('#fertig'), 3500]],
     zeit: 'SCHAU.test().zeit', amStart: '!document.getElementById("start").hidden', zaehlt: 2100 },
 };
@@ -61,7 +63,8 @@ async function js(ausdruck) {
 async function taste(code, key, vk) {
   for (const type of ['rawKeyDown', 'keyUp']) await cdp('Input.dispatchKeyEvent', { type, code, key, windowsVirtualKeyCode: vk });
 }
-const leer = () => taste('Space', ' ', 32);
+let pausenTaste = ['Space', ' ', 32];       // Blechkrawall: P
+const leer = () => taste(...pausenTaste);
 async function tipp(wahl) {
   const [x, y] = await js(`(r=>[r.left+r.width/2,r.top+r.height/2])(document.querySelector(${JSON.stringify(wahl)}).getBoundingClientRect())`);
   await cdp('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
@@ -93,6 +96,7 @@ async function lauf() {
     await cdp('Page.enable'); await cdp('Runtime.enable');
     await cdp('Emulation.setTouchEmulationEnabled', { enabled: true });
     for (const [name, s] of Object.entries(SPIELE)) {
+      pausenTaste = s.taste || ['Space', ' ', 32];
       if (nur.length && !nur.includes(name)) continue;
       for (const [w, h] of GROESSEN) {
         const wo = name + ' ' + w + 'x' + h, rand = RAENDER[w], probleme = [];

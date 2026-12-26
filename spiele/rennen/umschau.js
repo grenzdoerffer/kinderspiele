@@ -1,5 +1,6 @@
 // Anschauen im Eistunnel: Das Rennen steht (Pause, spiel.js), man schaut sich im Tunnel um. Links/Rechts drehen (Tasten,
-// Knoepfe oder wischen), "Nächstes Bild" geht zur naechsten Szene, Gas oder "Weiterfahren" zurueck ins Rennen.
+// Knoepfe oder wischen), "Nächstes Bild" geht zur naechsten Szene, "Voriges Bild" (Pfeil runter)
+// rollt rueckwaerts zur vorigen; die Stelle im Rennen aendert sich dadurch nie. Gas oder "Weiterfahren" zurueck ins Rennen.
 // Eigenes Bild in WebGL 1 (Safari ab 8): Ein Shader rechnet je Bildpunkt den Blick auf Waende, Gewoelbe und Boden und durch das
 // Eis auf die Szenen dahinter. Der Tunnel ist hier gerade; Querschnitt, Farben und Szenen kommen aus eistunnel.js und der
 // Landschaft. Ohne WebGL gibt es den Knopf nicht. Masse in halben Strassenbreiten.
@@ -10,6 +11,7 @@ window.Rennen = Rennen;
 Rennen.Umschau = (function () {
   var TIEFE = 0.35;             // so weit hinter der Wand stecken die Szenen im Eis
   var ZURUECK = 0.95;           // so weit tritt man fuer ein Bild an die Gegenwand
+  var RUECK = 4.5;              // so schnell rollt man rueckwaerts (halbe Strassenbreiten je Sekunde)
   var DREH = 2.1;               // Drehtempo (Bogenmass je Sekunde)
   var PLAETZE = 4;              // so viele Szenen zugleich im Bild
   var gl = null, geht = null, prog, spriteProg, puffer, leinwand, wurzel, el = {};
@@ -158,18 +160,20 @@ Rennen.Umschau = (function () {
     e.addEventListener('pointerdown', function (ev) { ev.preventDefault(); try { e.setPointerCapture(ev.pointerId); } catch (x) {} if (S) S.knopf = richtung; e.classList.add('an'); });
     ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (a) { e.addEventListener(a, function () { if (S && S.knopf === richtung) S.knopf = 0; e.classList.remove('an'); }); });
   }
-  var TASTEN = { ArrowLeft: 'links', KeyA: 'links', ArrowRight: 'rechts', KeyD: 'rechts', ArrowUp: 'weiter', KeyW: 'weiter', Space: 'weiter', Escape: 'weiter', Enter: 'naechstes', ArrowDown: 'nichts', KeyS: 'nichts' };
+  var TASTEN = { ArrowLeft: 'links', KeyA: 'links', ArrowRight: 'rechts', KeyD: 'rechts', ArrowUp: 'weiter', KeyW: 'weiter', Space: 'weiter', Escape: 'weiter', Enter: 'naechstes', ArrowDown: 'voriges', KeyS: 'voriges' };
   function anschliessen() {
     if (wurzel) return;
     wurzel = document.getElementById('umschau');
+    el.voriges = document.getElementById('umschau-voriges');
     el.name = document.getElementById('umschau-name');
     el.text = document.getElementById('umschau-text');
     halten('umschau-links', -1);
     halten('umschau-rechts', 1);
+    knopf('umschau-voriges', voriges);
     knopf('umschau-naechstes', naechstes);
     knopf('umschau-weiter', function () { rufWeiter(); });
     knopf('umschau-zurueck', function () { rufWeiter(); });
-    leinwand.addEventListener('pointerdown', function (ev) { if (!S || S.finger !== null) return; S.finger = ev.pointerId; S.fingerX = ev.clientX; S.wunsch = null; try { leinwand.setPointerCapture(ev.pointerId); } catch (x) {} });
+    leinwand.addEventListener('pointerdown', function (ev) { if (!S || S.finger !== null) return; S.finger = ev.pointerId; S.fingerX = ev.clientX; S.wunsch = null; halt(); try { leinwand.setPointerCapture(ev.pointerId); } catch (x) {} });
     leinwand.addEventListener('pointermove', function (ev) {
       if (!S || S.finger !== ev.pointerId) return;
       S.blick -= (ev.clientX - S.fingerX) / window.innerWidth * 2.2;      // das Bild folgt dem Finger
@@ -188,6 +192,7 @@ Rennen.Umschau = (function () {
     else if (ev.repeat) return;
     else if (t === 'weiter') { leer = ev.code === 'Space'; if (S.alter > 0.4) rufWeiter(); }
     else if (t === 'naechstes') naechstes();
+    else if (t === 'voriges') voriges();
   }, true);
   var leer = false;
   window.addEventListener('keyup', function (ev) {
@@ -209,15 +214,34 @@ Rennen.Umschau = (function () {
     S.bilder.forEach(function (o) { if (o.seite === seite && (!b || Math.abs(o.z - S.stand) < Math.abs(b.z - S.stand) - 0.01)) b = o; });
     return b;
   }
+  // Rueckwaerts: nach vorn schauen, zum vorigen Bild zurueckrollen, dann hindrehen (bewegen). Beim ersten Bild ist Schluss.
+  function vorigesBild() {
+    var i, hier = S.fahrt || S.schau;
+    if (hier) return S.bilder[S.bilder.indexOf(hier) - 1] || null;
+    for (i = S.bilder.length - 1; i >= 0 && S.bilder[i].z > S.kz - 0.3; i--);
+    return S.bilder[i] || null;
+  }
+  function voriges() {
+    var ziel = S && vorigesBild();
+    if (!ziel) return;
+    S.fahrt = ziel; S.rollt = 0; S.schnell = true;
+    S.wunsch = Math.round(S.blick / (2 * Math.PI)) * 2 * Math.PI;
+  }
+  // Selbst gedreht oder gewischt: hier stehen bleiben
+  function halt() { if (S.fahrt) { S.fahrt = null; S.stand = S.kz; } }
+  function hindrehen(ziel) {
+    S.stand = ziel.z;
+    S.wunsch = Math.round((S.blick - ziel.seite * Math.PI / 2) / (2 * Math.PI)) * 2 * Math.PI + ziel.seite * Math.PI / 2;
+    S.schnell = true;
+  }
   function naechstes() {
     if (!S) return;
-    var hier = S.schau || beste(seiteVon(S.blick)), i = S.schau ? S.bilder.indexOf(hier) + 1 : -1;
+    var hier = S.fahrt || S.schau, i = hier ? S.bilder.indexOf(hier) + 1 : -1;
+    S.fahrt = null;
     if (i < 0) for (i = 0; i < S.bilder.length - 1 && S.bilder[i].z < S.kz - 0.5; i++);     // noch vor keinem Bild: das naechste nach vorn
     var ziel = S.bilder[i % S.bilder.length];
     if (i >= S.bilder.length) S.kz = ziel.z - 3;           // wieder von vorn
-    S.stand = ziel.z;
-    var w = Math.round((S.blick - ziel.seite * Math.PI / 2) / (2 * Math.PI)) * 2 * Math.PI + ziel.seite * Math.PI / 2;
-    S.wunsch = w; S.schnell = true;
+    hindrehen(ziel);
   }
 
   function groesse() {
@@ -291,12 +315,18 @@ Rennen.Umschau = (function () {
   function bewegen(dt) {
     S.alter += dt;
     var dreh = S.knopf || (S.taste.rechts ? 1 : 0) - (S.taste.links ? 1 : 0);
-    if (dreh) { S.wunsch = null; S.dreht = dreh; S.schnell = false; S.blick += dreh * DREH * dt; }
+    if (dreh) { halt(); S.wunsch = null; S.dreht = dreh; S.schnell = false; S.blick += dreh * DREH * dt; }
     else {
       if (S.dreht) { var r = S.dreht; S.dreht = 0; einrasten(r); }
       if (S.wunsch !== null && S.finger === null) S.blick = naeher(S.blick, S.wunsch, S.schnell ? 0.42 : 0.25, dt);
     }
     if (S.rollt > 0.01) { S.kz += S.rollt * dt * Math.exp(-S.alter * 2.2); }
+    if (S.fahrt && Math.cos(S.blick) > 0.93) {              // erst nach vorn gedreht, dann rollen
+      S.stand = S.kz = Math.max(S.fahrt.z, S.kz - RUECK * dt * Math.min(1, 0.25 + (S.kz - S.fahrt.z) / 1.5));
+      if (S.kz - S.fahrt.z < 0.4) { var da = S.fahrt; S.fahrt = null; hindrehen(da); }
+    }
+    var vor = !vorigesBild();
+    if (el.voriges.disabled !== vor) el.voriges.disabled = vor;
     var seite = seiteVon(S.blick), zug = weich(0.3, 0.95, Math.abs(Math.sin(S.blick))), o = beste(seite);
     var asp = window.innerWidth / window.innerHeight, zx = 0, zy = 0.52, zw = asp > 1.7 ? 1.05 : 0.95, zz = S.stand;
     var flach = weich(620, 400, window.innerHeight);          // Handy: Platz fuer Schild und Knoepfe lassen
@@ -383,6 +413,6 @@ Rennen.Umschau = (function () {
       bewegen(dt);
       zeichnen(jetzt);
     },
-    test: function () { return S && { blick: S.blick, kz: S.kz, schau: S.schau && Rennen.Eistunnel.SZENEN[S.schau.art].bild, bilder: S.bilder.length, skala: skala, ms: langsam, bild: function (ms) { bewegen(ms / 1000); } }; }
+    test: function () { return S && { nr: S.bilder.indexOf(S.schau), blick: S.blick, kz: S.kz, schau: S.schau && Rennen.Eistunnel.SZENEN[S.schau.art].bild, bilder: S.bilder.length, skala: skala, ms: langsam, bild: function (ms) { bewegen(ms / 1000); } }; }
   };
 })();

@@ -74,10 +74,13 @@ async function lauf() {
   await new Promise(function (r) { f.onload = r; });
   const w = f.contentWindow, d = f.contentDocument;
   const T = w.__rhythmusTest;
-  // Ein Tipp auf die Liedkachel startet; sind die Töne noch nicht geladen, startet das Spiel danach selbst.
+  // Ein Tipp auf die Liedkachel öffnet die Auswahl, "Spielen" startet; sind die Töne noch nicht geladen, startet das Spiel danach selbst.
   const kachel = d.querySelector('.lied-knopf[data-id="' + q.get('id') + '"]');
   if (!kachel) return senden({fehler: 'Liedkachel fehlt'});
   kachel.click();
+  // Danach die Auswahl (Hand, Tempo): kurz warten, sie nimmt Doppeltipps nicht an.
+  await warte(500);
+  d.getElementById('wahl-los').click();
   let t = 0;
   while (T.phase() !== 'spiel' && t++ < 700) await warte(50);
   if (T.phase() !== 'spiel') return senden({fehler: 'Spiel startete nicht'});
@@ -425,6 +428,7 @@ def lied_pruefen(l, args, stufen):
         zahl('Noten gesamt: %d' % len(noten))
         for sid, st in stufen.items():
             sp = spuren[sid]
+            if st.get('beideHaende') or st.get('nurLinke'): continue
             if st.get('klaviatur'): klavier_bereich(noten); continue
             if None in sp: continue
             n = st['spuren']
@@ -555,6 +559,14 @@ def main():
                 dauer = (args.strophen * sum(n[1] for n in noten) + l['einzaehlen']) * 60.0 / l['tempo']
                 zahl('Automat mit %d Strophe(n): Spieldauer %d Sekunden' % (args.strophen, round(dauer)))
                 for sid, st in stufen.items():
+                    if st.get('beideHaende') or st.get('nurLinke'):   # beide Hände oder nur die linke, nur bei Liedern mit "linke"
+                        if 'linke' not in l: continue
+                        nl = beide_haende(l, noten, args.strophen, not st.get('nurLinke')); d2 = dauer / st.get('tempoFaktor', 1)
+                        seite = '/__automat.html?id=%s&stufe=%s&tasten=[]&klavier=1&max=%d&strophen=%d' % (l['id'], sid, int(d2 + 20), args.strophen)
+                        a = im_browser(srv, seite, min(int(d2 + 90), 600))
+                        automat_auswerten(a, nl, st, sid, [halbton_nr(x[0]) for x in nl])
+                        strophen_auswerten(a, l, st, sid, len(nl) // args.strophen, args.strophen)
+                        continue
                     seite = '/__automat.html?id=%s&stufe=%s&tasten=%s&klavier=%d&max=%d&strophen=%d' % (l['id'], sid, urllib.parse.quote(json.dumps(st['tasten'])), bool(st.get('klaviatur')), int(dauer + 20), args.strophen)
                     a = im_browser(srv, seite, min(int(dauer + 90), 600))  # hartes Limit: 10 Minuten je Lauf
                     n = args.strophen
@@ -563,6 +575,23 @@ def main():
         finally:
             srv.stop()
     ausgabe()
+
+def beide_haende(l, noten, strophen, mit_rechter=True):
+    """Noten beider Hände nach Zeit und Tonhöhe; treffen sich beide auf einer Taste, bleibt die rechte."""
+    alle, start = {}, 0.0
+    for _ in range(strophen):
+        t = start
+        for ton, laenge, _x in noten:
+            if mit_rechter: alle[(round(t, 3), halbton_nr(ton))] = (ton, laenge, None)
+            t += laenge
+        ende, t = t, start
+        for teil in l['linke'].split():
+            namen, laenge = teil.split(':')
+            if namen != 'P':
+                for ton in namen.split('+'): alle.setdefault((round(t, 3), halbton_nr(ton)), (ton, float(laenge), None))
+            t += float(laenge)
+        start = ende
+    return [alle[k] for k in sorted(alle)]
 
 def spiel_lieder(srv):
     """Ids der Lieder, die schon im Spiel sind (aus der echten lieder.js, nur per Textsuche)."""
