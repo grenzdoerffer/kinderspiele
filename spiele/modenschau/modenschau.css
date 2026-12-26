@@ -31,6 +31,15 @@ button { font-family: var(--ohne); color: inherit; cursor: pointer; }
 .start-figur canvas, .figur { width: 100%; height: 100%; object-fit: contain; min-height: 0; }
 .start-text { display: flex; flex-direction: column; align-items: center; gap: 14px; }
 .start-text h1 { margin: 0; font: 400 clamp(2.6rem, 8vmin, 5.6rem)/1.05 var(--serif); letter-spacing: .04em; }
+#stufen { width: 100%; max-width: 380px; }
+#stufen button { flex: 1 1 0; min-height: 56px; padding: 0 8px; font-size: 1.15rem; }
+#stufen [data-stufe="mittel"][aria-pressed="true"] { background: #a5e3bf; color: var(--tinte); }
+#stufen [data-stufe="schwer"][aria-pressed="true"] { background: #fbd98a; color: var(--tinte); }
+#stufen [data-stufe="meister"][aria-pressed="true"] { background: #f9b3a0; color: var(--tinte); }
+#zu-schau { width: 100%; max-width: 380px; min-height: 76px; font-size: 1.5rem; }
+#bestwert { margin-top: -6px; font-size: .95rem; opacity: .75; }
+.start-reihe { display: flex; gap: 12px; width: 100%; max-width: 380px; }
+.start-reihe .knopf { flex: 1 1 0; min-width: 0; padding: 0 10px; }
 .klein { margin: 0; text-transform: uppercase; letter-spacing: .5em; font-size: .85rem; color: var(--gold); }
 .zierlinie { width: 180px; height: 1px; background: var(--gold); margin: 4px 0 14px; }
 .version { position: absolute; right: 12px; bottom: calc(env(safe-area-inset-bottom, 0px) + 6px); font-size: .75rem; opacity: .55; }
@@ -130,7 +139,11 @@ button { font-family: var(--ohne); color: inherit; cursor: pointer; }
   .farbe i { width: 44px; height: 44px; }
   .farbe span { font-size: .7rem; }
   .staerken button { min-height: 38px; }
-  .start-text { gap: 9px; }
+  .start-text { gap: 8px; min-width: 320px; }
+  #stufen button { min-height: 50px; }
+  #zu-schau { min-height: 58px; font-size: 1.25rem; }
+  #bestwert { margin-top: -4px; }
+  .start-reihe .knopf { min-height: 50px; }
   .zierlinie { margin: 0 0 4px; }
   .portraet canvas { width: min(100%, 170px); }
 }
@@ -151,16 +164,9 @@ button { font-family: var(--ohne); color: inherit; cursor: pointer; }
 /* ---------- Spiel: Stufe, Motto, Laufsteg, Jury ---------- */
 .mitte { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 0 16px 16px; position: relative; }
 .mitte h2 { margin: 0; font: 400 clamp(2rem, 6vmin, 3.6rem) var(--serif); text-align: center; }
-.stufe { display: flex; flex-direction: column; align-items: center; gap: 2px; width: min(360px, 100%); min-height: 72px; justify-content: center;
-  border: 1px solid var(--gold); border-radius: 999px; background: #fffdf9; }
-.stufe b { font: 400 1.5rem var(--serif); }
-.stufe small { font-size: .85rem; opacity: .75; }
 .hintergrund { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 50%; pointer-events: none; }
 .hintergrund:not([src]) { display: none; }
-#motto:not(.mit-bild) .hintergrund { display: none; }
 #motto .leiste, #jury .leiste { z-index: 2; }
-.motto-liste { display: grid; grid-template-columns: repeat(4, minmax(0, 240px)); gap: 12px; justify-content: center; width: 100%; }
-.motto-liste .knopf { min-width: 0; padding-left: 8px; padding-right: 8px; }
 .karte { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 18px 40px; max-height: 100%; overflow-y: auto;
   background: rgba(255,250,243,.94); border: 1px solid var(--gold); border-radius: 24px; box-shadow: 0 14px 44px rgba(20,10,30,.4); }
 .karte ul { list-style: none; margin: 0; padding: 0; text-align: center; font: 400 1.35rem/1.6 var(--serif); }
@@ -254,20 +260,9 @@ button { font-family: var(--ohne); color: inherit; cursor: pointer; }
 #spiel-meldung:empty { display: none; }
 .jury-knoepfe { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 #jury h2 { color: #fff8ef; text-shadow: 0 2px 10px #000; }
-.applaus .jury-mitte { flex-direction: column; align-items: center; }
-.applaus .jury-mitte .figur { flex: 1; min-height: 0; width: auto; height: auto; max-width: 100%; aspect-ratio: 1116 / 1650; }
-.applaus .jury-rechts { flex: none; }
-.applaus #jury-reihe { display: none; }
-.applaus h2 { font-size: 2.6rem; }
-#konfetti { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 3; }
-#konfetti i { position: absolute; top: -20px; width: 9px; height: 15px; animation: fallen 3s linear forwards; }
-@keyframes fallen { to { transform: translateY(105vh) rotate(700deg); } }
 
 @media (max-height: 520px) {
   .mitte { gap: 7px; }
-  .stufe { min-height: 54px; }
-  .stufe b { font-size: 1.2rem; }
-  .motto-liste { gap: 8px; }
   .karte { gap: 6px; padding: 10px 30px; }
   .karte h2 { font-size: 1.8rem; }
   .karte ul { font-size: 1.05rem; line-height: 1.4; }
@@ -298,6 +293,12 @@ button { font-family: var(--ohne); color: inherit; cursor: pointer; }
   #gestalten .leiste .knopf { padding: 0 7px; font-size: .8rem; }
   #gestalten .umschalter button { padding: 0 6px; font-size: .8rem; }
 }
-@media (max-width: 620px) {
-  .motto-liste { grid-template-columns: repeat(2, minmax(0, 240px)); }
+/* sehr flache Handys */
+@media (max-height: 360px) {
+  .start-text .klein, .start-text .zierlinie, .version { display: none; }
+  .start-text h1 { font-size: 2.3rem; }
+  .mitte { padding-bottom: 6px; }
+  .karte { gap: 4px; padding: 6px 28px; }
+  .karte h2 { font-size: 1.5rem; }
+  .karte ul { font-size: .95rem; line-height: 1.3; }
 }

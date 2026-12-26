@@ -1,6 +1,6 @@
 (function () {
   'use strict';
-  var ANHANG = '?v=1.12';
+  var ANHANG = '?v=2.0';
   var SPEICHER = 'kinderspiele.modenschau.looks';
   var HOECHSTENS = 30;
   var REITER = [['frisur', 'Frisur'], ['kopfschmuck', 'Kopf'], ['oberteil', 'Oberteil'], ['unterteil', 'Unterteil'], ['kleid', 'Kleid'],
@@ -554,7 +554,7 @@
     bild('gestalten');
     $('fertig').textContent = runde ? 'Zum Laufsteg' : 'Fertig';
     // Mit Wertung wählt man selbst: kein "Zufall".
-    $('zufall').hidden = !!(runde && runde.wertung);
+    $('zufall').hidden = !!runde;
     leeren($('figur'));
     zeigen();
   }

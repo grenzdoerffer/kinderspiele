@@ -53,11 +53,11 @@ var MODE = function (TEILE, FARBEN, SCHMINK) {
   }
 
   // ---------- Stufen und Mottos ----------
-  // fenster/perfekt: erlaubte Abweichung vom Takt in Sekunden
+  // fenster/perfekt: erlaubte Abweichung vom Takt in Sekunden. An den Kennungen hängen die Bestwerte, sie bleiben.
   var STUFEN = {
-    leicht: { name: 'Leicht', wuensche: 0, knoepfe: 1, posen: 10, halten: 0, fenster: 0.35, perfekt: 0.17, wertung: false, ziehen: 0 },
-    mittel: { name: 'Mittel', wuensche: 2, knoepfe: 2, posen: 12, halten: 0, fenster: 0.22, perfekt: 0.11, wertung: true, ziehen: 1 },
-    schwer: { name: 'Schwer', wuensche: 4, knoepfe: 3, posen: 18, halten: 4, fenster: 0.16, perfekt: 0.08, wertung: true, ziehen: 0 }
+    mittel: { name: 'Leicht', wuensche: 2, knoepfe: 2, posen: 12, halten: 0, fenster: 0.22, perfekt: 0.11 },
+    schwer: { name: 'Mittel', wuensche: 4, knoepfe: 3, posen: 18, halten: 4, fenster: 0.16, perfekt: 0.08 },
+    meister: { name: 'Schwer', wuensche: 5, knoepfe: 3, posen: 18, halten: 5, fenster: 0.13, perfekt: 0.065 }
   };
   var MOTTOS = [
     { id: 'winterball', name: 'Winterball', merkmale: ['elegant', 'glitzernd'], farben: ['blau', 'rot', 'schwarz', 'gold', 'weiss'], musik: 'elegant', schmink: ['lippen-kraeftig', 'lippen-rot', 'lid'] },
@@ -291,7 +291,7 @@ var MODE = function (TEILE, FARBEN, SCHMINK) {
           var d = Math.abs(t - p.zeit);
           if (p.spur === spur && p.zustand === 'offen' && d <= S.fenster + 1e-9 && d < ab) { beste = p; ab = d; }
         });
-        if (!beste) { if (S.wertung) stand.daneben++; return null; }
+        if (!beste) { stand.daneben++; return null; }
         var wert = ab <= S.perfekt + 1e-9 ? 'perfekt' : 'gut';
         if (beste.halten) { beste.zustand = 'haelt'; beste.wert = wert; } else fertig(beste, wert);
         return { pose: beste, wert: wert };

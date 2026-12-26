@@ -113,7 +113,7 @@ const MESSEN = `(async()=>{
 
     // Im laufenden Spiel: so viele Klänge wie Ereignisse
     await b.lies("localStorage.setItem('kinderspiele.daecherkatze.geschichte','1')");
-    await b.lies("__bild(30);document.getElementById('k-strecke1-leicht').click();__bild(2)");
+    await b.lies("__bild(30);document.getElementById('k-strecke1').click();__bild(2)");
     const spiel = await b.lies(`(()=>{const P=KatzeTon.protokoll;P.length=0;const gesehen={};const echt=Katze.schritt;
       Katze.schritt=(z,e,s)=>{echt(z,e,s);for(const w of z.ereignisse)gesehen[w]=(gesehen[w]||0)+1};
       const taste=(t,c)=>window.dispatchEvent(new KeyboardEvent(t,{code:c,bubbles:true}));
@@ -123,7 +123,7 @@ const MESSEN = `(async()=>{
       return {gesehen:gesehen,zahl:zahl,je:Object.entries(gesehen).map(([w,n])=>[w,n,zahl[KatzeTon.EREIGNIS[w]]||0])}})()`);
     sag('im echten Spiel: je Ereignis genau ein Klang, dazu Pfoten', spiel.je.length >= 4 && spiel.je.every(x => x[1] === x[2]) && spiel.je.every(x => x[2] > 0), spiel.je.map(x => x.join(' ')).join(', ') + ', Pfoten ' + spiel.zahl.pfote);
     await b.lies("document.getElementById('ende-knopf').click()");
-    const pfoten = await b.lies(`(()=>{document.getElementById('k-strecke1-leicht').click();__bild(30);const P=KatzeTon.protokoll;P.length=0;
+    const pfoten = await b.lies(`(()=>{document.getElementById('k-strecke1').click();__bild(30);const P=KatzeTon.protokoll;P.length=0;
       const taste=t=>window.dispatchEvent(new KeyboardEvent(t,{code:'ArrowRight',bubbles:true}));
       __bild(30);const still=P.length;taste('keydown');__bild(60);taste('keyup');const n=P.filter(x=>x==='pfote').length;document.getElementById('ende-knopf').click();return [still,n]})()`);
     sag('Pfoten im Takt der Laufbilder, im Stand still', pfoten[0] === 0 && pfoten[1] >= 6 && pfoten[1] <= 10, pfoten[1] + ' in einer Sekunde Laufen');
@@ -147,16 +147,16 @@ const MESSEN = `(async()=>{
     sag('"Musik aus" bleibt nach dem Neuladen', (await knopf()) === 'Musik aus' && (await b.lies('KatzeTon.wunsch.an')) === false && (await b.lies("localStorage.getItem('kinderspiele.daecherkatze.musik')")) === 'aus');
     for (const [g, m] of Object.entries(GROESSEN)) {
       await b.groesse(...m); await b.lade();
-      const lage = await b.lies(`(()=>{const s=document.getElementById('start-schirm');const k=[...s.querySelectorAll('button,a.gross,a.zurueck-knopf,h1,.klein')].filter(e=>e.offsetParent).map(e=>e.getBoundingClientRect());
+      const lage = await b.lies(`(()=>{const s=document.getElementById('start-schirm');const k=[...s.querySelectorAll('button,a.gross,a.zurueck-knopf,h1,#erklaerung')].filter(e=>e.offsetParent).map(e=>e.getBoundingClientRect());
         return {scroll:s.scrollHeight<=innerHeight+1&&s.scrollWidth<=innerWidth+1,drin:k.every(r=>r.left>=0&&r.top>=0&&r.right<=innerWidth+.5&&r.bottom<=innerHeight+.5),
         hoch:Math.min(...[...s.querySelectorAll('button,a.gross')].map(e=>e.getBoundingClientRect().height))}})()`);
-      sag(g + ': Startbild mit Musik-Knopf ganz sichtbar, ohne Scrollen', lage.scroll && lage.drin && lage.hoch >= 50, JSON.stringify(lage));
+      sag(g + ': Startbild ganz sichtbar, ohne Scrollen', lage.scroll && lage.drin && lage.hoch >= 50, JSON.stringify(lage));
       if (process.argv[2]) await b.foto(path.join(process.argv[2], g + '-start.png'));
     }
     // Ohne Audio läuft das Spiel stumm weiter
     await b.lies("window.AudioContext=window.webkitAudioContext=function(){throw new Error('kein Ton')}");
     await b.tippe(5, 5);
-    await b.lies("localStorage.setItem('kinderspiele.daecherkatze.geschichte','1');__bild(30);document.getElementById('k-strecke1-leicht').click();__bild(60)");
+    await b.lies("localStorage.setItem('kinderspiele.daecherkatze.geschichte','1');__bild(30);document.getElementById('k-strecke1').click();__bild(60)");
     sag('ohne Ton läuft das Spiel normal', (await b.lies('KatzeTest.phase()')) === 'spiel' && (await b.lies('KatzeTon.zustand()')) === 'aus');
     sag('keine Programmfehler und keine fremden Zugriffe', b.fehler.length === 0, b.fehler.join('; '));
   } catch (e) { sag('AUSNAHME', false, e.stack); }

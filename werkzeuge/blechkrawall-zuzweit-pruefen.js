@@ -348,7 +348,7 @@ async function lauf() {
   ok(await c.bis('/zuzweit\\/index/.test(location.href)'), '"Zurück" führt zur Seite "Zu zweit"');
   const d = await Fenster.neu('Allein', 1180, 820);
   await d.js('localStorage.setItem("kinderspiele.blechkrawall.uebung","fertig")');
-  await d.tipp('#frei-knopf'); await d.tipp('#roboter-wahl [data-id=bo]'); await d.tipp('#start-knopf');
+  await d.tipp('#roboter-wahl [data-id=bo]'); await d.tipp('#frei-knopf'); await d.tipp('#gegner-wahl [data-id=kralle]');
   ok(await kaempft(d) && await d.js(`!${T}.duell() && !!${T}.spiel().ki[1]`) && !vermittlung(d).length, 'allein: Computergegner wie bisher, kein Netzwerkzugriff');
   const alle = [a, b, c, d];
   ok(!alle.flatMap(f => f.anfragen).some(u => !/^(data:|blob:|about:|https:\/\/(verbinden\.)?spiele-ag\.de\/)/.test(u)), 'keine fremden Adressen');

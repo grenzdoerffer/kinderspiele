@@ -293,12 +293,9 @@ async function lang() {
 }
 
 async function lauf() {
-  const a = await Fenster.neu('Gerät 1', 1180, 820), b = await Fenster.neu('Gerät 2', 844, 390, '?zuzweit');
+  const a = await Fenster.neu('Gerät 1', 1180, 820, '?zuzweit'), b = await Fenster.neu('Gerät 2', 844, 390, '?zuzweit');
   console.log('2. Verbinden');
-  ok(await a.da('pille-zuzweit'), 'Knopf "Zu zweit" auf dem Startbild');
-  await a.foto('00-startbild');
-  await a.tipp('#pille-zuzweit');
-  ok(await a.da('zz-erstellen') && await b.da('zz-erstellen'), 'Einstieg über den Knopf und über die Seite "Zu zweit"');
+  ok(await a.da('zz-erstellen') && await b.da('zz-erstellen'), 'Einstieg über die Seite "Zu zweit"');
   await a.foto('01-start'); await b.foto('01-start-handy');
   ok(!vermittlung(a).length && !vermittlung(b).length, 'bis hierher kein Netzwerkzugriff auf die Vermittlung');
   await b.tipp('#zz-eingeben');

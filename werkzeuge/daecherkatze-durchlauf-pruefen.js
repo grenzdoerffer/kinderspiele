@@ -66,6 +66,7 @@ async function starten() {
 let fehler = 0;
 const sag = (name, ok, mehr) => { if (!ok) fehler++; console.log((ok ? 'ok     ' : 'FEHLER ') + name + (mehr ? '  (' + mehr + ')' : '')); };
 const klick = (b, id) => b.lies(`__bild(30);document.getElementById('${id}').click();__bild(2)`);
+const waehle = async (b, w, stufe) => { await klick(b, 'stufe-' + stufe); await klick(b, 'k-' + w); };
 const phase = b => b.lies('KatzeTest.phase()');
 const text = b => b.lies("document.getElementById('karte-text').textContent");
 const bisPhase = (b, soll, hoechstens) => b.lies(`(()=>{for(let i=0;i<${hoechstens}&&KatzeTest.phase()!=='${soll}';i++)__bild(1);return KatzeTest.phase()})()`);
@@ -89,7 +90,7 @@ async function durchlauf(b, stufe, spur, fotos) {
   await b.lade(); await b.lies('localStorage.clear()'); await b.lade();
   const bild = async name => { if (fotos) await b.foto(fotos(name)); };
   await bild('start');
-  await klick(b, 'k-strecke1-' + stufe);
+  await waehle(b, 'strecke1', stufe);
   const erste = alleKarten('strecke1').erste;
   for (let i = 0; i < erste.length; i++) {
     sag(stufe + ': Karte ' + (i + 1) + ' mit dem richtigen Text', await phase(b) === 'karte' && await text(b) === erste[i].text);
@@ -166,7 +167,7 @@ async function durchlauf(b, stufe, spur, fotos) {
 // Gestellte Fotos: die Katze vor dem Dampfrohr (mitten im Stoß) und bei den auffliegenden Tauben
 async function szenen(b, fotos) {
   await b.lade(); await b.lies("localStorage.clear();localStorage.setItem('kinderspiele.daecherkatze.geschichte','1')");
-  await klick(b, 'k-strecke3-mittel'); await klick(b, 'karte-weiter');
+  await waehle(b, 'strecke3', 'mittel'); await klick(b, 'karte-weiter');
   await b.lies("(()=>{const z=KatzeTest.zustand(),d=KatzeTest.strecke().dampf[0];z.x=d.x-130;z.y=d.y;__bild(120);z.zeit=8*d.periode-d.phase+1.0;__bild(4)})()");
   await b.foto(fotos('dampf'));
   await b.lies("(()=>{const z=KatzeTest.zustand(),f=KatzeTest.strecke().tauben[1];z.x=f.x-260;z.y=f.y;z.zeit=1;z.aufgeflogen={};__bild(90);z.x=f.x-160;z.y=f.y;__bild(34)})()");
@@ -190,7 +191,7 @@ async function szenen(b, fotos) {
       for (const [g, m] of Object.entries(GROESSEN)) {
         await b.groesse(...m); await b.lade(); await b.lies("localStorage.setItem('kinderspiele.daecherkatze.geschichte','1')");
         for (const w of Object.keys(STRECKEN)) {
-          await klick(b, 'k-' + w + '-mittel');
+          await waehle(b, w, 'mittel');
           if (w !== 'strecke1') await klick(b, 'karte-weiter');
           await b.lies('KatzeBilder.lade(STRECKEN.' + w + ')');
           const t = await b.lies(`(()=>{__spiele(${JSON.stringify(spur[w])});const c=document.getElementById('buehne').getContext('2d'),echt=KatzeBild.welt,t=[];
@@ -207,10 +208,10 @@ async function szenen(b, fotos) {
       await b.lade(); await b.lies('localStorage.clear()');
       const nach = await b.lies(`(async()=>{const seite=await new Promise(r=>{const f=document.createElement('iframe');f.src=location.href;f.onload=()=>r(f);document.body.appendChild(f)});
         const w=seite.contentWindow;await w.KatzeBilder.fertig;const vorher=[!!w.KatzeBilder.bild('uhrturm'),!!w.KatzeBilder.bild('riesenrad-an')];
-        w.document.getElementById('k-strecke3-leicht').click();await w.KatzeBilder.lade(w.STRECKEN.strecke3);await new Promise(r=>setTimeout(r,50));
+        w.document.getElementById('k-strecke3').click();await w.KatzeBilder.lade(w.STRECKEN.strecke3);await new Promise(r=>setTimeout(r,50));
         const aus=vorher.concat(!!w.KatzeBilder.bild('riesenrad-an'),w.KatzeTest.phase());seite.remove();return aus})()`);
       sag('Bilder erst beim Gebrauch: anfangs nur die Altstadt, Rummel vor seinem Start', nach.join() === 'true,false,true,karte', nach.join());
-      for (const stufe of Object.keys(K.STUFEN)) await durchlauf(b, stufe, alleSpuren(stufe));
+      for (const stufe of ['mittel', 'schwer', 'meister']) await durchlauf(b, stufe, alleSpuren(stufe));
     }
     sag('keine Programmfehler und keine fremden Zugriffe', b.fehler.length === 0, b.fehler.join('; '));
   } catch (e) { sag('AUSNAHME', false, e.stack); }

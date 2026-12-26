@@ -319,9 +319,11 @@ for (const w of [0, 1]) {
 }
 
 // ---- 13. Stufen und Decken von selbst ----
-sag('Reaktionszeiten 0,7 / 0,45 / 0,28 s', BK.STUFEN.leicht.reaktion === 0.7 && BK.STUFEN.mittel.reaktion === 0.45 && BK.STUFEN.schwer.reaktion === 0.28);
-sag('Leicht greift einzeln an, Mittel 2 bis 3 nacheinander', BK.STUFEN.leicht.folge.join() === '1,1' && BK.STUFEN.mittel.folge.join() === '2,3');
-for (const stufe of ['leicht', 'mittel', 'schwer']) for (const art of ARTEN) {
+// Kennungen: leicht = frühere erste Stufe (nicht mehr wählbar), mittel/schwer/meister = im Spiel Leicht/Mittel/Schwer
+sag('Wählbar sind drei Stufen: Leicht, Mittel, Schwer', Object.keys(BK.WAHLSTUFEN).join() === 'mittel,schwer,meister' && Object.values(BK.WAHLSTUFEN).map(s => s.name).join() === 'Leicht,Mittel,Schwer');
+sag('Reaktionszeiten 0,45 / 0,28 / 0,23 s', BK.STUFEN.leicht.reaktion === 0.7 && BK.STUFEN.mittel.reaktion === 0.45 && BK.STUFEN.schwer.reaktion === 0.28 && BK.STUFEN.meister.reaktion === 0.23);
+sag('Die frühere erste Stufe greift einzeln an, Leicht 2 bis 3 nacheinander', BK.STUFEN.leicht.folge.join() === '1,1' && BK.STUFEN.mittel.folge.join() === '2,3');
+for (const stufe of ['leicht', 'mittel', 'schwer', 'meister']) for (const art of ARTEN) {
   const s = ohneGegner(kampf(art, stufe)); zuKampf(s); s.kaempfer[0].x = -50; s.kaempfer[1].x = 50; s.ereignisse.length = 0;
   L.starteAngriff(s, 1, 'schlag'); lauf(s, 0.7, {});
   const gedeckt = typen(s).includes('gedeckt');
@@ -336,7 +338,7 @@ function mitschrift(s, sek, ein) {
   BK.KI.eingabe = echt;
   return liste;
 }
-for (const stufe of ['leicht', 'mittel', 'schwer']) for (const art of ARTEN) {
+for (const stufe of ['leicht', 'mittel', 'schwer', 'meister']) for (const art of ARTEN) {
   const P = BK.STUFEN[stufe], T = Math.round(0.05 / dt), verz = Math.round(P.reaktion / dt);
   let frueh = 0, spaeter = 0;
   for (let saat = 1; saat <= 20; saat++) {
@@ -357,7 +359,7 @@ for (const stufe of ['leicht', 'mittel', 'schwer']) for (const art of ARTEN) {
   }
   sag('Gegner liest keine Knopfdrücke', gleich);
   // Verteidigen erst nach der Reaktionszeit: Kralle holt aus, der Gegner deckt immer
-  for (const stufe of ['mittel', 'schwer']) {
+  for (const stufe of ['mittel', 'schwer', 'meister']) {
     const s = zuKampf(kampf('kralle', stufe, 9)); s.ki[1].p.deck = 1; s.ki[1].p.weich = 0; s.kaempfer[0].x = -70; s.kaempfer[1].x = 70;
     s.ki[1].ruhe = 9; s.ki[1].gehen = 0; s.ki[1].denk = 9; lauf(s, 0.6);
     let n = 0;
@@ -402,7 +404,7 @@ for (const name in ANSICHTEN) {
 }
 
 // ---- 16. Kampf bei 60 und 120 Bildern gleich ----
-for (const stufe of ['leicht', 'mittel', 'schwer']) for (const art of ARTEN) {
+for (const stufe of ['leicht', 'mittel', 'schwer', 'meister']) for (const art of ARTEN) {
   const lauf2 = hz => {
     const s = L.neuKampf(art, stufe, 4711);
     for (let b = 0; b < 90 * hz; b++) {
@@ -661,7 +663,7 @@ for (const a of ARTEN) {
 // Der Gegner nutzt ihn: auf Leicht selten, auf Mittel und Schwer öfter
 (() => {
   const n = {};
-  for (const stufe of ['leicht', 'mittel', 'schwer']) {
+  for (const stufe of ['leicht', 'mittel', 'schwer', 'meister']) {
     let nutzt = 0, minuten = 0, frueh = 0;
     for (const art of ARTEN) {
       const s = L.neuKampf('bo', stufe, 17, null, null, art); s.ki = [null, s.ki[1]]; lauf(s, W.zaehlen + 0.05);
@@ -678,7 +680,7 @@ for (const a of ARTEN) {
     if (stufe === 'leicht') sag('Leicht: Gegner wartet mindestens 5 s und kündigt länger an', frueh === 0 && s0Plus() >= 0.3);
   }
   function s0Plus() { return BK.STUFEN.leicht.spezialPlus || 0; }
-  sag('Gegner nutzt den Spezialangriff: Leicht selten, Mittel und Schwer öfter', n.leicht > 0 && n.mittel > n.leicht * 1.4 && n.schwer > n.leicht * 1.4, Object.entries(n).map(([k, v]) => k + ' ' + v.toFixed(1) + '/min').join(', '));
+  sag('Gegner nutzt den Spezialangriff: Leicht selten, Mittel und Schwer öfter', n.leicht > 0 && n.mittel > n.leicht * 1.4 && n.schwer > n.leicht * 1.4 && n.meister > n.leicht * 1.4, Object.entries(n).map(([k, v]) => k + ' ' + v.toFixed(1) + '/min').join(', '));
 })();
 
 // ---- 18. Unterschied der Roboter in Zahlen ----
@@ -741,15 +743,16 @@ zeile('beim Decken kommt durch', R => R.deck || W.deckAnteil);
   sag('Ausbau gilt je Roboter', x.ausbau('bo').kraft === 3 && x.ausbau('kralle').kraft === 0);
 
   // Niederlage wiederholt, Sieg geht weiter, nach dem Neuladen an derselben Stelle
-  x.beginne('bo', 'leicht');
+  x.beginne('bo', 'mittel');
   let r = x.ergebnis('bo', false);
   sag('Niederlage: derselbe Kampf bleibt', x.liga('bo').kampf === 0 && !r.neuFrei && !r.geschafft);
   r = x.ergebnis('bo', true);
   sag('Sieg: nächster Kampf, Gegner freigeschaltet', x.liga('bo').kampf === 1 && r.neuFrei === 'bimmel' && x.frei('bimmel'));
   const nachher = M.neu(w);
-  sag('Nach dem Neuladen geht es dort weiter', nachher.liga('bo').kampf === 1 && nachher.liga('bo').stufe === 'leicht' && nachher.frei('bimmel'));
+  sag('Nach dem Neuladen geht es dort weiter', nachher.liga('bo').kampf === 1 && nachher.liga('bo').stufe === 'mittel' && nachher.frei('bimmel'));
   for (let i = 1; i < 5; i++) r = nachher.ergebnis('bo', true);
-  sag('Nach dem fünften Sieg: geschafft, Pokal, alle frei, Liga wieder leer', r.geschafft && nachher.ligaSiege('bo', 'leicht') === 1 && nachher.liga('bo') === null && ARTEN.every(a => nachher.frei(a)));
+  sag('Nach dem fünften Sieg: geschafft, Pokal, alle frei, Liga wieder leer', r.geschafft && nachher.ligaSiege('bo', 'mittel') === 1 && nachher.liga('bo') === null && ARTEN.every(a => nachher.frei(a)));
+  { const alt = M.neu(speicher({ 'liga.bo': 'leicht:3' })).liga('bo'); sag('Eine früher auf der alten ersten Stufe begonnene Liga geht auf Leicht weiter', alt.stufe === 'mittel' && alt.kampf === 3); }
   sag('Liga mit einem anderen Roboter läuft getrennt', (nachher.beginne('kralle', 'schwer'), nachher.beginne('bo', 'leicht'), nachher.ergebnis('bo', true), nachher.liga('kralle').kampf === 0 && nachher.liga('bo').kampf === 1));
 
   // Ausbau: spürbar, aber nicht unbesiegbar
@@ -796,7 +799,7 @@ zeile('beim Decken kommt durch', R => R.deck || W.deckAnteil);
 }
 
 // Ganze Liga mit jedem Roboter: nachgestellte Spielerinnen, Niederlagen werden wiederholt
-for (const [profil, stufe, grenze] of [['ungenau', 'leicht', 15], ['geuebt', 'mittel', 25], ['geuebt', 'schwer', 60]]) {
+for (const [profil, stufe, grenze] of [['ungenau', 'mittel', 60], ['geuebt', 'mittel', 25], ['geuebt', 'schwer', 60], ['geuebt', 'meister', 400]]) {
   for (const art of ARTEN) {
     const d = {}, m = BK.Meta.neu({ hole: k => k in d ? d[k] : null, setze: (k, v) => { d[k] = v; } });
     m.beginne(art, stufe);
@@ -826,7 +829,7 @@ for (const [profil, stufe, grenze] of [['ungenau', 'leicht', 15], ['geuebt', 'mi
 // ---- 19. Siegquoten: jeder Roboter gegen jeden der sechs ----
 (async () => {
   const faelle = [], N = 100;
-  for (const profil of ['ungenau', 'geuebt']) for (const stufe of ['leicht', 'mittel', 'schwer']) for (const art of ARTEN) for (const gegner of ARTEN) faelle.push({ art, gegner, stufe, profil, n: N });
+  for (const profil of ['ungenau', 'geuebt']) for (const stufe of ['leicht', 'mittel', 'schwer', 'meister']) for (const art of ARTEN) for (const gegner of ARTEN) faelle.push({ art, gegner, stufe, profil, n: N });
   for (const art of ARTEN) faelle.push({ art, gegner: art, stufe: 'gleich', profil: 'ausgeglichen', n: N });
   const e = await K.viele(faelle);
   const eA = await K.viele(ARENEN.flatMap(arena => [['ungenau', 'leicht'], ['geuebt', 'mittel']].flatMap(([profil, stufe]) => ARTEN.flatMap(art => ARTEN.map(gegner => ({ art, gegner, stufe, profil, arena, n: 30 }))))));
@@ -834,7 +837,7 @@ for (const [profil, stufe, grenze] of [['ungenau', 'leicht', 15], ['geuebt', 'mi
   const text = l => ARTEN.map(a => rob(a).name + ' ' + mittel(l.filter(r => r.art === a)).toFixed(0)).join(', ');
   // Richtwerte (im Schnitt über alle Gegner), kein Roboter und keine Paarung chancenlos
   console.log('\nSiegquoten der Spielerin in %, im Schnitt über alle sechs Gegner (' + N + ' Kämpfe je Paarung)');
-  const ZIEL = { 'ungenau leicht': [80, 100], 'ungenau mittel': [25, 95], 'ungenau schwer': [5, 80], 'geuebt leicht': [85, 100], 'geuebt mittel': [60, 100], 'geuebt schwer': [10, 90] };
+  const ZIEL = { 'ungenau leicht': [80, 100], 'ungenau mittel': [25, 95], 'ungenau schwer': [5, 80], 'geuebt leicht': [85, 100], 'geuebt mittel': [60, 100], 'geuebt schwer': [10, 90], 'geuebt meister': [3, 65] };
   for (const name in ZIEL) {
     const z = ZIEL[name], l = e.filter(r => r.profil + ' ' + r.stufe === name);
     sag(name + ': jeder Roboter ' + z[0] + ' bis ' + z[1] + ' %', ARTEN.every(a => { const q = mittel(l.filter(r => r.art === a)); return q >= z[0] && q <= z[1]; }) && l.every(r => r.offen === 0), text(l));
