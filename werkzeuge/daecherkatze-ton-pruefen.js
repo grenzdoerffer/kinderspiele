@@ -108,7 +108,7 @@ const MESSEN = `(async()=>{
       sag(id + ': Musik deutlich leiser als die Klänge', s.spitze < 0.6 * r.einzeln.gluehwurm && s.spitze < 0.6 * r.einzeln.tuer, 'Musik ' + s.spitze.toFixed(2) + ', Glühwürmchen ' + r.einzeln.gluehwurm.toFixed(2));
     }
     for (const [id, s] of Object.entries(r.voll)) sag(id + ': kein Übersteuern, auch wenn alles zusammenkommt', s > 0.1 && s <= 0.95, 'Spitze ' + s.toFixed(2) + ' von 1');
-    sag('jedes Ereignis löst genau einen Klang aus', r.ereignis.every(e => e[1] === 1) && r.ereignis.length === 21, r.ereignis.map(e => e[0] + '>' + e[2]).join(' '));
+    sag('jedes Ereignis löst genau einen Klang aus', r.ereignis.every(e => e[1] === 1) && r.ereignis.length === 25, r.ereignis.map(e => e[0] + '>' + e[2]).join(' '));
     sag('fallender Ziegel: genau einmal Poltern', r.ziegel[0] === 0 && r.ziegel[1] === 1);
 
     // Im laufenden Spiel: so viele Klänge wie Ereignisse
