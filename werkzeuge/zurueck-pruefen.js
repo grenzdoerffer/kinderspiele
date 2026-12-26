@@ -35,7 +35,7 @@ const SEITEN = {
     ['zu-zweit', klick('#pause-zurueck') + ';RennTest.duo.oeffnen()', 300], ['zz-verbunden', zeig(['zz-verbunden'], ['zz-start']), 300], ['zz-eingabe', zeig([], ['zz-verbunden']) + ';' + klick('#zz-eingeben'), 300],
     ['zz-code', zeig(['zz-code'], ['zz-eingabe']) + ';document.getElementById("zz-code-zahl").textContent="1234"', 300],
     ['galopp-ergebnis', zeig(['renn-ergebnis'], ['zz-code', 'renn-start'])], ['galopp-laden', zeig(['renn-lade'], ['renn-ergebnis'])]]],
-  rhythmus: ['spiele/rhythmus/', [['lieder', '', 1200], ['spiel', klick('.lied-knopf'), 1500],
+  rhythmus: ['spiele/rhythmus/', [['lieder', '', 1200], ['weihnachten', klick('.gruppen-knopf'), 600], ['spiel', klick('.lied-knopf'), 1500],
     ['ergebnis', zeig(['ergebnis-schirm'], [])]]],
   daecherkatze: ['spiele/daecherkatze/', [['start', '', 1200], ['geschichte', klick('#geschichte-knopf'), 1500],
     ['spiel', klick('#ende-knopf') + ';' + klick('#k-strecke1') + ';', 2500],

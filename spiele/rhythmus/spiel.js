@@ -3,7 +3,7 @@
 (function () {
   'use strict';
 
-  const MENUE = '../../index.html?v=7.0';
+  const MENUE = '../../index.html?v=7.1';
   const SPURFARBEN = ['#EE6C4D', '#F4B942', '#5BBF8A', '#6CB4EE', '#9B5DE5']; // orange, gelb, grün, blau, violett
   // Tasten am PC (nur zum Testen) stehen je Stufe in lieder.js (stufe.tasten).
   const PUNKTE = { super: 2, gut: 1, daneben: 0 };   // je Note, kein Serienbonus
@@ -59,12 +59,9 @@
 
   // ---------- Daten aufbereiten ----------
   const HALBTON = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, H: 11, B: 10 };
-  function halbtonNr(name) {
-    return 60 + HALBTON[name[0]] + (parseInt(name.slice(1), 10) - 4) * 12;
-  }
-  function frequenz(name) {
-    const halbton = HALBTON[name[0]] + (parseInt(name.slice(1), 10) - 4) * 12;
-    return 261.63 * Math.pow(2, halbton / 12);
+  function halbtonNr(name) { // "C4", "D#5" (# = ein Halbton höher)
+    const kreuz = name[1] === '#' ? 1 : 0;
+    return 60 + HALBTON[name[0]] + kreuz + (parseInt(name.slice(1 + kreuz), 10) - 4) * 12;
   }
   // Liedtext: Strophe k zeigt Text k (bei mehr Strophen als Texten wieder von vorn).
   // "_" = nichts anzeigen, "~" = Leerzeichen, "|" = Zeilenwechsel (zählt nicht als Note).
@@ -495,7 +492,7 @@
       // Der Ton dauert so lange wie die Note (Viertel, Halbe, Ganze) und klingt dann aus.
       n.daempfer = klavierTon(halbtonNr(n.ton), n.zeit, n.dauer * sek, 2.6, melBus);
     });
-    begleitPlan = Begleitung.plan(lied, strophen);
+    begleitPlan = Begleitung.plan(lied, strophen, halbtonNr);
     planNr = 0;
     if (begleitPlan.length) {
       begleitungPlanen();
@@ -847,7 +844,12 @@
 
   // ---------- Knöpfe ----------
   $('nochmal-knopf').addEventListener('click', starten);
-  $('menue-knopf').addEventListener('click', function () { window.location.href = MENUE; });
+  // "Zurück" auf dem Startbild: aus einer Gruppe zum Startbild, von dort zur Startseite.
+  $('menue-knopf').addEventListener('click', function () {
+    if (performance.now() - gruppenTipp < 400) return;   // Doppeltipp: nicht gleich zwei Stufen zurück
+    wartenBeenden();
+    if (gruppe !== START_GRUPPE) gruppeZeigen(START_GRUPPE); else window.location.href = MENUE;
+  });
   $('zurueck-knopf').addEventListener('click', zumStartbild);
   // Liegt "Zurück" unter der angetippten Kachel, darf ein Doppeltipp das Lied nicht gleich abbrechen.
   $('ende-knopf').addEventListener('click', function () { if (performance.now() - startTipp > 600) zumStartbild(); });
@@ -861,9 +863,48 @@
     Hintergruende.waehle(lied.hintergrund, lied.id);
     stufeAnwenden();
   }
+  // Gruppen: Das Startbild zeigt die Lieder der Startgruppe und je einen Knopf für die anderen Gruppen.
+  // Nach einem Lied führt "Zurück" wieder in die Gruppe, aus der es gestartet wurde.
+  const START_GRUPPE = Object.keys(GRUPPEN).filter(function (k) { return GRUPPEN[k].start; })[0];
+  let gruppe = START_GRUPPE;
+  let gruppenTipp = -1e9;       // wann zuletzt gewechselt wurde (gegen Doppeltipps)
+  function gruppeZeigen(id) {
+    gruppe = id;
+    gruppenTipp = performance.now();
+    let zahl = 0;
+    Array.prototype.forEach.call($('lied-wahl').children, function (b) {
+      b.hidden = b.dataset.ziel ? id !== START_GRUPPE : b.dataset.gruppe !== id;
+      if (!b.hidden) zahl++;
+    });
+    $('lied-wahl').style.setProperty('--spalten', zahl <= 5 ? zahl : Math.ceil(zahl / 2));
+    $('lied-wahl').classList.toggle('eine-reihe', zahl <= 5);
+    $('start-titel').textContent = id === START_GRUPPE ? 'Rhythmus' : GRUPPEN[id].name;
+    einpassen();
+  }
+  function gruppenKnopf(id) {
+    const lieder = LIEDER.filter(function (l) { return l.gruppe === id; });
+    const knopf = document.createElement('button');
+    knopf.className = 'gruppen-knopf';
+    knopf.dataset.ziel = id;
+    const bild = document.createElement('img');
+    bild.className = 'lied-bild';
+    bild.alt = '';
+    bild.src = 'bilder/lieder/' + GRUPPEN[id].bild + '-kachel.jpeg' + SKRIPT_V;
+    const text = document.createElement('span');
+    text.className = 'lied-text';
+    const name = document.createElement('span');
+    name.textContent = GRUPPEN[id].name.replace('Weihnachtslieder', 'Weihnachts\u00ADlieder');
+    const klein = document.createElement('span');
+    klein.className = 'gruppen-zahl';
+    klein.textContent = lieder.length + ' Lieder';
+    text.appendChild(name); text.appendChild(klein);
+    knopf.appendChild(bild); knopf.appendChild(text);
+    knopf.addEventListener('click', function () { wartenBeenden(); gruppeZeigen(id); });
+    return knopf;
+  }
   // Auf den Lied-Knöpfen: beste Sterne oder Krone der gewählten Stufe.
   function sterneAktualisieren() {
-    Array.prototype.forEach.call($('lied-wahl').children, function (b) {
+    Array.prototype.forEach.call($('lied-wahl').querySelectorAll('.lied-knopf'), function (b) {
       const l = LIEDER.filter(function (x) { return x.id === b.dataset.id; })[0];
       Wertung.kleinZeigen(b.querySelector('.lied-sterne'), l, stufeFuer(l), strophen);
     });
@@ -874,6 +915,7 @@
       const knopf = document.createElement('button');
       knopf.className = 'lied-knopf';
       knopf.dataset.id = l.id;
+      knopf.dataset.gruppe = l.gruppe;
       const kachel = document.createElement('img');
       kachel.className = 'lied-bild';
       kachel.alt = '';
@@ -890,11 +932,17 @@
       knopf.appendChild(kachel); knopf.appendChild(text);
       knopf.addEventListener('click', function () {
         if (wartet || $('start-schirm').hidden) return; // nur ein Start, auch bei schnellem Tippen
+        if (performance.now() - gruppenTipp < 400) return; // Doppeltipp auf den Gruppen-Knopf startet kein Lied
+        // Auch für das Prüfwerkzeug, das ein Lied direkt antippt: Es gehört die Gruppe des Lieds dazu.
+        if (l.gruppe !== gruppe) gruppeZeigen(l.gruppe);
         liedWaehlen(l.id);
         starten();
       });
       wahl.appendChild(knopf);
     });
+    Object.keys(GRUPPEN).forEach(function (id) { if (id !== START_GRUPPE) wahl.appendChild(gruppenKnopf(id)); });
+    gruppeZeigen(START_GRUPPE);
+    gruppenTipp = -1e9;
     Hintergruende.vorladen(LIEDER.map(function (l) { return l.id; }));
     let gespeichert = null;
     try { gespeichert = localStorage.getItem(LIED_KEY); } catch (e) { /* ignorieren */ }

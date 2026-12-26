@@ -28,13 +28,14 @@ SPIEL_LIEDER = WURZEL / 'spiele' / 'rhythmus' / 'lieder.js'
 LIED_KEY = 'kinderspiele.rhythmus.lied'
 STUFE_KEY = 'kinderspiele.rhythmus.stufe'
 STROPHEN_KEY = 'kinderspiele.rhythmus.strophen'
-ERLAUBT = {'id', 'name', 'tempo', 'einzaehlen', 'zuordnung', 'begleitung', 'melodie', 'hintergrund', 'text'}
-OPTIONAL = {'hintergrund', 'text'}   # darf fehlen
+ERLAUBT = {'id', 'name', 'tempo', 'einzaehlen', 'zuordnung', 'begleitung', 'melodie', 'hintergrund', 'text', 'gruppe', 'linke'}
+OPTIONAL = {'hintergrund', 'text', 'gruppe', 'linke'}   # darf fehlen
 HINTERGRUENDE = {'sterne', 'winter'}   # müssen in spiele/rhythmus/hintergruende.js gezeichnet werden
 BEG_ERLAUBT = {'stil', 'akkorde', 'takt', 'auftakt'}
-STILE = {'feierlich', 'flott', 'wiegend'}   # 'wiegend' = Wiegenlied im 3/4-Takt, verlangt takt 3
-TON = re.compile(r'^([CDEFGAHB])(\d)$')
-NOTE = re.compile(r'^([CDEFGAHB]\d):(\d+(?:\.\d+)?)(?:@(\d=\d(?:,\d=\d)*))?$')
+STILE = {'feierlich', 'flott', 'wiegend', 'linke-hand'}   # 'wiegend' = Wiegenlied im 3/4-Takt, verlangt takt 3
+TON = re.compile(r'^([CDEFGAHB]#?)(\d)$')
+NOTE = re.compile(r'^([CDEFGAHB]#?\d):(\d+(?:\.\d+)?)(?:@(\d=\d(?:,\d=\d)*))?$')
+LINKE = re.compile(r'^(P|[CDEFGAHB]#?\d):(\d+(?:\.\d+)?)$')   # linke Hand, P = Pause
 AKKORD = re.compile(r'^([CDEFGAHB])(#|b)?(m)?(7)?:(\d+(?:\.\d+)?)$')
 BERICHT = re.compile(r'^(\d{4})-(\d{2})-(\d{2})_(\d{4})_[a-z0-9]+(-[a-z0-9]+)*\.md$')
 MAX_ANTEIL = 0.45          # eine Spur darf höchstens etwa so viele Noten tragen
@@ -253,7 +254,7 @@ def melodie_lesen(text, anzahlen=(5,)):
 def hinweis_warn(t): hinweis('(fertiges Lied, keine Warnung) ' + t)
 
 HALBTON = {'C': 0, 'D': 2, 'E': 4, 'F': 5, 'G': 7, 'A': 9, 'H': 11, 'B': 10}
-def halbton_nr(ton): return 60 + HALBTON[ton[0]] + (int(ton[1:]) - 4) * 12
+def halbton_nr(ton): return 60 + HALBTON[ton[0]] + (1 if '#' in ton else 0) + (int(ton[-1]) - 4) * 12
 def ist_weiss(nr): return nr % 12 in (0, 2, 4, 5, 7, 9, 11)
 
 def klavier_bereich(noten):
@@ -294,6 +295,8 @@ def lied_pruefen(l, args, stufen):
     else: hinweis('Kein Feld "hintergrund": das Spiel nimmt den Standard "sterne"')
     if isinstance(l.get('id'), str) and re.fullmatch(r'[a-z0-9]+(-[a-z0-9]+)*', l['id']): ok('id "%s" ist gültig' % l['id'])
     elif 'id' in l: fehler('id muss aus Kleinbuchstaben, Ziffern und Bindestrichen bestehen')
+    if 'gruppe' in l and not (isinstance(l['gruppe'], str) and re.search(r'^  %s: \{ name:' % re.escape(l['gruppe']), SPIEL_LIEDER.read_text(encoding='utf-8'), re.M)):
+        fehler('gruppe "%s" steht nicht in GRUPPEN (spiele/rhythmus/lieder.js)' % l['gruppe'])
     if 'name' in l and not (isinstance(l['name'], str) and l['name'].strip()): fehler('name ist leer')
     t = l.get('tempo')
     if 'tempo' in l:
@@ -315,8 +318,8 @@ def lied_pruefen(l, args, stufen):
                     % (', '.join(str(i) for i in bs[:10]) + (' ...' if len(bs) > 10 else ''),
                        ', '.join(sorted({noten[i - 1][0] for i in bs}))))
         for i, (ton, _, _) in enumerate(noten, 1):
-            if not (3 <= int(ton[1]) <= 5):
-                fehler('Note %d (%s): Oktave %s liegt außerhalb von 3 bis 5 (dafür gibt es keine Klavieraufnahmen)' % (i, ton, ton[1]))
+            if not (3 <= int(ton[-1]) <= 5):
+                fehler('Note %d (%s): Oktave %s liegt außerhalb von 3 bis 5 (dafür gibt es keine Klavieraufnahmen)' % (i, ton, ton[-1]))
     elif 'melodie' in l: fehler('melodie muss ein Text sein')
 
     # Liedtext (optional): je Strophe genau so viele Blöcke wie Noten ("|" zählt nicht)
@@ -375,7 +378,19 @@ def lied_pruefen(l, args, stufen):
                 if type(au) is int and type(tk) is int and 0 <= au < tk: ok('Auftakt %d Schläge (takt %d)' % (au, tk))
                 else: fehler('begleitung.auftakt muss eine ganze Zahl von 0 bis takt - 1 sein (hier: %r)' % (au,))
             ak = b.get('akkorde')
-            if not isinstance(ak, str) or not ak.split(): fehler('begleitung.akkorde fehlt oder ist leer')
+            if (b.get('stil') == 'linke-hand') != ('linke' in l): fehler('Stil "linke-hand" und das Feld "linke" gehören zusammen')
+            if 'linke' in l:
+                if 'akkorde' in b: fehler('begleitung.akkorde und "linke" schließen sich aus')
+                teile = l['linke'].split() if isinstance(l['linke'], str) else []
+                schlecht = [t for t in teile if not LINKE.match(t)]
+                tief = [t for t in teile if LINKE.match(t) and t[0] != 'P' and not 2 <= int(t.split(':')[0][-1]) <= 5]
+                for t in schlecht: fehler('linke: "%s" hat nicht die Form Ton:Länge oder P:Länge' % t)
+                for t in tief: fehler('linke: "%s" liegt außerhalb der Oktaven 2 bis 5' % t)
+                if not teile: fehler('linke ist leer')
+                elif not schlecht:
+                    akk_summe = sum(float(t.split(':')[1]) for t in teile)
+                    ok('Linke Hand lesbar: %d Töne, zusammen %s Schläge' % (sum(1 for t in teile if t[0] != 'P'), zahlfmt(akk_summe)))
+            elif not isinstance(ak, str) or not ak.split(): fehler('begleitung.akkorde fehlt oder ist leer')
             else:
                 summe, schlecht = 0.0, False
                 for i, t in enumerate(ak.split(), 1):
@@ -420,7 +435,7 @@ def lied_pruefen(l, args, stufen):
             ein = l['einzaehlen'] if isinstance(l.get('einzaehlen'), int) else 0
             zahl('Dauer der Melodie: %s Sekunden bei Tempo %s (mit Einzählen %s Sekunden)' % (zahlfmt(summe * sek), zahlfmt(l['tempo']), zahlfmt((summe + ein) * sek)))
         if akk_summe is not None:
-            if abs(akk_summe - summe) < 1e-9: ok('Akkorde (%s Schläge) passen genau zur Melodie' % zahlfmt(akk_summe))
+            if abs(akk_summe - summe) < 1e-9: ok(('Linke Hand' if 'linke' in l else 'Akkorde') + ' (%s Schläge) passen genau zur Melodie' % zahlfmt(akk_summe))
             elif akk_summe < summe: fehler('Akkorde enden zu früh: %s Schläge Akkorde, aber %s Schläge Melodie' % (zahlfmt(akk_summe), zahlfmt(summe)))
             else: warn('Akkorde sind länger als die Melodie: %s statt %s Schläge' % (zahlfmt(akk_summe), zahlfmt(summe)))
 

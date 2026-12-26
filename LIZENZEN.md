@@ -3,6 +3,7 @@
 ## Bilder der Liedkacheln und Liedhintergründe (spiele/rhythmus/bilder/lieder/)
 
 - Die Bilder der Liedkacheln und Liedhintergründe sind selbst erzeugt mit Googles Bildgenerator Gemini (KI-generiert), Dezember 2026.
+- Ausnahme "Für Elise" (`fuer-elise-*`): selbst erzeugt auf dem eigenen PC mit Z-Image-Turbo (KI-generiert), Dezember 2026.
 
 ## App-Symbole (icon-180.png, icon-192.png, icon-512.png, icon-maskable-192.png, icon-maskable-512.png)
 
@@ -72,6 +73,7 @@ SOFTWARE.
 - "O du fröhliche": Lied gemeinfrei; Melodie nur aus de.wikipedia, Akkorde aus de.wikibooks.
 - "Jingle Bells": Lied von James Lord Pierpont, gemeinfrei; Melodie der Strophe nach dem Wikibooks-Liederbuch (https://de.wikibooks.org/wiki/Liederbuch/_Jingle_Bells, CC BY-SA).
 - "Maria durch ein Dornwald ging": Volksweise, Verfasser unbekannt, erster Druck 1850 (Haxthausen); Notenfolge abgeglichen mit wiki.jurtenland.eu und liederprojekt.org.
+- "Für Elise" (WoO 59): Ludwig van Beethoven (1770 bis 1827), gemeinfrei. Takte 1 bis 22, rechte und linke Hand nach der gemeinfreien Notenausgabe des Mutopia-Projekts Nr. 931 (Notensatz Stelios Samelis, nach Breitkopf & Härtel 1888, "Public Domain"), verglichen mit der ABC-Fassung von Frank Nordberg (musicaviva.com). Ohne Wiederholungen, ein Ton (hohes E in Takt 13) eine Oktave tiefer.
 
 ## Bilder der Rennwelt "Versunkene Stadt" (spiele/rennen/bilder/versunkene-stadt/)
 

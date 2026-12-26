@@ -96,11 +96,30 @@ const Begleitung = (function () {
   };
   STILE.wiegend.eigenerSchluss = true;   // Schlussakkord-Regel für 4/4 gilt hier nicht
 
+  // Ausgeschriebene linke Hand (Feld "linke"): jede Note einzeln, "P" ist eine Pause.
+  // Wie mit Pedal klingt jeder Ton bis zum Ende seines Takts.
+  function linkeHand(lied, strophen, halbtonNr) {
+    const takt = lied.begleitung.takt || 4, auftakt = lied.begleitung.auftakt || 0;
+    const ev = [];
+    let s = 0;
+    for (let n = 0; n < strophen; n++) {
+      const anfang = s;
+      lied.linke.trim().split(/\s+/).forEach(function (teil) {
+        const p = teil.split(':'), d = parseFloat(p[1]);
+        const imTakt = (s - anfang - auftakt + takt) % takt;
+        if (p[0] !== 'P') ev.push({ s: s, art: 'akkord', nrs: [halbtonNr(p[0])], d: Math.max(d, takt - imTakt), l: imTakt === 0 ? 1.3 : 1.05 });
+        s += d;
+      });
+    }
+    return ev;
+  }
+
   // Gesamte Begleitung eines Lieds als nach Zeit sortierte Ereignisliste.
   // Bei mehreren Strophen läuft das Muster lückenlos weiter; den Schluss gibt es nur ganz am Ende.
-  function plan(lied, strophen) {
+  function plan(lied, strophen, halbtonNr) {
     const b = lied.begleitung;
     if (!b) return [];
+    if (lied.linke) return linkeHand(lied, strophen || 1, halbtonNr);
     const akkorde = akkordeLesen(b.akkorde);
     const takt = b.takt || 4;
     const auftakt = b.auftakt || 0;   // Schläge vor dem ersten vollen Takt

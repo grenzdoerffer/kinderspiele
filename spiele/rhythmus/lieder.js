@@ -51,8 +51,15 @@ const STUFEN = {
 //   auftakt = Schläge vor dem ersten vollen Takt, 0 bis takt - 1 (Standard 0). Die Akkorde
 //             zählen den Auftakt mit, der Taktanfang der Begleitung rückt entsprechend.
 //
+// Linke Hand (optional): linke = "Ton:Länge" wie die Melodie, dazu "P:Länge" für Pausen, zusammen genau
+// so lang wie die Melodie. Dann spielt statt der Akkorde genau diese Stimme (stil 'linke-hand', ohne
+// akkorde, ohne Schlagzeug); jeder Ton klingt wie mit Pedal bis zum Ende des Takts.
+//
+// gruppe = Schlüssel aus GRUPPEN: auf welcher Seite die Kachel steht.
+//
 // Notennamen in Melodie und Zuordnung sind deutsch: C D E F G A H, dazu die Oktave (C4 = mittleres C).
 // H ist das Dur-H (der Ton unter dem C). B ist ein Halbton tiefer als H, also meist ein Fehler:
+// Ein # erhöht um einen Halbton (D#5 = Dis, G#4 = Gis).
 // wer H meint, schreibt H (nicht B). B steht nur dort, wo wirklich das tiefere B gemeint ist.
 //
 // Hintergrund (optional): hintergrund = 'sterne' (Kreis aus zwölf goldenen Sternen auf Blau)
@@ -66,10 +73,17 @@ const STUFEN = {
 //   "a~b"   zwei Silben auf einer Note, angezeigt mit Leerzeichen ("a b")
 //   "|"     neue Zeile; zählt nicht als Note
 // Je Strophe müssen genau so viele Blöcke da sein wie Noten (prüft werkzeuge/lied-pruefen.py).
+// Gruppen der Liedauswahl. Die mit start: true steht auf dem Startbild, jede andere hinter einem
+// eigenen Knopf (bild = Lied, dessen Kachelbild der Knopf zeigt).
+const GRUPPEN = {
+  klassik: { name: 'Klassiker', start: true },
+  weihnachten: { name: 'Weihnachtslieder', bild: 'kling-gloeckchen' }
+};
 const LIEDER = [
   {
     id: 'ode',
     name: 'Ode an die Freude',
+    gruppe: 'klassik',
     hintergrund: 'sterne',
     tempo: 100,
     einzaehlen: 4,
@@ -99,6 +113,7 @@ const LIEDER = [
   {
     id: 'jingle-bells',
     name: 'Jingle Bells',
+    gruppe: 'weihnachten',
     hintergrund: 'winter',
     tempo: 120,
     einzaehlen: 4,
@@ -141,6 +156,7 @@ const LIEDER = [
   {
     id: 'weihnachtsmann',
     name: 'Morgen kommt der Weihnachtsmann',
+    gruppe: 'weihnachten',
     hintergrund: 'winter',
     tempo: 110,
     einzaehlen: 4,
@@ -156,6 +172,7 @@ const LIEDER = [
   {
     id: 'stille-nacht',
     name: 'Stille Nacht',
+    gruppe: 'weihnachten',
     hintergrund: 'winter',
     tempo: 90,
     einzaehlen: 3,
@@ -178,6 +195,7 @@ const LIEDER = [
   {
     id: 'alle-jahre-wieder',
     name: 'Alle Jahre wieder',
+    gruppe: 'weihnachten',
     hintergrund: 'sterne',
     tempo: 90,
     einzaehlen: 4,
@@ -194,6 +212,7 @@ const LIEDER = [
   {
     id: 'lasst-uns-froh',
     name: 'Lasst uns froh und munter sein',
+    gruppe: 'weihnachten',
     hintergrund: 'winter',
     tempo: 110,
     einzaehlen: 4,
@@ -210,6 +229,7 @@ const LIEDER = [
   {
     id: 'kling-gloeckchen',
     name: 'Kling, Glöckchen, klingelingeling',
+    gruppe: 'weihnachten',
     hintergrund: 'winter',
     tempo: 80,
     einzaehlen: 4,
@@ -226,6 +246,7 @@ const LIEDER = [
   {
     id: 'morgen-kinder',
     name: "Morgen, Kinder, wird's was geben",
+    gruppe: 'weihnachten',
     hintergrund: 'winter',
     tempo: 110,
     einzaehlen: 4,
@@ -242,6 +263,7 @@ const LIEDER = [
   {
     id: 'o-du-froehliche',
     name: 'O du fröhliche',
+    gruppe: 'weihnachten',
     hintergrund: 'sterne',
     tempo: 90,
     einzaehlen: 4,
@@ -258,6 +280,7 @@ const LIEDER = [
   {
     id: 'maria-dornwald',
     name: 'Maria durch ein Dornwald ging',
+    gruppe: 'weihnachten',
     hintergrund: 'winter',
     tempo: 90,
     einzaehlen: 3,
@@ -271,5 +294,70 @@ const LIEDER = [
       akkorde: 'Am:1 Am:4 Am:2 E:2 Am:2 G:2 C:4 C:4 G:4 Am:4 E:4 Am:2 F:1 C:1 E:1 Am:2'
     },
     melodie: 'E4:1 A4:1.5 H4:0.5 C5:1 E5:1 C5:1 H4:0.5 A4:0.5 H4:2 C5:1 C5:0.5 C5:0.5 D5:2 E5:3 C5:0.5 D5:0.5 E5:1.5 D5:0.5 E5:1 F5:0.5 E5:0.5 D5:1.5 C5:0.5 D5:1 E5:0.5 D5:0.5 C5:1.5 H4:0.5 C5:0.5 C5:0.5 D5:0.5 C5:0.5 H4:1.5 A4:0.5 H4:1 H4:1 A4:1.5 H4:0.5 C5:1 E5:1 C5:0.5 H4:0.5 A4:2'
+  },
+  {
+    // Rechte Hand (melodie) und linke Hand (linke) getrennt, ein Eintrag je Takt.
+    // Takte 1 bis 22 ohne Wiederholungen, nach der gemeinfreien Ausgabe des Mutopia-Projekts (Nr. 931).
+    // Einzige Änderung an den Tönen: das hohe E in Takt 13 klingt eine Oktave tiefer, damit
+    // die Klaviertasten breit bleiben. Pausen der rechten Hand stecken in der Länge der Note davor.
+    id: 'fuer-elise',
+    name: 'Für Elise',
+    gruppe: 'klassik',
+    hintergrund: 'sterne',
+    tempo: 66,
+    einzaehlen: 5,
+    zuordnung: {
+      5: { C4: 0, E4: 0, F4: 0, G4: 0, 'G#4': 1, A4: 1, H4: 2, C5: 2, D5: 3, 'D#5': 3, E5: 4, F5: 4 }
+    },
+    begleitung: { stil: 'linke-hand', takt: 3, auftakt: 1 },
+    linke: [
+      'P:1',
+      'P:3',
+      'A2:0.5 E3:0.5 A3:0.5 P:1.5',
+      'E2:0.5 E3:0.5 G#3:0.5 P:1.5',
+      'A2:0.5 E3:0.5 A3:0.5 P:1.5',
+      'P:3',
+      'A2:0.5 E3:0.5 A3:0.5 P:1.5',
+      'E2:0.5 E3:0.5 G#3:0.5 P:1.5',
+      'A2:0.5 E3:0.5 A3:0.5 P:1.5',
+      'C3:0.5 G3:0.5 C4:0.5 P:1.5',
+      'G2:0.5 G3:0.5 H3:0.5 P:1.5',
+      'A2:0.5 E3:0.5 A3:0.5 P:1.5',
+      'E2:0.5 E3:0.5 E4:0.5 P:1 E4:0.5',
+      'E5:0.5 P:1 D#5:0.5 E5:0.5 P:0.5',
+      'P:0.5 D#5:0.5 E5:0.5 P:1.5',
+      'P:3',
+      'A2:0.5 E3:0.5 A3:0.5 P:1.5',
+      'E2:0.5 E3:0.5 G#3:0.5 P:1.5',
+      'A2:0.5 E3:0.5 A3:0.5 P:1.5',
+      'P:3',
+      'A2:0.5 E3:0.5 A3:0.5 P:1.5',
+      'E2:0.5 E3:0.5 G#3:0.5 P:1.5',
+      'A2:0.5 E3:0.5 A3:0.5 P:0.5'
+    ].join(' '),
+    melodie: [
+      'E5:0.5 D#5:0.5',
+      'E5:0.5 D#5:0.5 E5:0.5 H4:0.5 D5:0.5 C5:0.5',
+      'A4:1.5 C4:0.5 E4:0.5 A4:0.5',
+      'H4:1.5 E4:0.5 G#4:0.5 H4:0.5',
+      'C5:1.5 E4:0.5 E5:0.5 D#5:0.5',
+      'E5:0.5 D#5:0.5 E5:0.5 H4:0.5 D5:0.5 C5:0.5',
+      'A4:1.5 C4:0.5 E4:0.5 A4:0.5',
+      'H4:1.5 E4:0.5 C5:0.5 H4:0.5',
+      'A4:1.5 H4:0.5 C5:0.5 D5:0.5',
+      'E5:1.5 G4:0.5 F5:0.5 E5:0.5',
+      'D5:1.5 F4:0.5 E5:0.5 D5:0.5',
+      'C5:1.5 E4:0.5 D5:0.5 C5:0.5',
+      'H4:1.5 E4:0.5 E5:1.5 E5:0.5 E5:1.5 D#5:0.5',
+      'E5:1.5 D#5:0.5 E5:0.5 D#5:0.5',
+      'E5:0.5 D#5:0.5 E5:0.5 H4:0.5 D5:0.5 C5:0.5',
+      'A4:1.5 C4:0.5 E4:0.5 A4:0.5',
+      'H4:1.5 E4:0.5 G#4:0.5 H4:0.5',
+      'C5:1.5 E4:0.5 E5:0.5 D#5:0.5',
+      'E5:0.5 D#5:0.5 E5:0.5 H4:0.5 D5:0.5 C5:0.5',
+      'A4:1.5 C4:0.5 E4:0.5 A4:0.5',
+      'H4:1.5 E4:0.5 C5:0.5 H4:0.5',
+      'A4:2'
+    ].join(' ')
   }
 ];
