@@ -57,7 +57,7 @@ sag('Musik-Knopf im Pausenbild', $('musik-knopf').parentElement===$('pause'));
 sag('Startbild: Satz zum Doppelsprung', /Doppelsprung/.test($('start-schirm').innerText));
 sag('Alle Bilder geladen', ['katze','dachkante','stegkante','uhrturm','leuchtturm','wand-holz-licht','riesenrad-an','station','budenkante-an','karte-7-riesenrad','muehle','muehlrad','hausboot','karte-8-fluss','karte-9-sonnenaufgang'].every(n=>KatzeBilder.bild(n)));
 sag('Startbild: Wort "iPad" kommt nicht vor', !/ipad/i.test(document.body.innerText));
-sag('Startbild: Zurück führt zur Startseite', /\.\.\/\.\.\/index\.html\?v=/.test($('menue-knopf').getAttribute('href')));
+sag('Startbild: Zurück führt zur Auswahl Geschicklichkeit', /\.\.\/\.\.\/geschicklichkeit\/index\.html\?v=/.test($('menue-knopf').getAttribute('href')));
 for(const w of ['strecke1','strecke2','strecke3','strecke4']) for(const [st,leben] of w==='strecke4'?[['mittel',4],['schwer',3],['meister',2]]:[['mittel',3],['schwer',2],['meister',1]]){
   const fluss=w==='strecke4';
   starte(w,st); bild(3); let z=T().zustand(), s=T().strecke();
@@ -181,9 +181,9 @@ if __name__ == '__main__':
     ausgaben = [lauf(SKRIPT, g) for g in GROESSEN]
     ausgaben.append(lauf(SKRIPT, GROESSEN[0], '#ohnespeicher'))
     ausgaben.append(lauf(HOCH, '520,900'))
-    start = (wurzel / 'index.html').read_text(encoding='utf-8')
-    ok = bool(re.search(r'href="spiele/daecherkatze/\?v=%s"' % (spiel / 'version.txt').read_text().strip(), start))
-    ausgaben.append(('ok    ' if ok else 'FEHLER') + ' Kachel auf der Startseite zeigt auf die aktuelle Version')
+    start = (wurzel / 'geschicklichkeit/index.html').read_text(encoding='utf-8')
+    ok = bool(re.search(r'href="\.\./spiele/daecherkatze/\?v=%s"' % (spiel / 'version.txt').read_text().strip(), start))
+    ausgaben.append(('ok    ' if ok else 'FEHLER') + ' Kachel auf der Seite Geschicklichkeit zeigt auf die aktuelle Version')
     text = '\n'.join(ausgaben)
     gut = 'FEHLER' not in text and text.count('ok   ') >= 300
     print(text); print('GESAMT: OK' if gut else 'GESAMT: FEHLER')

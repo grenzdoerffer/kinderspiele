@@ -213,9 +213,9 @@ Alle Stücke sind gemeinfrei. Übernommen sind nur Töne und Längen, die Melodi
 
 - Alle Bilder samt Kachel (kachel.webp) sind selbst im Code gezeichnet, die Töne im Code erzeugt.
 
-## Auswahlseite Rennen (rennen/)
+## Auswahlseiten Rennen und Geschicklichkeit (rennen/, geschicklichkeit/)
 
-- Die Kachel (kachel.webp) ist aus den Kacheln der beiden Spiele zusammengesetzt (werkzeuge/rennen-gruppe-kachel.py), Herkunft siehe dort.
+- Die Kacheln (kachel.webp) sind aus den Kacheln der enthaltenen Spiele zusammengesetzt (werkzeuge/gruppen-kacheln.py), Herkunft siehe dort.
 
 ## Himmelsbahn (spiele/himmelsbahn/)
 

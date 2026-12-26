@@ -2,8 +2,9 @@
 // genau ein Knopf, 10 px vom sicheren Rand, 112 x 52 px, ganz antippbar; kein Text und kein Knopf liegt darunter.
 // Vier Fenstergrößen, jeweils ohne und mit nachgestelltem Geräterand.
 // Aufruf:  node werkzeuge/zurueck-pruefen.js [seite,seite] [Ordner für Bildschirmfotos]   -> "GESAMT: OK"
+// Nur der Streifen auf allen Seiten: streifen
 // Seiten: seifenblasen sudoku orca frechdachse pferdesport rhythmus daecherkatze wuerfel himmelsbahn rennen modenschau
-//         blechkrawall ballduell vierballons dreier zuzweit denksport renngruppe bilderraetsel lichteraus leitungen schiebebild wimmelbild verbindungsprobe liederheft startseite. Neues Spiel: unten bei SEITEN eintragen.
+//         blechkrawall ballduell vierballons dreier zuzweit denksport renngruppe geschicklichkeit bilderraetsel lichteraus leitungen schiebebild wimmelbild verbindungsprobe liederheft startseite. Neues Spiel: unten bei SEITEN eintragen.
 'use strict';
 const fs = require('fs'), path = require('path'), http = require('http'), os = require('os');
 const { spawn } = require('child_process');
@@ -74,6 +75,7 @@ const SEITEN = {
   zuzweit: ['zuzweit/', [['auswahl', '']]],
   denksport: ['denksport/', [['auswahl', '']]],
   renngruppe: ['rennen/', [['auswahl', '']]],
+  geschicklichkeit: ['geschicklichkeit/', [['auswahl', '']]],
   schiebebild: ['spiele/schiebebild/', [['start', ''], ['spiel', klick('[data-stufe=schwer]'), 400],
     ['ergebnis', '(()=>{for(const p of SchiebeTest.zustand().weg)document.querySelector(".k[data-t=\\"" + SchiebeTest.zustand().feld[p] + "\\"]").click()})()', 2700]]],
   leitungen: ['spiele/leitungen/', [['start', ''], ['spiel', klick('[data-stufe=schwer]'), 400],
@@ -191,8 +193,8 @@ async function lauf() {
     }
     // Streifen gegen die iPadOS-Unschärfe (css/leiste.css): auf jeder Seite, im Browser unsichtbar, als App 12 px,
     // volle Breite, deckende Farbe, nicht antippbar. Die iOS-Bedingung wird hier nachgestellt.
-    if (!nur.length) {
-      const seiten = ['index.html', 'liederheft/index.html', 'liederheft/druck.html', 'zuzweit/index.html', 'denksport/index.html', 'rennen/index.html', ...fs.readdirSync(path.join(wurzel, 'spiele')).map(n => 'spiele/' + n + '/index.html')];
+    if (!nur.length || nur.includes('streifen')) {
+      const seiten = ['index.html', 'liederheft/index.html', 'liederheft/druck.html', 'zuzweit/index.html', 'denksport/index.html', 'rennen/index.html', 'geschicklichkeit/index.html', ...fs.readdirSync(path.join(wurzel, 'spiele')).map(n => 'spiele/' + n + '/index.html')];
       const css = fs.readFileSync(path.join(wurzel, 'css/leiste.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
       const alsApp = css.match(/\.ios-leiste \{\s*display: block;[^}]*\}/)[0];
       await cdp('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, bottom: 0, left: 0, right: 0 } });
