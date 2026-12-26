@@ -17,13 +17,13 @@ const klick = s => `document.querySelector(${JSON.stringify(s)}).click()`;
 const zeig = (an, aus) => `(()=>{${JSON.stringify(aus)}.forEach(i=>{const e=document.getElementById(i);if(e)e.hidden=true});${JSON.stringify(an)}.forEach(i=>{const e=document.getElementById(i);e.hidden=false})})()`;
 // Je Seite: Liste von [Name des Bildschirms, Schritt dorthin (JS), Wartezeit ms]
 const SEITEN = {
-  seifenblasen: ['spiele/seifenblasen/', [['start', ''], ['spiel', klick('#start-knopf'), 500],
+  seifenblasen: ['spiele/seifenblasen/', [['start', ''], ['spiel', klick('.stufe-knopf'), 500],
     ['ergebnis', zeig(['ergebnis-schirm'], [])]]],
-  sudoku: ['spiele/sudoku/', [['start', ''], ['spiel', klick('#start-knopf'), 500],
+  sudoku: ['spiele/sudoku/', [['start', ''], ['spiel', klick('.stufe-knopf'), 500],
     ['ergebnis', zeig(['ergebnis-schirm'], [])]]],
-  orca: ['spiele/orca/', [['start', 'document.body.classList.add("touch")'], ['spiel', klick('#start-knopf'), 900],
+  orca: ['spiele/orca/', [['start', 'document.body.classList.add("touch")'], ['spiel', klick('.stufe-knopf'), 900],
     ['ergebnis', zeig(['ergebnis-schirm'], ['leiste', 'steuer'])]]],
-  frechdachse: ['spiele/frechdachse/', [['start', '', 1500], ['spiel', klick('#los-knopf'), 900],
+  frechdachse: ['spiele/frechdachse/', [['start', '', 1500], ['spiel', klick('#stufe-mittel'), 900],
     ['pause', 'window.dispatchEvent(new Event("blur"))', 400], ['ergebnis', zeig(['ergebnis-schirm'], ['pause', 'anzeige', 'lade-knopf'])],
     ['laden', zeig(['lade-schirm'], ['ergebnis-schirm'])]]],
   pferdesport: ['spiele/pferdesport/', [['start', klick('[data-sport=springen]'), 1200], ['spiel', klick('#start-knopf'), 2500],
@@ -34,8 +34,7 @@ const SEITEN = {
     ['zu-zweit', klick('#pause-zurueck') + ';' + klick('#renn-zuzweit'), 300], ['zz-verbunden', zeig(['zz-verbunden'], ['zz-start']), 300], ['zz-eingabe', zeig([], ['zz-verbunden']) + ';' + klick('#zz-eingeben'), 300],
     ['zz-code', zeig(['zz-code'], ['zz-eingabe']) + ';document.getElementById("zz-code-zahl").textContent="1234"', 300],
     ['galopp-ergebnis', zeig(['renn-ergebnis'], ['zz-code', 'renn-start'])], ['galopp-laden', zeig(['renn-lade'], ['renn-ergebnis'])]]],
-  rhythmus: ['spiele/rhythmus/', [['lieder', '', 1200], ['einstellungen', klick('#einstell-knopf'), 400],
-    ['spiel', klick('#einstell-zurueck') + ';' + klick('.lied-knopf'), 1500],
+  rhythmus: ['spiele/rhythmus/', [['lieder', '', 1200], ['spiel', klick('.lied-knopf'), 1500],
     ['ergebnis', zeig(['ergebnis-schirm'], [])]]],
   daecherkatze: ['spiele/daecherkatze/', [['start', '', 1200], ['geschichte', klick('#geschichte-knopf'), 1500],
     ['spiel', klick('#ende-knopf') + ';' + klick('#strecken button') + ';', 2500],

@@ -28,9 +28,12 @@ button { border: none; font-family: inherit; font-weight: 700; cursor: pointer; 
 .schirm h1 { margin: 0; font-size: min(3.4rem, 11vh); color: #3466b0; text-shadow: 0 3px 0 #fff; }
 .schirm p { margin: 0; font-size: 1.25rem; max-width: 32rem; }
 #stufe-wahl, .knoepfe { display: flex; gap: 1rem; flex-wrap: wrap; justify-content: center; }
-.stufe-knopf { min-width: 170px; min-height: 76px; padding: 0.4rem 1rem; border-radius: 1.2rem; background: #fff; border: 5px solid transparent; font-size: 1.6rem; box-shadow: 0 4px 0 rgba(40,60,110,0.18); }
-.stufe-knopf small { display: block; font-size: 0.95rem; font-weight: 600; }
-.stufe-knopf.gewaehlt { border-color: #EE6C4D; box-shadow: 0 0 0 4px rgba(238,108,77,0.4); }
+.stufe-knopf { width: 250px; min-height: min(210px, 40vh); padding: 0.4rem 0.8rem; border-radius: 1.6rem; background: #fff; border: 6px solid #fff; font-size: 2.2rem; box-shadow: 0 6px 0 rgba(40,60,110,0.22); }
+.stufe-knopf[data-id="mittel"] { background: #a5e3bf; }
+.stufe-knopf[data-id="schwer"] { background: #fbd98a; }
+.stufe-knopf[data-id="meister"] { background: #f9b3a0; }
+.stufe-knopf small { display: block; margin-top: 0.2rem; font-size: 1.1rem; font-weight: 600; }
+.stufe-knopf.gewaehlt { border-color: #3466b0; box-shadow: 0 0 0 4px rgba(52,102,176,0.3); }
 .gross { min-width: 190px; min-height: 72px; padding: 0.5rem 1.6rem; border-radius: 1.2rem; font-size: 1.8rem; background: #EE6C4D; color: #fff; box-shadow: 0 6px 0 rgba(0,0,0,0.2); }
 .gross.leise { background: #fff; color: #3D5A80; }
 .gross:active, .stufe-knopf:active { transform: translateY(3px); }
@@ -44,8 +47,8 @@ button { border: none; font-family: inherit; font-weight: 700; cursor: pointer; 
 /* Handy quer (sehr niedrig) */
 @media (max-height: 560px) {
   .schirm p { font-size: 1rem; }
-  .stufe-knopf { min-width: 140px; min-height: 58px; font-size: 1.3rem; }
-  .stufe-knopf small { font-size: 0.8rem; }
+  .stufe-knopf { width: 200px; font-size: 1.6rem; }
+  .stufe-knopf small { font-size: 0.9rem; }
   .gross { min-width: 160px; min-height: 52px; font-size: 1.4rem; }
   .werte { font-size: 1.2rem; }
   .werte b { font-size: 2rem; }
@@ -60,6 +63,6 @@ button { border: none; font-family: inherit; font-weight: 700; cursor: pointer; 
 .tafel.ohne-rekord::after { content: "noch kein Rekord"; }
 @media (max-height: 360px) {
   #stufe-wahl { gap: 0.6rem; flex-wrap: nowrap; }
-  .stufe-knopf { min-width: 0; padding: 0.3rem 0.6rem; }
-  .stufe-knopf small { font-size: 0.72rem; white-space: nowrap; }
+  .stufe-knopf { width: 170px; padding: 0.3rem 0.4rem; }
+  .stufe-knopf small { font-size: 0.82rem; }
 }

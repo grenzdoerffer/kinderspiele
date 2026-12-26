@@ -9,8 +9,8 @@
   function merken(k,w){ try { localStorage.setItem(k,w); } catch (e) {} }
 
   // --- Zustand ---
-  var stufeId       = lesen('kinderspiele.sudoku.stufe') || 'leicht';
-  if (!S.STUFEN[stufeId]) stufeId = 'leicht';
+  var stufeId       = lesen('kinderspiele.sudoku.stufe') || 'mittel';
+  if (!S.STUFEN[stufeId]) stufeId = 'mittel';
 
   var feld         = [];
   var vorlage      = [];
@@ -88,6 +88,7 @@
   }
 
   // --- Startbild ---
+  // Ein Tipp auf eine Stufe startet sofort. Die zuletzt gespielte ist umrandet.
   function stufenZeigen() {
     var wahl = $('stufe-wahl');
     wahl.innerHTML = '';
@@ -95,16 +96,19 @@
       var st = S.STUFEN[id];
       var knopf = document.createElement('button');
       knopf.className = 'stufe-knopf' + (id === stufeId ? ' gewaehlt' : '');
+      knopf.dataset.id = id;
       knopf.textContent = st.name;
       var klein = document.createElement('small');
       var bt = besteZeit(id);
-      klein.textContent = st.groesse + ' \u00d7 ' + st.groesse + ' \u00b7 ' +
-        (bt !== null ? 'Bestzeit ' + zeitText(bt) : 'noch keine Bestzeit');
+      klein.textContent = st.groesse + ' \u00d7 ' + st.groesse + (st.vorgaben < 30 && st.groesse === 9 ? ', weniger Zahlen' : '');
+      var best = document.createElement('small');
+      best.textContent = bt !== null ? 'Bestzeit ' + zeitText(bt) : 'noch keine Bestzeit';
       knopf.appendChild(klein);
+      knopf.appendChild(best);
       knopf.addEventListener('click', function () {
         stufeId = id;
         merken('kinderspiele.sudoku.stufe', id);
-        stufenZeigen();
+        los();
       });
       wahl.appendChild(knopf);
     });
@@ -410,14 +414,13 @@
   });
 
   // --- Knopf ---
-  $('start-knopf').addEventListener('click', los);
   $('nochmal-knopf').addEventListener('click', los);
   $('ende-knopf').addEventListener('click', zumStart);
   $('zurueck-knopf').addEventListener('click', zumStart);
   $('loeschen-knopf').addEventListener('click', loeschen);
   $('hilfe-knopf').addEventListener('click', hilfe);
   $('menue-knopf').addEventListener('click', function () {
-    window.location.href = '../../index.html?v=6.3';
+    window.location.href = '../../index.html?v=7.0';
   });
 
   // --- Initialisierung ---
