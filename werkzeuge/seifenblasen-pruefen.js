@@ -17,7 +17,7 @@ function zufallAus(saat) {                     // wiederholbarer Zufall
 
 // Feld aus Text: eine Zeichenkette je Reihe, Ziffer = Farbe, Punkt = leer.
 function feld(reihen, aktuell) {
-  const st = B.neu('leicht', zufallAus(1));
+  const st = B.neu('mittel', zufallAus(1));
   st.versatz = 0;
   st.zeilen = reihen.map(function (r, z) {
     const zeile = new Array(B.laenge(st, z)).fill(null);
@@ -72,7 +72,7 @@ const flach = [0, 0.001, B.MINWINKEL, Math.PI - B.MINWINKEL, Math.PI, -1, 4];
 let schuesse = 0;
 for (let lauf = 0; lauf < 600; lauf++) {
   const z = zufallAus(1000 + lauf);
-  st = B.neu(['leicht', 'mittel', 'schwer'][lauf % 3], z);
+  st = B.neu(['mittel', 'schwer', 'meister'][lauf % 3], z);
   for (let i = 0; i < 300 && !st.ende; i++) {
     const w = i % 2 ? flach[(lauf + i) % flach.length] : z() * Math.PI;
     const f = B.flug(st, w);
@@ -138,6 +138,7 @@ Object.keys(B.STUFEN).forEach(function (id) {
   console.log(id + ': ' + gewonnen + ' von ' + anzahl + ' gewonnen (' + Math.round(100 * quote[id]) + ' %), im Schnitt ' +
     Math.round(summe / anzahl) + ' Schüsse, längstes Spiel ' + meiste);
 });
-pruefe(quote.leicht - quote.schwer >= 0.25, 'Leicht wird nicht deutlich öfter gewonnen als Schwer');
+pruefe(quote.mittel - quote.meister >= 0.25, 'Leicht (mittel) wird nicht deutlich öfter gewonnen als Schwer (meister)');
+pruefe(quote.schwer > quote.meister && quote.meister > 0, 'Schwer (meister) soll schwerer als Mittel (schwer) und trotzdem zu schaffen sein');
 
 console.log(fehler ? 'GESAMT: ' + fehler + ' FEHLER' : 'GESAMT: OK');
