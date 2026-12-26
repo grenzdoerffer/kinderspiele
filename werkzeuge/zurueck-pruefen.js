@@ -3,7 +3,7 @@
 // Vier Fenstergrößen, jeweils ohne und mit nachgestelltem Geräterand.
 // Aufruf:  node werkzeuge/zurueck-pruefen.js [seite,seite] [Ordner für Bildschirmfotos]   -> "GESAMT: OK"
 // Seiten: seifenblasen sudoku orca frechdachse pferdesport rhythmus daecherkatze wuerfel rennen modenschau
-//         blechkrawall ballduell vierballons dreier zuzweit denksport bilderraetsel lichteraus leitungen verbindungsprobe liederheft startseite. Neues Spiel: unten bei SEITEN eintragen.
+//         blechkrawall ballduell vierballons dreier zuzweit denksport bilderraetsel lichteraus leitungen schiebebild verbindungsprobe liederheft startseite. Neues Spiel: unten bei SEITEN eintragen.
 'use strict';
 const fs = require('fs'), path = require('path'), http = require('http'), os = require('os');
 const { spawn } = require('child_process');
@@ -69,6 +69,8 @@ const SEITEN = {
     ['ergebnis', klick('#ende-knopf') + ';' + klick('[data-stufe=leicht]') + ';(async()=>{for(const k of "74859"){dispatchEvent(new KeyboardEvent("keydown",{code:"Numpad"+k}));await new Promise(r=>setTimeout(r,300))}})()', 300]]],
   zuzweit: ['zuzweit/', [['auswahl', '']]],
   denksport: ['denksport/', [['auswahl', '']]],
+  schiebebild: ['spiele/schiebebild/', [['start', ''], ['spiel', klick('[data-stufe=schwer]'), 400],
+    ['ergebnis', '(()=>{for(const p of SchiebeTest.zustand().weg)document.querySelector(".k[data-t=\\"" + SchiebeTest.zustand().feld[p] + "\\"]").click()})()', 2700]]],
   leitungen: ['spiele/leitungen/', [['start', ''], ['spiel', klick('[data-stufe=schwer]'), 400],
     ['ergebnis', '(()=>{for(let i=0;i<60&&LeitungTest.zustand().laeuft;i++)document.getElementById("hilfe-knopf").click()})()', 2100]]],
   lichteraus: ['spiele/lichteraus/', [['start', ''], ['beispielhaus', klick('#ueben-knopf'), 400], ['spiel', klick('#ende-knopf') + ';localStorage.setItem("kinderspiele.lichteraus.gelernt", 1);' + klick('[data-stufe=schwer]'), 400],

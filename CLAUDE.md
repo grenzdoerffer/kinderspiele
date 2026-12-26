@@ -82,7 +82,7 @@ Mehrere Sitzungen arbeiten gleichzeitig, jede in ihrem Ordner, alle auf `main`, 
 | C:\SPIELE-VERBINDUNGSPROBE | Verbindungsprobe (Spielen zu zweit) | `verbindungsprobe` |
 | C:\SPIELE-BALLDUELL | Ballduell (samt Auswahlseite `zuzweit/`) | `ballduell` |
 | C:\SPIELE-VIERBALLONS | Vier Ballons (zu zweit an einem Gerät) | `vierballons` |
-| C:\SPIELE-DENKSPORT | Bilderrätsel (samt Auswahlseite `denksport/`) | `bilderraetsel`, `lichteraus`, `leitungen` |
+| C:\SPIELE-DENKSPORT | Bilderrätsel (samt Auswahlseite `denksport/`) | `bilderraetsel`, `lichteraus`, `leitungen`, `schiebebild` |
 | C:\SPIELE-DREIER | Tic-Tac-Toe (zu zweit an einem Gerät) | `dreier` |
 - Eine Sitzung ändert nur den Ordner ihres Spiels (`spiele/<spiel>/`) und höchstens dessen Kachel auf der Startseite. Anderes (Startseite, Gemeinsames, andere Spiele) nur in C:\SPIELE und nur, wenn der Auftrag es verlangt. Zum Rhythmusspiel gehören fachlich auch `werkzeuge/lied-pruefen.py` und `bilder/begleiter/`; beides darf aus C:\SPIELE-RHYTHMUS geändert werden.
 - Veröffentlichen nach dem Commit mit `python werkzeuge/veroeffentlichen.py`: holt den Stand, führt neuere Veröffentlichungen anderer Sitzungen zusammen, prüft, pusht (`HEAD:main`), wiederholt bei Ablehnung. Ohne Rückfrage; angehalten wird nur bei einem echten Konflikt (es nimmt das Zusammenführen zurück und nennt die Dateien). Ein Ordner auf einem anderen Zweig (Rennen: `rennen`) führt `origin/main` zuerst hinein; das Skript tut das ebenfalls.
@@ -180,6 +180,9 @@ Knobelspiel in `spiele/lichteraus/`, Kachel nur auf `denksport/`: Fenster eines 
 
 ## Leitungen verbinden
 Knobelspiel in `spiele/leitungen/`, Kachel nur auf `denksport/`: Rohrstücke drehen, bis das Wasser vom Brunnen alle Felder erreicht. `logik.js` (Stufen 5 × 5, 6 × 6, 7 × 7; das Netz ist immer ein Baum über alle Felder, daher lösbar; andere Lösungen zählen auch), `spiel.js` (Oberfläche). Die Hilfe dreht ein Rohr nach der eigenen Lösung und hält es fest. Stern ohne Hilfe. Keine Uhr, daher keine Pause. Speicher: `kinderspiele.leitungen.geloest.<stufe>`, `.sterne.<stufe>`; Kennungen nie ändern. Nach Änderungen `node werkzeuge/leitungen-pruefen.js` und `node werkzeuge/leitungen-oberflaeche-pruefen.js` (Edge); beide müssen "GESAMT: OK" melden.
+
+## Schiebebild
+Knobelspiel in `spiele/schiebebild/`, Kachel nur auf `denksport/`: Bildteile in die Lücke schieben. `logik.js` (Stufen 3 × 3, 3 × 3, 4 × 4; gemischt wird vom fertigen Bild aus, daher lösbar; `zuege` steigert das Mischen von Bild zu Bild), `bilder.js` (sechs selbst gezeichnete Bilder als Code), `spiel.js` (Oberfläche). Stern ohne den Knopf "Zahlen". Keine Uhr, daher keine Pause. Speicher: `kinderspiele.schiebebild.geloest.<stufe>`, `.sterne.<stufe>`; Kennungen nie ändern. Nach Änderungen `node werkzeuge/schiebebild-pruefen.js` und `node werkzeuge/schiebebild-oberflaeche-pruefen.js` (Edge); beide müssen "GESAMT: OK" melden.
 
 ## Tic-Tac-Toe
 Drei in einer Reihe für zwei an einem Gerät in `spiele/dreier/`, Kachel nur auf `zuzweit/`, quer und hochkant. Regeln `logik.js` (Kennungen `leicht`, `mittel`, `schwer` nie ändern; im Spiel Klassisch, Nur drei, Blitz), Sonne und Mond `zeichen.js` (SVG), Oberfläche `spiel.js`. Bei Nur drei und Blitz verschwindet beim vierten Zeichen das älteste; Nur drei zeigt es vorher blass, Blitz nicht. Gesetzt wird beim Loslassen; nach jedem Zug 0,25 Sekunden Sperre gegen Doppeltipps. Verfallen in Blitz zwei Züge hintereinander, macht das Spiel Pause. Gespeichert wird nichts. Nach Änderungen `node werkzeuge/dreier-pruefen.js`; es muss "GESAMT: OK" melden.
