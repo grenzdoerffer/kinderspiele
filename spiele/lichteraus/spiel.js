@@ -17,7 +17,7 @@
   ];
   var STERN = '<svg viewBox="0 0 24 24" width="30" height="30" style="vertical-align:-7px"><path d="M12 2l3 6.6 7.2.8-5.4 4.8 1.5 7.1L12 17.7 5.7 21.3l1.5-7.1L1.8 9.4 9 8.6z" fill="#ffc61a"/></svg> ';
 
-  var stufe = 'leicht', n = 3, stand = 0, anfang = 0, bestens = 0, zuege = 0, hilfe = false, laeuft = false, uhren = [];
+  var stufe = 'leicht', n = 3, stand = 0, anfang = 0, bestens = 0, zuege = 0, hilfe = false, laeuft = false, uhren = [], lehre = 0, finger = -1;
 
   function spaeter(f, ms) { uhren.push(setTimeout(f, ms)); }
   function aufraeumen() { laeuft = false; uhren.forEach(clearTimeout); uhren = []; document.querySelectorAll('.zzz').forEach(function (e) { e.remove(); }); }
@@ -25,25 +25,38 @@
   function zumStart() {
     aufraeumen();
     $('stufen').innerHTML = Object.keys(L.STUFEN).map(function (s) {
-      var st = L.STUFEN[s], g = zahl('geloest.' + s), k = zahl('sterne.' + s);
-      return '<button type="button" class="stufe-knopf" data-stufe="' + s + '"><b>' + st.name + '</b><small>' + st.n + ' × ' + st.n + ' Fenster</small><small>' +
+      var st = L.STUFEN[s], z = st.zuege, g = zahl('geloest.' + s), k = zahl('sterne.' + s);
+      return '<button type="button" class="stufe-knopf" data-stufe="' + s + '"><b>' + st.name + '</b><small>' + st.n + ' × ' + st.n + ' Fenster, ' + z[0] + ' bis ' + z[z.length - 1] + ' Tipps</small><small>' +
         (g ? g + (g === 1 ? ' Haus, ' : ' Häuser, ') + k + (k === 1 ? ' Stern' : ' Sterne') : 'noch kein Haus') + '</small></button>';
     }).join('');
     $('spiel-schirm').hidden = $('ergebnis-schirm').hidden = true; $('start-schirm').hidden = false; $('start-schirm').scrollTop = 0;
   }
+  // Vor dem allerersten Haus kommt das Beispielhaus
+  function starten(s) { stufe = s; if (zahl('gelernt')) beginnen(s); else ueben(1); }
   function beginnen(s) {
-    stufe = s; n = L.STUFEN[s].n;
-    var r = L.neu(s);
-    anfang = r.stand; bestens = r.zuege;
+    stufe = s; lehre = 0;
+    var r = L.neu(s, zahl('haus.' + s));
+    aufbauen(L.STUFEN[s].n, r.stand, r.zuege);
+  }
+  // Beispielhaus in zwei Schritten: Nur das richtige Fenster schaltet, die anderen zeigen ihre Rahmen
+  function ueben(schritt) {
+    lehre = schritt;
+    aufbauen(3, L.maske(schritt === 1 ? 4 : 2, 3), 1);
+    $('lehrer').textContent = schritt === 1 ? 'Tippe auf das Fenster in der Mitte. Die Nachbarn gehen mit aus.' : 'Und jetzt? Ein Tipp reicht. Suche das richtige Fenster!';
+    if (schritt === 1) $('fenster').children[4].className += ' hilfe';
+  }
+  function aufbauen(groesse, licht, tipps) {
+    n = groesse; anfang = licht; bestens = tipps;
     var h = '';
     for (var i = 0; i < n * n; i++) h += '<button type="button" class="f" data-i="' + i + '"><svg viewBox="0 0 100 100">' + BILDER[Math.floor(Math.random() * BILDER.length)] + '</svg></button>';
     $('fenster').innerHTML = h;
     $('fenster').style.gridTemplate = 'repeat(' + n + ', minmax(0, 1fr)) / repeat(' + n + ', minmax(0, 1fr))';
     vonVorn();
+    $('lehrer').hidden = !lehre; $('werkzeug').hidden = !!lehre;
     $('start-schirm').hidden = $('ergebnis-schirm').hidden = true; $('spiel-schirm').hidden = false;
     anordnen();
   }
-  function vonVorn() { aufraeumen(); stand = anfang; zuege = 0; hilfe = false; laeuft = true; zeigen(); }
+  function vonVorn() { aufraeumen(); stand = anfang; zuege = 0; hilfe = false; finger = -1; laeuft = true; zeigen(); }
   function zeigen() {
     var f = $('fenster').children;
     for (var i = 0; i < f.length; i++) {
@@ -56,6 +69,7 @@
   }
   function tippen(i) {
     if (!laeuft) return;
+    if (lehre && L.maske(i, n) !== stand) { $('lehrer').textContent = 'Noch nicht. Die blauen Rahmen müssen genau auf den hellen Fenstern liegen.'; Ton.hilfe(); return; }
     stand ^= L.maske(i, n); zuege++;
     Ton.tipp(L.anzahl(stand)); zeigen();
     if (!stand) geschafft();
@@ -70,8 +84,14 @@
   }
   function geschafft() {
     laeuft = false;
-    var stern = zuege <= bestens && !hilfe;
-    plus('geloest.' + stufe); if (stern) plus('sterne.' + stufe);
+    if (lehre) {
+      Ton.fertig(); $('lehrer').textContent = lehre === 1 ? 'Genau so!' : 'Super! Jetzt geht es los.';
+      if (lehre === 2) plus('gelernt');
+      spaeter(function () { if (lehre === 1) ueben(2); else beginnen(stufe); }, 1500);
+      return;
+    }
+    var stern = !hilfe;
+    plus('geloest.' + stufe); plus('haus.' + stufe); if (stern) plus('sterne.' + stufe);
     Ton.fertig();
     for (var k = 0; k < 3; k++) {
       var z = document.createElement('span');
@@ -79,7 +99,7 @@
       $('haus').appendChild(z);
     }
     $('e-satz').textContent = 'Alle schlafen. Du hast ' + zuege + (zuege === 1 ? ' Tipp' : ' Tipps') + ' gebraucht.';
-    $('e-stern').innerHTML = stern ? STERN + 'Kürzer geht es nicht!' : hilfe ? 'Mit Hilfe geschafft' : 'Es geht auch mit ' + bestens + '.';
+    $('e-stern').innerHTML = stern ? STERN + (zuege <= bestens ? 'Kürzer geht es nicht!' : 'Ohne Hilfe geschafft!') : 'Mit Hilfe geschafft';
     spaeter(function () { $('ergebnis-schirm').hidden = false; }, 1900);
   }
 
@@ -100,10 +120,12 @@
       x = s.l + 146; b = W - s.r - 146 - x; y = s.o + 8; h = H - s.u - 16 - y;
       setze($('zaehler'), s.l + 10, s.o + 78, 112, 100);
       w.className = 'hoch'; setze(w, W - s.r - 126, s.o + 10, 116, H - s.o - s.u - 20);
+      setze($('lehrer'), W - s.r - 130, s.o + (H - s.o - s.u) / 2 - 105, 124, 210);
     } else {
       x = s.l + 22; b = W - s.r - 22 - x; y = s.o + 100; h = H - s.u - 104 - y;
       setze($('zaehler'), W - s.r - 162, s.o + 10, 152, 80);
       w.className = ''; setze(w, s.l + 14, H - s.u - 80, W - s.l - s.r - 28, 66);
+      setze($('lehrer'), s.l + 14, H - s.u - 84, W - s.l - s.r - 28, 74);
     }
     var g = Math.floor(Math.min(b / 1.1, h / (1.01 + dach), 700)), d = g * dach;
     setze($('haus'), Math.round(x + (b - g) / 2), Math.round(y + (h - g - d) / 2 + d), g, g);
@@ -125,8 +147,25 @@
     $('beispiel').innerHTML = '<svg viewBox="0 0 400 150">' + brett(0, L.maske(4, 3)) + '<circle cx="75" cy="75" r="26" fill="none" stroke="#7fe3ff" stroke-width="7"/><path d="M172 75H222M204 55L226 75L204 95" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>' + brett(250, 0) + '</svg>';
   })();
 
-  $('stufen').addEventListener('click', function (e) { var k = e.target.closest('.stufe-knopf'); if (k) { Ton.wecken(); beginnen(k.dataset.stufe); } });
-  $('fenster').addEventListener('click', function (e) { var k = e.target.closest('.f'); if (k) { Ton.wecken(); tippen(+k.dataset.i); } });
+  $('stufen').addEventListener('click', function (e) { var k = e.target.closest('.stufe-knopf'); if (k) { Ton.wecken(); starten(k.dataset.stufe); } });
+  $('ueben-knopf').addEventListener('click', function () { Ton.wecken(); ueben(1); });
+  // Finger drauf: Rahmen um alle Fenster, die umschalten. Schieben sucht ein anderes, Loslassen schaltet, neben dem Haus loslassen bricht ab.
+  function blick(i) {
+    finger = i;
+    var f = $('fenster').children;
+    for (var k = 0; k < f.length; k++) f[k].classList.toggle('blick', i >= 0 && !!(L.maske(i, n) >> k & 1));
+  }
+  function unter(e) { var a = document.elementFromPoint(e.clientX, e.clientY), k = a && a.closest('.f'); return k ? +k.dataset.i : -1; }
+  var hand = null;
+  $('fenster').addEventListener('pointerdown', function (e) {
+    if (!laeuft || hand !== null) return;
+    hand = e.pointerId; blick(unter(e));
+  });
+  window.addEventListener('pointermove', function (e) { if (e.pointerId === hand) { var i = unter(e); if (i !== finger) blick(laeuft ? i : -1); } });
+  window.addEventListener('pointerup', function (e) { if (e.pointerId === hand) { var i = laeuft ? unter(e) : -1; hand = null; blick(-1); if (i >= 0) tippen(i); } });
+  window.addEventListener('pointercancel', function (e) { if (e.pointerId === hand) { hand = null; blick(-1); } });
+  // Tastatur und Vorlesehilfe lösen nur "click" aus
+  $('fenster').addEventListener('click', function (e) { Ton.wecken(); var k = e.target.closest('.f'); if (k && e.detail === 0) tippen(+k.dataset.i); });
   $('hilfe-knopf').addEventListener('click', helfen);
   $('vorn-knopf').addEventListener('click', function () { if (laeuft) vonVorn(); });
   $('weiter-knopf').addEventListener('click', function () { beginnen(stufe); });
@@ -135,6 +174,6 @@
   window.addEventListener('resize', anordnen);
 
   // Nur für die Prüfprogramme
-  window.LichterTest = { zustand: function () { return { stufe: stufe, n: n, stand: stand, anfang: anfang, bestens: bestens, zuege: zuege, laeuft: laeuft, weg: L.loesen(stand, n) }; } };
+  window.LichterTest = { zustand: function () { return { lehre: lehre, stufe: stufe, n: n, stand: stand, anfang: anfang, bestens: bestens, zuege: zuege, laeuft: laeuft, weg: L.loesen(stand, n) }; } };
   zumStart();
 })();

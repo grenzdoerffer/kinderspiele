@@ -69,7 +69,7 @@ const SEITEN = {
     ['ergebnis', klick('#ende-knopf') + ';' + klick('[data-stufe=leicht]') + ';(async()=>{for(const k of "74859"){dispatchEvent(new KeyboardEvent("keydown",{code:"Numpad"+k}));await new Promise(r=>setTimeout(r,300))}})()', 300]]],
   zuzweit: ['zuzweit/', [['auswahl', '']]],
   denksport: ['denksport/', [['auswahl', '']]],
-  lichteraus: ['spiele/lichteraus/', [['start', ''], ['spiel', klick('[data-stufe=schwer]'), 400],
+  lichteraus: ['spiele/lichteraus/', [['start', ''], ['beispielhaus', klick('#ueben-knopf'), 400], ['spiel', klick('#ende-knopf') + ';localStorage.setItem("kinderspiele.lichteraus.gelernt", 1);' + klick('[data-stufe=schwer]'), 400],
     ['ergebnis', '(()=>{for(let i=0;i<30&&LichterTest.zustand().laeuft;i++){document.getElementById("hilfe-knopf").click();document.querySelector(".hilfe").click()}})()', 2400]]],
   bilderraetsel: ['spiele/bilderraetsel/', [['start', ''], ['bilder', klick('#bilder-knopf'), 300], ['spiel', klick('#bilder-zurueck') + ';' + klick('[data-stufe=schwer]'), 500],
     ['ergebnis', '(()=>{for(let i=0;i<300&&RaetselTest.zustand().laeuft;i++)document.getElementById("hilfe-knopf").click()})()', 2700]]],
