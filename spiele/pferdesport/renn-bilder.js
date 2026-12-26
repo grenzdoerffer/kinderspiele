@@ -2,10 +2,9 @@
 // eingefärbtem Trikot, verkleinert auf den Maßstab), im Rennen wird nichts nachgeladen.
 (function (wurzel) {
   'use strict';
-  const D = wurzel.RennDaten, V = '?v=9.4';
+  const D = wurzel.RennDaten, V = '?v=9.5';
   const URL = function (name) { return 'bilder/' + name + '.webp' + V; };
-  const UMGEBUNG = ['renn-buesche', 'renn-blumen', 'renn-rasen', 'renn-zielpfosten'];
-  for (let i = 1; i <= 10; i++) UMGEBUNG.push('renn-landschaft-' + (i < 10 ? '0' : '') + i);
+  const UMGEBUNG = ['renn-sattel-fern_park', 'renn-sattel-gras1', 'renn-sattel-baum0', 'renn-sattel-baum1', 'renn-sattel-busch'];
   let umgebung = {}, pferde = null, nummer = 0;
 
   function laden(name) {
@@ -66,7 +65,7 @@
   function bereit(paare, k) {
     k = Math.max(0.35, Math.min(1, Math.round(k * 20) / 20));
     const schluessel = paare.map(function (p) { return p.pferd.id + '-' + p.trikot.id; }).join(',') + '/' + k;
-    if (pferde && pferde.schluessel === schluessel && umgebung['renn-rasen']) return Promise.resolve();
+    if (pferde && pferde.schluessel === schluessel && umgebung['renn-sattel-gras1']) return Promise.resolve();
     const nr = ++nummer;
     if (pferde) pferde.boegen.forEach(function (b) { b.cv.width = 0; b.cv.height = 0; });
     pferde = null;

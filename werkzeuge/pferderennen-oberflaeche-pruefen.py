@@ -97,38 +97,26 @@ taste('keydown','ArrowRight'); bild(2); const g1=Z().gas; taste('keyup','ArrowRi
 zeiger('pointerdown',9,$('renn-gas')); window.dispatchEvent(new Event('blur')); bild(2); sag('Fensterwechsel: nichts bleibt gedrückt', !Z().gas&&!$('renn-gas').classList.contains('gedrueckt'));
 $('renn-ende').click(); sag('Zurück im Rennen führt zu den Orten, Abbruch zählt nicht', T().phase()==='start'&&!$('ort-schirm').hidden&&$('rennbahn').hidden&&g('rekord.schwer')===null);
 
-// Die drei Ebenen: aus den Zeichenbefehlen eines ganzen Rennens messen
-let F=null; const P=CanvasRenderingContext2D.prototype, haupt=$('rennbahn').getContext('2d');
-const um=(name,fn)=>{const alt=P[name];P[name]=function(...a){if(this===haupt&&F)fn.apply(this,a);return alt.apply(this,a);};};
-um('drawImage',function(img,...a){const u=RennBilder.umgebung();for(const k in u)if(u[k]===img){(F[k]||(F[k]=[])).push({x:a[0],b:a[2]});}});
-um('fillRect',function(x,y,b,h){if(this.fillStyle==='#d6dcde'){const M=T().masse();(Math.abs(y+h-(M.H-28*M.u))<1?F.vorn:F.hinten).push(x);}});
-await start(); bild(170);
-const M=T().masse(), La=T().landschaft(), s5=5*M.s, m=(d,n)=>{d=((d%n)+n)%n;return d>n/2?d-n:d;};
-let alt=null, weg={hinten:0,vorn:0,rasen:0,blumen:0,buesche:0,land:0}, abw={ziel:0,naht:0}, zielErst=null, ziele=0, vmin=99, vmax=0, tribuene=null, winds=0, spurt=false, jubel=false, plaetze=new Set();
+// Schräg von oben: ein ganzes Rennen lang Kamera, eigenes Pferd und Feld verfolgen
+const E0=__err.length; await start(); bild(170);
+const M=T().masse(); let vmin=99, vmax=0, spurt=false, jubel=false, plaetze=new Set(), dreh=null, dv=0, ruck=0, sum=0, links=9, rechts=0, hochY=9, tiefY=0, weg2=0, da=0, dreht0=T().lage().dreht, ab=Z().pferde[0].x;
 for(let i=0;i<9000&&T().phase()!=='ergebnis';i++){
   if(T().phase()==='lauf'){ if(i%200<100) reiten(); else if(i%200===100){an=false;zeiger('pointerup',9);} }
-  F={hinten:[],vorn:[]}; bild(1); if(T().phase()==='ergebnis')break;
-  const z=Z(), v=z.pferde[0].v; if(i>200&&T().phase()==='lauf'){vmin=Math.min(vmin,v);vmax=Math.max(vmax,v);} if($('meldung').textContent==='Endspurt!')spurt=true; plaetze.add($('r-platz').textContent);
-  const lk=Object.keys(F).filter(k=>k.startsWith('renn-landschaft')).map(k=>({n:+k.slice(-2)-1,x:F[k][0].x,b:F[k][0].b})).sort((a,b)=>a.x-b.x);
-  for(let j=1;j<lk.length;j++){abw.naht=Math.max(abw.naht,Math.abs(lk[j].x-lk[j-1].x-La.kachel)); if(lk[j].n!==(lk[j-1].n+1)%10)abw.naht=99;}
-  if(!lk.length||lk[0].x>0.5||lk[lk.length-1].x+lk[lk.length-1].b<M.W-0.5)abw.naht=99;
-  const jetzt={hinten:F.hinten[0],vorn:F.vorn[0],rasen:F['renn-rasen'][0],blumen:F['renn-blumen'][0],buesche:F['renn-buesche'][0],land:{x:lk[0].x-lk[0].n*La.kachel}};
-  if(alt){ weg.hinten+=-m(jetzt.hinten-alt.hinten,s5); weg.vorn+=-m(jetzt.vorn-alt.vorn,s5);
-    for(const k of ['rasen','blumen','buesche']) weg[k]+=-m(jetzt[k].x-alt[k].x,jetzt[k].b-(k==='rasen'||k==='blumen'||k==='buesche'?1:0));
-    weg.land+=-m(jetzt.land.x-alt.land.x,La.ganz); }
-  alt=jetzt;
-  if(F['renn-zielpfosten']){ziele++; const d=m(F['renn-zielpfosten'][0].x-jetzt.hinten,s5); if(zielErst===null)zielErst=d; abw.ziel=Math.max(abw.ziel,Math.abs(m(d-zielErst,s5)));}
-  if(tribuene===null&&z.pferde[0].x>=800){ tribuene=0.9156*La.ganz+jetzt.land.x - M.W/2; }
+  bild(1); if(T().phase()==='ergebnis')break;
+  const z=Z(), v=z.pferde[0].v, l=T().lage(); if(i>200&&T().phase()==='lauf'){vmin=Math.min(vmin,v);vmax=Math.max(vmax,v);} if($('meldung').textContent==='Endspurt!')spurt=true; plaetze.add($('r-platz').textContent);
+  if(z.pferde[0].zeit!==null) continue;
+  if(dreh!==null){const d=l.dreht-dreh; ruck=Math.max(ruck,Math.abs(d-dv)); dv=d;} dreh=l.dreht;
+  const e=l.feld[0]; links=Math.min(links,e.x/M.W); rechts=Math.max(rechts,e.x/M.W); hochY=Math.min(hochY,l.ich.y); tiefY=Math.max(tiefY,e.y/M.H);
+  z.pferde.forEach(p=>{const q=l.feld[p.nr], a=p.x-z.pferde[0].x; if(p.nr&&a>-4&&a<14&&p.zeit===null){da++; if(!q||q.x<0||q.x>M.W||q.y<0||q.y>M.H)weg2++;}});
 }
 zeiger('pointerup',9);
-const r=(k)=>weg[k]/weg.hinten;
-sag('ganzes Rennen mit wechselndem Tempo gemessen', weg.hinten>700*M.s&&vmax-vmin>1.5, Math.round(weg.hinten/M.s)+' m, Tempo '+vmin.toFixed(1)+' bis '+vmax.toFixed(1));
-sag('Geländer, Rasen, Blumenhecke laufen gleich schnell', ['vorn','rasen','blumen'].every(k=>Math.abs(weg[k]-weg.hinten)<=1.5), ['vorn','rasen','blumen'].map(k=>(weg[k]-weg.hinten).toFixed(2)).join(' / ')+' px Unterschied');
-sag('Zielpfosten steht fest zum Geländer', ziele>30&&abw.ziel<=1, abw.ziel.toFixed(2)+' px in '+ziele+' Bildern');
-sag('Buschreihe 0,55', Math.abs(r('buesche')-0.55)<0.002, r('buesche').toFixed(4));
-sag('Landschaft zwischen 0,25 und 0,35, gleich bleibend', Math.abs(r('land')-La.fern)<0.002&&La.fern>=0.25&&La.fern<=0.35, r('land').toFixed(4));
-sag('Kacheln der Landschaft lückenlos und in Reihenfolge', abw.naht<0.01, abw.naht.toFixed(3));
-sag('am Ziel steht die Tribüne in der Bildmitte', tribuene!==null&&Math.abs(tribuene)<=M.W*0.02, tribuene&&tribuene.toFixed(1)+' px neben der Mitte');
+const soll=2*85/Renn.BOEGEN.radius;
+sag('ganzes Rennen mit wechselndem Tempo', vmax-vmin>1.5, 'Tempo '+vmin.toFixed(1)+' bis '+vmax.toFixed(1));
+sag('Kamera dreht sich durch beide Bögen mit', Math.abs(Math.abs(dreh-dreht0)-soll)<0.02, (Math.abs(dreh-dreht0)*57.3).toFixed(0)+' Grad');
+sag('Kamera dreht sich ruhig, ohne Ruck', ruck<0.002, (ruck*57.3).toFixed(3)+' Grad je Bild');
+sag('eigenes Pferd bleibt frei im Bild, unter der Anzeige', links>0.12&&rechts<0.5&&tiefY<0.85&&hochY>$('strecke').getBoundingClientRect().bottom-4, (links*100).toFixed(0)+' bis '+(rechts*100).toFixed(0)+' % der Breite');
+sag('Gegner von 4 m dahinter bis 14 m davor sind im Bild', da>100&&weg2===0, weg2+' von '+da);
+sag('Boden mit WebGL', T().lage().boden==='webgl');
 sag('Meldung „Endspurt!“', spurt);
 sag('Ergebnis erscheint', T().phase()==='ergebnis'&&!$('renn-ergebnis').hidden);
 const li=[...$('re-liste').children];
@@ -158,7 +146,7 @@ for(const ort of ['turnier','strand','winter','park']){
   await start(null,ort); bild(170); zeiger('pointerdown',9,$('renn-gas')); bild(120);
   const n=RennSattel.geladen();
   sag(ort+': Rennen läuft aus dem Sattel, Bild gefüllt', T().sattel()&&T().phase()==='lauf'&&Z().pferde[0].x>10&&farben()>60, farben()+' Farben');
-  sag(ort+': nur die Bilder dieses Orts geladen, keine der Seitenansicht', n.filter(x=>x.includes('fern_')).join()==='renn-sattel-fern_'+ort&&!RennBilder.pferde()&&!Object.keys(RennBilder.umgebung()).length, n.join(' '));
+  sag(ort+': nur die Bilder dieses Orts geladen, keine der Ansicht von oben', n.filter(x=>x.includes('fern_')).join()==='renn-sattel-fern_'+ort&&!RennBilder.pferde()&&!Object.keys(RennBilder.umgebung()).length, n.join(' '));
   zeiger('pointerup',9); $('renn-ende').click();
 }
 await start(); bild(170);
@@ -175,7 +163,7 @@ const n=s.pferde[1]; n.x=ich.x; n.bahn=n.von=b0+1; n.w=1; bild(2); sag('Pferd da
 for(let i=0;i<9000&&T().phase()!=='ergebnis';i++){if(T().phase()==='lauf')reiten();bild(1);}
 sag('ganzes Rennen bis zum Ergebnis', T().phase()==='ergebnis'&&!!localStorage.getItem('kinderspiele.pferdesport.galopp.rekord.mittel'));
 $('renn-zurueck').click(); await start(null,'seite'); bild(5);
-sag('„Seitlich“: Seitenansicht, Bilder aus dem Sattel freigegeben', !T().sattel()&&!RennSattel.geladen().length&&$('bahn-hoch').textContent==='▲'&&!!RennBilder.pferde());
+sag('„Von oben“: Ansicht von oben, Bilder aus dem Sattel freigegeben', !T().sattel()&&!RennSattel.geladen().length&&$('bahn-hoch').textContent==='▲'&&!!RennBilder.pferde());
 $('renn-ende').click(); await start(null,'park'); $('renn-ende').click(); $('ort-zurueck').click(); $('sport-springen').click();
 sag('Springreiten: alles freigegeben', !RennSattel.geladen().length&&!RennBilder.pferde());
 }catch(x){L.push('FEHLER '+x.stack)}
