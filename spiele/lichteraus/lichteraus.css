@@ -18,13 +18,14 @@ h1, p { margin: 0; }
 /* Haus; Platz und Größe setzt spiel.js */
 #haus { position: absolute; }
 #dach { position: absolute; left: -5%; bottom: 100%; width: 110%; margin-bottom: -1px; }
-#fenster { width: 100%; height: 100%; display: grid; gap: 4%; padding: 4%; border-radius: 0 0 10px 10px; background: #e8a87c; box-shadow: inset 0 -10px 0 rgba(120, 60, 50, 0.25), 0 10px 0 rgba(0, 0, 0, 0.2); }
+#fenster { touch-action: none; width: 100%; height: 100%; display: grid; gap: 4%; padding: 4%; border-radius: 0 0 10px 10px; background: #e8a87c; box-shadow: inset 0 -10px 0 rgba(120, 60, 50, 0.25), 0 10px 0 rgba(0, 0, 0, 0.2); }
 .f { position: relative; min-width: 0; min-height: 0; padding: 0; border: 4px solid #fff4e2; border-radius: 14px 14px 8px 8px; background: #27305f; overflow: hidden; touch-action: manipulation; transition: background 0.18s; }
 .f svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 0.18s; pointer-events: none; }
 .f::after { content: ""; position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: linear-gradient(#fff4e2, #fff4e2) center / 4px 100% no-repeat, linear-gradient(#fff4e2, #fff4e2) center / 100% 4px no-repeat; pointer-events: none; }
 .f.an { background: #ffd34d; box-shadow: 0 0 22px 4px rgba(255, 211, 77, 0.75); }
 .f.an svg { opacity: 1; }
-.f:active { transform: scale(0.95); }
+/* Vorschau: diese Fenster schalten beim Loslassen um */
+.f.blick { border-color: #4fd8ff; box-shadow: 0 0 0 5px #4fd8ff; z-index: 1; }
 .f:focus { outline: none; }
 .f:focus-visible { outline: 4px solid #7fe3ff; }
 .f.hilfe { box-shadow: 0 0 0 7px #7fe3ff; animation: winken 0.7s ease-in-out 3 alternate; }
@@ -35,6 +36,7 @@ h1, p { margin: 0; }
 #zaehler { position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 18px; background: rgba(12, 16, 52, 0.55); text-align: center; }
 #zaehler b { font-size: 2.3rem; line-height: 1; font-variant-numeric: tabular-nums; }
 #zaehler span { margin-top: 4px; font-size: 0.95rem; font-weight: 600; line-height: 1.2; }
+#lehrer { position: absolute; display: flex; align-items: center; justify-content: center; padding: 8px; border-radius: 18px; background: #fff; color: #232a63; font-size: 1.05rem; font-weight: 700; line-height: 1.25; text-align: center; }
 #werkzeug { position: absolute; display: flex; gap: 12px; }
 #werkzeug.hoch { flex-direction: column; justify-content: center; }
 #werkzeug button { flex: 1 1 0; max-height: 80px; border-radius: 18px; background: #fff; color: #232a63; font-size: 1.15rem; box-shadow: 0 4px 0 rgba(0, 0, 0, 0.35); }
@@ -52,6 +54,7 @@ h1, p { margin: 0; }
 .stufe-knopf[data-stufe=schwer] { background: #ffab91; }
 .stufe-knopf b { display: block; font-size: clamp(1.4rem, 5vmin, 2.1rem); line-height: 1.2; }
 .stufe-knopf small { display: block; margin-top: 3px; font-size: clamp(0.9rem, 2.5vmin, 1.1rem); font-weight: 600; line-height: 1.25; }
+#ueben-knopf { flex: none; min-height: 48px; margin-top: 16px; padding: 0 24px; border-radius: 24px; background: rgba(12, 16, 52, 0.6); border: 2px solid #ffe08a; color: #ffe08a; font-size: 1.1rem; }
 .version { margin-top: auto; padding-top: 10px; font-size: 0.8rem; opacity: 0.7; }
 
 /* Das Ergebnis liegt über dem schlafenden Haus */
@@ -75,6 +78,7 @@ h1, p { margin: 0; }
   .schirm p { margin-bottom: 10px; font-size: 0.95rem; line-height: 1.25; }
   .stufe-knopf { min-height: 84px; padding: 6px; border-radius: 20px; }
   .version { padding-top: 4px; }
+  #ueben-knopf { min-height: 44px; margin-top: 12px; }
   #fenster { gap: 3%; padding: 3%; }
   #ergebnis-schirm { padding: 0 calc(var(--sr) + 8px) 0 calc(var(--sl) + var(--zk-breite)); }
   #ergebnis { padding: 14px 24px 18px; }

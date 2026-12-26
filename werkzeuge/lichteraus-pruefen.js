@@ -10,9 +10,9 @@ for (const s in L.STUFEN) {
   for (let rand = [0], w = 1; rand.length; w++) { const neu = []; for (const a of rand) for (const x of m) if (weite[a ^ x] < 0) { weite[a ^ x] = w; neu.push(a ^ x); } rand = neu; }
   const arten = new Set();
   for (let i = 0; i < 3000; i++) {
-    const r = L.neu(s); arten.add(r.stand);
+    const haus = i % 12, r = L.neu(s, haus); arten.add(r.stand);
     soll(weite[r.stand] === r.zuege, `${s}: kürzester Weg ${r.zuege} statt ${weite[r.stand]}`);
-    soll(r.zuege >= zuege[0] && r.zuege <= zuege[1], s + ': Anzahl ' + r.zuege);
+    soll(r.zuege === zuege[Math.min(haus, zuege.length - 1)], s + ': Anzahl ' + r.zuege);
     let t = L.loesen(r.stand, n), a = r.stand; for (let k = 0; k < n * n; k++) if (t >> k & 1) a ^= m[k];
     soll(a === 0, s + ': Weg führt nicht zum Ziel');
   }

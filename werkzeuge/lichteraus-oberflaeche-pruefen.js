@@ -44,6 +44,18 @@ const foto = async n => { if (fotos) fs.writeFileSync(path.join(fotos, wo + '-' 
       await cdp('Page.navigate', { url: basis + 'denksport/' }); await warte(600);
       await js('localStorage.clear()'); await foto('denksport');
       await knopf('a[href*=lichteraus]'); await warte(600); await foto('start');
+      // Beispielhaus: kommt beim ersten Mal von selbst, falsches Fenster schaltet nicht, danach beginnt die gewählte Stufe
+      await knopf('[data-stufe=leicht]'); soll((await stand()).lehre === 1, 'kein Beispielhaus'); await foto('beispiel1');
+      const frei = await js(`(()=>{const a=document.getElementById('haus').getBoundingClientRect(),b=document.getElementById('lehrer'),c=b.getBoundingClientRect();return (a.right<=c.left||a.bottom<=c.top)&&b.scrollHeight<=b.clientHeight&&c.right<=innerWidth&&c.bottom<=innerHeight})()`); soll(frei, 'Lehrer-Text passt nicht');
+      await knopf('.f[data-i="4"]'); await warte(1700); soll((await stand()).lehre === 2, 'Schritt 2');
+      await knopf('.f[data-i="6"]'); soll((await stand()).zuege === 0, 'falsches Fenster schaltet'); await foto('beispiel2');
+      soll(await js(`(()=>{const b=document.getElementById('lehrer');return b.scrollHeight<=b.clientHeight&&b.scrollWidth<=b.clientWidth})()`), 'Hinweis passt nicht');
+      await knopf('.f[data-i="2"]'); await warte(1700); { const q = await stand(); soll(!q.lehre && q.stufe === 'leicht' && q.bestens === 1, 'nach dem Beispielhaus'); }
+      // Vorschau: halten zeigt Rahmen, daneben loslassen ändert nichts
+      { const m = await js(`(()=>{const r=document.querySelector('.f[data-i="4"]').getBoundingClientRect();return[r.left+r.width/2,r.top+r.height/2]})()`), v = await stand();
+        await finger('touchStart', m[0], m[1]); await warte(60); soll(await js(`document.querySelectorAll('.blick').length`) === 5, 'Vorschau'); await foto('vorschau');
+        await finger('touchMove', 3, h - 3); await warte(60); await finger('touchEnd'); await warte(60); const u = await stand(); soll(u.stand === v.stand && !u.zuege && await js(`document.querySelectorAll('.blick').length`) === 0, 'Abbrechen'); }
+      await knopf('#ende-knopf');
       for (const stufe of ['leicht', 'mittel', 'schwer']) {
         await knopf('[data-stufe=' + stufe + ']');
         let z = await stand();
@@ -57,7 +69,7 @@ const foto = async n => { if (fotos) fs.writeFileSync(path.join(fotos, wo + '-' 
         for (let i = 0; i < z.n * z.n; i++) if (z.weg >> i & 1) await knopf('.f[data-i="' + i + '"]');
         z = await stand(); soll(!z.stand && !z.laeuft && z.zuege === z.bestens, stufe + ': nicht gelöst');
         await warte(2100); await foto('ergebnis-' + stufe);
-        soll(/Kürzer/.test(await js(`document.getElementById('e-stern').textContent`)) === (stufe !== 'mittel'), stufe + ': Stern');
+        soll(/Kürzer|Ohne Hilfe/.test(await js(`document.getElementById('e-stern').textContent`)) === (stufe !== 'mittel'), stufe + ': Stern');
         await knopf('#weiter-knopf'); soll((await stand()).laeuft, 'Nächstes Haus'); await knopf('#ende-knopf');
       }
       soll(/1 Haus, 1 Stern/.test(await js(`document.querySelector('[data-stufe=schwer]').textContent`)) && /1 Haus, 0 Sterne/.test(await js(`document.querySelector('[data-stufe=mittel]').textContent`)), 'Zählung');
