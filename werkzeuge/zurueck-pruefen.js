@@ -67,6 +67,7 @@ const SEITEN = {
     ['ergebnis', klick('#ende-knopf') + ';' + klick('[data-stufe=mittel]') + ';(async()=>{for(const k of "1212121"){dispatchEvent(new KeyboardEvent("keydown",{key:k}));await new Promise(r=>setTimeout(r,650))}})()', 300]]],
   dreier: ['spiele/dreier/', [['start', ''], ['spiel', klick('[data-stufe=schwer]'), 500],
     ['ergebnis', klick('#ende-knopf') + ';' + klick('[data-stufe=leicht]') + ';(async()=>{for(const k of "74859"){dispatchEvent(new KeyboardEvent("keydown",{code:"Numpad"+k}));await new Promise(r=>setTimeout(r,300))}})()', 300]]],
+  wimmelbild: ['spiele/wimmelbild/', [['start', ''], ['spiel', klick('[data-stufe=leicht]'), 2500], ['ergebnis', zeig(['fertig'], [])]]],
   zuzweit: ['zuzweit/', [['auswahl', '']]],
   verbindungsprobe: ['spiele/verbindungsprobe/', [['start', ''], ['eingabe', klick('#eingeben-knopf'), 300],
     ['code', zeig(['code-schirm'], ['eingabe-schirm'])], ['spiel', zeig(['spiel-schirm'], ['code-schirm'])]]],
