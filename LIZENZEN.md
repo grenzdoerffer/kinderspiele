@@ -191,3 +191,7 @@ Alle Stücke sind gemeinfrei. Übernommen sind nur Töne und Längen, die Melodi
 ## Tic-Tac-Toe (spiele/dreier/)
 
 - Alle Bilder samt Kachel (kachel.webp) sind selbst im Code gezeichnet, die Töne im Code erzeugt.
+
+## Wimmelbild (spiele/wimmelbild/)
+
+- Alle Figuren, Dinge und Hintergründe selbst mit lokaler Bild-KI (Z-Image Turbo) erzeugt, freigestellt und vom Spiel zusammengesetzt; die Töne im Code erzeugt.
