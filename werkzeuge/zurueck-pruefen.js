@@ -17,7 +17,7 @@ const klick = s => `document.querySelector(${JSON.stringify(s)}).click()`;
 const zeig = (an, aus) => `(()=>{${JSON.stringify(aus)}.forEach(i=>{const e=document.getElementById(i);if(e)e.hidden=true});${JSON.stringify(an)}.forEach(i=>{const e=document.getElementById(i);e.hidden=false})})()`;
 // Je Seite: Liste von [Name des Bildschirms, Schritt dorthin (JS), Wartezeit ms]
 const SEITEN = {
-  seifenblasen: ['spiele/seifenblasen/', [['start', ''], ['spiel', klick('#start-knopf'), 500],
+  seifenblasen: ['spiele/seifenblasen/', [['start', ''], ['spiel', klick('.stufe-knopf'), 500],
     ['ergebnis', zeig(['ergebnis-schirm'], [])]]],
   sudoku: ['spiele/sudoku/', [['start', ''], ['spiel', klick('#start-knopf'), 500],
     ['ergebnis', zeig(['ergebnis-schirm'], [])]]],

@@ -113,7 +113,7 @@ Die lokale KI zählt unzuverlässig und meldet Vorgaben als erfüllt, die sie ni
 - Jeder Liedeintrag kann ein Feld `hintergrund` haben (`'sterne'` oder `'winter'`, gezeichnet in `spiele/rhythmus/hintergruende.js`; ohne Angabe `'sterne'`). Das Prüfwerkzeug kennt das Feld. Neuer Hintergrund: dort eintragen und im Werkzeug bei `HINTERGRUENDE` ergänzen.
 
 ## Seifenblasen
-Regeln in `spiele/seifenblasen/logik.js` (Stufenwerte in `STUFEN`), Oberfläche in `spiel.js`. Nach Änderungen `python werkzeuge/seifenblasen-pruefen.py` (läuft in Edge, ohne Node); es muss "GESAMT: OK" melden. Rekorde: `kinderspiele.seifenblasen.rekord.<stufe>`, Stufennamen nie ändern.
+Regeln in `spiele/seifenblasen/logik.js` (Stufenwerte in `STUFEN`), Oberfläche in `spiel.js`. Nach Änderungen `python werkzeuge/seifenblasen-pruefen.py` (läuft in Edge, ohne Node); es muss "GESAMT: OK" melden. Rekorde: `kinderspiele.seifenblasen.rekord.<stufe>`, Kennungen der Stufen nie ändern: `mittel` heißt im Spiel Leicht, `schwer` heißt Mittel, `meister` heißt Schwer (`leicht` gibt es nicht mehr). Auf dem Startbild startet ein Tipp auf die Stufe sofort, einen Start-Knopf gibt es nicht.
 
 ## Würfel
 Würfel für Brettspiele in `spiele/wuerfel/` (1 bis 6 Würfel, einzelne festhaltbar; kein eigenes Startbild, "Zurück" führt direkt zur Startseite). Ausnahme von den Regeln: keine Schwierigkeitsstufen, keine Rekorde. Nach Änderungen `node werkzeuge/wuerfel-pruefen.js`; es muss "GESAMT: OK" melden.

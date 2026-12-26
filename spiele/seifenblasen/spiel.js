@@ -3,7 +3,7 @@
   'use strict';
   const B = window.Blasen, Ton = window.Ton;
   const $ = function (id) { return document.getElementById(id); };
-  const MENUE = '../../index.html?v=6.2';
+  const MENUE = '../../index.html?v=7.0';
   const STUFE_KEY = 'kinderspiele.seifenblasen.stufe';
   const REKORD_KEY = 'kinderspiele.seifenblasen.rekord.';
   const TEMPO = 48;                                    // Einheiten je Sekunde
@@ -24,8 +24,8 @@
   let W = 0, H = 0, s = 10, x0 = 0, y0 = 0, dpr = 1;
   let bilder = [];
   let st = null, phase = 'start';                      // start | spiel | ende
-  let stufeId = lesen(STUFE_KEY) || 'leicht';
-  if (!B.STUFEN[stufeId]) stufeId = 'leicht';
+  let stufeId = lesen(STUFE_KEY) || 'mittel';
+  if (!B.STUFEN[stufeId]) stufeId = 'mittel';
   let ziel = null, finger = null;                      // Zielrichtung und aktive Berührung
   let flug = null, teile = [], schub = 0, endeIn = 0, wackel = 0, warRekord = false;
 
@@ -370,6 +370,7 @@
   canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
 
   // ---------- Startbild ----------
+  // Ein Tipp auf eine Stufe startet sofort. Die zuletzt gespielte ist umrandet.
   function stufenZeigen() {
     const wahl = $('stufe-wahl');
     wahl.textContent = '';
@@ -379,14 +380,16 @@
       k.dataset.id = id;
       k.textContent = B.STUFEN[id].name;
       const klein = document.createElement('small');
-      klein.textContent = B.STUFEN[id].farben + ' Farben · ' + (rekord(id) ? 'Rekord ' + rekord(id) : 'noch kein Rekord');
+      klein.textContent = B.STUFEN[id].farben + ' Farben' + (B.STUFEN[id].reihen > 7 ? ', mehr Reihen' : '');
       k.appendChild(klein);
-      k.addEventListener('click', function () { stufeId = id; merken(STUFE_KEY, id); stufenZeigen(); });
+      const best = document.createElement('small');
+      best.textContent = (rekord(id) ? 'Rekord ' + rekord(id) : 'noch kein Rekord');
+      k.appendChild(best);
+      k.addEventListener('click', function () { stufeId = id; merken(STUFE_KEY, id); los(); });
       wahl.appendChild(k);
     });
   }
 
-  $('start-knopf').addEventListener('click', los);
   $('nochmal-knopf').addEventListener('click', los);
   $('ende-knopf').addEventListener('click', zumStart);
   $('zurueck-knopf').addEventListener('click', zumStart);
