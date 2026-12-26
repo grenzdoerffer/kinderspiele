@@ -2,7 +2,7 @@
 // eingefärbtem Trikot, verkleinert auf den Maßstab), im Rennen wird nichts nachgeladen.
 (function (wurzel) {
   'use strict';
-  const D = wurzel.RennDaten, V = '?v=9.2';
+  const D = wurzel.RennDaten, V = '?v=9.3';
   const URL = function (name) { return 'bilder/' + name + '.webp' + V; };
   const UMGEBUNG = ['renn-buesche', 'renn-blumen', 'renn-rasen', 'renn-zielpfosten'];
   for (let i = 1; i <= 10; i++) UMGEBUNG.push('renn-landschaft-' + (i < 10 ? '0' : '') + i);

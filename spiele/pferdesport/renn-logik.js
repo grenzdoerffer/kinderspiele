@@ -109,7 +109,7 @@
       liste.push(g);
     }
     const huerden = mitHuerden ? S.stellen.map(function (x) { return x + (r() * 2 - 1) * SPRUNG.ZITTER; }) : [];
-    if (mitHuerden) liste[0].zahl = { perfekt: 0, gut: 0, gestreift: 0, verpasst: 0 };
+    if (mitHuerden) liste.forEach(function (p) { if (p.mensch) p.zahl = { perfekt: 0, gut: 0, gestreift: 0, verpasst: 0 }; });
     return Object.assign(new Zustand(), { stufe: L[stufe] ? stufe : 'leicht', huerden: huerden, richtung: zufall((saat === undefined ? 1 : saat) + 777)() < 0.5 ? -1 : 1, t: 0, pferde: liste, ich: ich || 0, ende: false, ereignisse: [] });
   }
 
@@ -263,7 +263,7 @@
     menschen.forEach(function (p) {
       // Windschatten: ein Pferd dicht davor auf derselben Bahn
       const v = vordermann(st, p);
-      const wind = !!v && p.zeit === null && v.x - p.x <= WERTE.windWeit;
+      const wind = !!v && p.zeit === null && !p.raus && v.x - p.x <= WERTE.windWeit;
       if (wind !== p.wind) { p.wind = wind; if (wind) melden(st, p, 'wind'); }
 
       // Kraft
