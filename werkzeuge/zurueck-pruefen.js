@@ -55,7 +55,7 @@ const SEITEN = {
     ['jury', zeig(['jury'], ['lauf', 'pause'])], ['schau', zeig(['schau'], ['jury'])], ['lookbook', zeig(['lookbook'], ['schau'])],
     ['gestalten', zeig(['gestalten'], ['lookbook'])]]],
   blechkrawall: ['spiele/blechkrawall/', [['start', '', 1500], ['zu-zweit', zeig(['zz-start'], ['start-schirm'])],
-    ['zz-code', zeig(['zz-code'], ['zz-start']) + ';document.getElementById("zz-code-zahl").textContent="1234"'], ['zz-eingabe', zeig(['zz-eingabe'], ['zz-code'])],
+    ['noch-verbunden', zeig(['zz-verbunden'], ['zz-start'])], ['zz-code', zeig(['zz-code'], ['zz-verbunden']) + ';document.getElementById("zz-code-zahl").textContent="1234"'], ['zz-eingabe', zeig(['zz-eingabe'], ['zz-code'])],
     ['zz-wahl', klick('#frei-knopf') + ';' + klick('#roboter-wahl [data-id=bo]') + ';["roboter","arena"].forEach((n,i)=>{document.getElementById("zz-"+n).innerHTML=document.getElementById(["gegner","arena"][i]+"-wahl").innerHTML});document.getElementById("zz-gegner").textContent="Du kämpfst links. Gegenüber: Nebelhorn";document.querySelector("#zz-wahl .zz-meldung").textContent="Das andere Gerät wählt noch.";' + zeig(['zz-wahl'], ['gegner-schirm', 'zz-eingabe'])]]],
   ballduell: ['spiele/ballduell/', [['start', ''], ['spiel', klick('#start-knopf'), 500],
     ['ergebnis', zeig(['ergebnis-schirm'], ['ende-knopf'])]]],

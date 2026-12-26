@@ -24,7 +24,7 @@
   let spiel = null, rahmen = 0, zuletzt = 0, gequert = false;
   let duell = null, ich = 0;           // zu zweit: { gl, farben }, ich = 1 kämpft rechts
   let kontext = 'frei', danach = null, ansageBis = 0, ansageUhr = 0, freiAb = 0, nachSieg = null;
-  const SCHIRME = ['start-schirm', 'wahl-schirm', 'gegner-schirm', 'liga-schirm', 'vor-schirm', 'geschichte-schirm', 'sieger-schirm', 'werk-schirm', 'zz-start', 'zz-code', 'zz-eingabe', 'zz-wahl'];
+  const SCHIRME = ['start-schirm', 'wahl-schirm', 'gegner-schirm', 'liga-schirm', 'vor-schirm', 'geschichte-schirm', 'sieger-schirm', 'werk-schirm', 'zz-start', 'zz-verbunden', 'zz-code', 'zz-eingabe', 'zz-wahl'];
   const SCHRAUBE = '<i class="schraube"></i>';
   const mehrzahl = (n, eins, viele) => n + ' ' + (n === 1 ? eins : viele);
 
@@ -178,7 +178,7 @@
     if (!spiel) return;
     const oben = $('feld').getBoundingClientRect().top;
     const leisten = Math.max(...[...document.querySelectorAll('.akku')].map(a => a.getBoundingClientRect().bottom), $('uhr').getBoundingClientRect().bottom) - oben;
-    const knopf = $('ende-knopf').getBoundingClientRect();
+    const knopf = ($('pause-knopf').hidden ? $('ende-knopf') : $('pause-knopf')).getBoundingClientRect();
     const frei = Math.ceil(leisten) + 6;
     BK.Bild.groesse($('buehne'), frei, knopf.bottom - oben > frei ? Math.ceil(knopf.right) + 4 : 8, spiel.kaempfer.map(f => f.art), ort());
   }
@@ -239,6 +239,7 @@
     BK.Bild.leeren();
     passeAn();
     BK.Steuerung.start();
+    pause.spielt(true);
     if (uebung) uebungsText();
     anzeigen();
     zuletzt = 0;
@@ -291,6 +292,7 @@
     cancelAnimationFrame(rahmen);
     spiel = null; danach = null; duell = null; ich = 0;
     BK.Steuerung.stopp();
+    pause.spielt(false); $('zz-pause').hidden = true;
     puls(null); ansage('');
     $('kampf').hidden = true; $('ergebnis').hidden = true;
   }
@@ -339,10 +341,14 @@
     }
     $('spezial-knopf').classList.toggle('bereit', BK.Spezial.bereit(spiel.kaempfer[ich]));
     if (duell) {
+      const ruht = pause.steht(), weg = zuzweit.fehlt(), text = weg ? 'Das andere Gerät ist kurz weg. Es wird gesucht.' : 'Pause für beide Geräte';
+      if ($('zz-pause').hidden === ruht) $('zz-pause').hidden = !ruht;
+      if ($('zz-pause').textContent !== text) $('zz-pause').textContent = text;
+      if ($('pause-weiter').disabled !== weg) $('pause-weiter').disabled = weg;
       const seite = spiel.phase !== 'bereit' || spiel.runde > 1;
       if ($('zz-seite').hidden !== seite) $('zz-seite').hidden = seite;
       // kurze Aussetzer merkt man kaum, erst ein längerer bekommt einen Hinweis
-      const wartet = spiel.phase !== 'fertig' && duell.gl.steht() > 0.4;
+      const wartet = spiel.phase !== 'fertig' && !ruht && duell.gl.steht() > 0.4;
       if ($('zz-stockt').hidden === wartet) $('zz-stockt').hidden = !wartet;
     }
     const zeit = spiel.modus === 'kampf' ? String(Math.ceil(spiel.zeitRest - 1e-6)) : '';
@@ -352,6 +358,7 @@
   // Ergebnis: Schrauben, Siege und der Liga-Fortschritt werden hier sofort gespeichert
   function zeigeErgebnis() {
     if (duell) { zuzweit.zuEnde(); ergebnisZuZweit(); } else ergebnisAllein();
+    pause.spielt(false); $('zz-pause').hidden = true;
     ansage(''); $('ergebnis').hidden = false; $('ende-knopf').hidden = true;
     BK.Steuerung.stopp();
     // kurz warten, damit ein noch hämmernder Daumen nicht sofort weiterdrückt
@@ -416,16 +423,17 @@
     const dt = zuletzt ? Math.min(0.1, (jetzt - zuletzt) / 1000) : 1 / 60;
     zuletzt = jetzt;
     if (hochkant() || document.hidden) return;
-    ansageUhr += dt;
+    if (!duell && pause.steht()) { BK.Bild.zeichne(spiel, 0); return; }
+    if (!pause.steht()) ansageUhr += dt;
     if (ansageBis && ansageUhr >= ansageBis) ansage('');
-    if (duell) { duell.gl.vorruecken(dt, BK.Steuerung.eingabe); zuzweit.nachBild(); }
+    if (duell) { duell.gl.vorruecken(dt, BK.Steuerung.eingabe); zuzweit.nachBild(); pauseFolgt(); }
     else BK.Logik.takt(spiel, dt, BK.Steuerung.eingabe);
     const liste = spiel.ereignisse.splice(0);
     for (const e of liste) {
       if (e.typ === 'uebungFertig') { uebungVorbei(); return; }
       reagiere(e);
     }
-    BK.Bild.zeichne(spiel, dt);
+    BK.Bild.zeichne(spiel, spiel.pause ? 0 : dt);
     anzeigen();
     if (spiel.modus === 'uebung') uebungsPuls();
   }
@@ -440,14 +448,32 @@
     });
   }
 
+  // Pause (js/pause.js). Allein steht nur die Bildschleife. Zu zweit geht der Wunsch über den Gleichlauf an beide Geräte,
+  // und jedes zeigt das Pausenbild, sobald der gemeinsame Kampf wirklich steht.
+  let folgt = false;
+  const pause = window.Pause.neu({
+    nach: $('ende-knopf'),
+    anhalten: () => { BK.Steuerung.loslassen(); if (duell && !folgt) duell.gl.pause(true); },
+    weiter: () => { BK.Steuerung.loslassen(); if (duell && !folgt) duell.gl.pause(false); },
+    zurueck: () => { if (spiel) beende(); },
+    darfWeiter: () => !hochkant() && !(duell && zuzweit.fehlt())
+  });
+  function pauseFolgt() {
+    if (spiel.phase === 'fertig' || duell.gl.pauseOffen() || !!spiel.pause === pause.steht()) return;
+    folgt = true;
+    if (spiel.pause) pause.anhalten(); else pause.weiter();
+    folgt = false;
+  }
+
   // Zu zweit an zwei Geräten. Einstieg ist die Seite "Zu zweit" (Adresse mit &zuzweit), dorthin führt auch "Zurück".
   const zuzweit = BK.ZuZweit.neu({
     zeige: zeige, offen: () => SCHIRME.find(id => !$(id).hidden), hole: hole, merke: merke, farbe: meta.farbe, knoepfe: knoepfe, kopf: kopf,
     laden: BK.Bild.laden,
     kampf: d => { kontext = 'duell'; zeigeKampf(d.spiel, d); },
+    anhalten: () => pause.anhalten(),
     schluss: raeumeAb,
     ergebnis: () => { if (duell && spiel) ergebnisZuZweit(); },
-    start: () => { location.href = '../../zuzweit/index.html?v=9.0'; }
+    start: () => { location.href = '../../zuzweit/index.html?v=9.1'; }
   });
 
   const klick = (id, tue) => $(id).addEventListener('click', tue);
@@ -458,7 +484,7 @@
   klick('werkstatt-knopf', () => { werk = roboter; zeige('werk-schirm'); });
   klick('uebung-knopf', () => { kontext = 'uebung'; starteUebung(null, $('uebung-knopf')); });
   // Zurück: immer genau eine Stufe
-  klick('menue-knopf', () => { location.href = '../../index.html?v=9.0'; });
+  klick('menue-knopf', () => { location.href = '../../index.html?v=9.1'; });
   klick('wahl-zurueck', () => zeige('start-schirm'));
   klick('gegner-zurueck', () => zeige('wahl-schirm'));
   klick('liga-zurueck', () => zeige('start-schirm'));
@@ -491,11 +517,11 @@
   window.addEventListener('keydown', () => BK.Ton.wecken(), { capture: true });
   window.addEventListener('resize', pruefeLage);
   window.addEventListener('orientationchange', () => setTimeout(pruefeLage, 250));
-  document.addEventListener('visibilitychange', () => { zuletzt = 0; });
+  document.addEventListener('visibilitychange', () => { zuletzt = 0; if (document.hidden) pause.anhalten(); });
   if (/[?&]zuzweit\b/.test(location.search)) zuzweit.oeffnen(); else zeige('start-schirm');
   pruefeLage();
 
   // Für die Prüfungen
   vorab();
-  window.BlechkrawallTest = { spiel: () => spiel, starte: () => { kontext = 'frei'; starteKampf(); }, uebung: () => { kontext = 'uebung'; starteUebung(null); }, beende: beende, meta: meta, duell: () => duell, zuzweit: zuzweit };
+  window.BlechkrawallTest = { spiel: () => spiel, starte: () => { kontext = 'frei'; starteKampf(); }, uebung: () => { kontext = 'uebung'; starteUebung(null); }, beende: beende, meta: meta, duell: () => duell, zuzweit: zuzweit, pause: pause };
 })();

@@ -1,5 +1,5 @@
 // Spielt die Modenschau in der echten Oberfläche (Edge ohne Fenster): Mittel und Schwer perfekt, Leicht ohne
-// Tippen, dazu Zurück, Pause, Lookbook und alte Looks. Für alle acht Mottos auf iPad quer, Handy quer und PC:
+// Tippen, dazu Zurück, Pause, Lookbook und alte Looks. Für alle Mottos auf iPad quer, Handy quer und PC:
 // Knöpfe verdecken die Figur nicht, nichts ragt aus dem Bild. Braucht Node ab 22 und Edge.
 // Ein Wächter prüft in jedem Bild des Laufs: Figur nie gedreht, gespiegelt oder gestaucht (nur leichte Neigung),
 // Kopf und Füße im Bild, kein sichtbarer Bildpunkt über einem Knopf.
@@ -56,7 +56,7 @@ const klick = id => js(`document.getElementById('${id}').click()`);
 // Zieht den Look in der Oberfläche an, wie es ein Kind tun würde: Reiter, Kachel, Farbpunkt.
 const ANZIEHEN = `window.anziehen = z => {
   const L = ATELIER.L, knopf = (wo, text) => [...document.querySelectorAll(wo)].find(k => k.textContent === text);
-  const REITER = { frisur: 'Frisur', kopfschmuck: 'Kopf', oberteil: 'Oberteil', unterteil: 'Unterteil', kleid: 'Kleid', schuhe: 'Schuhe', brille: 'Extras', kette: 'Extras', tasche: 'Extras' };
+  const REITER = { frisur: 'Frisur', kopfschmuck: 'Kopf', oberteil: 'Oberteil', unterteil: 'Unterteil', kleid: 'Kleid', schuhe: 'Schuhe', brille: 'Extras', kette: 'Extras', ohrringe: 'Extras', ruecken: 'Extras', tasche: 'Extras' };
   document.querySelector('[data-bereich=anziehen]').click();
   L.GRUPPEN.forEach(g => {
     if (!z[g]) return;
@@ -217,9 +217,10 @@ async function lauf() {
     await js('document.querySelector("#gestalten .zurueck").click()');
     const freiVorher = await js('JSON.stringify(ATELIER.look())');
 
-    // ---- Alle acht Mottos auf allen Größen ----
+    // ---- Alle Mottos auf allen Größen ----
     await klick('zu-schau'); await js('document.querySelector("[data-stufe=leicht]").click()');
     const ids = await js('ATELIER.L.MOTTOS.map(m => m.id)');
+    for (const [n, w, h] of GROESSEN) { await groesse(w, h); await warte(300); await foto('mottoliste-' + n); sag(n + ': alle Mottos passen auf die Auswahl', !(await js('ausserhalb("#motto-liste button")')).length); }
     for (const [i, id] of ids.entries()) {
       await groesse(1180, 820);
       if (i) await klick('neues-motto');
@@ -245,10 +246,16 @@ async function lauf() {
 
     // ---- Posen und Schluss mit weitem Kleid, großem Hut und Tasche, auf allen Größen ----
     const GROSS = 'Object.assign(ATELIER.L.leer(), { kleid: "kleid-winterball--rot.webp", kopfschmuck: "kopf-cowboyhut-braun.webp", tasche: "acc-handtasche-rot.webp", frisur: "frisur-flechtzoepfe-braun.webp" })';
-    for (const [n, w, h] of GROESSEN) {
+    // Dasselbe mit den größten Teilen hinter und vor der Figur (Umhang oder Flügel, Dreispitz, Federboa, Laterne)
+    const NEU = f => 'Object.assign(ATELIER.L.leer(), { oberteil: "oberteil-bluse-smaragd.webp", unterteil: "unterteil-jeans-blau.webp", schuhe: "schuhe-lackstiefel-schwarz.webp", ruecken: "' + f + '", kopfschmuck: "kopf-dreispitz.webp", kette: "acc-federboa-weiss--rot.webp", ohrringe: "acc-creolen.webp", brille: "acc-maske-blau.webp", tasche: "acc-laterne.webp", frisur: "frisur-locken-rot.webp" })';
+    // Der Ablauf ist zufällig; in etwa 3 von 100 fehlt eine der unten getippten Posen (kurz, kurz, halten, viermal kurz).
+    // Solche Abläufe würfelt die Prüfung neu, sonst bricht sie ohne Fehler im Spiel ab.
+    await js(`{ const L = ATELIER.L, echt = L.ablauf; L.ablauf = (...a) => { for (;;) { const plan = echt(...a); let i = -1; if (a[0] !== 'schwer') return plan;
+      if ([false, false, true, false, false, false, false].every(h => (i = plan.posen.findIndex((p, j) => j > i && !!p.halten === h)) >= 0)) return plan; } }; }`);
+    for (const [n, w, h, look] of [...GROESSEN.map(g => [...g, GROSS]), ['ipad-umhang', 1180, 820, NEU('acc-umhang-schwarz--weinrot.webp')], ['handy-schmetterling', 844, 390, NEU('acc-schmetterling-blau.webp')]]) {
       await groesse(w, h);
       await klick('zu-schau'); await js('document.querySelector("[data-stufe=schwer]").click()'); await klick('motto-los');
-      await js('anziehen(' + GROSS + ')');
+      await js('anziehen(' + look + ')');
       await zumLaufsteg(); await bilderDa(); await js('waechter()');
       // Tippt die nächste Pose der gewünschten Art (vorher an ihren Zeitpunkt springen); halten = gedrückt lassen
       await js(`window.naechste = halten => { const l = SCHAU.test().lauf, i = l.plan.posen.findIndex(p => p.zustand === 'offen' && !!p.halten === halten && p.zeit > SCHAU.test().zeit);

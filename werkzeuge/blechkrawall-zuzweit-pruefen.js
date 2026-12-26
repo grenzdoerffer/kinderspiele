@@ -108,7 +108,7 @@ function rechenteil() {
   const u = BK.Logik.neuDuell('bo', 'kralle', 5, null);
   for (let i = 0; i < 120 * 140; i++) BK.Logik.schritt(u, null, null);
   ok(u.punkte.join() === '0,0', 'echter Gleichstand: keiner bekommt die Runde geschenkt');
-  ok(fs.readFileSync(path.join(B, 'verbindung.js'), 'utf8').replace(/\r/g, '') === fs.readFileSync(path.join(WURZEL, 'spiele/verbindungsprobe/verbindung.js'), 'utf8').replace(/\r/g, ''), 'verbindung.js ist dieselbe wie in der Verbindungsprobe');
+  ok(fs.readFileSync(path.join(B, 'verbindung.js'), 'utf8').replace(/\r/g, '') === fs.readFileSync(path.join(WURZEL, 'spiele/rennen/verbindung.js'), 'utf8').replace(/\r/g, ''), 'verbindung.js ist dieselbe wie im Rennen');
 }
 if (process.env.NUR === 'rechnen') { rechenteil(); console.log('GESAMT: ' + (fehler ? 'FEHLER (' + fehler + ')' : 'OK')); process.exit(fehler ? 1 : 0); }
 
@@ -147,6 +147,11 @@ class Fenster {
     for (const m of ['Network.enable', 'Runtime.enable', 'Page.enable']) await f.ruf(m);
     await f.ruf('Fetch.enable', { patterns: [{ urlPattern: '*' }] });
     await f.ruf('Emulation.setDeviceMetricsOverride', { width: b, height: h, deviceScaleFactor: 1, mobile: false });
+    // Zum Nachstellen von Unterbrechungen: __stumm() macht alle jetzigen Leitungen taub, __zu() schließt sie
+    await f.ruf('Page.addScriptToEvaluateOnNewDocument', { source: `(()=>{const P=RTCPeerConnection,alle=[],k=new Set(),tot=new WeakSet(),s=RTCDataChannel.prototype.send;
+      const c=P.prototype.createDataChannel;P.prototype.createDataChannel=function(...a){if(!alle.includes(this))alle.push(this);const d=c.apply(this,a);k.add(d);d.addEventListener('message',e=>{if(tot.has(d))e.stopImmediatePropagation()});return d};
+      RTCDataChannel.prototype.send=function(m){if(!tot.has(this))s.call(this,m)};
+      window.__stumm=()=>k.forEach(d=>tot.add(d));window.__zu=()=>alle.forEach(p=>p.close())})()` });
     await f.ruf('Page.navigate', { url: 'https://spiele-ag.de/spiele/blechkrawall/' + zusatz });
     await f.bis('document.readyState === "complete" && !!window.BlechkrawallTest', 20000);
     return f;
@@ -159,7 +164,7 @@ class Fenster {
     if (!trifft) throw new Error(this.name + ': ' + wahl + ' ist verdeckt oder nicht da');
     for (const type of ['mousePressed', 'mouseReleased']) await this.ruf('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
   }
-  taste(an, code) { const [key, vk] = { ArrowLeft: ['ArrowLeft', 37], ArrowRight: ['ArrowRight', 39], ArrowUp: ['ArrowUp', 38], KeyA: ['a', 65], KeyS: ['s', 83], KeyD: ['d', 68], Escape: ['Escape', 27] }[code]; return this.ruf('Input.dispatchKeyEvent', { type: an ? 'keyDown' : 'keyUp', windowsVirtualKeyCode: vk, code, key }); }
+  taste(an, code) { const [key, vk] = { ArrowLeft: ['ArrowLeft', 37], ArrowRight: ['ArrowRight', 39], ArrowUp: ['ArrowUp', 38], KeyA: ['a', 65], KeyS: ['s', 83], KeyD: ['d', 68], Escape: ['Escape', 27], Space: [' ', 32] }[code]; return this.ruf('Input.dispatchKeyEvent', { type: an ? 'keyDown' : 'keyUp', windowsVirtualKeyCode: vk, code, key }); }
   async druecke(code) { await this.taste(true, code); await warte(40); await this.taste(false, code); }
   text(id) { return this.js(`document.getElementById("${id}").textContent`); }
   da(id) { return this.js(`(()=>{const e=document.getElementById("${id}"),r=e.getBoundingClientRect();if(!r.width)return false;const t=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return !!t&&(t===e||e.contains(t))})()`); }
@@ -199,6 +204,68 @@ async function bereitUndStart(a, b) {
   await b.tipp('#zz-los');
   ok(await a.bis('!document.getElementById("zz-los").disabled'), 'Gerät 2 bereit, Gerät 1 darf starten');
   await a.tipp('#zz-los');
+}
+
+// Pause: eine Taste hält beide an, "Weiter" geht auf jedem Gerät
+const imBild = f => f.js(`JSON.stringify([!document.getElementById('pause').hidden, ${T}.spiel().zeit, !document.getElementById('zz-pause').hidden && document.getElementById('zz-pause').textContent])`).then(JSON.parse);
+async function pausen(a, b) {
+  const steht = async text => {
+    await warte(500); const p = [await imBild(a), await imBild(b)]; await warte(500); const q = [await imBild(a), await imBild(b)];
+    ok(p.every(x => x[0] && /beide/.test(x[2])) && p[0][1] === p[1][1] && q[0][1] === p[0][1] && q[1][1] === p[0][1], text + ': Pausenbild auf beiden, beide stehen im selben Augenblick');
+  };
+  const laeuft = async text => {
+    await warte(500); const p = [await imBild(a), await imBild(b)]; await warte(500); const q = [await imBild(a), await imBild(b)];
+    ok(q.every((x, i) => !x[0] && !x[2] && x[1] > p[i][1]), text + ': läuft auf beiden weiter');
+  };
+  await a.tipp('#pause-knopf'); await steht('Pause-Taste auf Gerät 1');
+  await a.foto('12-pause'); await b.foto('12-pause-handy');
+  await b.tipp('#pause-weiter'); await laeuft('"Weiter" auf Gerät 2');
+  await b.druecke('Space'); await steht('Leertaste auf Gerät 2');
+  await b.druecke('Space'); await laeuft('Leertaste noch einmal');
+  await Promise.all([a.druecke('Space'), b.druecke('Space')]); await steht('beide zugleich');
+  await a.tipp('#pause-weiter'); await laeuft('"Weiter" auf Gerät 1');
+}
+
+// Verbunden bleiben: Schlaf und tote Leitungen mitten im Kampf, zweites "Zurück"
+async function halten(a, b) {
+  console.log('   Verbunden bleiben');
+  const codes = vermittlung(a).length;
+  await a.tipp('#zz-wahl-zurueck'); await b.tipp('#zz-wahl-zurueck');
+  ok(await a.bisDa('zz-weiter') && await b.bisDa('zz-weiter'), 'zweites "Zurück": beide sehen "Ihr seid noch verbunden"');
+  await a.foto('13-noch-verbunden'); await b.foto('13-noch-verbunden-handy');
+  await a.tipp('#zz-weiter'); await b.tipp('#zz-weiter');
+  ok(await a.bisDa('zz-roboter') && await b.bisDa('zz-roboter'), '"Weiter zu zweit": wieder bei der Roboterwahl');
+  await mitschreiben(a); await mitschreiben(b);
+  await bereitUndStart(a, b); await kaempft(a); await kaempft(b);
+  await haemmern(a, 'ArrowRight', 5); await haemmern(b, 'ArrowLeft', 9); await warte(1500); await ruhe(a); await ruhe(b);
+  const weiter = async (name, wer) => {
+    ok(await a.bis('!document.getElementById("pause-weiter").disabled && !document.getElementById("pause").hidden', 25000) && await b.bis('!document.getElementById("pause-weiter").disabled && !document.getElementById("pause").hidden', 25000), name + ': wieder verbunden, beide in der Pause');
+    await warte(500);
+    const p = [await imBild(a), await imBild(b)];
+    ok(p[0][1] === p[1][1], name + ': beide am selben Punkt');
+    await wer.tipp('#pause-weiter'); await warte(700);
+    const q = [await imBild(a), await imBild(b)];
+    ok(q.every((x, i) => !x[0] && x[1] > p[i][1]), name + ': "Weiter" setzt beide fort');
+  };
+  await b.ruf('Debugger.enable'); b.ruf('Debugger.pause'); await warte(8000);
+  ok(/kurz weg/.test((await imBild(a))[2]) && await a.js('document.getElementById("pause-weiter").disabled'), 'Gerät 2 schläft 8 s: Hinweis auf Gerät 1, "Weiter" gesperrt');
+  await a.foto('14-kurz-weg');
+  await b.ruf('Debugger.resume'); await b.ruf('Debugger.disable');
+  await weiter('aufgewacht', a);
+  for (const [name, tot] of [['taub', '__stumm()'], ['geschlossen', '__zu()']]) {
+    await warte(3500);
+    const vorher = Date.now();
+    await b.js(tot); if (name === 'taub') await a.js(tot);
+    ok(await a.bis('/kurz weg/.test(document.getElementById("zz-pause").textContent) && !document.getElementById("pause").hidden', 9000), 'Leitung ' + name + ': Gerät 1 sucht das andere');
+    await weiter('Leitung ' + name + ' (' + ((Date.now() - vorher) / 1000).toFixed(1) + ' s)', b);
+  }
+  await vergleich(a, b, 'Kampf mit drei Unterbrechungen');
+  // "Zurück" fällt genau in die Lücke und wird nachgeliefert
+  await warte(3500); await b.js('__zu()'); await a.bis('!document.getElementById("pause").hidden', 9000);
+  await a.tipp('#pause-zurueck');
+  ok(await a.da('zz-roboter') && await a.js('document.getElementById("zz-los").disabled'), 'Zurück während der Suche: Roboterwahl, kein Start möglich');
+  ok(await b.bisDa('zz-roboter', 25000) && await meldung(a, '/wählt noch/'), 'nach der Suche kommt das andere Gerät mit, weiter verbunden');
+  console.log('          Anfragen an die Vermittlung dabei: Gerät 1 ' + (vermittlung(a).length - codes));
 }
 
 async function lauf() {
@@ -252,17 +319,14 @@ async function lauf() {
   ok(await a.bis('!document.getElementById("zz-stockt").hidden', 1800), 'Gerät 2 hängt: Hinweis auf Gerät 1');
   await a.foto('08-wartet');
   ok(await a.bis('document.getElementById("zz-stockt").hidden', 4000), 'danach geht es von selbst weiter');
-  await a.js(`${T}.duell().gl.pause(true)`); await warte(400);
-  const z = [await a.js(`${T}.spiel().zeit`), await b.js(`${T}.spiel().zeit`)]; await warte(400);
-  ok(z[0] === z[1] && await a.js(`${T}.spiel().zeit`) === z[0], 'Anhalten hält beide Geräte im selben Augenblick an');
-  await b.js(`${T}.duell().gl.pause(false)`); await warte(400);
-  ok(await a.js(`${T}.spiel().zeit`) > z[0] && await b.js(`${T}.spiel().zeit`) > z[0], 'weiter geht es auch vom anderen Gerät');
+  await pausen(a, b);
   // Absichtlich verfälscht: Gerät 2 holt sich den richtigen Stand
   await b.js(`${T}.spiel().kaempfer[0].akku=3;${T}.spiel().kaempfer[1].x-=5`); await warte(2500);
   ok(await b.js(`${T}.spiel().kaempfer[0].akku`) > 3 && !await b.js(`${T}.duell().gl.abweichung()`), 'verfälschter Stand auf Gerät 2 wird berichtigt');
   await b.tipp('#ende-knopf');
   ok(await b.bisDa('zz-roboter') && await a.bisDa('zz-roboter') && await meldung(a, '/zurückgegangen/'), 'Zurück im Kampf: eine Stufe zurück, das andere Gerät kommt mit, weiter verbunden');
   await a.foto('09-zurueck');
+  await halten(a, b);
   await a.tipp('#zz-roboter [data-id=bo]'); await b.tipp('#zz-roboter [data-id=bo]');
   await a.js('localStorage.setItem("kinderspiele.blechkrawall.farbe.bo","gruen")');
   await a.tipp('#zz-arena [data-id=mole]');
@@ -273,7 +337,7 @@ async function lauf() {
 
   console.log('5. Abbruch der Verbindung');
   await a.zu();
-  ok(await meldung(b, '/Verbindung ist weg/', 12000) && await b.da('zz-erstellen') && await b.js(`${T}.spiel()===null`), 'Gerät 1 plötzlich weg: Hinweis auf Gerät 2, neuer Code möglich');
+  ok(await meldung(b, '/hat die Verbindung beendet/', 12000) && await b.da('zz-erstellen') && await b.js(`${T}.spiel()===null`), 'Gerät 1 schließt das Spiel: Hinweis auf Gerät 2, neuer Code möglich');
   await b.foto('11-verbindung-weg');
 
   console.log('6. Verschiedene Versionen, allein spielen');

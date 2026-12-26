@@ -646,7 +646,8 @@ async function pruefen(basis) {
   await starte('bo', 'still');
   for (const n of ['links', 'rechts', 'hoch', 'runter', 'schlag', 'tritt', 'spezial']) k[n] = await kn(n);
   const feld = await mitte('#feld'), streifen = await mitte('#streifen');
-  sag('iPad: Knöpfe etwa 104 px', Object.values(k).every(r => r.w >= 100 && r.h >= 100), Object.values(k).map(r => r.w.toFixed(0)).join(','));
+  const kr = await mitte('#pfeile'), rund = ['schlag', 'tritt', 'spezial'].map(n => k[n]);
+  sag('iPad: Knöpfe etwa 104 px, Steuerkreuz über 220 px', rund.every(r => r.w >= 100 && r.h >= 100) && kr.w >= 220 && kr.h >= 220, rund.map(r => r.w.toFixed(0)).join(',') + ', Kreuz ' + kr.w.toFixed(0));
   sag('Knöpfe liegen unter dem Kampfbild, nichts verdeckt', Object.values(k).every(r => r.t >= feld.b - 0.5) && streifen.t >= feld.b - 0.5);
   const ende = await mitte('#ende-knopf');
   sag('Zurück im Kampf: oben links, mindestens 112 x 52', ende.w >= 112 && ende.h >= 52 && ende.l < 40 && ende.t < 40);
@@ -677,8 +678,18 @@ async function pruefen(basis) {
   await zieh(1, { x: k.rechts.x, y: k.hoch.y });
   e = await E(); sag('Ecke neben Springen: springen und laufen zugleich', e.hoch && e.rechts, JSON.stringify(e));
   // Loslassen weit außerhalb
+  // Der Daumen bleibt liegen: kleine Wege genügen, die Mitte ist neutral, über den Rand hinaus steuert er weiter
+  await zieh(1, { x: kr.x, y: kr.y });
+  sag('Daumen in der Mitte: nichts gedrückt', nichts(await E()));
+  const wohin = async (dx, dy) => { await zieh(1, { x: kr.x + dx, y: kr.y + dy }); const e = await E(); return Object.keys(e).filter(n => e[n]).join('+'); };
+  const wege = [await wohin(40, 0), await wohin(-40, 0), await wohin(0, 40), await wohin(0, -40), await wohin(-40, -40), await wohin(40, 12)];
+  sag('Daumen liegt und schiebt 40 px: jede Richtung kommt an', wege.join() === 'rechts,links,runter,hoch,links+hoch,rechts', wege.join());
+  await js(`(()=>{const d=BK.Steuerung.eingabe.drueck;d.length=0;return 0})()`);
+  await wohin(40, -28); await wohin(40, -26); await wohin(40, -28);
+  sag('An der Grenze zum Springen flackert nichts', (await js(`BK.Steuerung.eingabe.drueck.filter(d=>d==='sprung').length`)) <= 1);
+  sag('Weit über den Rand gezogen: steuert weiter', await wohin(420, 10) === 'rechts');
   await zieh(1, { x: 590, y: 200 });
-  sag('Finger ins Kampfbild gezogen: nichts gedrückt', nichts(await E()));
+  sag('Finger ins Kampfbild gezogen: steuert weiter, kein Angriff', (await E()).rechts && !(await F()).an.some(n => /schlag|tritt|spezial/.test(n)));
   await ab(1);
   sag('Außerhalb losgelassen: kein hängender Knopf', nichts(await E()) && (await F()).an.length === 0);
 
@@ -752,7 +763,7 @@ async function pruefen(basis) {
     const ks = [];
     for (const n of ['links', 'rechts', 'hoch', 'runter', 'schlag', 'tritt', 'spezial']) ks.push(await kn(n));
     const fe = await mitte('#feld'), en = await mitte('#ende-knopf');
-    sag(w + 'x' + h + ': Knöpfe mindestens 60 px, ganz im Bild, unter dem Kampfbild', ks.every(r => r.w >= 60 && r.h >= 60 && r.l >= 0 && r.r <= w && r.b <= h && r.t >= fe.b - 0.5), Math.min(...ks.map(r => r.w)).toFixed(0) + ' px, Kampfbild ' + fe.h.toFixed(0) + ' px hoch');
+    sag(w + 'x' + h + ': Knöpfe mindestens 60 px, Kreuz mindestens 120, ganz im Bild, unter dem Kampfbild', (await mitte('#pfeile')).w >= 120 && ks.every((r, i) => (i < 4 || r.w >= 60 && r.h >= 60) && r.l >= 0 && r.r <= w && r.b <= h && r.t >= fe.b - 0.5), Math.min(...ks.map(r => r.w)).toFixed(0) + ' px, Kampfbild ' + fe.h.toFixed(0) + ' px hoch');
     let frei = true; for (let i = 0; i < ks.length; i++) for (let j = i + 1; j < ks.length; j++) { const p = ks[i], q = ks[j]; if (p.l < q.r && q.l < p.r && p.t < q.b && q.t < p.b) frei = false; }
     sag(w + 'x' + h + ': Knöpfe überlappen nicht', frei);
     sag(w + 'x' + h + ': Zurück mindestens 112 x 52', en.w >= 112 && en.h >= 52);

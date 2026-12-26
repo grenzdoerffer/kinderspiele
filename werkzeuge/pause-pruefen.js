@@ -14,7 +14,7 @@ const RAENDER = { 1180: { top: 24, bottom: 20, left: 0, right: 0 }, 844: { top: 
 const klick = s => `document.querySelector(${JSON.stringify(s)}).click()`;
 // start: Schritte bis ins laufende Spiel [JS, Wartezeit ms]; zeit: Spielzeit in Sekunden (läuft im Spiel, vorwärts
 // oder rückwärts); amStart: wahr auf dem Startbild; zaehlt: Vorzählen in ms; mitte, darunter: Taste oben in der Mitte
-// oder unter "Zurück"
+// oder unter "Zurück"; hinten: Zeichenfläche des Spiels, die auch auf flachen Handys hinter der Taste liegen darf
 const SPIELE = {
   daecherkatze: { start: [['localStorage.setItem("kinderspiele.daecherkatze.geschichte","1")', 1200], [klick('#strecken button'), 2500]],
     zeit: 'KatzeTest.zustand().zeit', amStart: 'KatzeTest.phase()==="start"' },
@@ -25,6 +25,8 @@ const SPIELE = {
   sudoku: { start: [[klick('.stufe-knopf'), 400]], zeit: '(t=>+t[0]*60+ +t[1])(document.getElementById("zeit").textContent.split(":"))', grob: true, darunter: true,
     amStart: '!document.getElementById("start-schirm").hidden' },
   rhythmus: { frage: '?test=1', start: [['', 1500], [klick('.lied-knopf'), 3000]], zeit: '__rhythmusTest.zeit()', amStart: '__rhythmusTest.phase()==="start"', zaehlt: 2100 },
+  blechkrawall: { start: [['localStorage.setItem("kinderspiele.blechkrawall.uebung","fertig")', 100], [klick('#frei-knopf'), 300], [klick('#roboter-wahl [data-id=bo]'), 300], [klick('#start-knopf'), 5500]],
+    zeit: 'BlechkrawallTest.spiel().zeit', amStart: '!document.getElementById("gegner-schirm").hidden', hinten: 'buehne' },
   rennen: { start: [[klick('.welt'), 100], ['new Promise(r=>{const u=setInterval(()=>{if(Rennen.Lauf.phase==="rennen"){clearInterval(u);r()}},50)})', 1200]],
     zeit: 'Rennen.Lauf.zeit', amStart: 'document.getElementById("startschirm").style.display!=="none"', zaehlt: 2100 },
   modenschau: { start: [['', 2500], [klick('#zu-schau'), 400], [klick('[data-stufe=leicht]'), 400], [klick('#motto-liste button'), 400], [klick('#motto-los'), 900], [klick('#fertig'), 3500]],
@@ -111,7 +113,7 @@ async function lauf() {
           else {
             const soll = [s.mitte ? m.vw / 2 - 32 : rand.left + (s.darunter ? 10 : 132), rand.top + (s.darunter ? 72 : 10), 64, 52];
             sag('Lage', m.ist.every((v, i) => Math.abs(v - soll[i]) < 0.7), m.ist + ' statt ' + soll);
-            sag('darunter', !m.drunter.length, m.drunter.join()); sag('verdeckt', m.frei);
+            const drunter = m.drunter.filter(n => n !== s.hinten); sag('darunter', !drunter.length, drunter.join()); sag('verdeckt', m.frei);
           }
           await foto('spiel');
           await tipp('#pause-knopf'); let z = await steht('Taste'); await foto('pause');

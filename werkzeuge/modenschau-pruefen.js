@@ -10,10 +10,10 @@ let saat = 1;
 const zufall = () => (saat = (saat * 48271) % 2147483647) / 2147483647;
 const wahl = l => l[Math.floor(zufall() * l.length)];
 
-const ERLAUBT = 'elegant glitzernd rockig sommerlich winterlich maerchenhaft futuristisch western zirkus sportlich'.split(' ');
+const ERLAUBT = 'elegant glitzernd rockig sommerlich winterlich maerchenhaft futuristisch western zirkus sportlich geheimnisvoll maritim abenteuerlich nostalgisch blumig'.split(' ');
 TEILE.forEach(t => {
   const m = String((t[3] || {}).merkmale || '').split(' ').filter(Boolean);
-  if (m.length < 1 || m.length > 3 || m.some(x => !ERLAUBT.includes(x))) melde('Merkmale bei ' + t[1]);
+  if (m.length < 1 || m.length > 4 || m.some(x => !ERLAUBT.includes(x))) melde('Merkmale bei ' + t[1]);
   if (!fs.existsSync(path.join(ordner, 'bilder', t[2]))) melde('Bild fehlt ' + t[2]);
 });
 L.MOTTOS.forEach(m => { if (!fs.existsSync(path.join(ordner, 'bilder', 'laufsteg', m.id + '.jpg'))) melde('Hintergrund fehlt ' + m.id); });
@@ -38,7 +38,7 @@ const texte = new Set();
 for (const stufe of ['leicht', 'mittel', 'schwer']) {
   const S = L.STUFEN[stufe], haeufig = {};
   for (let i = 0; i < 10000; i++) {
-    const m = L.MOTTOS[i % 8], a = L.aufgabe(m.id, stufe, zufall);
+    const m = L.MOTTOS[i % L.MOTTOS.length], a = L.aufgabe(m.id, stufe, zufall);
     if (!a) { melde(stufe + ' ' + m.id + ': keine Aufgabe'); continue; }
     if (a.wuensche.length !== S.wuensche || new Set(a.wuensche).size !== S.wuensche) melde('Anzahl Wünsche ' + a.wuensche);
     if (!gueltig(a.muster)) melde('Muster-Look ungültig ' + m.id);
@@ -52,6 +52,17 @@ for (const stufe of ['leicht', 'mittel', 'schwer']) {
   console.log(stufe + ': 10000 Aufgaben geprüft' + (S.wuensche ? ', ' + Object.keys(haeufig).length + ' verschiedene Wünsche' : ''));
 }
 console.log('Wünsche:', [...texte].sort().join(' | '));
+
+// Jedes Motto muss auch fünf Wünsche auf einmal hergeben (Vorrat für eine schwerere Stufe)
+L.STUFEN.probe = Object.assign({}, L.STUFEN.schwer, { wuensche: 5 });
+L.MOTTOS.forEach(m => {
+  let fehlt = 0;
+  for (let i = 0; i < 500; i++) { const a = L.aufgabe(m.id, 'probe', zufall); if (!a || !a.wuensche.every(w => L.erfuellt(w, a.muster)) || L.farbpunkte(a.muster) !== 10) fehlt++; }
+  if (fehlt) melde(m.id + ': fünf Wünsche ' + fehlt + ' von 500 mal nicht möglich');
+  const passend = g => TEILE.filter(t => t[0] === g && m.merkmale.some(x => t[3].merkmale.split(' ').includes(x))).length;
+  console.log(m.name + ': passend ' + L.GRUPPEN.map(g => g + ' ' + passend(g)).join(', '));
+});
+delete L.STUFEN.probe;
 
 // Takt: Abstände, Anzahl, Halte-Posen, Grenzen
 for (const stufe of ['leicht', 'mittel', 'schwer']) for (const st of Object.keys(L.BPM)) for (let i = 0; i < 1000; i++) {
@@ -78,7 +89,7 @@ for (const stufe of ['mittel', 'schwer']) {
 for (const stufe of ['mittel', 'schwer']) {
   let summe = 0, ab15 = 0, max = 0;
   for (let i = 0; i < 10000; i++) {
-    const a = L.aufgabe(L.MOTTOS[i % 8].id, stufe, zufall), z = L.leer();
+    const a = L.aufgabe(L.MOTTOS[i % L.MOTTOS.length].id, stufe, zufall), z = L.leer();
     const kleid = zufall() < 0.3;
     L.GRUPPEN.forEach(g => {
       if (g === 'kleid' ? !kleid : (kleid && (g === 'oberteil' || g === 'unterteil'))) return;

@@ -2,7 +2,7 @@
 // (werkzeuge/modenschau-pruefen.js). MODE(TEILE, FARBEN, SCHMINKE.ARTEN) liefert alle Funktionen.
 var MODE = function (TEILE, FARBEN, SCHMINK) {
   'use strict';
-  var GRUPPEN = ['frisur', 'kopfschmuck', 'oberteil', 'unterteil', 'kleid', 'schuhe', 'brille', 'kette', 'tasche'];
+  var GRUPPEN = ['frisur', 'kopfschmuck', 'oberteil', 'unterteil', 'kleid', 'schuhe', 'brille', 'kette', 'ohrringe', 'ruecken', 'tasche'];
   var ARTEN = ['lippen', 'lid', 'rouge'];
 
   // ---------- Farbregeln (auch für "Zufall") ----------
@@ -48,7 +48,7 @@ var MODE = function (TEILE, FARBEN, SCHMINK) {
   }
   function hat(T, merkmale) { return T.merkmale.some(function (m) { return merkmale.indexOf(m) >= 0; }); }
   function leer() {
-    return { frisur: null, oberteil: null, unterteil: null, kleid: null, schuhe: null, kopfschmuck: null, brille: null, kette: null, tasche: null,
+    return { frisur: null, oberteil: null, unterteil: null, kleid: null, schuhe: null, kopfschmuck: null, brille: null, kette: null, ohrringe: null, ruecken: null, tasche: null,
       lippen: { farbe: null, staerke: 1 }, lid: { farbe: null, staerke: 1 }, rouge: { farbe: null, staerke: 1 } };
   }
 
@@ -67,14 +67,23 @@ var MODE = function (TEILE, FARBEN, SCHMINK) {
     { id: 'weltraum', name: 'Weltraum', merkmale: ['futuristisch', 'glitzernd'], farben: ['blau', 'lila', 'schwarz', 'weiss'], musik: 'rockig', schmink: ['lid', 'lippen-zart'] },
     { id: 'maerchenschloss', name: 'Märchenschloss', merkmale: ['maerchenhaft', 'elegant'], farben: ['rosa', 'lila', 'blau', 'gold'], musik: 'elegant', schmink: ['lippen-zart', 'rouge', 'lid'] },
     { id: 'wilder-westen', name: 'Wilder Westen', merkmale: ['western'], farben: ['braun', 'rot', 'blau'], musik: 'rockig', schmink: ['rouge', 'lippen-zart'] },
-    { id: 'schneetag', name: 'Schneetag', merkmale: ['winterlich', 'sportlich'], farben: ['weiss', 'blau', 'rot'], musik: 'elegant', schmink: ['rouge', 'lippen-zart'] }
+    { id: 'schneetag', name: 'Schneetag', merkmale: ['winterlich', 'sportlich'], farben: ['weiss', 'blau', 'rot'], musik: 'elegant', schmink: ['rouge', 'lippen-zart'] },
+    { id: 'filmpremiere', name: 'Filmpremiere', merkmale: ['elegant', 'glitzernd'], farben: ['gold', 'schwarz', 'rot'], musik: 'elegant', schmink: ['lippen-rot', 'lippen-kraeftig', 'lid'] },
+    { id: 'maskenball', name: 'Maskenball', merkmale: ['geheimnisvoll', 'elegant'], farben: ['lila', 'blau', 'gold', 'schwarz'], musik: 'elegant', schmink: ['lippen-kraeftig', 'lid'] },
+    { id: 'unterwasser', name: 'Unterwasserwelt', merkmale: ['maritim', 'glitzernd'], farben: ['blau', 'weiss', 'rosa', 'gold'], musik: 'froehlich', schmink: ['lid', 'lippen-zart'] },
+    { id: 'dschungel', name: 'Dschungel', merkmale: ['abenteuerlich', 'sportlich'], farben: ['braun', 'gelb', 'weiss'], musik: 'rockig', schmink: ['rouge', 'lippen-zart'] },
+    { id: 'jazzclub', name: 'Jazzclub', merkmale: ['nostalgisch', 'elegant'], farben: ['schwarz', 'gold', 'rot', 'weiss'], musik: 'froehlich', schmink: ['lippen-rot', 'lippen-kraeftig', 'lid'] },
+    { id: 'kirschbluete', name: 'Kirschblütenfest', merkmale: ['blumig', 'sommerlich'], farben: ['rosa', 'weiss', 'lila'], musik: 'elegant', schmink: ['lippen-zart', 'rouge'] },
+    { id: 'piratenschiff', name: 'Piratenschiff', merkmale: ['abenteuerlich', 'maritim'], farben: ['rot', 'schwarz', 'braun', 'weiss'], musik: 'rockig', schmink: ['lid', 'lippen-kraeftig'] },
+    { id: 'geisterschloss', name: 'Geisterschloss', merkmale: ['geheimnisvoll', 'rockig'], farben: ['schwarz', 'lila', 'rot'], musik: 'rockig', schmink: ['lid', 'lippen-kraeftig'] }
   ];
   function motto(id) { return MOTTOS.filter(function (m) { return m.id === id; })[0]; }
 
   // ---------- Wünsche ----------
   var MERKMALWORT = { elegant: 'Etwas Elegantes', glitzernd: 'Etwas Glitzerndes', rockig: 'Etwas Rockiges', sommerlich: 'Etwas Sommerliches',
     winterlich: 'Etwas Winterliches', maerchenhaft: 'Etwas Märchenhaftes', futuristisch: 'Etwas aus der Zukunft', western: 'Etwas für Cowgirls',
-    zirkus: 'Etwas für den Zirkus', sportlich: 'Etwas Sportliches' };
+    zirkus: 'Etwas für den Zirkus', sportlich: 'Etwas Sportliches',
+    geheimnisvoll: 'Etwas Geheimnisvolles', maritim: 'Etwas vom Meer', abenteuerlich: 'Etwas für Abenteuer', nostalgisch: 'Etwas wie früher', blumig: 'Etwas mit Blumen' };
   // Eindeutige Wunschfarben: [Farbnamen, "-e Schuhe", "Etwas …"]
   var WUNSCHFARBEN = {
     rot: [['Rot', 'Weinrot', 'Bordeaux'], 'Rote', 'Rotes'], rosa: [['Rosa', 'Pink', 'Altrosa', 'Rosenrot'], 'Rosa', 'Rosafarbenes'],
@@ -84,7 +93,9 @@ var MODE = function (TEILE, FARBEN, SCHMINK) {
     gelb: [['Gelb', 'Sonnengelb', 'Senfgelb'], 'Gelbe', 'Gelbes']
   };
   var DINGE = { kleid: 'Ein Kleid', hut: 'Ein Hut', muetze: 'Eine Mütze', rock: 'Ein Rock', hose: 'Eine Hose', stiefel: 'Stiefel',
-    kopfschmuck: 'Etwas für den Kopf', brille: 'Eine Brille', kette: 'Eine Kette', tasche: 'Eine Tasche' };
+    kopfschmuck: 'Etwas für den Kopf', brille: 'Eine Brille', kette: 'Eine Kette', tasche: 'Eine Tasche',
+    ohrringe: 'Ohrringe', maske: 'Eine Maske', schal: 'Etwas um den Hals', fluegel: 'Flügel', umhang: 'Ein Umhang', laterne: 'Eine Laterne' };
+  var ZUBEHOER = ['brille', 'kette', 'ohrringe', 'ruecken', 'tasche'];
   var SCHMINKWUNSCH = { 'lippen-kraeftig': 'Kräftiger Lippenstift', 'lippen-zart': 'Zarter Lippenstift', 'lippen-rot': 'Roter Lippenstift', lid: 'Lidschatten', rouge: 'Rouge' };
   var ROTE_LIPPEN = ['kirschrot', 'klassikrot'];
 
@@ -100,7 +111,10 @@ var MODE = function (TEILE, FARBEN, SCHMINK) {
   function erfuellt(id, z) {
     var p = id.split(':'), l = getragen(z);
     if (p[0] === 'merkmal') return l.some(function (e) { return e.teil.merkmale.indexOf(p[1]) >= 0; });
-    if (p[0] === 'ding') return l.some(function (e) { return e.gruppe === p[1] || e.teil.art === p[1]; });
+    if (p[0] === 'ding') return l.some(function (e) { 
+      // "Eine Brille" meint keine Maske, "Eine Kette" keinen Schal, "Eine Tasche" keine Laterne.
+      return e.teil.art === p[1] || (e.gruppe === p[1] && !(e.teil.art && ZUBEHOER.indexOf(e.gruppe) >= 0));
+    });
     if (p[0] === 'farbe') return l.some(function (e) {
       // "Etwas Rotes" meint Kleidung und Zubehör, nicht die Haare.
       return (p[2] ? e.gruppe === p[2] : e.gruppe !== 'frisur') && WUNSCHFARBEN[p[1]][0].indexOf(farbe[e.datei]) >= 0;
@@ -142,7 +156,7 @@ var MODE = function (TEILE, FARBEN, SCHMINK) {
         if (!(anziehen('oberteil') && anziehen('unterteil'))) { z.oberteil = z.unterteil = null; benutzt = []; if (!anziehen('kleid')) continue; }
       }
       anziehen('schuhe'); anziehen('frisur');
-      mischen(['kopfschmuck', 'tasche', 'kette', 'brille'], zufall).forEach(function (g) { if (getragen(z).length < 5 || zufall() < 0.5) anziehen(g); });
+      mischen(['kopfschmuck', 'tasche', 'kette', 'brille', 'ohrringe', 'ruecken'], zufall).forEach(function (g) { if (getragen(z).length < 5 || zufall() < 0.5) anziehen(g); });
       m.schmink.forEach(function (s) {
         var a = s.split('-')[0];
         if (z[a].farbe) return;
@@ -169,7 +183,7 @@ var MODE = function (TEILE, FARBEN, SCHMINK) {
       if (e.teil.art === 'stiefel') dazu('schuhe', 'ding:stiefel');
       if (e.teil.art === 'hut' || e.teil.art === 'muetze') dazu('kopf', 'ding:' + e.teil.art);
       if (e.gruppe === 'kopfschmuck' && !e.teil.art) dazu('kopf', 'ding:kopfschmuck');
-      if (e.gruppe === 'brille' || e.gruppe === 'kette' || e.gruppe === 'tasche') dazu('zubehoer', 'ding:' + e.gruppe);
+      if (ZUBEHOER.indexOf(e.gruppe) >= 0) dazu('zubehoer', 'ding:' + (e.teil.art || e.gruppe));
     });
     m.schmink.forEach(function (s) { dazu('schmink', 'schmink:' + s); });
     return l;

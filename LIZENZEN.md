@@ -128,7 +128,8 @@ SOFTWARE.
 
 ## Modenschau (spiele/modenschau/)
 
-- Laufsteg-Hintergründe (bilder/laufsteg/): mit dem KI-Bildgenerator von Canva aus eigenen Prompts erzeugt (keine fertigen Canva-Grafiken), Dezember 2026.
+- Acht Hintergründe (filmpremiere, maskenball, unterwasser, dschungel, jazzclub, kirschbluete, piratenschiff, geisterschloss) und 28 Accessoires (Kronen, Hüte, Masken, Brillen, Ketten, Schals, Ohrringe, Flügel, Umhang, Laterne, Korb, Taschen): selbst erzeugt mit der lokalen Bild-KI Z-Image-Turbo (KI-generiert), Dezember 2026, danach selbst ausgeschnitten und umgefärbt.
+- Die übrigen Laufsteg-Hintergründe (bilder/laufsteg/): mit dem KI-Bildgenerator von Canva aus eigenen Prompts erzeugt (keine fertigen Canva-Grafiken), Dezember 2026.
 - Musik, Geräusche und die Zeichnungen der Jury: selbst erzeugt im Spiel (Web Audio und SVG).
 
 ## Bilder der Dächerkatze (spiele/daecherkatze/bilder/)
