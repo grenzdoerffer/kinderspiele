@@ -535,7 +535,7 @@
     waehleStufe: function (id) { wahl.stufe = id; merken('stufe', id); },
     rekord: function () { const r = rekord(wahl.stufe); return r ? 'Rekord: Platz ' + r.platz + ' in ' + zeitText(r.zeit) : 'noch kein Rekord'; },
     tipp: function () { return R.ALLEIN.some(function (s) { return !!rekord(s[0]); }) ? '' : 'Halte „Schneller“, aber teile dir die Kraft ein. Halte einen Pfeil, um nach innen oder außen zu lenken. '; },
-    tasten: 'Pfeil hoch ist schneller, Pfeil links und rechts lenken, Leertaste macht Pause.',
+    get tasten() { return (wahl.ort.id === 'seite' ? 'Pfeil rechts ist schneller, Pfeil hoch und runter lenken' : 'Pfeil hoch ist schneller, Pfeil links und rechts lenken') + ', Leertaste macht Pause.'; },
     los: los
   });
   Sport.menue('hindernis', {

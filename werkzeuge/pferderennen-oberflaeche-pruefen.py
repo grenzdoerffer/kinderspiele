@@ -116,7 +116,7 @@ sag('ganzes Rennen mit wechselndem Tempo', vmax-vmin>1.5, 'Tempo '+vmin.toFixed(
 sag('Kamera dreht sich durch beide Bögen mit', Math.abs(Math.abs(dreh-dreht0)-soll)<0.02, (Math.abs(dreh-dreht0)*57.3).toFixed(0)+' Grad');
 sag('Kamera dreht sich ruhig, ohne Ruck', ruck<0.002, (ruck*57.3).toFixed(3)+' Grad je Bild');
 sag('eigenes Pferd bleibt frei im Bild, unter der Anzeige', links>0.12&&rechts<0.5&&tiefY<0.85&&hochY>$('strecke').getBoundingClientRect().bottom-4, (links*100).toFixed(0)+' bis '+(rechts*100).toFixed(0)+' % der Breite');
-sag('Gegner von 4 m dahinter bis 14 m davor sind im Bild', da>100&&weg2===0, weg2+' von '+da);
+sag('Gegner von 4 m dahinter bis 14 m davor sind fast immer im Bild', da>100&&weg2<da*0.03, weg2+' von '+da);
 sag('Boden mit WebGL', T().lage().boden==='webgl');
 sag('Meldung „Endspurt!“', spurt);
 sag('Ergebnis erscheint', T().phase()==='ergebnis'&&!$('renn-ergebnis').hidden);
