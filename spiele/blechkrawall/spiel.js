@@ -449,7 +449,8 @@
     anhalten: () => { BK.Steuerung.loslassen(); if (duell && !folgt) duell.gl.pause(true); },
     weiter: () => { BK.Steuerung.loslassen(); if (duell && !folgt) duell.gl.pause(false); },
     zurueck: () => { if (spiel) beende(); },
-    darfWeiter: () => !hochkant() && !(duell && zuzweit.fehlt())
+    darfWeiter: () => !hochkant() && !(duell && zuzweit.fehlt()),
+    taste: { code: 'KeyP', text: 'oder Taste P' }          // die Leertaste ist hier der Spezialangriff
   });
   function pauseFolgt() {
     if (spiel.phase === 'fertig' || duell.gl.pauseOffen() || !!spiel.pause === pause.steht()) return;
@@ -466,7 +467,7 @@
     anhalten: () => pause.anhalten(),
     schluss: raeumeAb,
     ergebnis: () => { if (duell && spiel) ergebnisZuZweit(); },
-    start: () => { location.href = '../../zuzweit/index.html?v=10.0'; }
+    start: () => { location.href = '../../zuzweit/index.html?v=10.1'; }
   });
 
   const klick = (id, tue) => $(id).addEventListener('click', tue);
@@ -478,7 +479,7 @@
   klick('frei-knopf', () => { arena = loseArena(); zeige('gegner-schirm'); });
   klick('werkstatt-knopf', () => { werk = roboter; zeige('werk-schirm'); });
   // Zurück: immer genau eine Stufe
-  klick('menue-knopf', () => { location.href = '../../index.html?v=10.0'; });
+  klick('menue-knopf', () => { location.href = '../../index.html?v=10.1'; });
   klick('gegner-zurueck', () => zeige('start-schirm'));
   klick('vor-zurueck', () => zeige('start-schirm'));
   klick('geschichte-zurueck', () => zeige('start-schirm'));
