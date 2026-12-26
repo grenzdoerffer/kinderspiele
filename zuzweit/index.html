@@ -15,11 +15,11 @@
 <link rel="stylesheet" href="../css/stil.css?v=6.13">
 <style>
 /* Kacheln wie auf der Startseite (css/stil.css), hier mittig nebeneinander, auch wenn es erst eine ist */
-#kacheln { --spalten: 4; --reihen: 1; display: flex; flex-wrap: wrap; width: 100%; padding: 0 var(--rand) 14px; }
+#kacheln { --spalten: 5; --reihen: 1; display: flex; flex-wrap: wrap; width: 100%; padding: 0 var(--rand) 14px; }
 #menue #titel { padding: 0 var(--zk-breite); }
 .zurueck-knopf { z-index: 10; }
 #titel span:nth-child(6) { color: #ff5d9e; }
-#kacheln { --k: clamp(130px, min(var(--breite), var(--hoehe)), 260px); }
+#kacheln { --k: clamp(100px, min(var(--breite), var(--hoehe)), 260px); }
 </style>
 </head>
 <body>
@@ -45,6 +45,10 @@
     <a href="../spiele/pferdesport/?v=8.0&zuzweit" class="kachel">
       <img src="../spiele/pferdesport/kachel.webp?v=8.0" alt="" width="3" height="4" draggable="false">
       <span class="name">Pferderennen</span>
+    </a>
+    <a href="../spiele/vierballons/?v=1.0" class="kachel">
+      <img src="../spiele/vierballons/kachel.webp?v=1.0" alt="" width="3" height="4" draggable="false">
+      <span class="name">Vier Ballons</span>
     </a>
   </nav>
 </main>
