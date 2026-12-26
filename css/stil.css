@@ -113,6 +113,10 @@ html, body {
 #neu-laden:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(120,90,190,0.25); }
 #neu-laden:disabled { opacity: 0.8; }
 
+/* Impressum und Datenschutz unten links. Kommt der Feedback-Knopf zurück, braucht er einen anderen Platz. */
+#rechtliches { position: fixed; left: max(8px, env(safe-area-inset-left)); bottom: max(14px, env(safe-area-inset-bottom)); display: flex; }
+#rechtliches a { display: flex; align-items: center; min-height: 48px; padding: 0 0.6rem; font-size: 0.95rem; color: #5a4390; touch-action: manipulation; }
+
 @media (prefers-reduced-motion: reduce) {
   .z, #titel span { animation: none; }
 }
@@ -139,6 +143,8 @@ html, body {
   #kacheln { --rand: 1rem; --luecke: 0.6rem; --platz: 104px; margin-top: 0.5rem; }
   #version { margin-top: 0.4rem; font-size: 0.7rem; line-height: 1; }
   #neu-laden { top: max(6px, env(safe-area-inset-top)); bottom: auto; min-height: 44px; }
+  #rechtliches { top: max(6px, env(safe-area-inset-top)); bottom: auto; }
+  #rechtliches a { min-height: 44px; padding: 0 0.4rem; font-size: 0.8rem; }
 }
 @media (orientation: landscape) and (max-height: 350px) {
   #titel { font-size: 2rem; }

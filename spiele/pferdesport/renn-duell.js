@@ -1,4 +1,4 @@
-// Galopprennen zu zweit, Rechenteil: Beide Geräte rechnen dasselbe Rennen aus Stufe, Saat und den Eingaben beider
+// Galopprennen und Hindernisrennen zu zweit, Rechenteil: Beide Geräte rechnen dasselbe Rennen aus Stufe, Saat und den Eingaben beider
 // Reiterinnen (renn-logik.js rechnet überall gleich). Verschickt werden nur Eingaben mit der Nummer ihres Rechenschritts.
 // Die eigene Eingabe wirkt sofort. Trifft eine fremde etwas später ein, wird ab dem letzten gemeinsamen Stand neu
 // gerechnet und der kleine Unterschied im Bild weich ausgeglichen. Kein Netz, keine Oberfläche.
@@ -7,17 +7,17 @@
 (function (wurzel) {
   'use strict';
   const R = typeof module !== 'undefined' && module.exports ? require('./renn-logik.js') : wurzel.Renn;
-  const GAS_AUS = 0, GAS_AN = 1, HOCH = 2, RUNTER = 3;
+  const GAS_AUS = 0, GAS_AN = 1, HOCH = 2, RUNTER = 3, SPRUNG = 4;
   const ganz = function (n) { return typeof n === 'number' && n >= 0 && n < 1e6 && Math.floor(n) === n; };
 
-  function neu(stufe, saat, ich) {
+  function neu(stufe, saat, ich, huerden) {
     const er = 1 - ich;
     const eingaben = [[], []];               // je Reiterin: [Schritt, Art], nach Schritten geordnet
-    let sicher = R.neu(stufe, saat, 2, ich), sTick = 0, sZeiger = [0, 0];
+    let sicher = R.neu(stufe, saat, 2, ich, huerden), sTick = 0, sZeiger = [0, 0];
     let schau = R.kopie(sicher), tick = 0, zeiger = [0, 0];
     let fremdBis = 0;                        // für alle Schritte davor sind die fremden Eingaben vollständig
     let bestaetigt = 0;                      // so viele eigene Eingaben hat das andere Gerät
-    let nachrechnen = false, weg = false, spruenge = 0;
+    let nachrechnen = false, weg = false, wegAb = 0, spruenge = 0;
     const versatz = schau.pferde.map(function () { return { x: 0, l: 0 }; });
 
     // Rechnet st von Schritt "von" bis "bis"; z zählt mit, welche Eingaben schon verbraucht sind.
@@ -28,8 +28,10 @@
           while (z[nr] < l.length && l[z[nr]][0] <= t) {
             const art = l[z[nr]++][1];
             if (art === GAS_AUS || art === GAS_AN) R.gas(st, art === GAS_AN, nr);
+            else if (art === SPRUNG) R.springen(st, nr);
             else R.bahnwechsel(st, art === HOCH ? -1 : 1, nr);
           }
+          if (weg && nr === er && t >= wegAb) { const h = R.naechste(st, st.pferde[er]); if (h && h.rest < 0.4) R.springen(st, er); }     // ohne Reiterin springt es von selbst
         }
         R.schritt(st);
       }
@@ -79,7 +81,7 @@
         let zuletzt = fremdBis;
         for (let i = 0; i < neue.length; i++) {
           const e = neue[i];
-          if (!Array.isArray(e) || !ganz(e[0]) || !ganz(e[1]) || e[1] > RUNTER || e[0] < zuletzt || e[0] > p.t) return false;
+          if (!Array.isArray(e) || !ganz(e[0]) || !ganz(e[1]) || e[1] > SPRUNG || e[0] < zuletzt || e[0] > p.t) return false;
           zuletzt = e[0];
         }
         neue.forEach(function (e) { l.push([e[0], e[1]]); if (e[0] < tick) nachrechnen = true; });
@@ -90,13 +92,13 @@
       // Das andere Gerät ist weg: sein Pferd läuft ruhig allein weiter.
       allein: function () {
         if (weg) return;
-        weg = true;
+        weg = true; wegAb = fremdBis;
         eingaben[er].push([fremdBis, GAS_AUS]);
         if (fremdBis < tick) nachrechnen = true;
         fremdBis = Infinity;
       },
-      // Steht das Ergebnis der beiden Reiterinnen auf beiden Geräten fest?
-      entschieden: function () { return sicher.pferde[ich].zeit !== null && (weg || sicher.pferde[er].zeit !== null); },
+      // Steht das Ergebnis der beiden Reiterinnen (im Ziel oder ausgeschieden) auf beiden Geräten fest?
+      entschieden: function () { const da = function (p) { return p.zeit !== null || !!p.raus; }; return da(sicher.pferde[ich]) && (weg || da(sicher.pferde[er])); },
       // Endstand vom gemeinsamen Stand aus; die Nachzügler werden zu Ende gerechnet.
       endstand: function () {
         const st = R.kopie(sicher), z = sZeiger.slice();
@@ -122,7 +124,7 @@
     };
   }
 
-  const Duell = { neu: neu, uhr: uhr, GAS_AUS: GAS_AUS, GAS_AN: GAS_AN, HOCH: HOCH, RUNTER: RUNTER };
+  const Duell = { neu: neu, uhr: uhr, GAS_AUS: GAS_AUS, GAS_AN: GAS_AN, HOCH: HOCH, RUNTER: RUNTER, SPRUNG: SPRUNG };
   if (typeof module !== 'undefined' && module.exports) module.exports = Duell;
   else wurzel.RennDuell = Duell;
 })(this);

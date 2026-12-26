@@ -3,7 +3,7 @@
 // Vier Fenstergrößen, jeweils ohne und mit nachgestelltem Geräterand.
 // Aufruf:  node werkzeuge/zurueck-pruefen.js [seite,seite] [Ordner für Bildschirmfotos]   -> "GESAMT: OK"
 // Seiten: seifenblasen sudoku orca frechdachse pferdesport rhythmus daecherkatze wuerfel rennen modenschau
-//         blechkrawall ballduell vierballons dreier zuzweit denksport bilderraetsel lichteraus leitungen schiebebild verbindungsprobe liederheft startseite. Neues Spiel: unten bei SEITEN eintragen.
+//         blechkrawall ballduell vierballons dreier zuzweit denksport bilderraetsel lichteraus leitungen schiebebild wimmelbild verbindungsprobe liederheft startseite. Neues Spiel: unten bei SEITEN eintragen.
 'use strict';
 const fs = require('fs'), path = require('path'), http = require('http'), os = require('os');
 const { spawn } = require('child_process');
@@ -18,6 +18,7 @@ const zeig = (an, aus) => `(()=>{${JSON.stringify(aus)}.forEach(i=>{const e=docu
 // Je Seite: Liste von [Name des Bildschirms, Schritt dorthin (JS), Wartezeit ms]
 const SEITEN = {
   startseite: ['index.html', [['feedback', klick('#feedback-knopf'), 300], ['feedback-danke', zeig(['feedback-danke'], ['feedback-form'])]]],
+  datenschutz: ['datenschutz.html', [['seite', '']]],
   seifenblasen: ['spiele/seifenblasen/', [['start', ''], ['spiel', klick('.stufe-knopf'), 500],
     ['ergebnis', zeig(['ergebnis-schirm'], [])]]],
   sudoku: ['spiele/sudoku/', [['start', ''], ['spiel', klick('.stufe-knopf'), 500],
@@ -67,6 +68,7 @@ const SEITEN = {
     ['ergebnis', klick('#ende-knopf') + ';' + klick('[data-stufe=mittel]') + ';(async()=>{for(const k of "1212121"){dispatchEvent(new KeyboardEvent("keydown",{key:k}));await new Promise(r=>setTimeout(r,650))}})()', 300]]],
   dreier: ['spiele/dreier/', [['start', ''], ['spiel', klick('[data-stufe=schwer]'), 500],
     ['ergebnis', klick('#ende-knopf') + ';' + klick('[data-stufe=leicht]') + ';(async()=>{for(const k of "74859"){dispatchEvent(new KeyboardEvent("keydown",{code:"Numpad"+k}));await new Promise(r=>setTimeout(r,300))}})()', 300]]],
+  wimmelbild: ['spiele/wimmelbild/', [['start', ''], ['spiel', klick('[data-stufe=leicht]'), 2500], ['ergebnis', zeig(['fertig'], [])]]],
   zuzweit: ['zuzweit/', [['auswahl', '']]],
   denksport: ['denksport/', [['auswahl', '']]],
   schiebebild: ['spiele/schiebebild/', [['start', ''], ['spiel', klick('[data-stufe=schwer]'), 400],

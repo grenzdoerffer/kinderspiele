@@ -121,7 +121,7 @@ def main():
                 z = m.group(2)
                 if z and not extern.match(z) and '?v=' not in z:
                     fehler.append('%s: Link ohne ?v=: %s' % (rel, z))
-        for m in re.finditer(r'''['"][^'"]*\.html(?!\?v=)['"]''', text):
+        for m in re.finditer(r'''['"](?!https?:)[^'"]*\.html(?!\?v=)['"]''', text):
             fehler.append('%s: .html-Link ohne ?v=: %s' % (rel, m.group(0)))
 
     for b, v in ver.items():

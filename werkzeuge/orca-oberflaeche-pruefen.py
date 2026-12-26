@@ -30,7 +30,7 @@ const stufe=location.hash.slice(1).split('-')[0], art=location.hash.slice(1).spl
 try{
 if(art==='beruehrung') document.body.classList.add('touch');
 bild(3);
-[...document.querySelectorAll('.stufe-knopf')].filter(k=>k.textContent.startsWith({mittel:'Leicht',schwer:'Mittel',meister:'Schwer'}[stufe]))[0].click();
+[...document.querySelectorAll('.stufe-knopf')].filter(k=>k.textContent.startsWith({leicht:'Sehr leicht',mittel:'Leicht',schwer:'Mittel',meister:'Schwer'}[stufe]))[0].click();
 sag('Tipp auf die Stufe startet sofort', T().phase()==='spiel' && T().zustand().id===stufe);
 document.getElementById('ende-knopf').click(); sag('Zurück zum Startbild', T().phase()==='start');
 const e1=taste('keydown','Space',' '); sag('Leertaste startet das Spiel', T().phase()==='spiel' && e1.defaultPrevented);
@@ -195,7 +195,7 @@ if __name__ == '__main__':
                 foto(h, g, ziel / ('orca-%s-%s.png' % (h, g.replace(',', 'x'))))
         print('Fotos in', ziel); sys.exit(0)
     ausgaben = [lauf(EXTRA, 'extra', g) for g in GROESSEN]
-    for stufe in ('mittel', 'schwer', 'meister'):
+    for stufe in ('leicht', 'mittel', 'schwer', 'meister'):
         for art in ('tasten', 'beruehrung'):
             ausgaben.append(lauf(BOT, stufe + '-' + art))
     ausgaben.append(lauf(BOT, 'mittel-beruehrung', '868,482'))

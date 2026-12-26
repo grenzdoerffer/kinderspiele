@@ -3,7 +3,7 @@
   'use strict';
   const O = window.Orca, Bild = window.Bild, Ton = window.Ton;
   const $ = function (id) { return document.getElementById(id); };
-  const MENUE = '../../index.html?v=7.0';
+  const MENUE = '../../index.html?v=7.1';
   const STUFE_KEY = 'kinderspiele.orca.stufe';
   const REKORD_KEY = 'kinderspiele.orca.rekord5.';   // neue Schlüssel, seit Schwung, Abwechslung und Punkte neu abgestimmt sind
 
@@ -11,7 +11,7 @@
   let W = 0, H = 0, dpr = 1;
   let st = null, bild = null, phase = 'start';         // start | spiel | ende
   let stufeId = lesen(STUFE_KEY);
-  const WAHL = ['mittel', 'schwer', 'meister'];        // im Spiel: Leicht, Mittel, Schwer
+  const WAHL = ['leicht', 'mittel', 'schwer', 'meister'];   // im Spiel: Sehr leicht, Leicht, Mittel, Schwer
   if (WAHL.indexOf(stufeId) < 0) stufeId = 'mittel';
   const tasten = O.tasten();
   let letzte = 0, speicher = 0, endeIn = 0, hochkant = false;

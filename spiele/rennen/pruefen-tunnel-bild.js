@@ -1,8 +1,10 @@
-// Pruefwerkzeug (wird im Spiel NICHT geladen): Eistunnel der Winterberge im echten Zeichner (Edge ohne Fenster).
+// Pruefwerkzeug (wird im Spiel NICHT geladen): Tunnel im echten Zeichner (Edge ohne Fenster), ohne Angabe der
+// Eistunnel der Winterberge. Andere Welt: WELT=sommerwald node ... (fuer spalt auch WELT=alle; der Bergpass zeichnet anders und ist nicht dabei).
 // Aufruf (im Projektordner):
 //   node spiele/rennen/pruefen-tunnel-bild.js spalt            Himmel und Landschaft in Signalfarbe: innen darf davon
 //                                                              ausser durch die Ausfahrt nichts zu sehen sein
 //   node spiele/rennen/pruefen-tunnel-bild.js zeit             Zeichenzeit je Bild im Tunnel und im Freien
+//   node spiele/rennen/pruefen-tunnel-bild.js runde <Ordner> [Nummer] [Beginn] [Schritt]   30 Fotos rund um den ersten Tunnel: Anfahrt, innen, von aussen
 //   node spiele/rennen/pruefen-tunnel-bild.js fotos <Ordner> [Nummer]   Bildschirmfotos (iPad quer, Handy quer)
 'use strict';
 const fs = require('fs'), path = require('path'), http = require('http'), os = require('os');
@@ -33,7 +35,7 @@ async function js(ausdruck) {
 function seite() {
   var R = Rennen, T = R.Technik;
   var P = window.P = {};
-  P.winter = function () { var l = []; for (var n = 1000; n <= 9999; n++) if (R.LandschaftWahl.schluessel(n) === 'winterberge') l.push(n); return l; };
+  P.nummern = function (welt) { var l = []; for (var n = 1000; n <= 14499; n++) if (R.LandschaftWahl.schluessel(n) === welt) l.push(n); return l; };
   P.aufbau = async function (nummer, bw, bh) {
     var land = R.LandschaftWahl.fuer(nummer);
     var daten = R.Strecke.zusammen(R.Zufallsstrecke.erzeuge(nummer, land, R.Daten.sommer), land);
@@ -57,19 +59,23 @@ function seite() {
   // Spalt-Test: Himmel, Boden, Dunst und Randobjekte in Magenta
   P.signal = function () {
     var z = P.z, d = Object.assign({}, z.daten);
-    d.farben = Object.assign({}, d.farben, { gras: { hell: '#ff00ff', dunkel: '#ff00ff' }, nebel: '#ff00ff' });
     z.daten = d;
-    z.zeichneHintergrund = function () { this.ctx.fillStyle = '#ff00ff'; this.ctx.fillRect(0, 0, this.breite, this.hoehe); };
+    P.farbe = function (f) { P.f = f; d.farben = Object.assign({}, d.farben, { gras: { hell: f, dunkel: f }, nebel: f }); };
+    P.farbe('#ff00ff');
+    z.zeichneHintergrund = function () { this.ctx.fillStyle = P.f; this.ctx.fillRect(0, 0, this.breite, this.hoehe); };
     // Randobjekte in Magenta; die Kurvenschilder (auch im Tunnel erlaubt) bleiben
     var echt = z.bildAn, rand = Object.keys(d.objekte).map(function (k) { return z.objekte[k].bild; });
     z.bildAn = function (b, sp, a, x, y, w, h) {
       if (rand.indexOf(b) < 0) return echt.apply(this, arguments);      // Hindernisse und Schilder sind im Tunnel erlaubt
-      this.ctx.fillStyle = '#ff00ff'; this.ctx.fillRect(x, y, w, h);
+      this.ctx.fillStyle = P.f; this.ctx.fillRect(x, y, w, h);
     };
   };
   P.spalt = function (seg, x) {
-    P.z.ctx.fillStyle = '#ff00ff'; P.z.ctx.fillRect(0, 0, P.z.breite, P.z.hoehe);   // auch nichts Stehengebliebenes
-    P.bild(seg, x);
+    function malen(f) {
+      P.farbe(f); P.z.ctx.fillStyle = f; P.z.ctx.fillRect(0, 0, P.z.breite, P.z.hoehe);   // auch nichts Stehengebliebenes
+      P.bild(seg, x);
+    }
+    malen('#ff00ff');
     var z = P.z, B = z.breite, H = z.hoehe, TU = R.Tunnel;
     var tiefe = T.kameraTiefe, basis = R.Strecke.finde(P.s, P.lauf.spieler.position);
     var v = TU.blick(z, basis, tiefe);
@@ -85,6 +91,14 @@ function seite() {
     var bild = z.ctx.getImageData(0, 0, B, H).data, frei = mx.getImageData(0, 0, B, H).data, i, n = 0, wo = null;
     for (i = 0; i < bild.length; i += 4)
       if (bild[i] > 190 && bild[i + 2] > 190 && bild[i + 1] < 70 && frei[i + 3] < 20) { n++; if (!wo) wo = [(i / 4) % B, Math.floor(i / 4 / B)]; }
+    if (n) {
+      // Gegenprobe mit Gruen: lila Korallen und Pilze sehen aus wie Magenta, ein echter Spalt wechselt die Farbe mit
+      malen('#00ff00');
+      var gruen = z.ctx.getImageData(0, 0, B, H).data;
+      n = 0; wo = null;
+      for (i = 0; i < bild.length; i += 4)
+        if (bild[i] > 190 && bild[i + 2] > 190 && bild[i + 1] < 70 && frei[i + 3] < 20 && gruen[i + 1] - bild[i + 1] > 60) { n++; if (!wo) wo = [(i / 4) % B, Math.floor(i / 4 / B)]; }
+    }
     return { innen: true, pixel: n, wo: wo, ausfahrt: v.ausfahrt };
   };
   P.zeit = function (liste, runden) {
@@ -123,10 +137,12 @@ async function main() {
     await cdp('Page.navigate', { url: 'http://127.0.0.1:' + server.address().port + '/spiele/rennen/' });
     for (let i = 0; i < 100; i++) { await warte(100); if (await js('document.readyState === "complete" && !!(window.Rennen && Rennen.StreckeGebaut)')) break; }
     await js('window.art = ' + JSON.stringify(art) + '; (' + seite + ')()');
-    const winter = await js('P.winter()');
+    const WELT = process.env.WELT || 'winterberge', welten = WELT === 'alle' ? ['winterberge', 'sommerwald', 'wueste', 'unterwasser', 'planet', 'versunkenestadt', 'korallenriff'] : [WELT];
+    let winter = await js(`P.nummern('${welten[0]}')`);
     const GERAETE = [['ipad', 1180, 820], ['handy', 844, 390]];
 
-    if (art === 'spalt') {
+    if (art === 'spalt') for (const welt of welten) {
+      winter = await js(`P.nummern('${welt}')`);
       let bilder = 0, schlimm = 0, mitAusfahrt = 0;
       for (let i = 0; i < 24; i++) {
         const nummer = winter[i * 61 % winter.length], g = GERAETE[i % 2];
@@ -145,7 +161,7 @@ async function main() {
           }
         }
       }
-      console.log('Spalt-Test: ' + bilder + ' Bilder innen (davon ' + mitAusfahrt + ' mit sichtbarer Ausfahrt), 24 Strecken, iPad und Handy; mit Spalt: ' + schlimm);
+      console.log('Spalt-Test ' + welt + ': ' + bilder + ' Bilder innen (davon ' + mitAusfahrt + ' mit sichtbarer Ausfahrt), 24 Strecken, iPad und Handy; mit Spalt: ' + schlimm);
       if (schlimm || !bilder) fehler++;
     }
 
@@ -185,6 +201,15 @@ async function main() {
           fs.writeFileSync(path.join(ordner, name + '-' + b + '.png'), Buffer.from(r.data, 'base64'));
         }
         console.log(name + ': Nr. ' + nummer + ', Tunnel ' + JSON.stringify(t));
+      }
+    }
+    if (art === 'runde') {
+      const ordner = process.argv[3]; fs.mkdirSync(ordner, { recursive: true });
+      const t = (await js(`P.aufbau(${parseInt(process.argv[4] || String(winter[5]), 10)}, 1180, 820)`))[0], N = await js('P.s.teile.length');
+      for (let i = 0; i < 30; i++) {
+        await js(`P.bild(${Math.round(t.von + parseInt(process.argv[5] || "-100", 10) + i * (parseInt(process.argv[6] || "0", 10) || N / 30))}, 0)`); await warte(40);
+        const r = await cdp('Page.captureScreenshot', { format: 'jpeg', quality: 80 });
+        fs.writeFileSync(path.join(ordner, String(i).padStart(2, '0') + '.jpg'), Buffer.from(r.data, 'base64'));
       }
     }
     if (konsole.length) { fehler++; console.log('Fehler in der Seite: ' + konsole.slice(0, 3).join('\n')); }
