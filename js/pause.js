@@ -6,7 +6,9 @@
 //     weiter: () => {...},         // alles weiterlaufen lassen (Zeit der Pause nicht nachholen)
 //     zurueck: () => {...},        // dasselbe wie "Zurück" im laufenden Spiel
 //     darfWeiter: () => true,      // wahlweise: false hält das Pausenbild fest (z. B. Handy hochkant)
-//     vorzaehlen: 3                // wahlweise: vor dem Weiterspielen 3, 2, 1 (für Spiele im Takt)
+//     vorzaehlen: 3,               // wahlweise: vor dem Weiterspielen 3, 2, 1 (für Spiele im Takt)
+//     taste: { code: 'KeyP', text: 'oder Taste P' }   // wahlweise: andere Taste statt der Leertaste; sie gilt dann auch,
+//                                  // während Strg oder Alt gehalten wird (für Spiele, die diese Tasten selbst benutzen)
 //   });
 //   pause.spielt(true)    beim Spielbeginn: Taste zeigen, Leertaste gilt
 //   pause.spielt(false)   bei Ergebnis, "Zurück", Startbild: Taste und Pausenbild weg (ruft weder weiter noch zurueck)
@@ -36,7 +38,7 @@
     const zurueck = mach('button', 'pause-zurueck', 'zurueck-knopf', 'Zurück');
     const text = mach('p', 'pause-text', 'pause-text', 'Pause');
     const weiterKnopf = mach('button', 'pause-weiter', 'pause-weiter', 'Weiter');
-    const taste = mach('p', 'pause-taste', 'pause-taste', 'oder Leertaste');
+    const taste = mach('p', 'pause-taste', 'pause-taste', o.taste ? o.taste.text : 'oder Leertaste');
     [zurueck, text, weiterKnopf, taste].forEach(e => schirm.appendChild(e));
     knopf.hidden = schirm.hidden = true;
     o.nach.parentNode.insertBefore(knopf, o.nach.nextSibling);
@@ -87,18 +89,21 @@
     weiterKnopf.addEventListener('click', weiter);
     zurueck.addEventListener('click', () => { if (lage === 'steht' || lage === 'zaehlt') { setze('aus'); o.zurueck(); } });
 
-    const istLeer = e => e.code === 'Space' || e.key === ' ';
+    const istLeer = e => o.taste ? e.code === o.taste.code : e.code === 'Space' || e.key === ' ';
     const weg = e => { e.preventDefault(); e.stopImmediatePropagation(); };
     window.addEventListener('keydown', e => {
       if (e.defaultPrevented) return;                     // hat das Spiel schon verbraucht (z. B. zum Starten)
-      if (lage === 'aus' || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (lage === 'aus' || e.metaKey || (!o.taste && (e.ctrlKey || e.altKey))) return;
       if (istLeer(e)) {
         weg(e); leer = true;
         if (e.repeat) return;
         if (lage === 'steht') weiter(); else anhalten();
       } else if (lage !== 'spielt') {
         if (e.key === 'Escape') { weg(e); if (!e.repeat) zurueck.click(); }
-        else if (e.key !== 'Tab' && e.key !== 'Enter') e.stopImmediatePropagation();
+        else if (e.key !== 'Tab' && e.key !== 'Enter') {
+          if (o.taste && e.key === 'Alt') e.preventDefault();     // sonst springt die Tastatur ins Menü des Browsers
+          e.stopImmediatePropagation();
+        }
       }
     }, true);
     // Auch das Loslassen abfangen, sonst drückt die Leertaste einen angewählten Knopf

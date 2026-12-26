@@ -164,7 +164,7 @@ class Fenster {
     if (!trifft) throw new Error(this.name + ': ' + wahl + ' ist verdeckt oder nicht da');
     for (const type of ['mousePressed', 'mouseReleased']) await this.ruf('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
   }
-  taste(an, code) { const [key, vk] = { ArrowLeft: ['ArrowLeft', 37], ArrowRight: ['ArrowRight', 39], ArrowUp: ['ArrowUp', 38], KeyA: ['a', 65], KeyS: ['s', 83], KeyD: ['d', 68], Escape: ['Escape', 27], Space: [' ', 32] }[code]; return this.ruf('Input.dispatchKeyEvent', { type: an ? 'keyDown' : 'keyUp', windowsVirtualKeyCode: vk, code, key }); }
+  taste(an, code) { const [key, vk] = { ArrowLeft: ['ArrowLeft', 37], ArrowRight: ['ArrowRight', 39], ArrowUp: ['ArrowUp', 38], KeyA: ['a', 65], KeyS: ['s', 83], KeyD: ['d', 68], Escape: ['Escape', 27], Space: [' ', 32], KeyP: ['p', 80], ControlLeft: ['Control', 17], AltLeft: ['Alt', 18] }[code]; return this.ruf('Input.dispatchKeyEvent', { type: an ? 'keyDown' : 'keyUp', windowsVirtualKeyCode: vk, code, key }); }
   async druecke(code) { await this.taste(true, code); await warte(40); await this.taste(false, code); }
   text(id) { return this.js(`document.getElementById("${id}").textContent`); }
   da(id) { return this.js(`(()=>{const e=document.getElementById("${id}"),r=e.getBoundingClientRect();if(!r.width)return false;const t=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return !!t&&(t===e||e.contains(t))})()`); }
@@ -220,9 +220,9 @@ async function pausen(a, b) {
   await a.tipp('#pause-knopf'); await steht('Pause-Taste auf Gerät 1');
   await a.foto('12-pause'); await b.foto('12-pause-handy');
   await b.tipp('#pause-weiter'); await laeuft('"Weiter" auf Gerät 2');
-  await b.druecke('Space'); await steht('Leertaste auf Gerät 2');
-  await b.druecke('Space'); await laeuft('Leertaste noch einmal');
-  await Promise.all([a.druecke('Space'), b.druecke('Space')]); await steht('beide zugleich');
+  await b.druecke('KeyP'); await steht('Taste P auf Gerät 2');
+  await b.druecke('KeyP'); await laeuft('Taste P noch einmal');
+  await Promise.all([a.druecke('KeyP'), b.druecke('KeyP')]); await steht('beide zugleich');
   await a.tipp('#pause-weiter'); await laeuft('"Weiter" auf Gerät 1');
 }
 

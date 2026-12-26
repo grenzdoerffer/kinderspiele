@@ -135,6 +135,8 @@ button { border: none; font-family: inherit; font-size: inherit; font-weight: 70
 #umschau-drehen .knopf { width: 21vmin; height: 20vmin; padding: 0; touch-action: none; }
 #umschau-gehen { position: absolute; right: calc(env(safe-area-inset-right, 0px) + 18px); bottom: calc(env(safe-area-inset-bottom, 0px) + 22px); display: flex; gap: 14px; align-items: flex-end; }
 #umschau-gehen button { min-height: max(60px, 11vmin); padding: 0 3.4vmin; border-radius: 22px; background: #fff; color: #1d2a3a; box-shadow: 0 5px 0 rgba(0,0,0,0.35); font-size: max(17px, 3.2vmin); font-weight: 800; }
+#umschau-gehen #umschau-voriges, #umschau-gehen #umschau-naechstes { width: max(138px, 24.5vmin); padding: 0; white-space: nowrap; }
+#umschau-gehen button:disabled { opacity: 0.45; }
 #umschau-gehen #umschau-weiter { background: #ffc61a; color: #35270a; }
 
 /* Im Sprung (Klasse "sprung" an #spiel): die vier Felder sind weg, stattdessen "Schraube" und "Salto".
