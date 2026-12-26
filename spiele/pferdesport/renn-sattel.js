@@ -1,9 +1,9 @@
-// Galopprennen aus der Jockeyperspektive: zweite Zeichnung neben renn-bild.js (Seitenansicht), gleiche Aufrufe, dieselben Regeln.
+// Galopprennen aus der Jockeyperspektive: zweite Zeichnung neben renn-bild.js (schräg von oben), gleiche Aufrufe, dieselben Regeln.
 // Lädt seine Bilder selbst: Landschaft und Boden des gewählten Orts, die fünf anderen Pferde von hinten, den eigenen Pferdekopf.
 // Neuer Ort: Eintrag in ORT und in ORTE (renn-daten.js), Bilder renn-sattel-fern_<ort>, -<boden>1 (nah) und -<boden>4 (fern).
 (function (wurzel) {
   'use strict';
-  const D = wurzel.RennDaten, R = wurzel.Renn, V = '?v=9.4';
+  const D = wurzel.RennDaten, R = wurzel.Renn, V = '?v=9.5';
   const BAHN = 1.55, SPRUNGWEITE = 6.6, HOCH = 2.35;       // Bahnbreite, Meter je Galoppsprung, Augenhöhe
   const LINKS = -1.6, RECHTS = 5 * BAHN + 1.6;             // Geländer
   const WEISS = ['#fbfcfa', '#b9c2bd', '#e9eeea', '#f4f6f4'];

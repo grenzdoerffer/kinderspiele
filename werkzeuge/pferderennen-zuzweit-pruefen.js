@@ -149,7 +149,7 @@ class Fenster {
     if (!trifft) throw new Error(this.name + ': ' + wahl + ' ist verdeckt oder nicht da');
     for (const type of ['mousePressed', 'mouseReleased']) await this.ruf('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
   }
-  // Tasten der Seitenansicht (39 Schneller, 38 und 40 Bahn); aus dem Sattel heißen sie hoch, links und rechts
+  // Tasten der Ansicht von oben (39 Schneller, 38 und 40 Bahn); aus dem Sattel heißen sie hoch, links und rechts
   taste(an, code = 39) { code = { 39: 38, 38: 37, 40: 39 }[code] || code; return this.ruf('Input.dispatchKeyEvent', { type: an ? 'keyDown' : 'keyUp', windowsVirtualKeyCode: code, key: { 37: 'ArrowLeft', 38: 'ArrowUp', 39: 'ArrowRight' }[code], code: { 37: 'ArrowLeft', 38: 'ArrowUp', 39: 'ArrowRight' }[code] }); }
   async leer() { for (const type of ['rawKeyDown', 'keyUp']) await this.ruf('Input.dispatchKeyEvent', { type, code: 'Space', key: ' ', windowsVirtualKeyCode: 32 }); }
   text(id) { return this.js(`document.getElementById("${id}").textContent`); }
@@ -330,7 +330,7 @@ async function hindernis() {
   await a.bis('/Verbunden/.test(document.getElementById("renn-rekord").textContent) && document.querySelectorAll(".kachelwahl:disabled").length === 2', 20000);
   ok(await a.da('renn-arten') && !await b.da('renn-arten'), 'Hindernis: das Rennen wählt Gerät 1');
   await a.tipp(kachel('rennen', 'hindernis')); await a.tipp(kachel('stufe', 'mittel'));
-  ok(await b.bis('document.getElementById("renn-titel").textContent==="Hindernisrennen"&&document.getElementById("renn-duo-stufe").textContent==="Stufe: Mittel"') && await a.js(`document.querySelector('${kachel('ort', 'seite')}').hidden`) && await b.js(`document.querySelector('${kachel('ort', 'seite')}').hidden`), 'Hindernis: Gerät 2 sieht Hindernisrennen und Stufe, "Seitlich" fehlt');
+  ok(await b.bis('document.getElementById("renn-titel").textContent==="Hindernisrennen"&&document.getElementById("renn-duo-stufe").textContent==="Stufe: Mittel"') && await a.js(`document.querySelector('${kachel('ort', 'seite')}').hidden`) && await b.js(`document.querySelector('${kachel('ort', 'seite')}').hidden`), 'Hindernis: Gerät 2 sieht Hindernisrennen und Stufe, "Von oben" fehlt');
   await b.tipp(kachel('ort', 'winter')); await warte(500); await a.foto('20-hindernis-wahl-1'); await b.foto('20-hindernis-wahl-2');
   if (FOTOS) for (const [w, h] of [[667, 375], [1180, 820]]) { await a.ruf('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false }); await warte(400); await a.foto('23-wahl-' + w); }
   ok(await a.js('(()=>{const z=document.getElementById("renn-menue").getBoundingClientRect();return [...document.querySelectorAll("#renn-arten button")].every(b=>{const r=b.getBoundingClientRect();return r.width>90&&r.height>=48&&(r.top>=z.bottom||r.left>=z.right)&&b.firstChild.scrollWidth<=b.firstChild.clientWidth+1})})()'), 'Hindernis: die Knöpfe für das Rennen sind frei und lesbar');

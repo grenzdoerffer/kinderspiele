@@ -20,13 +20,13 @@
       { id: 'violett', name: 'Violett', farbe: [132, 54, 172] },
       { id: 'orange', name: 'Orange', farbe: [255, 123, 18] }
     ],
-    // Sicht aus dem Sattel an einem dieser Orte (renn-sattel.js); "seite" = Ansicht von der Seite auf der Rennbahn (renn-bild.js)
+    // Sicht aus dem Sattel an einem dieser Orte (renn-sattel.js); "seite" = schräg von oben auf der Rennbahn (renn-bild.js), Kennung nie ändern
     ORTE: [
       { id: 'park', name: 'Rennbahn', bild: 'renn-sattel-fern_park' },
       { id: 'turnier', name: 'Turnier', bild: 'renn-sattel-fern_turnier' },
       { id: 'strand', name: 'Strand', bild: 'renn-sattel-fern_strand' },
       { id: 'winter', name: 'Winter', bild: 'renn-sattel-fern_winter' },
-      { id: 'seite', name: 'Seitlich', bild: 'renn-landschaft-04' }
+      { id: 'seite', name: 'Von oben', bild: 'renn-oben' }
     ]
   };
 })(this);

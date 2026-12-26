@@ -4,7 +4,7 @@
   'use strict';
   const R = window.Renn, D = window.RennDaten, Seite = window.RennBild, Sattel = window.RennSattel, B = window.RennBilder, Ton = window.Ton, Sport = window.Sport, Duell = window.RennDuell;
   const $ = function (id) { return document.getElementById(id); };
-  const MENUE = '../../index.html?v=9.4';
+  const MENUE = '../../index.html?v=9.5';
   const VOR = 'kinderspiele.pferdesport.galopp.', HVOR = 'kinderspiele.pferdesport.hindernis.';
 
   function lesen(k) { try { return localStorage.getItem(VOR + k); } catch (e) { return null; } }
@@ -27,7 +27,7 @@
   const rgb = function (f) { return 'rgb(' + f.join(',') + ')'; };
 
   const canvas = $('rennbahn'), c = canvas.getContext('2d', { alpha: false });
-  let Bild = Seite;                                // Zeichnung: Sattel (renn-sattel.js) oder Seite (renn-bild.js), gleiche Aufrufe
+  let Bild = Seite;                                // Zeichnung: Sattel (renn-sattel.js) oder schräg von oben (renn-bild.js), gleiche Aufrufe
   const imSattel = function () { return Bild === Sattel; };
   let M = null, L = null, dpr = 1, hochkant = false;
   let st = null, paare = null, phase = 'start';   // start | laden | zaehlen | lauf | ziel | ergebnis
@@ -128,7 +128,7 @@
   // Ansicht nach der Ortswahl; die Bilder der anderen Ansicht werden freigegeben. Im Sattel wechselt man die Bahn mit links und rechts.
   function ansichtSetzen() {
     Bild = ortId() === 'seite' ? Seite : Sattel;
-    if (imSattel()) B.freigeben(); else Sattel.freigeben();
+    if (imSattel()) { B.freigeben(); Seite.freigeben(); } else Sattel.freigeben();
     $('spiel').classList.toggle('sattel', imSattel());
     $('spiel').classList.toggle('hindernis', hin());
     hoch.textContent = imSattel() ? '◀' : '▲'; runter.textContent = imSattel() ? '▶' : '▼';
@@ -510,7 +510,7 @@
   function sportZeigen() {
     const rennen = Sport.rennen();
     startZeigen();
-    if (!rennen) { B.freigeben(); Sattel.freigeben(); }
+    if (!rennen) { B.freigeben(); Seite.freigeben(); Sattel.freigeben(); }
   }
   Sport.beiWechsel(sportZeigen);
 
