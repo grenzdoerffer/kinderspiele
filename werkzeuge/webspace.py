@@ -6,7 +6,7 @@
 # Welche Dateien oben sind, merkt sich .htstand.json auf dem Webspace. Was nicht von hier stammt, bleibt unberührt.
 import sys
 sys.stdout.reconfigure(encoding='utf-8')
-import contextlib, ctypes, ctypes.wintypes, hashlib, io, json, msvcrt, os, pathlib, re, secrets, shutil, subprocess, tarfile, tempfile, time, unicodedata
+import contextlib, ctypes, ctypes.wintypes, hashlib, io, json, msvcrt, os, pathlib, re, secrets, shutil, subprocess, tarfile, tempfile, time, unicodedata, zipfile
 import urllib.error, urllib.request
 from urllib.parse import quote
 
@@ -246,13 +246,38 @@ def frage(t, geheim=False):
     return getpass.getpass(t + ' ') if geheim else input(t + ' ')
 
 
-def seiten_passwort(ftp, a):
+def passwort_datei(a):
+    """Inhalt von anmelden/daten/passwort.php: nur ein Prüfwert, nicht das Passwort."""
     a = unicodedata.normalize('NFC', a.strip())
     salz = secrets.token_bytes(16)
     wert = {'wert': hashlib.pbkdf2_hmac('sha256', a.encode(), salz, RUNDEN).hex(), 'salz': salz.hex(), 'runden': RUNDEN, 'kennung': secrets.token_hex(8)}
+    return ('<?php exit; ?>\n' + json.dumps(wert)).encode()
+
+
+def zip_bauen(a, ziel):
+    """Die ganze Seite als ZIP zum Hochladen von Hand. Der Schutz steht vorn, damit er auch beim Entpacken zuerst da ist."""
+    if QUELLE == 'origin/main':
+        git('fetch', '-q', 'origin')
+    d = soll()
+    neu = ziel.with_name(ziel.name + '.neu')
+    with tarfile.open(fileobj=io.BytesIO(git('archive', '--format=tar', QUELLE, text=False))) as tar, zipfile.ZipFile(neu, 'w', zipfile.ZIP_DEFLATED) as zi:
+        def rein(name, inhalt):
+            i = zipfile.ZipInfo(name, time.localtime()[:6])
+            i.create_system, i.external_attr, i.compress_type = 3, 0o100644 << 16, zipfile.ZIP_DEFLATED
+            zi.writestr(i, inhalt)
+        for n in sorted(d, key=lambda n: (rang(n), n)):
+            rein(n, tar.extractfile(d[n][1]).read())
+            if n == SCHUTZ[1]:
+                rein('anmelden/daten/passwort.php', passwort_datei(a))
+        rein(STAND, json.dumps({n: d[n][0] for n in d}))     # damit das spätere Hochladen weiß, was schon da ist
+    os.replace(neu, ziel)
+    return len(d)
+
+
+def seiten_passwort(ftp, a):
     f, n = tempfile.mkstemp()
     try:
-        os.write(f, ('<?php exit; ?>\n' + json.dumps(wert)).encode())
+        os.write(f, passwort_datei(a))
         os.close(f)
         ftp.senden([(n, 'anmelden/daten/passwort.php')])
     finally:

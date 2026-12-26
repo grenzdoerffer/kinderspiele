@@ -1,11 +1,14 @@
 # Fenster für "Spieleseite einrichten" und "Spieleseite neues Passwort" (die beiden .cmd-Dateien starten es).
 # Eingaben bleiben im Fenster stehen, bis alles geklappt hat. Gespeichert wird nur der FTP-Zugang, verschlüsselt für
 # dieses Windows-Konto. Das Passwort der Seite geht nur als Prüfwert auf den Webspace.
-import ctypes, pathlib, queue, sys, threading, tkinter as tk
+import ctypes, os, pathlib, queue, subprocess, sys, threading, tkinter as tk
 from tkinter import ttk
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import webspace as w
 
+ZIP = pathlib.Path(os.environ.get('SPIELE_WEBSPACE_ZIP') or pathlib.Path.home() / 'Downloads/Spieleseite.zip')
+TITEL = {'einrichten': 'Spieleseite einrichten', 'passwort': 'Neues Passwort für die Spieleseite', 'zip': 'Spieleseite als ZIP'}
+KNOPF = {'einrichten': 'Einrichten', 'passwort': 'Passwort setzen', 'zip': 'ZIP erstellen'}
 FELDER = [('server', 'Server', 'wie bei der Vermittlung, z. B. w0123456.kasserver.com', False),
           ('name', 'FTP-Benutzername', '', False),
           ('passwort', 'FTP-Passwort', '', True),
@@ -18,7 +21,7 @@ class Fenster(tk.Tk):
         super().__init__()
         self.was, self.post, self.wert, self.feld, self.geheim = was, queue.Queue(), {}, {}, []
         self.fertig = None                  # None läuft noch nicht, True geklappt, False Fehler
-        self.title('Spieleseite einrichten' if was == 'einrichten' else 'Neues Passwort für die Spieleseite')
+        self.title(TITEL[was])
         self.resizable(False, False)
         r = ttk.Frame(self, padding=20)
         r.grid()
@@ -28,7 +31,7 @@ class Fenster(tk.Tk):
         self.gruppe(r, 'Passwort für die Spieleseite', SEITE)
         self.zeigen = tk.BooleanVar(self)
         ttk.Checkbutton(r, text='Passwörter anzeigen', variable=self.zeigen, command=self.umschalten).grid(row=self.zeile, column=1, sticky='w', pady=(4, 10))
-        self.knopf = ttk.Button(r, text='Einrichten' if was == 'einrichten' else 'Passwort setzen', command=self.start)
+        self.knopf = ttk.Button(r, text=KNOPF[was], command=self.start)
         self.knopf.grid(row=self.zeile + 1, column=1, sticky='ew', ipady=6)
         self.balken = ttk.Progressbar(r, mode='indeterminate')
         self.balken.grid(row=self.zeile + 2, column=0, columnspan=2, sticky='ew', pady=(12, 4))
@@ -86,13 +89,19 @@ class Fenster(tk.Tk):
         self.fertig = None
         self.knopf.state(['disabled'])
         self.balken.start(12)
-        self.melden('Prüfe die FTP-Anmeldung ...')
+        self.melden('Packe die ZIP ...' if self.was == 'zip' else 'Prüfe die FTP-Anmeldung ...')
         threading.Thread(target=self.arbeit, args=(d,), daemon=True).start()
         self.after(100, self.abholen)
 
     def arbeit(self, d):       # läuft nebenher, spricht nur über self.post mit dem Fenster
         sagen = lambda t: self.post.put(('text', t))
         try:
+            if self.was == 'zip':
+                w.zip_bauen(d['seite1'], ZIP)
+                if 'SPIELE_WEBSPACE_ZIP' not in os.environ:
+                    subprocess.Popen('explorer /select,"%s"' % ZIP)
+                self.post.put(('gut', 'Fertig. Die ZIP liegt hier:\n%s' % ZIP))
+                return
             if self.was == 'einrichten':
                 g = w.zugang_pruefen(d['server'], d['name'], d['passwort'], d['ordner'])
             elif w.ZUGANG.exists():
@@ -136,4 +145,4 @@ if __name__ == '__main__':
         ctypes.windll.shcore.SetProcessDpiAwareness(1)
     except (AttributeError, OSError):
         pass
-    Fenster('passwort' if sys.argv[1:] == ['passwort'] else 'einrichten').mainloop()
+    Fenster(sys.argv[1] if sys.argv[1:] and sys.argv[1] in TITEL else 'einrichten').mainloop()

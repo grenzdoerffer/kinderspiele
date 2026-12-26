@@ -3,7 +3,7 @@
 # Die Regeln der .htaccess liest hier ein kleiner Nachbau; den echten Apache prüft "webspace.py pruefen URL".
 import sys
 sys.stdout.reconfigure(encoding='utf-8')
-import json, os, pathlib, re, secrets, shutil, socket, subprocess, tempfile, time, urllib.error, urllib.parse, urllib.request
+import json, os, pathlib, re, zipfile, secrets, shutil, socket, subprocess, tempfile, time, urllib.error, urllib.parse, urllib.request
 hier = pathlib.Path(__file__).resolve().parent
 ftpserver = pathlib.Path(r'C:\SPIELE-LAUFMAPPE\liederheft\hochladen\testserver.py')
 tmp = pathlib.Path(tempfile.mkdtemp(prefix='webspace-'))
@@ -71,7 +71,7 @@ cfg.write_text(json.dumps({'cert': str(tmp / 'a.pem'), 'key': str(tmp / 'a.key')
 W, F = frei(), frei()
 web = subprocess.Popen(['php', '-S', '127.0.0.1:%d' % W, str(tmp / 'router.php')], cwd=tmp, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 ftp = subprocess.Popen([sys.executable, str(ftpserver), str(tmp / 'server'), str(cfg), str(F)], stderr=subprocess.DEVNULL)
-umg = dict(os.environ, SPIELE_WEBSPACE_KONFIG=str(tmp / 'konfig'), SPIELE_WEBSPACE_CACERT=str(tmp / 'a.pem'), SPIELE_WEBSPACE_STAND='HEAD')
+umg = dict(os.environ, SPIELE_WEBSPACE_KONFIG=str(tmp / 'konfig'), SPIELE_WEBSPACE_CACERT=str(tmp / 'a.pem'), SPIELE_WEBSPACE_STAND='HEAD', SPIELE_WEBSPACE_ZIP=str(tmp / 'Spieleseite.zip'))
 NETZ = 'http://127.0.0.1:%d' % W
 
 
@@ -188,6 +188,18 @@ try:
     neu = 'Neu-' + secrets.token_urlsafe(8)
     c = not fenster('passwort', {'seite1': ' ' + neu + ' ', 'seite2': neu})[0][0]; ruf('/anmelden/')
     ok(c == 0 and ruf('/', k)[0] == 401 and anmelden(SEITE)[0] == 401 and anmelden(neu)[0] == 303, 'neues Passwort meldet alle Geräte ab')
+    # ZIP von Hand: über einen halben Stand entpackt, zwischendurch und danach dicht
+    a = fenster('zip', {'seite1': SEITE, 'seite2': SEITE}, einfuegen=['seite1'])
+    zi = zipfile.ZipFile(tmp / 'Spieleseite.zip'); namen = zi.namelist()
+    ok(a[0][0] is True and namen[:3] == ['.htaccess', 'anmelden/daten/.htaccess', 'anmelden/daten/passwort.php'] and namen[-1] == '.htstand.json', 'ZIP: Schutz steht vorn')
+    ok(all(SEITE.encode() not in zi.read(n) for n in namen), 'ZIP: Passwort nicht im Klartext')
+    shutil.rmtree(ziel); ziel.mkdir()
+    zi.extract('.htaccess', ziel); zi.extract('index.html', ziel); zi.extract('anmelden/index.php', ziel); (ziel / 'icon-180.png').write_bytes(b'')
+    ok(ruf('/')[0] == 503 and ruf('/index.html')[0] == 503 and ruf('/.htstand.json')[0] == 403, 'ZIP: halb entpackt kommt nichts heraus')
+    zi.extractall(ziel); zi.close()
+    c, t = lauf('pruefen', NETZ); s, h, _ = anmelden(SEITE); k = (h['Set-Cookie'] or '').split(';')[0]
+    ok(c == 0 and s == 303 and ruf('/', k)[2] == b and (ziel / 'icon-180.png').stat().st_size > 1000, 'ZIP: entpackt, dicht, Anmeldung klappt')
+    c, t = lauf(); ok(c == 0 and 'aktuell' in t, 'ZIP: späteres Hochladen macht dort weiter')
 finally:
     web.kill(); ftp.kill()
     if '--behalten' in sys.argv: print(tmp)
