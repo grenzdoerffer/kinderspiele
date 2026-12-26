@@ -152,6 +152,12 @@ Rennen.Fern = {
     });
   },
 
+  // Nach einer Pause: die letzten Nachrichten um deren Dauer juenger machen, sonst springen die Autos
+  verschieben: function (r, ms) {
+    r.gegner.concat(r.verkehr || []).forEach(function (a) { if (a.letztes) a.letztes.t += ms; });
+    if (r.kiStand) r.kiStand += ms;
+  },
+
   // Ab jetzt rechnet dieses Geraet die Gegner und den Verkehr, genau von dort aus, wo sie gerade zu sehen sind
   uebernehmen: function (r) {
     if (r.fuehrt) return;

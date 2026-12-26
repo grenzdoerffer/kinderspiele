@@ -1,4 +1,5 @@
 // Welche Sportart ist gewählt? Gemerkt auf dem Gerät, Springreiten ist voreingestellt.
+// Dazu die eine Pause-Taste (js/pause.js) für beide Sportarten: Jede meldet mit pauseFuer an, was beim Anhalten geschieht.
 (function (wurzel) {
   'use strict';
   const KEY = 'kinderspiele.pferdesport.sportart';
@@ -14,6 +15,24 @@
       try { localStorage.setItem(KEY, art); } catch (e) { /* ignorieren */ }
       hoerer.forEach(function (f) { f(art); });
     },
-    beiWechsel: function (f) { hoerer.push(f); }
+    beiWechsel: function (f) { hoerer.push(f); },
+    // regeln: { anhalten, weiter, zurueck, darfWeiter } wie in js/pause.js
+    pauseFuer: function (sportart, regeln) { fuer[sportart] = regeln; },
+    pause: null,
+    pauseText: function (text) { zeile.textContent = text || ''; }          // Zeile unter "Pause", nur zu zweit
   };
+  const fuer = {}, el = function (id) { return document.getElementById(id); };
+  const pause = wurzel.Pause.neu({
+    nach: el('ende-knopf'),
+    anhalten: function () { fuer[art].anhalten(); },
+    weiter: function () { fuer[art].weiter(); },
+    zurueck: function () { fuer[art].zurueck(); },
+    darfWeiter: function () { return fuer[art].darfWeiter(); }
+  });
+  wurzel.Sport.pause = pause;
+  el('spiel').insertBefore(el('pause-knopf'), el('start-schirm'));          // aus der Leiste vom Springreiten heraus, gilt für beide
+  const zeile = document.createElement('p');
+  zeile.id = 'pause-zeile';
+  zeile.setAttribute('role', 'status');
+  el('pause').insertBefore(zeile, el('pause-weiter'));
 })(this);

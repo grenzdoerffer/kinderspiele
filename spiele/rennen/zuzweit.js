@@ -7,11 +7,12 @@ var Rennen = window.Rennen || {};
 window.Rennen = Rennen;
 
 // spiel: { farbe(), laden(nummer, fertig), ladeText(text), ladenAus(), aufstellen(nummer, plaetze, ich) -> Abdruck, losfahren(),
-//          weltwahl(an, text), menueZu(), fernWeg(nr), meldung(text), ergebnis(), neigung(), startbild(), wuerfeln(), lauf() }
+//          weltwahl(an, text), menueZu(), pauseAn(), pauseWeiter(), fernWeg(nr), meldung(text), ergebnis(), neigung(), startbild(), wuerfeln(), lauf() }
 Rennen.ZuZweit = (function () {
   var GERAETE = 2;               // die Verbindung kann bis zu vier
   var VORLAUF = 800;             // Millisekunden zwischen Startsignal und Countdown
   var SENDEN_MS = 45;
+  var ZAEHLEN_MS = 2100;         // so lange zaehlt js/pause.js vor dem Weiterfahren
   var STILLE_MAX = 1.5;          // Sekunden
   var VERSION = ((document.currentScript && document.currentScript.src || '').match(/[?&]v=([\d.]+)/) || [])[1] || '';
   var TEXTE = {
@@ -34,6 +35,9 @@ Rennen.ZuZweit = (function () {
     var andere = {};                       // Nummer -> { farbe, faehrt, bereit, abdruck, zeit }
     var fuehrer = 1, amt = 0, stille = 0;  // wer die Computergegner rechnet (fernautos.js), der wievielte Wechsel das ist, Sekunden ohne Nachricht davon
     var meinAbdruck = 0, startUm = 0, zuletztGesendet = 0, meineZeit = null, zielSeit = 0;
+    // Pause haelt beide an. pause = { seit: gemeinsame Uhrzeit }; pausen zaehlt sie, damit verspaetete Nachrichten nichts anrichten;
+    // weiterUm = dann laeuft die Rennzeit wieder. Wann es weitergeht, legt Geraet 1 fest.
+    var pause = null, pausen = 0, weiterUm = 0;
     var vonAuswahl = /[?&]zuzweit\b/.test(location.search);    // ueber die Seite "Zu zweit" gekommen
 
     // Die Uhr des Geraets, nicht performance.now(): Die bliebe stehen, solange das Geraet schlaeft
@@ -164,6 +168,16 @@ Rennen.ZuZweit = (function () {
         if (!(m.n > amt || (m.n === amt && von < ich)) || (phase !== 'rennen' && phase !== 'ziel')) return;
         amt = m.n; fuehrer = von; stille = 0;
         if (phase === 'rennen') Rennen.Fern.abgeben(spiel.lauf());
+      } else if (m.a === 'pause') {
+        if (phase !== 'rennen' || m.k !== pausen || typeof m.um !== 'number' || !isFinite(m.um)) return;
+        if (pause) pause.seit = Math.min(pause.seit, m.um);        // beide haben gleichzeitig gedrueckt
+        else { pause = { seit: m.um }; spiel.pauseAn(); }
+      } else if (m.a === 'weiterbitte') {
+        if (ich === 1 && phase === 'rennen' && pause && m.k === pausen) { gemeinsamWeiter(); spiel.pauseWeiter(); }
+      } else if (m.a === 'weiter') {
+        if (von !== 1 || phase !== 'rennen' || !pause || m.k !== pausen || !isFinite(m.um) || !isFinite(m.seit)) return;
+        weiterAb(m.seit, m.um);
+        spiel.pauseWeiter();
       } else if (m.a === 'bereit') {
         a.bereit = true;
         a.abdruck = m.ab;
@@ -219,6 +233,40 @@ Rennen.ZuZweit = (function () {
       if (phase === 'wahl') wahlText('');
     }
 
+    // ---------- Pause ----------
+    // Hier wurde angehalten (auch waehrend 3, 2, 1)
+    function anhalten() {
+      if (phase !== 'rennen' || pause) return;
+      pause = { seit: Math.max(jetzt(), weiterUm) };
+      if (einerFaehrt()) sicher({ a: 'pause', id: runde, k: pausen, um: pause.seit });
+    }
+    function weiterAb(seit, um) {
+      startUm += um - seit;
+      Rennen.Fern.verschieben(spiel.lauf(), um - seit);
+      weiterUm = um;
+      pause = null;
+      pausen++;
+      stille = 0;
+    }
+    function gemeinsamWeiter() {
+      var um = jetzt() + ZAEHLEN_MS;
+      sicher({ a: 'weiter', id: runde, k: pausen, seit: pause.seit, um: um });
+      weiterAb(pause.seit, um);
+    }
+    // "Weiter" gedrueckt: darf hier gleich vorgezaehlt werden?
+    function darfWeiter() {
+      if (phase !== 'rennen' || !pause) return true;
+      if (!verbunden || !einerFaehrt()) { weiterAb(pause.seit, jetzt() + ZAEHLEN_MS); return true; }     // faehrt allein
+      if (fehlt) return false;
+      if (ich === 1) { gemeinsamWeiter(); return true; }
+      sicher({ a: 'weiterbitte', id: runde, k: pausen });
+      return false;
+    }
+    function pauseText() {
+      if (!verbunden || !einerFaehrt()) return '';
+      return fehlt ? 'Das andere Gerät ist kurz weg. Es wird gesucht.' : 'Beide Autos stehen.';
+    }
+
     // ---------- Rennen ----------
     var letzteNummer = 0;
     // Nur Geraet 1. nummer 0 = dieselbe Strecke noch einmal
@@ -238,6 +286,7 @@ Rennen.ZuZweit = (function () {
       uebersicht = false;
       meineZeit = null;
       fuehrer = 1; amt = 0; stille = 0;
+      pause = null; pausen = 0; weiterUm = 0;
       jeder(function (a) { a.faehrt = true; a.bereit = false; a.zeit = null; });
       zeige('');
       spiel.menueZu();
@@ -426,7 +475,7 @@ Rennen.ZuZweit = (function () {
       else if (ev.key === 'Enter') { ev.preventDefault(); verbinden(); }
     });
     el('zz-start-zurueck').addEventListener('click', function () {
-      if (vonAuswahl) { location.href = '../../zuzweit/index.html?v=8.7'; return; }
+      if (vonAuswahl) { location.href = '../../zuzweit/index.html?v=8.8'; return; }
       zeige('');
       spiel.startbild();
     });
@@ -439,6 +488,8 @@ Rennen.ZuZweit = (function () {
       verbunden: function () { return verbunden; },
       ich: function () { return ich; },
       phase: function () { return phase; },
+      anhalten: anhalten, darfWeiter: darfWeiter, pauseText: pauseText,
+      pausiert: function () { return phase === 'rennen' && !!pause; },
       oeffnen: oeffnen, zurueck: zurueck, starten: starten, vorher: vorher, nachher: nachher, ergebnis: ergebnis,
       wunsch: function (art) {
         if (ich === 1) starten(art === 'neu' ? spiel.wuerfeln() : 0);

@@ -14,6 +14,8 @@ button { border: none; font-family: inherit; font-weight: 700; cursor: pointer; 
 .schirm button { touch-action: pan-y; }
 #buehne { width: 100%; height: 100%; display: block; }
 
+#pause-zeile { margin: -10px 0 22px; max-width: 34rem; font-size: 1.3rem; font-weight: 700; }
+#pause-zeile:empty { display: none; }
 #leiste { position: absolute; top: calc(var(--st) + 0.6rem); left: calc(var(--sl) + 0.7rem); right: calc(var(--sr) + 0.7rem); display: flex; align-items: center; justify-content: flex-end; gap: 0.6rem; min-height: 52px; pointer-events: none; }
 .tafel { background: var(--tafel); border: 2px solid var(--gold); box-shadow: 0 3px 8px rgba(40,30,15,0.25); border-radius: 0.9rem; padding: 0.45rem 0.9rem; font-size: 1.15rem; font-weight: 600; white-space: nowrap; }
 .tafel b { font-size: 1.4rem; }

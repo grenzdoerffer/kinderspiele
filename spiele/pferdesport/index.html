@@ -4,18 +4,19 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Pferdesport</title>
-<link rel="manifest" href="../../manifest.json?v=5.1">
+<link rel="manifest" href="../../manifest.json?v=5.2">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Pferdesport">
-<link rel="apple-touch-icon" href="../../icon-180.png?v=5.1">
+<link rel="apple-touch-icon" href="../../icon-180.png?v=5.2">
 <meta name="theme-color" content="#2e5d50">
-<link rel="stylesheet" href="../../css/leiste.css?v=5.1">
-<link rel="stylesheet" href="../../css/zurueck.css?v=5.1">
-<link rel="stylesheet" href="pferdesport.css?v=5.1">
-<link rel="stylesheet" href="renn.css?v=5.1">
-<style>#start-schirm { --platz: url(bilder/hintergrund.webp?v=5.1); }
-  #renn-start { --platz: url(bilder/renn-landschaft-04.webp?v=5.1); }</style>
+<link rel="stylesheet" href="../../css/leiste.css?v=5.2">
+<link rel="stylesheet" href="../../css/zurueck.css?v=5.2">
+<link rel="stylesheet" href="../../css/pause.css?v=5.2">
+<link rel="stylesheet" href="pferdesport.css?v=5.2">
+<link rel="stylesheet" href="renn.css?v=5.2">
+<style>#start-schirm { --platz: url(bilder/hintergrund.webp?v=5.2); }
+  #renn-start { --platz: url(bilder/renn-landschaft-04.webp?v=5.2); }</style>
 </head>
 <body>
 <div class="ios-leiste" aria-hidden="true" style="background-color: #ccd6de"></div>
@@ -44,12 +45,12 @@
     <div id="wahl">
       <div class="reihe" id="wahl-pferd" role="group" aria-label="Pferd"></div>
       <div class="reihe" id="wahl-reiterin" role="group" aria-label="Reiterin"></div>
-      <div class="tipp">Ist die goldene Marke im Feld, „Sprung“ drücken und halten. Im Streifen in der Mitte wird es perfekt!<span class="pc"> (Leertaste, Pfeil rechts)</span></div>
+      <div class="tipp">Ist die goldene Marke im Feld, „Sprung“ drücken und halten. Im Streifen in der Mitte wird es perfekt!<span class="pc"> (Pfeil hoch und rechts, Pause: Leertaste)</span></div>
       <div class="knoepfe">
         <button id="start-knopf" class="gross">Start</button>
       </div>
     </div>
-    <div class="version">Version 5.1</div>
+    <div class="version">Version 5.2</div>
   </div>
 
   <div id="ergebnis-schirm" class="schirm" hidden>
@@ -78,7 +79,7 @@
   <div id="renn-leiste" hidden>
     <div class="renn-reihe">
       <button type="button" id="renn-ende" class="zurueck-knopf">Zurück</button>
-      <div class="tafel">Platz <b id="r-platz">1</b> von 6</div>
+      <div class="tafel">Platz <b id="r-platz">1</b><span class="lang"> von 6</span></div>
       <div class="tafel">Noch <b id="r-rest">800</b> m</div>
       <div id="kraft"><div id="kraft-fuell"></div><div id="kraft-wort">Kraft</div></div>
     </div>
@@ -105,7 +106,7 @@
       <div id="renn-duo-stufe"></div>
       <div class="knoepfe"><button type="button" id="renn-start-knopf" class="gross">Start</button><button type="button" id="renn-zuzweit" class="gross leise">Zu zweit</button></div>
     </div>
-    <div class="version">Version 5.1</div>
+    <div class="version">Version 5.2</div>
   </div>
 
   <div id="renn-ergebnis" class="schirm" hidden>
@@ -141,6 +142,13 @@
       <button type="button" id="zz-eingeben" class="gross">Code eingeben</button>
     </div>
   </div>
+  <div id="zz-verbunden" class="schirm zz" hidden>
+    <button type="button" id="zz-verbunden-zurueck" class="zurueck-knopf">Zurück</button>
+    <h1>Ihr seid noch verbunden</h1>
+    <p>„Zurück“ beendet die Verbindung. Danach braucht ihr einen neuen Code.</p>
+    <p class="zz-meldung" role="alert"></p>
+    <button type="button" id="zz-weiter" class="gross">Weiter zu zweit</button>
+  </div>
   <div id="zz-code" class="schirm zz" hidden>
     <button type="button" id="zz-code-zurueck" class="zurueck-knopf">Zurück</button>
     <h1>Dein Code</h1>
@@ -164,23 +172,24 @@
   <div id="quer-hinweis" hidden>Bitte das Gerät quer halten.</div>
 </div>
 
-<script src="daten.js?v=5.1"></script>
-<script src="sport.js?v=5.1"></script>
-<script src="logik.js?v=5.1"></script>
-<script src="bildmasse.js?v=5.1"></script>
-<script src="geometrie.js?v=5.1"></script>
-<script src="bilder.js?v=5.1"></script>
-<script src="hindernisse.js?v=5.1"></script>
-<script src="bild.js?v=5.1"></script>
-<script src="ton.js?v=5.1"></script>
-<script src="spiel.js?v=5.1"></script>
-<script src="renn-daten.js?v=5.1"></script>
-<script src="renn-logik.js?v=5.1"></script>
-<script src="renn-bilder.js?v=5.1"></script>
-<script src="renn-bild.js?v=5.1"></script>
-<script src="renn-duell.js?v=5.1"></script>
-<script src="verbindung.js?v=5.1"></script>
-<script src="renn-zuzweit.js?v=5.1"></script>
-<script src="renn-spiel.js?v=5.1"></script>
+<script src="../../js/pause.js?v=5.2"></script>
+<script src="daten.js?v=5.2"></script>
+<script src="sport.js?v=5.2"></script>
+<script src="logik.js?v=5.2"></script>
+<script src="bildmasse.js?v=5.2"></script>
+<script src="geometrie.js?v=5.2"></script>
+<script src="bilder.js?v=5.2"></script>
+<script src="hindernisse.js?v=5.2"></script>
+<script src="bild.js?v=5.2"></script>
+<script src="ton.js?v=5.2"></script>
+<script src="spiel.js?v=5.2"></script>
+<script src="renn-daten.js?v=5.2"></script>
+<script src="renn-logik.js?v=5.2"></script>
+<script src="renn-bilder.js?v=5.2"></script>
+<script src="renn-bild.js?v=5.2"></script>
+<script src="renn-duell.js?v=5.2"></script>
+<script src="verbindung.js?v=5.2"></script>
+<script src="renn-zuzweit.js?v=5.2"></script>
+<script src="renn-spiel.js?v=5.2"></script>
 </body>
 </html>

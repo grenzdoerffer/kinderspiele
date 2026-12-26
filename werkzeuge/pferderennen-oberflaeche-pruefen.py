@@ -86,7 +86,9 @@ sag('belegte Bahn: Hinweis, kein Wechsel', s.pferde[0].bahn===2&&!$('hinweis').h
 n.bahn=n.von=2; n.x=s.pferde[0].x+5; n.v=s.pferde[0].v; bild(3);
 sag('Windschatten wird angezeigt', !$('wind').hidden&&$('wind').textContent==='Windschatten'&&frei($('wind'),$('kraft')));
 taste('keydown','ArrowRight'); bild(2); const g1=Z().gas; taste('keyup','ArrowRight'); bild(2); sag('Pfeil rechts = Schneller', g1&&!Z().gas);
-taste('keydown','Space'); bild(2); const g2=Z().gas; taste('keyup','Space'); bild(2); sag('Leertaste = Schneller', g2&&!Z().gas);
+{ taste('keydown','ArrowRight'); bild(2); taste('keydown','Space'); taste('keyup','Space'); const x=Z().pferde.map(p=>p.x).join(), t=Z().t; bild(60);
+  sag('Leertaste = Pause: alle Pferde stehen, "Schneller" ist losgelassen', !$('pause').hidden&&Z().pferde.map(p=>p.x).join()===x&&Z().t===t&&!Z().gas);
+  taste('keyup','ArrowRight'); taste('keydown','Space'); taste('keyup','Space'); bild(30); sag('noch einmal: weiter', $('pause').hidden&&Z().t>t); }
 zeiger('pointerdown',9,$('renn-gas')); window.dispatchEvent(new Event('blur')); bild(2); sag('Fensterwechsel: nichts bleibt gedrückt', !Z().gas&&!$('renn-gas').classList.contains('gedrueckt'));
 $('renn-ende').click(); sag('Zurück im Rennen führt zum Startbild, Abbruch zählt nicht', T().phase()==='start'&&!$('renn-start').hidden&&$('rennbahn').hidden&&g('rekord.mittel')===null);
 
