@@ -12,7 +12,7 @@
 #   --bericht      Prüft den Dateinamen des Berichts (JJJJ-MM-TT_HHMM_kurzer-titel.md, heutiges Datum).
 #   --ohne-automat Überspringt den Durchlauf im Spiel (dann gilt das Ergebnis nicht als vollständig).
 #
-# Geprüft wird jedes Lied in allen Stufen aus STUFEN (spiele/rhythmus/lieder.js), derzeit Leicht (5 Tasten)
+# Geprüft wird jedes Lied in allen Stufen aus STUFEN (spiele/rhythmus/lieder.js), derzeit "5 Tasten"
 # und Klavier: Zuordnung und "@Spur"-Angaben je Tastenzahl, Spielbarkeit und Automat je Stufe.
 # Stufe Klavier (klaviatur: true): keine Zuordnung und keine Spurregeln; der Automat tippt die Klaviertasten
 # an und muss jede Note mit "super" treffen.
