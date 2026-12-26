@@ -245,7 +245,12 @@
   function anzeigen() {
     $('a-licht').textContent = z.anzahl + '/' + strecke.gluehwuerm.length;
     $('a-leben-feld').hidden = !strecke.leben;
-    $('a-leben').textContent = strecke.leben ? '●'.repeat(z.leben) + '○'.repeat(strecke.leben - z.leben) : '';
+    $('a-leben').textContent = strecke.leben ? '●'.repeat(z.leben) + '○'.repeat(Math.max(0, strecke.leben - z.leben)) : '';
+  }
+  // Leben verloren oder geschenkt: die Anzeige hüpft kurz
+  function lebenZucken() {
+    const feld = $('a-leben-feld');
+    if (feld.animate) feld.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.5)' }, { transform: 'scale(1)' }], { duration: 500 });
   }
   function zeitText(t) {
     const zehntel = Math.floor(t * 10), min = Math.floor(zehntel / 600);
@@ -262,19 +267,19 @@
     const best = !(alt > 0) || z.zeit < alt;
     if (best) sichern('bestzeit.' + name, z.zeit.toFixed(2));
     ergebnisse = ergebnisse.filter(e => e.welche !== welche);
-    ergebnisse.push({ welche: welche, sterne: neu, licht: z.anzahl + '/' + strecke.gluehwuerm.length, stuerze: z.stuerze, baeder: fluss ? z.baeder : null, zeit: zeitText(z.zeit), best: best ? 'neu!' : zeitText(alt) });
+    ergebnisse.push({ welche: welche, sterne: neu, licht: z.anzahl + '/' + strecke.gluehwuerm.length, stuerze: z.stuerze, baeder: fluss ? z.baeder : null, falter: z.falterDa, zeit: zeitText(z.zeit), best: best ? 'neu!' : zeitText(alt) });
   }
   function ausZeigen() {
     const fluss = strecke.wasser !== null;
-    $('aus-titel').textContent = fluss ? 'Die Strömung war stark' : 'Leider abgestürzt';
-    $('aus-text').textContent = fluss ? 'Die Katze ist schon wieder trocken. Gleich noch einmal?' : 'Die Katze ruht sich kurz aus. Gleich noch einmal?';
+    $('aus-titel').textContent = fluss ? 'Zu oft nass geworden' : 'Leider abgestürzt';
+    $('aus-text').textContent = fluss ? 'Die Katze trocknet ihr Fell. Gleich noch einmal?' : 'Die Katze ruht sich kurz aus. Gleich noch einmal?';
     zeige('verloren');
   }
   function ergebnisZeigen() {
     $('e-stufe').textContent = 'Stufe ' + NAMEN[stufe];
     $('e-welten').innerHTML = ergebnisse.map(e => '<div class="e-welt" data-welt="' + e.welche + '"><h2>' + STRECKEN[e.welche].name + '</h2>' +
       '<div class="gross-sterne">' + sternText(e.sterne) + '</div>' +
-      '<p>Glühwürmchen <b class="e-licht">' + e.licht + '</b> · ' + (e.baeder === null ? 'Abstürze <b class="e-stuerze">' + e.stuerze + '</b>' : 'Im Wasser: <b class="e-baeder">' + e.baeder + ' ×</b>') + '<br>Zeit <b class="e-zeit">' + e.zeit + '</b> · Bestzeit <b class="e-best">' + e.best + '</b></p></div>').join('');
+      '<p>Glühwürmchen <b class="e-licht">' + e.licht + '</b> · ' + (e.baeder === null ? 'Abstürze <b class="e-stuerze">' + e.stuerze + '</b>' : 'Im Wasser: <b class="e-baeder">' + e.baeder + ' ×</b>') + '<br>Zeit <b class="e-zeit">' + e.zeit + '</b> · Bestzeit <b class="e-best">' + e.best + '</b>' + (e.falter ? '<br><b class="e-falter">Goldfalter gefangen!</b>' : '') + '</p></div>').join('');
     zeige('ziel');
   }
 
@@ -307,6 +312,9 @@
     for (let i = 0; i < n && tropfen.length < 160; i++) {
       tropfen.push({ x: x + (Math.random() - 0.5) * 30, y: y, vx: (Math.random() - 0.5) * breit, vy: -hoch * (0.35 + Math.random() * 0.65), r: 1.5 + Math.random() * 2.5, rest: 0.5 + Math.random() * 0.4 });
     }
+  }
+  function funkeln(x, y) {
+    for (let i = 0; i < 26; i++) { const w = i / 26 * Math.PI * 2, v = 120 + Math.random() * 160; tropfen.push({ x: x, y: y, vx: Math.cos(w) * v, vy: Math.sin(w) * v - 160, r: 2 + Math.random() * 2.5, rest: 0.6 + Math.random() * 0.4, gold: true }); }
   }
   function ring(x, y) { if (ringe.length < 12) ringe.push({ x: x, y: y, t: 0 }); }
   function nassEreignis(was) {
@@ -433,6 +441,8 @@
           if (was === 'stroemung') { vorher.x = z.x; vorher.y = z.y; blass = 0; neuZeigen = true; tropfen = []; ringe = []; spuren = []; }
           if (was === 'absturz') { vorher.x = z.x; vorher.y = z.y; blass = 0; neuZeigen = true; }
           if (was === 'licht') neuZeigen = true;
+          if (was === 'leben') { neuZeigen = true; lebenZucken(); }
+          if (was === 'falter') { neuZeigen = true; lebenZucken(); funkeln(z.x, z.y - 40); }
           if (was === 'laterne') an[z.laterne] = uhr;
         }
         z.ereignisse.length = 0;

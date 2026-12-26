@@ -322,6 +322,60 @@
     for (const a of [54.5 / 416, 359.5 / 416]) seil(c, p.x + a * p.b, oben, y + 1, 9 / 416 * p.b, '#84704c');
     c.drawImage(img, p.x, y, p.b, 176.5 * k);
   }
+  // Schaukel: Brett an zwei Seilen, die sich oben an einem festen Ring treffen
+  function schaukel(c, m, p, oben) {
+    const rx = m.x + m.b / 2, ry = m.y - 330;
+    c.strokeStyle = '#a58c5c'; c.lineWidth = 4; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(rx, Math.min(oben, ry)); c.lineTo(rx, ry); c.lineTo(p.x + 10, p.y + 3); c.moveTo(rx, ry); c.lineTo(p.x + p.b - 10, p.y + 3); c.stroke();
+    c.lineCap = 'butt';
+    c.fillStyle = '#d9b25a'; oval(c, rx, ry, 8, 8);
+    c.fillStyle = '#5b3a22'; c.fillRect(p.x, p.y + 7, p.b, 11);
+    c.fillStyle = '#9a673b'; c.fillRect(p.x, p.y, p.b, 9);
+    c.fillStyle = '#d6a468'; c.fillRect(p.x, p.y, p.b, 3);
+    c.fillStyle = '#d4343c'; c.fillRect(p.x + 6, p.y - 1, 9, 20); c.fillRect(p.x + p.b - 15, p.y - 1, 9, 20);
+  }
+  // Aufwind: helle Bahnen und wirbelnde Blätter steigen auf; vorher nur wenige Blätter
+  const BLATT = ['#e0a04a', '#c9683c', '#b9c05a', '#e8c86a'];
+  function aufwind(c, f, t, zeit, unten) {
+    const phase = window.Katze.windPhase(f, t);
+    const stark = phase === 'weht' ? 1 : phase === 'warnt' ? 0.45 : 0.1, fuss = Math.min(unten, f.y + 260), hoch = fuss - f.oben + 40;
+    if (stark > 0.2) {
+      c.lineWidth = 3; c.lineCap = 'round';
+      const n = Math.round(f.b / 38);
+      for (let i = 0; i < n; i++) {
+        const a = (zeit * (0.55 + wahl(i) * 0.3) + wahl(i + 3)) % 1, x = f.x + (i + 0.5) * f.b / n, y = fuss - a * hoch, l = 60 * stark;
+        c.strokeStyle = 'rgba(225,238,255,' + 0.5 * stark * Math.sin(Math.PI * a) + ')';
+        c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + 9 * Math.sin(zeit * 3 + i), y - l / 2, x, y - l); c.stroke();
+      }
+      c.lineCap = 'butt';
+    }
+    const blaetter = Math.round(f.b / 34 * (stark > 0.2 ? stark : 0.25));
+    for (let i = 0; i < blaetter; i++) {
+      const a = (zeit * (0.3 + wahl(i + 11) * 0.25) * (0.3 + stark) + wahl(i + 17)) % 1;
+      c.save(); c.translate(f.x + wahl(i + 23) * f.b + Math.sin(zeit * 2.5 + i * 2) * 16, fuss - a * hoch); c.rotate(zeit * 3 + i);
+      c.globalAlpha = Math.min(1, 4 * a, 4 * (1 - a)) * (0.4 + 0.6 * stark); c.fillStyle = BLATT[i % 4];
+      c.beginPath(); c.moveTo(-8, 0); c.quadraticCurveTo(0, -7, 8, 0); c.quadraticCurveTo(0, 7, -8, 0); c.fill();
+      c.restore();
+    }
+    c.globalAlpha = 1;
+  }
+  // Goldfalter mit Leuchten
+  function falterBild(c, x, y, zeit, sitzt) {
+    const schlag = 0.35 + 0.65 * Math.abs(Math.sin(zeit * (sitzt ? 4 : 15)));
+    y += Math.sin(zeit * 2.6) * 5;
+    c.save(); c.globalCompositeOperation = 'lighter'; schein(c, x, y, 62, 0.55 + 0.15 * Math.sin(zeit * 4)); c.restore();
+    c.save(); c.translate(x, y); c.rotate(0.15);
+    for (const s of [-1, 1]) {
+      c.save(); c.scale(s * schlag, 1);
+      c.fillStyle = '#ffc93c'; c.beginPath(); c.moveTo(0, -3); c.bezierCurveTo(6, -24, 28, -26, 27, -10); c.bezierCurveTo(26, 0, 10, 3, 0, 2); c.fill();
+      c.fillStyle = '#ff9f2e'; c.beginPath(); c.moveTo(0, 1); c.bezierCurveTo(12, 2, 22, 8, 16, 18); c.bezierCurveTo(10, 23, 2, 12, 0, 6); c.fill();
+      c.fillStyle = '#fff3c0'; oval(c, 18, -13, 4, 4); oval(c, 11, 11, 2.6, 2.6);
+      c.restore();
+    }
+    c.fillStyle = '#6a3f1c'; oval(c, 0, 1, 2.6, 10);
+    c.strokeStyle = '#6a3f1c'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(0, -8); c.quadraticCurveTo(-3, -15, -8, -18); c.moveTo(0, -8); c.quadraticCurveTo(3, -15, 8, -18); c.stroke();
+    c.restore();
+  }
   function federBild(c, name, img, m, stoss, unten) {
     const tief = stoss * 9;
     if (name === 'segel') {                       // das Tuch ist genau die Sprungfläche
@@ -493,6 +547,7 @@
     }
     s.stege.forEach((m, i) => {
       if (m.x + m.b + 150 < links || m.x - 150 > rechts) return;
+      if (m.hub) return schaukel(c, m, K.lage(m, z.zeit), ky - 20);
       if (fluss) {
         if (m.art === 'markise') {                          // Sprungtuch auf dem Floß, unten am Deck abgeschnitten
           const img = bi('segel'), p = K.lage(m, z.zeit);
@@ -519,6 +574,8 @@
     }
     s.dampf.forEach(d => { if (d.x > links && d.x < rechts) dampfBild(c, d, z.zeit, o.zeit); });
     s.tauben.forEach((f, i) => { if (f.x > links - 200 && f.x < rechts + 200) taubenBild(c, f, i, z.aufgeflogen[i] === undefined ? -1 : z.zeit - z.aufgeflogen[i], o.zeit); });
+    s.wind.forEach(f => { if (f.x + f.b > links && f.x < rechts) aufwind(c, f, z.zeit, o.zeit, fluss ? s.wasser : unten); });
+    if (s.falter.length && !z.falterDa) { const p = K.falterOrt(z, s); if (p.x > links && p.x < rechts) falterBild(c, p.x, p.y, o.zeit, p.sitzt); }
     s.gluehwuerm.forEach((g, i) => { if (!z.gesammelt[i] && g.x > links && g.x < rechts) gluehwurm(c, g.x, g.y, o.zeit, i); });
     if (o.strahl > 0) strahlen(c, turmMitte(s), s.turmY - (w && B().MASSE[w.turm] ? B().MASSE[w.turm].lampe : 260), o.zeit, o.strahl);
     const k = o.auftritt;                       // das Spiel führt die Katze (in die Tür)
@@ -537,7 +594,7 @@
       c.restore();
     }
     c.globalAlpha = 1;
-    if (fluss) F().spritzer(c, o.tropfen || [], o.ringe || []);
+    if (fluss || (o.tropfen && o.tropfen.length)) F().spritzer(c, o.tropfen || [], o.ringe || []);
     c.restore();
     if (o.hell > 0) { c.fillStyle = 'rgba(255,229,166,' + o.hell + ')'; c.fillRect(0, 0, b, h); }
   }

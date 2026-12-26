@@ -54,9 +54,9 @@ sag('Startbild: Satz zum Doppelsprung', /Doppelsprung/.test($('start-schirm').in
 sag('Alle Bilder geladen', ['katze','dachkante','stegkante','uhrturm','leuchtturm','wand-holz-licht','riesenrad-an','station','budenkante-an','karte-7-riesenrad','muehle','muehlrad','hausboot','karte-8-fluss','karte-9-sonnenaufgang'].every(n=>KatzeBilder.bild(n)));
 sag('Startbild: Wort "iPad" kommt nicht vor', !/ipad/i.test(document.body.innerText));
 sag('Startbild: Zurück führt zur Startseite', /\.\.\/\.\.\/index\.html\?v=/.test($('menue-knopf').getAttribute('href')));
-for(const w of ['strecke1','strecke2','strecke3','strecke4']) for(const [st,leben] of [['leicht',0],['mittel',3],['schwer',2]]){
-  starte('k-'+w+'-'+st); bild(3); let z=T().zustand(), s=T().strecke();
+for(const w of ['strecke1','strecke2','strecke3','strecke4']) for(const [st,leben] of w==='strecke4'?[['leicht',0],['mittel',4],['schwer',3]]:[['leicht',0],['mittel',3],['schwer',2]]){
   const fluss=w==='strecke4';
+  starte('k-'+w+'-'+st); bild(3); let z=T().zustand(), s=T().strecke();
   sag(st+': ein Tipp startet', T().phase()==='spiel'&&T().stufe()===st&&s.stufe===st&&T().welche()===w);
   sag(st+': Anzeige Glühwürmchen und Leben', $('a-licht').textContent==='0/15'&&sichtbar($('a-licht'))&&(leben?$('a-leben').textContent==='●'.repeat(leben):$('a-leben-feld').hidden));
   const ids=['k-links','k-rechts','k-sprung','ende-knopf'];
@@ -68,14 +68,14 @@ for(const w of ['strecke1','strecke2','strecke3','strecke4']) for(const [st,lebe
   const g=s.gluehwuerm[0]; z.x=g.x-(fluss?0:10); z.y=g.y+(fluss?10:20); z.boden=false; z.vy=0; bild(fluss?1:3); z.x=fluss?200:Math.max(200,z.x-200); z.y=s.startY; z.boden=true; z.wasser=false; z.nass=false; z.vx=0; bild(2);
   sag(st+': Glühwürmchen wird gezählt', z.anzahl>=1&&$('a-licht').textContent===z.anzahl+'/15', $('a-licht').textContent);
   laufen('pointerup','k-rechts');
-  // am Fluss: statt abzustürzen treibt die Katze zu lange im Wasser
+  // am Fluss: statt abzustürzen fällt die Katze ins Wasser (Mittel und Schwer: ein Leben)
   const nassX=fluss?s.daecher[1].x+s.daecher[1].b+45:0;
-  const hatte=z.anzahl, fall=()=>{ if(fluss){ z.x=nassX; z.y=s.wasser+26; z.wasser=true; z.nass=true; z.griff=null; z.wasserZeit=99; z.puffer=0; } else z.y=2000; z.boden=false; z.auf=-1; bild(4); };
+  const hatte=z.anzahl, fall=()=>{ if(fluss){ z.x=nassX; z.y=s.wasser-2; z.vx=0; z.vy=200; z.wasser=false; z.nass=false; z.wasserZeit=0; z.griff=null; z.puffer=0; } else z.y=2000; z.boden=false; z.auf=-1; z.gnade=0; bild(4); };
   if(fluss&&!leben){ fall(); sag(st+': im Wasser darf man so lange bleiben, wie man will', T().phase()==='spiel'&&z.stuerze===0&&z.wasser); z.wasser=false; z.nass=false; z.wasserZeit=0; z.boden=true; z.y=s.startY; z.x=200; }
   else fall();
   if(leben){ sag(st+': Absturz kostet ein Leben, Glühwürmchen bleiben', z.leben===leben-1&&z.anzahl===hatte&&$('a-leben').textContent.startsWith('●'.repeat(leben-1)+'○'));
     for(let i=1;i<leben;i++) fall();
-    sag(st+': ohne Leben "Leider abgestürzt"', T().phase()==='verloren'&&!$('aus-schirm').hidden&&sichtbar($('wieder-knopf'))&&sichtbar($('zurueck2-knopf')));
+    sag(st+': ohne Leben "Leider abgestürzt" oder "Zu oft nass geworden"', $('aus-titel').textContent===(fluss?'Zu oft nass geworden':'Leider abgestürzt')&&T().phase()==='verloren'&&!$('aus-schirm').hidden&&sichtbar($('wieder-knopf'))&&sichtbar($('zurueck2-knopf')));
     $('wieder-knopf').click(); bild(2); z=T().zustand(); sag(st+': Nochmal nach Absturz ohne Karten', T().phase()==='spiel');
     sag(st+': Nochmal beginnt von vorn', T().phase()==='spiel'&&z.leben===leben&&z.anzahl===0&&z.x<200);
   } else if(!fluss){ for(let i=0;i<9;i++) fall(); sag(st+': beliebig viele Versuche', T().phase()==='spiel'&&z.stuerze===10&&z.anzahl===hatte); }
@@ -83,7 +83,7 @@ for(const w of ['strecke1','strecke2','strecke3','strecke4']) for(const [st,lebe
   z=T().zustand(); s=T().strecke();
   const l=s.laternen[0]; z.x=l.x-20; z.y=l.y; z.boden=true; laufen('pointerdown','k-rechts'); bild(20); laufen('pointerup','k-rechts');
   sag(st+': Laterne geht an', z.laterne>=0);
-  if(!fluss||leben){ z.leben=leben; fall(); sag(st+': weiter an der Laterne', Math.abs(z.x-s.laternen[z.laterne].x)<1); }
+  if(!fluss||leben){ z.leben=leben; fall(); if(fluss){ sag(st+': nur ein Leben weg', z.leben===leben-1&&z.wasser); z.griff=null; z.x=nassX+30; z.wasserZeit=99; bild(2); sag(st+': die Strömung kostet kein zweites', z.leben===leben-1); } sag(st+': weiter an der Laterne', Math.abs(z.x-s.laternen[z.laterne].x)<1); }
   if(st!=='leicht'&&fluss) z.baeder=2;
   if(st==='leicht'){ z.stuerze=0; z.baeder=0; z.gesammelt=z.gesammelt.map(()=>true); z.anzahl=15; }
   z.x=s.zielX-40; z.y=s.turmY; z.boden=true; z.wasser=false; z.nass=false; z.zeit=75; laufen('pointerdown','k-rechts'); bild(30); laufen('pointerup','k-rechts');
@@ -92,21 +92,21 @@ for(const w of ['strecke1','strecke2','strecke3','strecke4']) for(const [st,lebe
   if(w==='strecke1'){
     sag(st+': nach dem Uhrturm ohne Ergebnisbild Karte 4', T().phase()==='karte'&&/Hinter der Tür/.test($('karte-text').textContent));
     karten(); z=T().zustand();
-    sag(st+': Hafen startet in derselben Stufe mit vollen Leben', T().phase()==='spiel'&&T().welche()==='strecke2'&&T().stufe()===st&&z.leben===leben&&z.anzahl===0);
+    sag(st+': Hafen startet in derselben Stufe mit vollen Leben', T().phase()==='spiel'&&T().welche()==='strecke2'&&T().stufe()===st&&z.leben===T().strecke().leben&&z.anzahl===0);
     $('ende-knopf').click();
   } else if(w==='strecke2'){
     sag(st+': nach dem Leuchtturm Karte 5', T().phase()==='karte'&&/Doch da ist noch eine Tür/.test($('karte-text').textContent));
     bild(30); $('karte-weiter').click(); bild(2);
     sag(st+': dann Karte 6', T().phase()==='karte'&&/Weck das Riesenrad/.test($('karte-text').textContent));
     karten(); z=T().zustand();
-    sag(st+': Rummelplatz startet in derselben Stufe mit vollen Leben', T().phase()==='spiel'&&T().welche()==='strecke3'&&T().stufe()===st&&z.leben===leben&&z.anzahl===0);
+    sag(st+': Rummelplatz startet in derselben Stufe mit vollen Leben', T().phase()==='spiel'&&T().welche()==='strecke3'&&T().stufe()===st&&z.leben===T().strecke().leben&&z.anzahl===0);
     $('ende-knopf').click();
   } else if(w==='strecke3'){
     sag(st+': nach dem Riesenrad Karte 7', T().phase()==='karte'&&$('karte-text').textContent==='Das Riesenrad leuchtet wieder! Nur die Sonne schläft noch.');
     bild(30); $('karte-weiter').click(); bild(2);
     sag(st+': dann Karte 8', T().phase()==='karte'&&$('karte-text').textContent==='Hüpf über den Fluss zur alten Mühle. Und keine Angst vor nassen Pfoten!');
     karten(); z=T().zustand();
-    sag(st+': Am Fluss startet in derselben Stufe mit vollen Leben', T().phase()==='spiel'&&T().welche()==='strecke4'&&T().stufe()===st&&z.leben===leben&&z.anzahl===0);
+    sag(st+': Am Fluss startet in derselben Stufe mit vollen Leben', T().phase()==='spiel'&&T().welche()==='strecke4'&&T().stufe()===st&&z.leben===T().strecke().leben&&z.anzahl===0);
     $('ende-knopf').click();
   } else {
     sag(st+': nach der Mühle Karte 9', T().phase()==='karte'&&$('karte-text').textContent==='Guten Morgen! Die Sonne ist da, und alles leuchtet wieder. Danke, kleine Katze!');
@@ -130,6 +130,10 @@ const erste=document.querySelector('.e-welt');
 sag('Sterne bleiben, Bestzeit bleibt die bessere', erste.querySelector('.gross-sterne').textContent==='★☆☆'&&erste.querySelector('.e-best').textContent!=='neu!');
 $('nochmal-knopf').click(); bild(2); sag('Nochmal: ohne Karten wieder ab der Altstadt', T().phase()==='spiel'&&T().welche()==='strecke1');
 $('ende-knopf').click(); sag('Startbild behält drei Sterne', $('sterne-strecke1-leicht').textContent==='★★★');
+// Goldfalter: Leben dazu (auch über die volle Zahl), Eintrag im Ergebnis
+starte('k-strecke1-mittel'); { const z=T().zustand(), s=T().strecke(); z.falter=s.falter.length-1; z.falterSeit=-99; const p=s.falter[z.falter]; z.x=p.x; z.y=p.y+20; z.boden=false; z.vy=0; bild(2);
+sag('Goldfalter gefangen: ein Leben mehr', z.falterDa&&z.leben===4&&$('a-leben').textContent==='●●●●'); }
+$('ende-knopf').click(); bild(2);
 // Tasten
 const e1=taste('keydown','Space'); taste('keyup','Space'); bild(2); sag('Leertaste startet', T().phase()==='spiel'&&e1.defaultPrevented);
 z=T().zustand(); taste('keydown','ArrowRight'); bild(30); taste('keydown','ArrowUp'); bild(8); sag('Pfeiltasten laufen und springen', z.x>200&&!z.boden); taste('keyup','ArrowUp'); taste('keyup','ArrowRight');
