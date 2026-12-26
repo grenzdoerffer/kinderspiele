@@ -1,4 +1,4 @@
-// Selbst erzeugte Geräusche, keine Musik. Der Ton startet erst nach der ersten Berührung.
+// Selbst erzeugte Geräusche; im Springreiten dazu eine leise Melodie im Takt des Galopps. Der Ton startet erst nach der ersten Berührung.
 (function (wurzel) {
   'use strict';
   let audio = null, rauschen = null;
@@ -81,6 +81,10 @@
     zaehl: function (los) { ton(los ? 880 : 440, los ? 880 : 440, los ? 0.5 : 0.18, 0.18, 0, 'triangle'); },
     belegt: function () { ton(180, 140, 0.12, 0.15, 0, 'square'); },
     huf: huf,
+    // Springreiten: Hufschlag und Melodieton zu einem genauen Zeitpunkt (Sekunden ab jetzt)
+    schlag: function (wann, hoehe, laut) { ton(hoehe, 38, 0.12, laut, wann); },
+    note: function (wann, hoehe, dauer, laut, art) { ton(hoehe, hoehe, dauer, laut, wann, art || 'triangle'); },
+    gut: function () { [659, 784].forEach(function (f, i) { ton(f, f, 0.25, 0.1, i * 0.08, 'triangle'); }); },
     absprung: function () { zisch('highpass', 1500, 0.25, 0.06); },
     landung: function () { ton(100, 40, 0.18, 0.4); zisch('lowpass', 900, 0.2, 0.3); ton(90, 40, 0.14, 0.3, 0.09); },
     perfekt: function () { [1047, 1319, 1568].forEach(function (f, i) { ton(f, f, 0.45, 0.14, i * 0.06); }); },

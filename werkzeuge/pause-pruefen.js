@@ -13,7 +13,7 @@ const GROESSEN = [[1180, 820], [844, 390], [667, 331]];
 const RAENDER = { 1180: { top: 24, bottom: 20, left: 0, right: 0 }, 844: { top: 0, bottom: 21, left: 47, right: 47 }, 667: { top: 0, bottom: 0, left: 0, right: 0 } };
 const klick = s => `document.querySelector(${JSON.stringify(s)}).click()`;
 // start: Schritte bis ins laufende Spiel [JS, Wartezeit ms]; zeit: Spielzeit in Sekunden (läuft im Spiel, vorwärts
-// oder rückwärts); amStart: wahr auf dem Startbild; zaehlt: Vorzählen in ms; mitte, darunter: Taste oben in der Mitte
+// oder rückwärts); amStart: wahr auf dem Startbild; zaehlt: Vorzählen in ms; ordner: Spielordner, wenn er anders heißt; mitte, darunter: Taste oben in der Mitte
 // oder unter "Zurück"; hinten: Zeichenfläche des Spiels, die auch auf flachen Handys hinter der Taste liegen darf
 const SPIELE = {
   daecherkatze: { start: [['localStorage.setItem("kinderspiele.daecherkatze.geschichte","1")', 1200], [klick('#strecken button'), 2500]],
@@ -29,6 +29,9 @@ const SPIELE = {
     zeit: 'BlechkrawallTest.spiel().zeit', amStart: '!document.getElementById("gegner-schirm").hidden', hinten: 'buehne' },
   rennen: { start: [[klick('.welt'), 100], ['new Promise(r=>{const u=setInterval(()=>{if(Rennen.Lauf.phase==="rennen"){clearInterval(u);r()}},50)})', 1200]],
     zeit: 'Rennen.Lauf.zeit', amStart: 'document.getElementById("startschirm").style.display!=="none"', zaehlt: 2100 },
+  pferdesport: { start: [[klick('#start-springen'), 2000], ['window.dispatchEvent(new KeyboardEvent("keydown",{code:"ArrowUp",key:"ArrowUp"}))', 1200]],
+    zeit: 'PferdTest.zustand().t', amStart: 'PferdTest.phase()==="start"' },
+  galopprennen: { ordner: 'pferdesport', start: [[klick('#start-galopp'), 6500]], zeit: 'RennTest.zustand().t', amStart: 'RennTest.phase()==="start"' },
   modenschau: { start: [['', 2500], [klick('#zu-schau'), 600], [klick('#motto-los'), 900], [klick('#fertig'), 3500]],
     zeit: 'SCHAU.test().zeit', amStart: '!document.getElementById("start").hidden', zaehlt: 2100 },
 };
@@ -103,7 +106,7 @@ async function lauf() {
           ausnahmen.length = 0;
           await cdp('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false });
           await cdp('Emulation.setSafeAreaInsetsOverride', { insets: rand });
-          await cdp('Page.navigate', { url: 'http://127.0.0.1:' + server.address().port + '/spiele/' + name + '/' + (s.frage || '') });
+          await cdp('Page.navigate', { url: 'http://127.0.0.1:' + server.address().port + '/spiele/' + (s.ordner || name) + '/' + (s.frage || '') });
           await warte(700); await js('localStorage.clear()');
           sag('Taste schon auf dem Startbild', await js('document.getElementById("pause-knopf").hidden || !document.getElementById("pause-knopf").offsetParent && getComputedStyle(document.getElementById("pause-knopf")).position!=="fixed"'));
           if (s.vorher) await js(s.vorher);

@@ -28,7 +28,7 @@ const SEITEN = {
     ['laden', zeig(['lade-schirm'], ['ergebnis-schirm'])]]],
   pferdesport: ['spiele/pferdesport/', [['start', '', 1200], ['auswahl', klick('#aussehen-knopf'), 300], ['auswahl-galopp', klick('[data-sport=galopp]'), 600],
     ['spiel', klick('#renn-menue') + ';' + klick('#start-springen'), 2500],
-    ['pause', klick('#pause-knopf'), 300], ['ergebnis', klick('#pause-weiter') + ';' + zeig(['ergebnis-schirm'], ['leiste', 'gas-knopf', 'sprung-knopf', 'pause-knopf'])],
+    ['pause', klick('#pause-knopf'), 300], ['ergebnis', klick('#pause-weiter') + ';' + zeig(['ergebnis-schirm'], ['leiste', 'zuegel', 'pause-knopf'])],
     ['laden', zeig(['lade-schirm'], ['ergebnis-schirm'])],
     ['galopp', zeig([], ['lade-schirm']) + ';' + klick('#ende-knopf'), 900],
     ['galopp-spiel', klick('#start-galopp'), 3500], ['galopp-pause', klick('#pause-knopf'), 300],
