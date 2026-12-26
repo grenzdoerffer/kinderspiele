@@ -6,11 +6,12 @@
   'use strict';
   const BK = wurzel.BK = wurzel.BK || {};
   const NAMEN = ['links', 'rechts', 'hoch', 'runter', 'schlag', 'tritt', 'spezial'];
-  const TASTEN = { ArrowLeft: 'links', ArrowRight: 'rechts', ArrowUp: 'hoch', ArrowDown: 'runter', KeyA: 'schlag', KeyS: 'tritt', KeyD: 'spezial' };
+  const TASTEN = { ArrowLeft: 'links', ArrowRight: 'rechts', ArrowUp: 'hoch', ArrowDown: 'runter',
+    ControlLeft: 'schlag', ControlRight: 'schlag', AltLeft: 'tritt', AltRight: 'tritt', Space: 'spezial', KeyA: 'schlag', KeyS: 'tritt', KeyD: 'spezial' };
 
   const gehalten = { links: false, rechts: false, hoch: false, runter: false };
-  const taste = {}, finger = {}, knoepfe = {};
-  let drueck = [], aktivSeit = {}, maus = null, feld = null, kreuz = null, daumen = null, an = false;
+  const taste = {}, verbraucht = {}, finger = {}, knoepfe = {};
+  let strgSeit = -1, drueck = [], aktivSeit = {}, maus = null, feld = null, kreuz = null, daumen = null, an = false;
 
   const eingabe = { links: false, rechts: false, hoch: false, runter: false, drueck: drueck };
 
@@ -102,11 +103,24 @@
     wurzel.addEventListener('mousemove', e => { if (an && maus) { maus = { x: e.clientX, y: e.clientY }; neu(); } });
     wurzel.addEventListener('mouseup', () => { if (an && maus) { maus = null; neu(); } });
     wurzel.addEventListener('keydown', e => {
-      if (!an || !(e.code in TASTEN) || e.ctrlKey || e.metaKey || e.altKey) return;
-      e.preventDefault();
-      if (!e.repeat) { taste[e.code] = true; neu(); }
+      if (!an || !(e.code in TASTEN) || e.metaKey) return;
+      e.preventDefault();                   // auch mit Strg oder Alt: sonst blättert Alt+Pfeil die Seite, Strg+S speichert sie
+      if (e.repeat) return;
+      // AltGr meldet Windows als Strg und Alt im selben Augenblick: Das ist nur ein Tritt.
+      if (e.code === 'AltRight' && taste.ControlLeft && e.timeStamp - strgSeit < 5) {
+        delete taste.ControlLeft; aktivSeit.schlag = false;
+        const i = drueck.lastIndexOf('schlag');
+        if (i >= 0) drueck.splice(i, 1);
+      }
+      if (e.code === 'ControlLeft') strgSeit = e.timeStamp;
+      taste[e.code] = verbraucht[e.code] = true; neu();
     });
-    wurzel.addEventListener('keyup', e => { if (an && e.code in TASTEN) { delete taste[e.code]; neu(); } });
+    wurzel.addEventListener('keyup', e => {
+      // Alt allein öffnet beim Loslassen das Menü des Browsers, die Leertaste drückt einen angewählten Knopf
+      if (verbraucht[e.code] || e.key === 'Alt') e.preventDefault();
+      delete verbraucht[e.code];
+      if (an && taste[e.code]) { delete taste[e.code]; neu(); }
+    });
     for (const t of ['blur', 'pagehide', 'orientationchange', 'resize']) wurzel.addEventListener(t, loslassen);
     document.addEventListener('visibilitychange', loslassen);
     for (const t of ['contextmenu', 'gesturestart', 'gesturechange', 'dblclick', 'selectstart']) feld.addEventListener(t, e => e.preventDefault());

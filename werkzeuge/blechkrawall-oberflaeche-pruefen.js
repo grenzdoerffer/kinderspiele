@@ -735,6 +735,43 @@ async function pruefen(basis) {
   await warte(1800);
   await taste('keydown', 'ArrowUp', 'ArrowUp'); await warte(150); b = await F(); await taste('keyup', 'ArrowUp', 'ArrowUp');
   await foto('kampf-pc-1366x768');
+  // Schlag, Tritt und Spezial auf Strg, Alt und Leertaste: auch zusammen mit Pfeilen, ohne Browserkürzel, nichts bleibt hängen
+  const VK = { ControlLeft: ['Control', 17], AltLeft: ['Alt', 18], AltRight: ['AltGraph', 18], Space: [' ', 32], ArrowRight: ['ArrowRight', 39], ArrowLeft: ['ArrowLeft', 37], KeyP: ['p', 80] };
+  let mod = 0;
+  const echt = (an, code) => {
+    if (code === 'ControlLeft') mod = an ? mod | 2 : mod & ~2;
+    if (code === 'AltLeft') mod = an ? mod | 1 : mod & ~1;
+    return cdp('Input.dispatchKeyEvent', { type: an ? 'rawKeyDown' : 'keyUp', code, key: VK[code][0], windowsVirtualKeyCode: VK[code][1], modifiers: mod });
+  };
+  const frei = async () => { await bis("BlechkrawallTest.spiel().kaempfer[0].aktion==='frei'", 'Roboter wieder frei', 5000); await warte(150); };
+  await js("window.__durch=[];for(const t of ['keydown','keyup'])window.addEventListener(t,e=>{if(!e.defaultPrevented)__durch.push(t+' '+e.code)})");
+  const adresse = await js('location.href');
+  for (const [code, was] of [['ControlLeft', 'schlag'], ['AltLeft', 'tritt'], ['Space', 'spezial']]) {
+    await frei(); await js(`BlechkrawallTest.spiel().kaempfer[0].funken=BK.WERTE.funkenVoll`);
+    await echt(true, code); await warte(80); b = await F(); await echt(false, code);
+    sag('PC: ' + code + ' = ' + was, b.aktion === was, b.aktion); await warte(was === 'spezial' ? 1800 : 300);
+  }
+  for (const [code, was] of [['ControlLeft', 'schlag'], ['AltLeft', 'tritt']]) for (const pfeil of ['ArrowRight', 'ArrowLeft']) {
+    await frei(); await echt(true, code); await warte(80); b = await F();
+    const erst = b.aktion; await frei(); a = await F(); await echt(true, pfeil); await warte(300); b = await F(); await echt(false, pfeil);
+    const lief = Math.abs(b.x - a.x) > 15;
+    await js(`BlechkrawallTest.spiel().kaempfer[0].funken=BK.WERTE.funkenVoll`); await echt(true, 'Space'); await warte(80); const spez = (await F()).aktion; await echt(false, 'Space'); await echt(false, code);
+    sag('PC: ' + code + ' gehalten, dazu ' + pfeil + ' und Leertaste', erst === was && lief && spez === 'spezial', [erst, lief, spez].join()); await warte(1800);
+  }
+  await frei(); await js("for(const c of ['ControlLeft','AltRight'])window.dispatchEvent(new KeyboardEvent('keydown',{code:c,key:c==='AltRight'?'AltGraph':'Control',cancelable:true}))"); await warte(80); b = await F();
+  await js("for(const c of ['ControlLeft','AltRight'])window.dispatchEvent(new KeyboardEvent('keyup',{code:c,cancelable:true}))");
+  sag('PC: AltGr ist nur ein Tritt', b.aktion === 'tritt', b.aktion); await warte(300);
+  await frei(); await echt(true, 'AltLeft'); await echt(true, 'ArrowRight'); await js("window.dispatchEvent(new Event('blur'))"); await warte(100); await frei();
+  a = await F(); await warte(300); b = await F(); sag('PC: Fenster verliert den Fokus, nichts bleibt gedrückt', a.x === b.x && b.aktion === 'frei', JSON.stringify([a, b]));
+  await echt(false, 'ArrowRight'); await echt(false, 'AltLeft');
+  await echt(true, 'ControlLeft'); await echt(true, 'KeyP'); await echt(false, 'KeyP'); await echt(false, 'ControlLeft'); await warte(100);
+  sag('PC: P hält an, auch bei gedrücktem Strg, Hinweis "oder Taste P"', await js("!document.getElementById('pause').hidden && document.getElementById('pause-taste').textContent==='oder Taste P'"));
+  await echt(true, 'Space'); await echt(false, 'Space'); await echt(true, 'AltLeft'); await echt(false, 'AltLeft'); await warte(100);
+  sag('PC: Leertaste und Alt beenden die Pause nicht', await js("!document.getElementById('pause').hidden"));
+  await foto('pause-pc-1366x768'); await echt(true, 'KeyP'); await echt(false, 'KeyP'); await warte(300); b = await F();
+  sag('PC: P spielt weiter, in der Pause Gedrücktes zählt nicht', await js("document.getElementById('pause').hidden") && b.aktion === 'frei', b.aktion);
+  const durch = await js('__durch.join()');
+  sag('PC: keine Taste landet beim Browser, Seite bleibt', !/Control|Alt|Arrow|KeyP|keydown Space/.test(durch.replace(/keyup (ControlLeft|KeyP|Arrow\w+)/g, '')) && adresse === await js('location.href'), durch);
   await taste('keydown', 'Escape', 'Escape'); await warte(200);
   sag('PC: Esc im Kampf führt zur Gegnerwahl', await js(`!document.getElementById('gegner-schirm').hidden`));
   await taste('keydown', 'Escape', 'Escape'); await warte(200);
