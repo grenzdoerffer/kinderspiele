@@ -325,6 +325,11 @@
         rufe = rufe.filter(s => s.wer !== e.wer); rufe.push({ wer: e.wer, t: 0, text: 'Mit Anlauf!', farbe: '#ffe28a' });
         ruck = 8;
       }
+    } else if (e.typ === 'konter') {
+      ringe.push({ x: e.x, y: e.y, t: 0, farbe: '127,228,255', r: 95 }, { x: e.x, y: e.y, t: 0, farbe: '255,255,255', r: 55 });
+      for (let i = 0; i < 16; i++) { const w = zufall(0, TAU), v = zufall(0.5, 1) * 300; funken.push({ x: e.x, y: e.y, vx: Math.cos(w) * v, vy: Math.sin(w) * v, t: 0, d: zufall(0.2, 0.4), dick: 3.5, farbe: i % 2 ? '#7fe4ff' : '#ffffff' }); }
+      rufe = rufe.filter(s => s.wer !== e.wer); rufe.push({ wer: e.wer, t: 0, text: 'Abgewehrt!', farbe: '#9cecff' });
+      ruck = Math.max(ruck, 6);
     } else if (e.typ === 'nass') {
       spritz(e.x, 40, 34, 330, e.dir * 160);
       ruck = 5;

@@ -162,6 +162,103 @@ for (const [a, b] of paare) for (const folge of [['schlag'], ['tritt'], ['schlag
   sag('Nach kurzer Pause volle Akkus und weiter', s.kaempfer[1].aktion === 'frei' && s.kaempfer[1].akku === 100 && s.kaempfer[0].akku === 100);
 }
 
+// ---- 5b. "Hoch" halten (Daumen bleibt auf dem Steuerkreuz) und Sprungangriffe ----
+for (const a of ARTEN) {
+  const zaehl = (s, typ) => s.ereignisse.filter(e => e.typ === typ && e.wer === 0).length;
+  const halte = (mehr) => Object.assign({ links: false, rechts: false, hoch: true, runter: false, drueck: [] }, mehr);
+  const geh = (s, e) => { L.schritt(s, e); e.drueck.length = 0; };
+  let s = aufbau(a, 'bo', 700), e = halte(), boden = 0, laengst = 0;
+  for (let i = 0; i < 4 / dt; i++) { geh(s, e); boden = s.kaempfer[0].y <= 0 ? boden + 1 : 0; laengst = Math.max(laengst, boden); }
+  sag(rob(a).name + ': gehalten springt er immer wieder, sofort nach der Landung', zaehl(s, 'sprung') >= 5 && laengst <= 2, zaehl(s, 'sprung') + ' Sprünge, höchstens ' + laengst + ' Schritte am Boden');
+  e.hoch = false; lauf(s, 1.2); const n = zaehl(s, 'sprung'); for (let i = 0; i < 1 / dt; i++) geh(s, e);
+  sag(rob(a).name + ': losgelassen bleibt er stehen', zaehl(s, 'sprung') === n && s.kaempfer[0].y === 0);
+  // nach eigenem Schlag am Boden, nach einem Treffer
+  s = aufbau(a, 'bo', 700); L.starteAngriff(s, 0, 'schlag', 0); e = halte(); const dauer = s.kaempfer[0].tEnde;
+  let t = 0; while (s.kaempfer[0].y <= 0 && t < 3) { geh(s, e); t += dt; }
+  s = aufbau(a, 'bo', 700); const f = s.kaempfer[0]; f.aktion = 'getroffen'; f.t = 0; f.benommen = 0.3; let u = 0; while (f.y <= 0 && u < 3) { geh(s, e); u += dt; }
+  sag(rob(a).name + ': springt gehalten gleich nach eigenem Schlag und nach einem Treffer', Math.abs(t - dauer) < 4 * dt && Math.abs(u - 0.3) < 4 * dt, t.toFixed(2) + ' s, ' + u.toFixed(2) + ' s');
+  // Schlag und Tritt in jedem Augenblick eines Sprungs, dazu gleichzeitig und kurz vor "hoch"
+  let fehlt = [];
+  const flug = 2 * rob(a).sprung / W.schwerkraft;
+  for (const art of ['schlag', 'tritt']) {
+    for (let v = 0; v < flug - 0.03; v += 0.02) {
+      s = aufbau(a, 'bo', 700); e = halte(); let da = false;
+      for (let z = 0; z < flug + 0.05; z += dt) { if (z >= v && !da) { e.drueck.push(art); da = true; } geh(s, e); if (s.kaempfer[0].aktion === art) break; }
+      if (s.kaempfer[0].aktion !== art || s.kaempfer[0].y <= 0) fehlt.push(art + ' ' + v.toFixed(2));
+    }
+    for (const vor of [0, 0.03, 0.06]) {
+      s = aufbau(a, 'bo', 700); e = halte({ hoch: false, drueck: [art] });
+      for (let z = 0; z < vor; z += dt) geh(s, e);
+      e.hoch = true; e.drueck.push('sprung'); geh(s, e); geh(s, e);
+      if (s.kaempfer[0].aktion !== art || s.kaempfer[0].y <= 0) fehlt.push(art + ' ' + vor + ' vor dem Sprung');
+    }
+    // während des kurzen Stillstands nach einem Treffer gedrückt
+    s = aufbau(a, 'bo', 700); e = halte(); for (let i = 0; i < 6; i++) geh(s, e);
+    s.still = 0.08; e.drueck.push(art); for (let i = 0; i < 0.1 / dt + 3; i++) geh(s, e);
+    if (s.kaempfer[0].aktion !== art) fehlt.push(art + ' im Stillstand');
+  }
+  sag(rob(a).name + ': Schlag und Tritt zählen im ganzen Sprung, beim Absprung und kurz davor', !fehlt.length, fehlt.join(', '));
+}
+
+// ---- 5c. Sprungangriffe abwehren ----
+// w (0 oder 1) wird von einem Sprung mit Tritt getroffen und drückt "art" so viele Sekunden vor dem Treffer (null: gar nicht)
+function ansprung(a, b, w, stufe, vor, art, tTreffer, mehr) {
+  const s = L.neuDuell(w ? b : a, w ? a : b, 7, null);
+  if (stufe !== 'duell') { s.duell = false; s.stufe = stufe; if (w) throw new Error('nur links'); }
+  s.phase = 'kampf'; s.gefahr = null;
+  const v = s.kaempfer[w], j = s.kaempfer[1 - w], zu = w ? 'rechts' : 'links';
+  const flug = 2 * rob(b).sprung / W.schwerkraft, d = Math.min(rob(b).tritt.reichweite * 0.8, rob(a).breite + rob(b).breite + 40);
+  v.x = w ? d / 2 : -d / 2; j.x = -v.x; s.zeit = 5;
+  const leer = () => ({ links: false, rechts: false, hoch: false, runter: false, drueck: [] });
+  const r = { t: null, konter: 0, akku: 100, zurueck: 0, wehrAb: false };
+  for (let t = 0, n = 0; t < 1.6; t += dt, n++) {
+    const e = leer(), g = leer();
+    if (n === 0) g.drueck.push('sprung');
+    if (n === Math.max(1, Math.round((flug - rob(b).tritt.tHit - 0.05) / dt))) g.drueck.push('tritt');
+    if (art && n === Math.round((tTreffer - vor) / dt)) e.drueck.push(art);
+    if (mehr) mehr(e, t);
+    const x = Math.abs(j.x - v.x);
+    L.schritt(s, w ? g : e, w ? e : g);
+    for (const q of s.ereignisse) { if (q.typ === 'treffer' && q.wer === 1 - w && r.t === null) r.t = t; if (q.typ === 'konter') { r.konter++; r.von = x; } }
+    s.ereignisse.length = 0;
+    if (r.konter) r.zurueck = Math.max(r.zurueck, Math.abs(j.x - v.x) - r.von);
+    r.akku = Math.min(r.akku, v.akku);
+  }
+  r.er = j.akku;
+  return r;
+}
+{
+  const schlecht = [], gleich = [], fest = {}; let faelle = 0;
+  for (const [a, b] of paare) {
+    const ohne = ansprung(a, b, 0, 'mittel');
+    if (ohne.t === null) { schlecht.push(a + ' ' + b + ' Sprung trifft nicht'); continue; }
+    for (const stufe of ['mittel', 'schwer', 'meister', 'duell']) for (const art of ['schlag', 'tritt']) {
+      const weit = BK.KONTER.fenster[stufe] + rob(a)[art].tHit / 2;
+      for (const vor of [0.03, 0.08, 0.14, weit - 0.04]) {
+        if (ohne.t - vor < 0.03) continue;
+        const r = ansprung(a, b, 0, stufe, vor, art, ohne.t);
+        if (r.t !== null && r.t - (ohne.t - vor) > weit) continue;      // das Ausholen lehnt den Körper zurück, der Treffer kam erst nach dem Zeitfenster
+        faelle++;
+        if (r.akku < 100 || r.er >= 100 || (r.konter ? r.zurueck < 25 : r.t !== null)) /* ohne Konter: getroffen, bevor er angriff */ schlecht.push([a, b, stufe, art, vor.toFixed(2), JSON.stringify(r)].join(' '));
+        if (stufe === 'duell') { const q = ansprung(a, b, 1, stufe, vor, art, ohne.t); if (JSON.stringify([q.konter, q.akku, q.er, Math.round(q.zurueck)]) !== JSON.stringify([r.konter, r.akku, r.er, Math.round(r.zurueck)])) gleich.push(a + ' ' + b + ' ' + vor); }
+      }
+    }
+    // blind hämmern: höchstens so gut wie bisher, also kein Freibrief
+    for (const stufe of ['mittel', 'meister']) for (let v = 0; v < 6; v++) {
+      const r = ansprung(a, b, 0, stufe, 0, null, 0, (e, t) => { if (Math.round((t + v * 0.03) / dt) % Math.round(0.18 / dt) === 0) e.drueck.push('schlag'); });
+      fest[stufe] = fest[stufe] || [0, 0]; fest[stufe][0]++; if (r.akku < 100) fest[stufe][1]++;
+    }
+  }
+  sag('Sprungangriff mit schnellem Schlag oder Tritt abgewehrt: kein Schaden, der Springer verliert Akku und fliegt zurück', !schlecht.length, faelle + ' Fälle' + (schlecht.length ? ', ' + schlecht.length + ' falsch: ' + schlecht.slice(0, 5).join(' | ') : ''));
+  sag('Abwehren zu zweit: links und rechts genau gleich', !gleich.length, gleich.slice(0, 5).join(' | '));
+  console.log('       Blindes Hämmern, trotzdem getroffen: Leicht ' + fest.mittel[1] + ' von ' + fest.mittel[0] + ', Schwer ' + fest.meister[1] + ' von ' + fest.meister[0]);
+  const F = BK.KONTER.fenster; sag('Zeitfenster: Leicht am größten, Schwer am kleinsten', F.mittel > F.schwer && F.schwer > F.meister && F.meister > 0.1);
+  // Beide springen und greifen zugleich an: beide prallen zurück, ohne Schaden
+  const s = L.neuDuell('bo', 'bo', 7, null); s.phase = 'kampf'; s.gefahr = null; s.zeit = 5; s.kaempfer[0].x = -45; s.kaempfer[1].x = 45; let k = 0;
+  for (let n = 0; n < 100; n++) { const e = () => ({ drueck: n === 0 ? ['sprung'] : n === 6 ? ['tritt'] : [] }); L.schritt(s, e(), e()); k += s.ereignisse.filter(q => q.typ === 'konter').length; s.ereignisse.length = 0; }
+  sag('Beide zugleich: beide fliegen gleich weit zurück, ohne Schaden', k === 2 && s.kaempfer[0].akku === 100 && s.kaempfer[1].akku === 100 && Math.abs(s.kaempfer[0].x + s.kaempfer[1].x) < 1e-9 && s.kaempfer[1].x > 70, k + ' ' + s.kaempfer.map(f => f.akku + ' bei ' + f.x.toFixed(0)).join(', '));
+}
+
 // ---- 6. Kein endloses Festhalten ----
 for (const [a, b] of paare) for (const art of ['schlag', 'tritt']) for (const ort of [0, 400, -400]) {
   const d = rob(a).breite + rob(b).breite + 10;

@@ -673,6 +673,9 @@ async function pruefen(basis) {
   e = await E(); sag('Rutscht auf Rechts', e.rechts && !e.runter, JSON.stringify(e));
   await zieh(1, k.runter); await zieh(1, k.hoch);
   e = await E(); await warte(120); sag('Rutscht auf Springen: Roboter springt', e.hoch && !e.runter && (await F()).y > 0);
+  await js(`BlechkrawallTest.spiel().__n=0;(()=>{const s=BlechkrawallTest.spiel(),f=s.kaempfer[0];let war=f.y>0;const z=()=>{if(BlechkrawallTest.spiel()!==s)return;const l=f.y>0;if(l&&!war)s.__n++;war=l;requestAnimationFrame(z)};z()})()`);
+  await warte(2600); sag('Daumen bleibt oben liegen: Roboter springt immer wieder', await js('BlechkrawallTest.spiel().__n') >= 2, await js('BlechkrawallTest.spiel().__n') + ' weitere Sprünge');
+  await auf(2, k.tritt); await warte(60); { const h = await F(); sag('Daumen liegt oben, Tritt dazu: Sprungangriff', h.aktion === 'tritt' && h.y > 0, JSON.stringify(h)); } await ab(2);
   await zieh(1, { x: k.rechts.x, y: k.hoch.y });
   e = await E(); sag('Ecke neben Springen: springen und laufen zugleich', e.hoch && e.rechts, JSON.stringify(e));
   // Loslassen weit außerhalb
@@ -719,6 +722,14 @@ async function pruefen(basis) {
   await starte('bo', 'still');
   await auf(1, k.rechts); await auf(2, ende); await ab(2); await warte(200);
   sag('Zurück geht auch, während ein zweiter Finger läuft', await js(`!document.getElementById('gegner-schirm').hidden`));
+  await alleAb();
+
+  // Sprungangriff abwehren: Der Gegner springt an, ein Tipp auf Schlag wirft ihn zurück (Bild, Ruf, Ton)
+  await starte('bo', 'still');
+  await js(`(()=>{const s=BlechkrawallTest.spiel(),f=s.kaempfer[0],g=s.kaempfer[1];f.x=-60;g.x=60;f.akku=g.akku=100;window.__k=[];const sp=BK.Ton.spiele;BK.Ton.spiele=(t,h)=>{__k.push(t);return sp(t,h)};g.y=70;g.vy=0;g.vx=0;BK.Logik.starteAngriff(s,1,'tritt',0)})()`);
+  await auf(1, k.schlag); await ab(1); await warte(90); await foto('abgewehrt');
+  { const r = await js('(()=>{const s=BlechkrawallTest.spiel();return {ich:s.kaempfer[0].akku,er:s.kaempfer[1].akku,x:s.kaempfer[1].x,ton:__k.join()}})()');
+    sag('Sprungangriff mit einem Tipp abgewehrt: kein Schaden, Gegner getroffen, eigener Klang', r.ich === 100 && r.er < 100 && /konter/.test(r.ton), JSON.stringify(r)); }
   await alleAb();
 
   // ---- Tastatur am PC ----
