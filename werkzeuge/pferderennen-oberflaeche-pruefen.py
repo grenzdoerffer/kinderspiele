@@ -51,7 +51,7 @@ sport('galopp'); bild(2);
 sag('Galopprennen wird gemerkt', localStorage.getItem('kinderspiele.pferdesport.sportart')==='galopp'&&$('start-schirm').hidden&&!$('renn-start').hidden);
 sag('Springreiten-Bilder nicht geladen', !RittBild.geladen().length);
 const kk=[...document.querySelectorAll('.kachelwahl')].filter(b=>b.offsetParent);
-sag('6 Pferde, 6 Trikots, keine Stufen und kein Start (die stehen auf dem Startbild)', kk.length===12&&!$('renn-start-knopf').offsetParent&&!$('renn-stufen').offsetParent);
+sag('6 Pferde, 6 Trikots, 5 Orte, keine Stufen und kein Start (die stehen auf dem Startbild)', kk.length===17&&!$('renn-start-knopf').offsetParent&&!$('renn-stufen').offsetParent);
 sag('Stufen auf dem Startbild: Leicht, Mittel, Schwer', [...$('galopp-stufen').children].map(b=>b.dataset.id+' '+b.textContent).join()==='mittel Leicht,schwer Mittel,meister Schwer'&&$('galopp-stufen').querySelector('.gewaehlt').dataset.id==='mittel');
 const teile=[...kk,$('renn-menue'),...$('renn-start').querySelectorAll('.sportwahl button'),$('renn-vorschau'),$('renn-start').querySelector('h1')];
 sag('Auswahl passt ins Fenster '+innerWidth+'x'+innerHeight, teile.every(drin), teile.filter(e=>!drin(e)).map(e=>e.id||e.textContent).join(','));
@@ -59,10 +59,11 @@ const klein=kk.filter(b=>{const k=b.getBoundingClientRect();return k.width<63.5|
 sag('Auswahlflächen mindestens 64 px', !klein.length, klein.map(b=>b.textContent+' '+Math.round(b.getBoundingClientRect().width)+'x'+Math.round(b.getBoundingClientRect().height)).join(','));
 sag('nichts überlappt in der Auswahl', !alleFrei(teile).length, alleFrei(teile).join(' '));
 sag('Vorschau ist groß genug', $('renn-vorschau').getBoundingClientRect().height>=innerHeight*0.3, Math.round($('renn-vorschau').getBoundingClientRect().height)+' px');
-kachel('pferd','palomino').click(); kachel('trikot','violett').click(); $('renn-menue').click(); stufe('schwer');
+sag('Voreinstellung: aus dem Sattel auf der Rennbahn', $('renn-orte').querySelector('.gewaehlt').dataset.id==='park');
+kachel('ort','seite').click(); kachel('pferd','palomino').click(); kachel('trikot','violett').click(); $('renn-menue').click(); stufe('schwer');
 sag('Zurück aus der Auswahl führt zum Startbild', !$('haupt').hidden&&$('renn-start').hidden&&!$('haupt-galopp').hidden);
 const g=n=>localStorage.getItem('kinderspiele.pferdesport.galopp.'+n);
-sag('Auswahl unter eigenen Schlüsseln gemerkt', g('pferd')==='palomino'&&g('trikot')==='violett'&&g('stufe')==='schwer'&&localStorage.getItem('kinderspiele.pferdesport.pferd')==='fuchs');
+sag('Auswahl unter eigenen Schlüsseln gemerkt', g('pferd')==='palomino'&&g('trikot')==='violett'&&g('ort')==='seite'&&g('stufe')==='schwer'&&localStorage.getItem('kinderspiele.pferdesport.pferd')==='fuchs');
 await start();
 sag('Start mit Zählen', T().phase()==='zaehlen'&&$('meldung').textContent==='3');
 const pp=T().paare();
@@ -146,6 +147,42 @@ L.push(__err.length?'FEHLER Seite: '+__err.join('; '):'ok    keine Fehlermeldung
 const p=document.createElement('pre'); p.id='aus'; p.textContent=L.join('\n'); document.body.appendChild(p);
 })();
 """
+# Aus dem Sattel: alle vier Orte, Knöpfe und Tasten, Bahnwechsel, ganzes Rennen, Freigabe der Bilder
+SATTEL = GEMEINSAM + r"""
+(async()=>{try{
+const mitte=e=>{const k=e.getBoundingClientRect();return [k.left+k.width/2,k.top+k.height/2];};
+const farben=()=>{const cv=$('rennbahn'),d=cv.getContext('2d').getImageData(0,0,cv.width,cv.height).data,m=new Set();for(let i=0;i<d.length;i+=4*997)m.add((d[i]>>4)*256+(d[i+1]>>4)*16+(d[i+2]>>4));return m.size;};
+bild(3);
+for(const ort of ['turnier','strand','winter','park']){
+  $('aussehen-knopf').click(); if($('renn-start').hidden)sport('galopp'); kachel('ort',ort).click(); $('renn-menue').click();
+  await start(); bild(170); zeiger('pointerdown',9,$('renn-gas')); bild(120);
+  const n=RennSattel.geladen();
+  sag(ort+': Rennen läuft aus dem Sattel, Bild gefüllt', T().sattel()&&T().phase()==='lauf'&&Z().pferde[0].x>10&&farben()>60, farben()+' Farben');
+  sag(ort+': nur die Bilder dieses Orts geladen, keine der Seitenansicht', n.filter(x=>x.includes('fern_')).join()==='renn-sattel-fern_'+ort&&!RennBilder.pferde()&&!Object.keys(RennBilder.umgebung()).length, n.join(' '));
+  zeiger('pointerup',9); $('renn-ende').click();
+}
+await start(); bild(170);
+const h=mitte($('bahn-hoch')), r=mitte($('bahn-runter'));
+sag('◀ steht links neben ▶', h[0]<r[0]&&Math.abs(h[1]-r[1])<1&&$('bahn-hoch').textContent==='◀'&&$('bahn-runter').textContent==='▶');
+const s=Z(), ich=s.pferde[0]; s.pferde.slice(1).forEach((p,i)=>{p.x=ich.x+60+i*8;});
+const b0=ich.bahn, q0=T().lage().ich.quer; zeiger('pointerdown',2,$('bahn-hoch')); zeiger('pointerup',2); bild(40);
+sag('◀ führt im Bild nach links', ich.bahn===b0-1&&T().lage().ich.quer<q0-1);
+zeiger('pointerdown',3,$('bahn-runter')); zeiger('pointerup',3); bild(40); sag('▶ führt im Bild nach rechts', ich.bahn===b0&&Math.abs(T().lage().ich.quer-q0)<0.01);
+taste('keydown','ArrowLeft'); taste('keyup','ArrowLeft'); bild(40); const l=ich.bahn; taste('keydown','ArrowRight'); taste('keyup','ArrowRight'); bild(40);
+sag('Pfeil links und rechts wechseln die Bahn, rechts gibt kein Tempo', l===b0-1&&ich.bahn===b0&&!Z().gas);
+taste('keydown','ArrowUp'); bild(2); const g=Z().gas; taste('keyup','ArrowUp'); bild(2); sag('Pfeil hoch = Schneller', g&&!Z().gas);
+const n=s.pferde[1]; n.x=ich.x; n.bahn=n.von=b0+1; n.w=1; bild(2); sag('Pferd daneben wird am rechten Rand gezeigt', T().lage().neben[1]===n||T().lage().neben[1].nr===n.nr);
+for(let i=0;i<9000&&T().phase()!=='ergebnis';i++){if(T().phase()==='lauf')reiten();bild(1);}
+sag('ganzes Rennen bis zum Ergebnis', T().phase()==='ergebnis'&&!!localStorage.getItem('kinderspiele.pferdesport.galopp.rekord.mittel'));
+$('renn-zurueck').click(); $('aussehen-knopf').click(); kachel('ort','seite').click(); $('renn-menue').click(); await start(); bild(5);
+sag('„Seitlich“: Seitenansicht, Bilder aus dem Sattel freigegeben', !T().sattel()&&!RennSattel.geladen().length&&$('bahn-hoch').textContent==='▲'&&!!RennBilder.pferde());
+$('renn-ende').click(); $('aussehen-knopf').click(); kachel('ort','park').click(); $('renn-menue').click(); await start(); $('renn-ende').click(); $('aussehen-knopf').click(); sport('springen');
+sag('Springreiten: alles freigegeben', !RennSattel.geladen().length&&!RennBilder.pferde());
+}catch(x){L.push('FEHLER '+x.stack)}
+L.push(__err.length?'FEHLER Seite: '+__err.join('; '):'ok    keine Fehlermeldungen');
+const p=document.createElement('pre'); p.id='aus'; p.textContent=L.join('\n'); document.body.appendChild(p);
+})();
+"""
 FOTO = GEMEINSAM + r"""
 (async()=>{
 bild(3); $('aussehen-knopf').click(); sport('galopp'); kachel('pferd','fuchs').click(); kachel('trikot','gelb').click(); $('renn-menue').click(); stufe('schwer');
@@ -182,6 +219,12 @@ with tempfile.TemporaryDirectory(prefix='renntest-', ignore_cleanup_errors=True)
             text = html.unescape(m.group(1)) if m else 'FEHLER keine Ausgabe'
             alles &= 'FEHLER' not in text
             print('--- %s ---\n%s' % (name, text), flush=True)
+        for name, groesse in groessen:
+            d = lauf(ordner, seite(ordner, SATTEL), groesse, '--dump-dom').stdout.decode('utf-8', 'replace')
+            m = re.search(r'<pre id="aus">(.*?)</pre>', d, re.S)
+            text = html.unescape(m.group(1)) if m else 'FEHLER keine Ausgabe'
+            alles &= 'FEHLER' not in text
+            print('--- Aus dem Sattel, %s ---\n%s' % (name, text), flush=True)
     if bilder:
         bilder.mkdir(parents=True, exist_ok=True)
         for name, groesse in groessen:

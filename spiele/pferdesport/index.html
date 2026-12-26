@@ -4,19 +4,19 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Pferdesport</title>
-<link rel="manifest" href="../../manifest.json?v=7.0">
+<link rel="manifest" href="../../manifest.json?v=8.0">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Pferdesport">
-<link rel="apple-touch-icon" href="../../icon-180.png?v=7.0">
+<link rel="apple-touch-icon" href="../../icon-180.png?v=8.0">
 <meta name="theme-color" content="#2e5d50">
-<link rel="stylesheet" href="../../css/leiste.css?v=7.0">
-<link rel="stylesheet" href="../../css/zurueck.css?v=7.0">
-<link rel="stylesheet" href="../../css/pause.css?v=7.0">
-<link rel="stylesheet" href="pferdesport.css?v=7.0">
-<link rel="stylesheet" href="renn.css?v=7.0">
-<style>#haupt, #start-schirm { --platz: url(bilder/hintergrund.webp?v=7.0); }
-  #renn-start { --platz: url(bilder/renn-landschaft-04.webp?v=7.0); }</style>
+<link rel="stylesheet" href="../../css/leiste.css?v=8.0">
+<link rel="stylesheet" href="../../css/zurueck.css?v=8.0">
+<link rel="stylesheet" href="../../css/pause.css?v=8.0">
+<link rel="stylesheet" href="pferdesport.css?v=8.0">
+<link rel="stylesheet" href="renn.css?v=8.0">
+<style>#haupt, #start-schirm { --platz: url(bilder/hintergrund.webp?v=8.0); }
+  #renn-start { --platz: url(bilder/renn-landschaft-04.webp?v=8.0); }</style>
 </head>
 <body>
 <div class="ios-leiste" aria-hidden="true" style="background-color: #ccd6de"></div>
@@ -49,7 +49,7 @@
       <h1>Pferdesport</h1>
       <img id="haupt-springen" alt="" draggable="false">
       <canvas id="haupt-galopp" width="516" height="326" hidden></canvas>
-      <div id="tipp" class="tipp"><span id="tipp-text">Folge den blauen Pfeilen am Boden. Reite im Galopp gerade an und drücke am goldenen Strich „Sprung“, sonst scheut das Pferd. </span><span class="pc">Springreiten: Pfeiltasten lenken und ändern das Tempo, Enter springt, Leertaste macht Pause.</span></div>
+      <div id="tipp" class="tipp"><span id="tipp-text">Folge den blauen Pfeilen am Boden. Reite im Galopp gerade an und drücke am goldenen Strich „Sprung“, sonst scheut das Pferd. </span><span class="pc">Springreiten: Pfeiltasten lenken und ändern das Tempo, Enter springt. Galopprennen: Pfeil links und rechts wechseln die Bahn, Pfeil hoch ist schneller. Leertaste macht Pause.</span></div>
     </div>
     <div id="haupt-wahl">
       <div id="springen-kasten" class="sportkasten">
@@ -62,7 +62,7 @@
       </div>
       <button type="button" id="aussehen-knopf" class="gross leise">Pferd, Farbe, Ort</button>
     </div>
-    <div class="version">Version 7.0</div>
+    <div class="version">Version 8.0</div>
   </div>
 
   <!-- "Pferd und Farbe" für das Springreiten -->
@@ -115,8 +115,8 @@
   </div>
   <div id="wind" hidden>Windschatten</div>
   <div id="hinweis" aria-live="polite" hidden></div>
-  <button type="button" id="bahn-hoch" class="bahnknopf" aria-label="Bahn nach hinten" hidden>▲</button>
-  <button type="button" id="bahn-runter" class="bahnknopf" aria-label="Bahn nach vorn" hidden>▼</button>
+  <button type="button" id="bahn-hoch" class="bahnknopf" aria-label="Bahn wechseln" hidden>▲</button>
+  <button type="button" id="bahn-runter" class="bahnknopf" aria-label="Bahn wechseln" hidden>▼</button>
   <button type="button" id="renn-gas" class="reitknopf" hidden>Schneller</button>
 
   <!-- "Pferd und Farbe" für das Galopprennen; zu zweit auch die gemeinsame Wahl mit Stufe und Start -->
@@ -131,6 +131,7 @@
     <div id="renn-wahl">
       <div class="kreihe" id="renn-pferde" role="group" aria-label="Pferd"></div>
       <div class="kreihe" id="renn-trikots" role="group" aria-label="Trikot"></div>
+      <div class="kreihe" id="renn-orte" role="group" aria-label="Ort"></div>
       <div class="kreihe" id="renn-stufen" role="group" aria-label="Stufe"></div>
       <div id="renn-duo-stufe"></div>
       <div class="knoepfe"><button type="button" id="renn-start-knopf" class="gross">Start</button></div>
@@ -200,21 +201,22 @@
   <div id="quer-hinweis" hidden>Bitte das Gerät quer halten.</div>
 </div>
 
-<script src="../../js/pause.js?v=7.0"></script>
-<script src="daten.js?v=7.0"></script>
-<script src="sport.js?v=7.0"></script>
-<script src="logik.js?v=7.0"></script>
-<script src="kurse.js?v=7.0"></script>
-<script src="bild.js?v=7.0"></script>
-<script src="ton.js?v=7.0"></script>
-<script src="spiel.js?v=7.0"></script>
-<script src="renn-daten.js?v=7.0"></script>
-<script src="renn-logik.js?v=7.0"></script>
-<script src="renn-bilder.js?v=7.0"></script>
-<script src="renn-bild.js?v=7.0"></script>
-<script src="renn-duell.js?v=7.0"></script>
-<script src="verbindung.js?v=7.0"></script>
-<script src="renn-zuzweit.js?v=7.0"></script>
-<script src="renn-spiel.js?v=7.0"></script>
+<script src="../../js/pause.js?v=8.0"></script>
+<script src="daten.js?v=8.0"></script>
+<script src="sport.js?v=8.0"></script>
+<script src="logik.js?v=8.0"></script>
+<script src="kurse.js?v=8.0"></script>
+<script src="bild.js?v=8.0"></script>
+<script src="ton.js?v=8.0"></script>
+<script src="spiel.js?v=8.0"></script>
+<script src="renn-daten.js?v=8.0"></script>
+<script src="renn-logik.js?v=8.0"></script>
+<script src="renn-bilder.js?v=8.0"></script>
+<script src="renn-bild.js?v=8.0"></script>
+<script src="renn-sattel.js?v=8.0"></script>
+<script src="renn-duell.js?v=8.0"></script>
+<script src="verbindung.js?v=8.0"></script>
+<script src="renn-zuzweit.js?v=8.0"></script>
+<script src="renn-spiel.js?v=8.0"></script>
 </body>
 </html>
