@@ -22,6 +22,7 @@ const SPIELE = {
   frechdachse: { start: [['', 1500], [klick('#stufe-mittel'), 700]], zeit: 'FrechTest.zustand().zeit/1000', amStart: 'FrechTest.phase()==="start"' },
   ballduell: { start: [[klick('#start-knopf'), 300]], zeit: '__uhr', vorher: `window.__uhr=0;{const e=Duell.weiter;Duell.weiter=(z,dt)=>{__uhr+=dt;return e(z,dt)}}`,
     amStart: 'DuellTest.phase()==="start"', zaehlt: 2100, mitte: true },
+  vierballons: { start: [[klick('[data-stufe=schwer]'), 300]], zeit: 'VierTest.zustand().rest', darunter: true, amStart: 'VierTest.phase()==="start"' },
   sudoku: { start: [[klick('.stufe-knopf'), 400]], zeit: '(t=>+t[0]*60+ +t[1])(document.getElementById("zeit").textContent.split(":"))', grob: true, darunter: true,
     amStart: '!document.getElementById("start-schirm").hidden' },
   rhythmus: { frage: '?test=1', start: [['', 1500], [klick('.lied-knopf'), 3000]], zeit: '__rhythmusTest.zeit()', amStart: '__rhythmusTest.phase()==="start"', zaehlt: 2100 },

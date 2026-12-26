@@ -181,3 +181,7 @@ Alle Stücke sind gemeinfrei. Übernommen sind nur Töne und Längen, die Melodi
 ## Kacheln "Zu zweit" und Ballduell (zuzweit/kachel.webp, spiele/ballduell/kachel.webp)
 
 - Platzhalterbilder, im Code gezeichnet (werkzeuge/ballduell-kacheln.py). Die Töne in Ballduell werden ebenfalls im Code erzeugt.
+
+## Vier Ballons (spiele/vierballons/)
+
+- Alle Bilder samt Kachel (kachel.webp) sind selbst im Code gezeichnet, die Töne im Code erzeugt.
