@@ -59,9 +59,22 @@ async function lauf() {
   const gesehen = new Set(), n = a.bilder; let ohneText = 0;
   for (let i = 0; i < n; i++) { await tipp('#umschau-naechstes'); await warte(2600); const t = await test(); gesehen.add(t.schau); if (!t.schau || !await js('document.getElementById("umschau-text").textContent.length > 10')) ohneText++; await foto('4-bild-' + (i < 10 ? '0' : '') + i + '-' + t.schau); }
   ok(gesehen.size === n && !ohneText, '"Nächstes Bild" zeigt alle ' + n + ' Szenen des Tunnels, jede mit Text');
+  // Rückwärts: Bild für Bild bis zum ersten, der Standort wandert dabei stetig nach hinten
+  for (let i = 0; i < n && (await test()).nr !== n - 1; i++) { await tipp("#umschau-naechstes"); await warte(2600); }
+  const zurueck = [], tz = async () => (await test()).kz; let stetig = true, sprung = 0;
+  for (let i = 0; i < n + 1 && !await js('document.getElementById("umschau-voriges").disabled'); i++) {
+    let k = await tz(); const start = k;
+    if (i % 2) await taste('ArrowDown'); else await tipp('#umschau-voriges');
+    for (let q = 0; q < 26; q++) { await warte(100); const m = await tz(); if (m > k + 0.02) stetig = false; if (i) sprung = Math.max(sprung, k - m); k = m; }
+    if (k > start - 1) stetig = false;
+    zurueck.push((await test()).schau); if (i < 2) await foto('4-zurueck-' + i);
+  }
+  ok(zurueck.length === n - 1 && new Set(zurueck).size === n - 1 && !zurueck.includes(null) && stetig, '"Voriges Bild" und Pfeil runter: rollt rückwärts durch alle ' + (n - 1) + ' früheren Bilder (' + zurueck.length + ', größter Schritt ' + sprung.toFixed(2) + ')');
+  ok(await js('document.getElementById("umschau-voriges").disabled'), 'beim ersten Bild ist der Knopf blass, weiter zurück geht es nicht');
+  for (const g of [[667, 375], [1024, 768], [1180, 820]]) { await groesse(g[0], g[1]); await warte(300); ok(await js('(()=>{const a=document.getElementById("umschau-gehen").getBoundingClientRect(),b=document.getElementById("umschau-drehen").getBoundingClientRect();return a.left>b.right&&a.right<=innerWidth&&[...document.querySelectorAll("#umschau-gehen button")].every(k=>k.scrollWidth<=k.clientWidth&&k.getClientRects().length===1)&&document.getElementById("umschau-voriges").offsetWidth===document.getElementById("umschau-naechstes").offsetWidth})()'), g.join(' x ') + ': Knöpfe passen nebeneinander, beide Bildknöpfe gleich groß'); await foto('4-knoepfe-' + g[0]); }
   const w = await js('[Rennen.Lauf.zeit, Rennen.Lauf.spieler.weg, Rennen.Lauf.spieler.tempo, Rennen.Lauf.gegner[0].weg]');
   ok(JSON.stringify(v) === JSON.stringify(w), 'Zeit, Auto, Tempo und Gegner stehen die ganze Zeit still');
-  await groesse(844, 390); await warte(1500); for (const k of ['links', 'rechts', 'naechstes', 'weiter', 'zurueck']) await mitte('#umschau-' + k);
+  await groesse(844, 390); await warte(1500); for (const k of ['links', 'rechts', 'voriges', 'naechstes', 'weiter', 'zurueck']) await mitte('#umschau-' + k);
   const s = await js('(()=>{const a=document.getElementById("umschau-gehen").getBoundingClientRect(),b=document.getElementById("umschau-drehen").getBoundingClientRect(),z=document.getElementById("umschau-zurueck").getBoundingClientRect(),c=document.getElementById("umschau-schild").getBoundingClientRect();return a.left>b.right&&c.left>z.right})()');
   ok(s, 'Handy: alle Knöpfe frei, nichts überdeckt sich'); await foto('5-handy'); await groesse(1180, 820); await warte(300);
   await tipp('#umschau-weiter'); await warte(300);
