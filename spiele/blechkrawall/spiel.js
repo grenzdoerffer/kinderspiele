@@ -1,4 +1,4 @@
-// Oberfläche: Startbild (Liga, Freier Kampf, Werkstatt, Übung), die Auswahlbilder, Kampf in Runden,
+// Oberfläche: Startbild (Roboter, Stufe, Liga, Freier Kampf, Werkstatt), Gegnerwahl, Kampf in Runden,
 // Ergebnis, Zurück, Bildschleife. Die Regeln für Liga und Werkstatt stehen in meta.js.
 (function () {
   'use strict';
@@ -16,19 +16,21 @@
 
   let roboter = lies('roboter', BK.ROBOTER, 'bo');
   if (!meta.frei(roboter)) roboter = 'bo';
-  let stufe = lies('stufe', BK.STUFEN, 'leicht');
-  let arena = lies('arena', BK.ARENEN, 'dock');
+  let stufe = lies('stufe', BK.WAHLSTUFEN, 'mittel');
+  // Der allererste Kampf ist im Dock: dort steht auch die Übung davor, und alles ist schon geladen
+  const loseArena = () => { if (hole('uebung') !== 'fertig') return 'dock'; const alle = Object.keys(BK.ARENEN); return alle[Math.floor(Math.random() * alle.length)]; };
+  let arena = loseArena();
   const GEGNER = Object.assign({}, BK.ROBOTER, { zufall: { name: 'Zufall' } });
-  let gegner = lies('gegnerwahl', GEGNER, 'zufall');
+  let gegner = 'zufall';
   let werk = roboter;                 // welcher Roboter gerade in der Werkstatt steht
   let spiel = null, rahmen = 0, zuletzt = 0, gequert = false;
   let duell = null, ich = 0;           // zu zweit: { gl, farben }, ich = 1 kämpft rechts
   let kontext = 'frei', danach = null, ansageBis = 0, ansageUhr = 0, freiAb = 0, nachSieg = null;
-  const SCHIRME = ['start-schirm', 'wahl-schirm', 'gegner-schirm', 'liga-schirm', 'vor-schirm', 'geschichte-schirm', 'sieger-schirm', 'werk-schirm', 'zz-start', 'zz-verbunden', 'zz-code', 'zz-eingabe', 'zz-wahl'];
+  const SCHIRME = ['start-schirm', 'gegner-schirm', 'vor-schirm', 'geschichte-schirm', 'sieger-schirm', 'werk-schirm', 'zz-start', 'zz-verbunden', 'zz-code', 'zz-eingabe', 'zz-wahl'];
   const SCHRAUBE = '<i class="schraube"></i>';
   const mehrzahl = (n, eins, viele) => n + ' ' + (n === 1 ? eins : viele);
 
-  function knoepfe(box, liste, gewaehlt, text, waehle, gesperrt) {
+  function knoepfe(box, liste, gewaehlt, text, waehle, gesperrt, warum) {
     box.textContent = '';
     for (const id in liste) {
       const b = document.createElement('button'), zu = gesperrt ? gesperrt(id) : false;
@@ -36,7 +38,7 @@
       b.setAttribute('aria-pressed', id === gewaehlt);
       if (zu) b.setAttribute('aria-disabled', 'true');
       b.innerHTML = text(liste[id], id, zu);
-      b.addEventListener('click', () => { if (!zu) waehle(id); });
+      b.addEventListener('click', () => { if (!zu) waehle(id); else if (warum) warum(id); });
       box.appendChild(b);
     }
   }
@@ -56,38 +58,29 @@
 
   const fuelle = {
     'zz-wahl'() { zuzweit.fuelle(); },
+    // Startbild: Roboter und Stufe, darunter gleich die Liga und der freie Kampf
     'start-schirm'() {
-      $('start-schrauben').innerHTML = SCHRAUBE + mehrzahl(meta.schrauben(), 'Schraube', 'Schrauben');
-    },
-    // Freier Kampf, Bild 1: der eigene Roboter. Ein Tipp geht gleich weiter.
-    'wahl-schirm'() {
-      knoepfe($('roboter-wahl'), BK.ROBOTER, roboter,
-        (r, id, zu) => kopf(id) + '<b>' + r.name + '</b><small>' + (zu ? 'In der Liga besiegen' : r.beschreibung) + '</small>',
-        id => { roboter = id; merke('roboter', id); zeige('gegner-schirm'); },
-        id => !meta.frei(id));
-    },
-    'gegner-schirm'() {
-      knoepfe($('gegner-wahl'), GEGNER, gegner, (r, id) => kopf(id) + '<b>' + r.name + '</b>',
-        id => { gegner = id; merke('gegnerwahl', id); zeige('gegner-schirm'); });
-      knoepfe($('stufen-wahl'), BK.STUFEN, stufe,
-        (s, id) => '<b>' + s.name + '</b><small>' + mehrzahl(siege(roboter, id), 'Sieg', 'Siege') + ' mit ' + BK.ROBOTER[roboter].name + '</small>',
-        id => { stufe = id; merke('stufe', id); zeige('gegner-schirm'); });
-      knoepfe($('arena-wahl'), BK.ARENEN, arena, a => '<b>' + a.name + '</b><small>' + a.beschreibung + '</small>',
-        id => { arena = id; merke('arena', id); zeige('gegner-schirm'); });
-      vorab();
-    },
-    'liga-schirm'() {
       const stand = meta.liga(roboter);
-      knoepfe($('liga-roboter'), BK.ROBOTER, roboter, (r, id) => kopf(id) + '<b>' + r.name + '</b>',
-        id => { roboter = id; merke('roboter', id); zeige('liga-schirm'); }, id => !meta.frei(id));
-      // eine laufende Liga behält ihre Stufe
-      knoepfe($('liga-stufen'), BK.STUFEN, stand ? stand.stufe : stufe,
+      knoepfe($('roboter-wahl'), BK.ROBOTER, roboter, (r, id) => kopf(id) + '<b>' + r.name + '</b>',
+        id => { roboter = id; merke('roboter', id); zeige('start-schirm'); }, id => !meta.frei(id),
+        id => { $('roboter-text').textContent = BK.ROBOTER[id].name + ': in der Liga besiegen'; });
+      $('roboter-text').textContent = BK.ROBOTER[roboter].name + ': ' + BK.ROBOTER[roboter].beschreibung;
+      knoepfe($('stufen-wahl'), BK.WAHLSTUFEN, stufe,
         (s, id) => { const n = meta.ligaSiege(roboter, id); return '<b>' + s.name + '</b><small>' + (n ? mehrzahl(n, 'Pokal', 'Pokale') : 'noch kein Pokal') + '</small>'; },
-        id => { stufe = id; merke('stufe', id); zeige('liga-schirm'); }, id => !!stand && id !== stand.stufe);
-      $('liga-stand').textContent = stand ? 'Kampf ' + (stand.kampf + 1) + ' von 5 wartet' : 'Fünf Kämpfe bis zum Pokal';
-      $('liga-start').textContent = stand ? 'Weiter' : 'Start';
+        id => { stufe = id; merke('stufe', id); zeige('start-schirm'); });
+      // eine laufende Liga behält ihre Stufe, deshalb steht sie im Knopf
+      $('liga-stand').textContent = stand ? 'Weiter mit Kampf ' + (stand.kampf + 1) + ' von 5 · ' + BK.STUFEN[stand.stufe].name : 'Fünf Kämpfe bis zum Pokal';
       $('liga-neu').hidden = !stand;
       $('liga-geschichte').hidden = !geschichte.gesehen().length;
+      $('start-schrauben').innerHTML = meta.schrauben() + ' ' + SCHRAUBE;
+      $('start-schrauben').setAttribute('aria-label', mehrzahl(meta.schrauben(), 'Schraube', 'Schrauben'));
+      vorab();
+    },
+    // Freier Kampf: ein Tipp auf den Gegner startet, die Arena wird ausgelost
+    'gegner-schirm'() {
+      knoepfe($('gegner-wahl'), GEGNER, '', (r, id) => kopf(id) + '<b>' + r.name + '</b><small>' + (r.beschreibung || 'Lass dich überraschen') + '</small>',
+        id => { gegner = id; starte('frei', $('gegner-wahl').querySelector('[data-id=' + id + '] b')); });
+      vorab();
     },
     'vor-schirm'() {
       const stand = meta.liga(roboter), k = BK.Meta.gegner(roboter)[stand.kampf], R = BK.ROBOTER[k.art];
@@ -266,13 +259,13 @@
     const plus = BK.Meta.plus(meta.ausbau(roboter));
     BK.Logik.ausbau(s, 0, plus);
     if (stand) BK.Logik.ausbau(s, 1, plus);
-    oeffne(s, knopf || $('start-knopf'));
+    oeffne(s, knopf || $('frei-knopf'));
   }
   function starteUebung(weiter, knopf) {
     danach = weiter;
     const s = BK.Logik.neuUebung(roboter, saat());
     BK.Logik.ausbau(s, 0, BK.Meta.plus(meta.ausbau(roboter)));
-    oeffne(s, knopf || $('uebung-knopf'));
+    oeffne(s, knopf || $('frei-knopf'));
   }
   // Vor dem allerersten Kampf kommt die Übung
   function starte(art, knopf) {
@@ -300,7 +293,7 @@
     const zuZweit = !!duell;
     raeumeAb();
     if (zuZweit) { zuzweit.zurueck(); return; }
-    zeige(kontext === 'liga' ? (meta.liga(roboter) ? 'vor-schirm' : 'liga-schirm') : kontext === 'uebung' ? 'start-schirm' : 'gegner-schirm');
+    zeige(kontext === 'liga' ? (meta.liga(roboter) ? 'vor-schirm' : 'start-schirm') : 'gegner-schirm');
   }
 
   const TEXTE = ['1 von 4: Tipp auf „Schlag“!', '2 von 4: Jetzt „Tritt“!', '3 von 4: Lauf weg, wenn er zuschlägt. Dann deckst du dich.', '4 von 4: Deine Leiste ist voll. Tipp auf „Spezial“!'];
@@ -473,36 +466,31 @@
     anhalten: () => pause.anhalten(),
     schluss: raeumeAb,
     ergebnis: () => { if (duell && spiel) ergebnisZuZweit(); },
-    start: () => { location.href = '../../zuzweit/index.html?v=9.1'; }
+    start: () => { location.href = '../../zuzweit/index.html?v=10.0'; }
   });
 
   const klick = (id, tue) => $(id).addEventListener('click', tue);
   BK.Steuerung.init($('kampf'));
   // Startbild
-  klick('liga-knopf', () => zeige('liga-schirm'));
-  klick('frei-knopf', () => zeige('wahl-schirm'));
+  klick('liga-knopf', () => { if (!meta.liga(roboter)) meta.beginne(roboter, stufe); zumKampfbild(); });
+  klick('liga-neu', () => { meta.abbrechen(roboter); zeige('start-schirm'); });
+  klick('liga-geschichte', () => erzaehle(geschichte.gesehen(), geschichte.sieger(), () => zeige('start-schirm')));
+  klick('frei-knopf', () => { arena = loseArena(); zeige('gegner-schirm'); });
   klick('werkstatt-knopf', () => { werk = roboter; zeige('werk-schirm'); });
-  klick('uebung-knopf', () => { kontext = 'uebung'; starteUebung(null, $('uebung-knopf')); });
   // Zurück: immer genau eine Stufe
-  klick('menue-knopf', () => { location.href = '../../index.html?v=9.1'; });
-  klick('wahl-zurueck', () => zeige('start-schirm'));
-  klick('gegner-zurueck', () => zeige('wahl-schirm'));
-  klick('liga-zurueck', () => zeige('start-schirm'));
-  klick('vor-zurueck', () => zeige('liga-schirm'));
-  klick('geschichte-zurueck', () => zeige('liga-schirm'));
+  klick('menue-knopf', () => { location.href = '../../index.html?v=10.0'; });
+  klick('gegner-zurueck', () => zeige('start-schirm'));
+  klick('vor-zurueck', () => zeige('start-schirm'));
+  klick('geschichte-zurueck', () => zeige('start-schirm'));
   klick('ueberspringen-knopf', () => folgeEnde());
   klick('geschichte-schirm', e => { if (!e.target.closest('button')) weiterblaettern(); });
   klick('vor-schirm', e => { if (!e.target.closest('button')) BK.Kino.allesZeigen(); });
-  klick('liga-geschichte', () => erzaehle(geschichte.gesehen(), geschichte.sieger(), () => zeige('liga-schirm')));
-  klick('sieger-zurueck', () => zeige('liga-schirm'));
+  klick('sieger-zurueck', () => zeige('start-schirm'));
   klick('werk-zurueck', () => zeige('start-schirm'));
   klick('fertig-knopf', () => { if (Date.now() >= freiAb) beende(); });
   tipp($('ende-knopf'), () => { if (spiel) beende(); });
   tipp($('weiter-knopf'), () => { if (spiel && spiel.modus === 'uebung') uebungVorbei(); });
   // Losspielen
-  klick('start-knopf', () => starte('frei', $('start-knopf')));
-  klick('liga-start', () => { if (!meta.liga(roboter)) meta.beginne(roboter, stufe); zumKampfbild(); });
-  klick('liga-neu', () => { meta.abbrechen(roboter); zeige('liga-schirm'); });
   klick('vor-start', () => starte('liga', $('vor-start')));
   klick('nochmal-knopf', nochmal);
   window.addEventListener('keydown', e => {
@@ -523,5 +511,5 @@
 
   // Für die Prüfungen
   vorab();
-  window.BlechkrawallTest = { spiel: () => spiel, starte: () => { kontext = 'frei'; starteKampf(); }, uebung: () => { kontext = 'uebung'; starteUebung(null); }, beende: beende, meta: meta, duell: () => duell, zuzweit: zuzweit, pause: pause };
+  window.BlechkrawallTest = { spiel: () => spiel, starte: (wen, wo) => { kontext = 'frei'; if (wen) gegner = wen; if (wo) arena = wo; starteKampf(); }, arena: () => arena, uebung: () => { kontext = 'frei'; starteUebung(null); }, beende: beende, meta: meta, duell: () => duell, zuzweit: zuzweit, pause: pause };
 })();

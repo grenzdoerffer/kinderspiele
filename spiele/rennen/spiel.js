@@ -775,11 +775,9 @@
   }
   function neigungAus() { neigungDa = ''; Rennen.Neigung.anhalten(); }
 
-  var elPilleZz = document.getElementById('pille-zuzweit');
   var elUntertitel = document.querySelector('#start-titel p'), untertitel = elUntertitel.textContent;
   function weltwahl(an, text) {
     elStart.style.display = an ? '' : 'none';
-    elPilleZz.style.display = an ? 'none' : '';
     elUntertitel.textContent = an ? 'Ihr seid verbunden. Tippe auf eine Welt, dann geht es für beide los.' : untertitel;
     elStatus.textContent = an ? text || '' : '';
     mehrSpaeter();
@@ -824,7 +822,6 @@
     meldung: function (text) { zeigeMeldung(text, 4, true); },
     ergebnis: gemeinsamesErgebnis
   });
-  elPilleZz.addEventListener('click', function () { elStart.style.display = 'none'; zz.oeffnen(); });
   document.getElementById('start-zurueck').addEventListener('click', function (ev) {
     if (zz.an()) { ev.preventDefault(); zz.zurueck(); }
   });

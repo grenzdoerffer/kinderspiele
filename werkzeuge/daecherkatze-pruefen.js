@@ -281,8 +281,8 @@ function ausstiege(s) {
 }
 
 // ---------- je Stufe ----------
-const ZIELWERT = { leicht: [95, 100], mittel: [50, 75], schwer: [20, 45] };
-const eigen = { strecke3: { mittel: [45, 70], schwer: [15, 40] }, strecke4: { mittel: [45, 70], schwer: [15, 40] } };   // eigene Vorgaben
+const ZIELWERT = { leicht: [95, 100], mittel: [50, 75], schwer: [20, 45], meister: [5, 25] };
+const eigen = { strecke3: { mittel: [45, 70], schwer: [15, 40], meister: [5, 25] }, strecke4: { mittel: [45, 70], schwer: [15, 40], meister: [5, 25] } };   // eigene Vorgaben
 const nur = process.argv[2];                                             // z. B. strecke3: nur diese Strecke
 const quoten = {};
 for (const [kennung, daten] of Object.entries(STRECKEN).filter(e => !nur || e[0] === nur)) for (const stufe of STUFEN) {
@@ -356,7 +356,7 @@ for (const [kennung, daten] of Object.entries(STRECKEN).filter(e => !nur || e[0]
 
   // Dampf und Tauben: nie ein Treffer, dem man nicht ausweichen kann
   if (s.dampf.length || s.tauben.length) {
-    const soll3 = kennung === 'strecke3' ? { leicht: 1, mittel: 2, schwer: 3 }[stufe] : { leicht: 0, mittel: 1, schwer: 2 }[stufe];
+    const soll3 = kennung === 'strecke3' ? { leicht: 1, mittel: 2, schwer: 3, meister: 3 }[stufe] : { leicht: 0, mittel: 1, schwer: 2, meister: 2 }[stufe];
     sag(soll3 + ' Dampfrohr(e), 2 bis 3 Taubenschwärme mit 2 bis 3 Tauben', s.dampf.length === soll3 && s.tauben.length >= 2 && s.tauben.length <= 3 && s.tauben.every(f => f.n >= 2 && f.n <= 3), s.dampf.length + ' Rohre');
     const eng = s.dampf.filter(d => {
       const dach = s.daecher.find(h => h.y === d.y && d.x > h.x && d.x < h.x + h.b);

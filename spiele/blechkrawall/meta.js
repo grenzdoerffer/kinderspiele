@@ -72,9 +72,9 @@
       return true;
     }
 
-    // Laufende Liga eines Roboters: "stufe:kampf" (kampf 0..4)
+    // Laufende Liga eines Roboters: "stufe:kampf" (kampf 0..4). Eine auf der früheren ersten Stufe geht auf der heutigen ersten weiter.
     function liga(art) {
-      const [stufe, k] = hole('liga.' + art).split(':'), kampf = parseInt(k, 10);
+      const [s, k] = hole('liga.' + art).split(':'), kampf = parseInt(k, 10), stufe = s === 'leicht' ? 'mittel' : s;
       return Object.prototype.hasOwnProperty.call(BK.STUFEN, stufe) && kampf >= 0 && kampf < 5 ? { stufe: stufe, kampf: kampf } : null;
     }
     const beginne = (art, stufe) => setze('liga.' + art, stufe + ':0');

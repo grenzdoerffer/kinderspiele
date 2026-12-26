@@ -1,13 +1,24 @@
-// Das Spiel "Modenschau": Stufe → Motto → Gestalten (in spiel.js) → Laufsteg → Jury oder Applaus.
+// Das Spiel "Modenschau": Motto → Gestalten (in spiel.js) → Laufsteg → Jury. Die Stufe steht auf dem Startbild.
 (function () {
   'use strict';
   var A = window.ATELIER, L = A.L, $ = A.$, neu = A.neu;
-  var REKORD = 'kinderspiele.modenschau.rekord.';
+  var REKORD = 'kinderspiele.modenschau.rekord.', STUFE = 'kinderspiele.modenschau.stufe';
   var runde = null;   // { stufe, motto, wuensche, gezogen, look, ergebnis }
   var lauf = null;    // der laufende Lauf
 
   // ---------- Stufe und Motto ----------
-  function stufenWahl() { stopp(); A.bild('stufen'); }
+  var stufe = 'mittel';
+  try { if (L.STUFEN[localStorage.getItem(STUFE)]) stufe = localStorage.getItem(STUFE); } catch (e) { /* dann Leicht */ }
+  function stufeZeigen() {
+    var best = rekordLesen(stufe);
+    Array.prototype.forEach.call($('stufen').children, function (k) { k.setAttribute('aria-pressed', k.getAttribute('data-stufe') === stufe); });
+    $('bestwert').textContent = best ? 'Bestwert ' + best + ' von 30' : 'noch kein Rekord';
+  }
+  function stufeWaehlen(neueStufe) {
+    stufe = neueStufe;
+    try { localStorage.setItem(STUFE, stufe); } catch (e) { /* gilt dann nur bis zum Neuladen */ }
+    stufeZeigen();
+  }
 
   function hintergrundVon(id) { return 'bilder/laufsteg/' + id + '.jpg' + A.ANHANG; }
   function hintergrundSetzen(id) { Array.prototype.forEach.call(document.querySelectorAll('.hintergrund'), function (i) { i.src = hintergrundVon(id); }); }
@@ -22,39 +33,29 @@
     runde.wuensche = a.wuensche;
     hintergrundSetzen(id);
   }
-  function stufeGewaehlt(stufe) {
-    runde = { stufe: stufe, gezogen: 0, letztes: runde && runde.motto };
+  function schauBeginnen() {
+    runde = { stufe: stufe, gezogen: false };
     neuesMotto();
   }
   function neuesMotto() {
     stopp();
     runde.letztes = runde.motto || runde.letztes;
     runde.motto = null;
-    runde.gezogen = 0;
+    runde.gezogen = false;
     A.neueRunde();
-    if (runde.stufe === 'leicht') return mottoListe();
     stellen(zufallsMotto());
     mottoZeigen();
-  }
-  function mottoListe() {
-    A.bild('motto');
-    $('motto').classList.remove('mit-bild');
-    $('motto-karte').hidden = true;
-    $('motto-liste').hidden = false;
   }
   function mottoZeigen() {
     var m = L.motto(runde.motto), ul = $('motto-wuensche');
     A.bild('motto');
-    $('motto').classList.add('mit-bild');
-    $('motto-liste').hidden = true;
-    $('motto-karte').hidden = false;
     $('motto-name').textContent = m.name;
     ul.textContent = '';
     runde.wuensche.forEach(function (w) { ul.appendChild(neu('li', '', L.wunschText(w))); });
-    $('motto-ziehen').hidden = runde.gezogen >= L.STUFEN[runde.stufe].ziehen;
+    $('motto-ziehen').hidden = runde.gezogen;      // einmal je Motto
   }
   function gestalten() {
-    A.gestaltenSpiel({ motto: runde.motto, name: L.motto(runde.motto).name, wuensche: runde.wuensche, wertung: L.STUFEN[runde.stufe].wertung });
+    A.gestaltenSpiel({ motto: runde.motto, name: L.motto(runde.motto).name, wuensche: runde.wuensche });
   }
 
   // ---------- Laufsteg ----------
@@ -500,23 +501,15 @@
   function rekordLesen(stufe) { try { return +localStorage.getItem(REKORD + stufe) || 0; } catch (e) { return 0; } }
 
   function ergebnis(stand) {
-    var z = runde.look, S = L.STUFEN[runde.stufe];
+    var z = runde.look;
     A.bild('jury');
     A.figurMalen($('jury-figur'), z, null);
     $('speichern-spiel').disabled = false;
     $('speichern-spiel').textContent = 'Ins Lookbook';
     $('spiel-meldung').textContent = '';
-    $('jury').classList.toggle('applaus', !S.wertung);
     var box = $('jury-reihe'), fazit = $('jury-fazit');
     box.textContent = ''; fazit.textContent = '';
     $('konfetti').textContent = '';
-    if (!S.wertung) {
-      MUSIK.klatschen(3.5);
-      $('jury-titel').textContent = 'Bravo!';
-      fazit.textContent = 'Alle klatschen für deinen ' + L.motto(runde.motto).name + '-Look.';
-      konfetti();
-      return;
-    }
     $('jury-titel').textContent = 'Die Jury';
     var p = [L.mottopunkte(z, runde.motto, runde.wuensche), L.farbpunkte(z), L.laufpunkte(stand)], s = saetze(z, p);
     var summe = p[0] + p[1] + p[2], alt = rekordLesen(runde.stufe);
@@ -557,19 +550,16 @@
   }
 
   // ---------- Knöpfe ----------
-  $('zu-schau').onclick = function () { runde = null; stufenWahl(); };
-  Array.prototype.forEach.call(document.querySelectorAll('[data-stufe]'), function (k) {
-    var best = rekordLesen(k.getAttribute('data-stufe'));
-    k.onclick = function () { stufeGewaehlt(k.getAttribute('data-stufe')); };
-    if (best) k.querySelector('small').textContent += ' · Bestwert ' + best;
+  Object.keys(L.STUFEN).forEach(function (id) {
+    var k = neu('button', '', L.STUFEN[id].name);
+    k.type = 'button'; k.setAttribute('data-stufe', id);
+    k.onclick = function () { stufeWaehlen(id); };
+    $('stufen').appendChild(k);
   });
-  L.MOTTOS.forEach(function (m) {
-    var k = neu('button', 'knopf gross', m.name);
-    k.onclick = function () { stellen(m.id); gestalten(); };
-    $('motto-liste').appendChild(k);
-  });
+  stufeZeigen();
+  $('zu-schau').onclick = schauBeginnen;
   $('motto-los').onclick = gestalten;
-  $('motto-ziehen').onclick = function () { runde.gezogen++; stellen(zufallsMotto(runde.motto)); mottoZeigen(); };
+  $('motto-ziehen').onclick = function () { runde.gezogen = true; stellen(zufallsMotto(runde.motto)); mottoZeigen(); };
   $('speichern-spiel').onclick = function () {
     var r = A.lookSpeichern(runde.look);
     $('spiel-meldung').textContent = r.text;
@@ -578,8 +568,8 @@
   $('nochmal').onclick = laufen;
   $('neues-motto').onclick = neuesMotto;
   // "Zurück" geht eine Stufe: aus Runde und Ergebnis zum Startbild des Spiels.
-  Array.prototype.forEach.call(document.querySelectorAll('.zum-start'), function (k) { k.onclick = function () { stopp(); A.zumStart(); }; });
+  Array.prototype.forEach.call(document.querySelectorAll('.zum-start'), function (k) { k.onclick = function () { stopp(); stufeZeigen(); A.zumStart(); }; });
 
-  // test() ist nur für werkzeuge/modenschau-oberflaeche-pruefen.js
-  window.SCHAU = { laufen: laufen, test: function () { return { runde: runde, lauf: lauf, zeit: lauf && lauf.plan ? zeit(lauf) : null }; } };
+  // motto() und test() sind nur für werkzeuge/modenschau-oberflaeche-pruefen.js
+  window.SCHAU = { laufen: laufen, motto: function (id) { stellen(id); mottoZeigen(); }, test: function () { return { runde: runde, lauf: lauf, zeit: lauf && lauf.plan ? zeit(lauf) : null }; } };
 })();

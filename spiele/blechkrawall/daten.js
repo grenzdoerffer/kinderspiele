@@ -50,6 +50,8 @@
     sturm:  { pause: [8, 12], warnung: 2.5, dauer: 1.2, schlag: 0.25, zone: 150, schaden: 6, weg: 170, benommen: 0.5, ruf: 'Weg vom Rand!' }
   };
 
+  // An den Kennungen hängen Siege und Pokale, sie bleiben: mittel, schwer und meister heißen im Spiel Leicht, Mittel und Schwer
+  // (BK.WAHLSTUFEN); leicht ist die frühere erste Stufe, nur noch für alte Spielstände und die Prüfprogramme.
   // Stufen des selbst spielenden Gegners (ki.js). reaktion: so alt ist, was er vom Gegenüber sieht (s).
   // gefahr: Anteil der Arena-Gefahren, denen er ausweicht. folge: Schläge nacheinander. autoDeckung: wer stehen bleibt, deckt sich von selbst.
   // Je Roboter, den der Gegner spielt (bo/kralle): deck/weich: Anteil der gesehenen Angriffe, die er deckt /
@@ -58,7 +60,7 @@
   // lust: Sprünge. Abgestimmt mit werkzeuge/blechkrawall-kaempfe.js; nach Änderungen Prüfprogramm laufen lassen.
   BK.STUFEN = {
     leicht: {
-      name: 'Leicht', spezial: { warte: [5, 10], abwehr: 0.1 }, spezialPlus: 0.35, gefahr: 0.35, reaktion: 0.70, folge: [1, 1], autoDeckung: true,
+      name: 'Übungsstufe', spezial: { warte: [5, 10], abwehr: 0.1 }, spezialPlus: 0.35, gefahr: 0.35, reaktion: 0.70, folge: [1, 1], autoDeckung: true,
       bo: { pause: [2.3, 2.5], deck: 0.03, weich: 0.04, rueckzug: 0.6, strafe: 0.07, naehe: 0.75, lust: 0.33 },
       kralle: { pause: [1.9, 2.26], deck: 0, weich: 0, rueckzug: 0.14, strafe: 0.61, naehe: 0.89, lust: 0.07 },
       bimmel: { pause: [2.1, 2.5], deck: 0.02, weich: 0.02, rueckzug: 0.35, strafe: 0.2 },
@@ -67,24 +69,34 @@
       nebelhorn: { pause: [2.1, 2.5], deck: 0.02, weich: 0.02, rueckzug: 0.35, strafe: 0.2 }
     },
     mittel: {
-      name: 'Mittel', spezial: { warte: [1, 3.5], abwehr: 0.4 }, gefahr: 0.6, reaktion: 0.45, folge: [2, 3], autoDeckung: false,
+      name: 'Leicht', spezial: { warte: [1, 3.5], abwehr: 0.4 }, gefahr: 0.6, reaktion: 0.45, folge: [2, 3], autoDeckung: false,
       bo: { pause: [0.59, 0.79], deck: 0.17, weich: 0.16, rueckzug: 0.46, strafe: 0, naehe: 0.64, lust: 0.76 },
       kralle: { pause: [1.65, 4.3], deck: 0.44, weich: 0, rueckzug: 1, strafe: 0.35, naehe: 0.79, lust: 0.51 },
       bimmel: { pause: [2.3, 4.2], deck: 0.16, weich: 0.08, rueckzug: 0.5, strafe: 0.13 },
       kuppel: { pause: [2.8, 5.0], deck: 0.17, weich: 0.08, rueckzug: 0.5, strafe: 0.14 },
       lux: { pause: [0.9, 1.6], deck: 0.29, weich: 0.08, rueckzug: 0.5, strafe: 0.24 },
-      nebelhorn: { pause: [0.65, 1.15], deck: 0.33, weich: 0.08, rueckzug: 0.5, strafe: 0.27 }
+      nebelhorn: { pause: [2.4, 4.2], deck: 0.2, weich: 0.08, rueckzug: 0.5, strafe: 0.2 }
     },
     schwer: {
-      name: 'Schwer', spezial: { warte: [0.3, 1.5], abwehr: 0.75, klug: true }, gefahr: 0.9, reaktion: 0.28, folge: [2, 3], autoDeckung: false,
+      name: 'Mittel', spezial: { warte: [0.3, 1.5], abwehr: 0.75, klug: true }, gefahr: 0.9, reaktion: 0.28, folge: [2, 3], autoDeckung: false,
       bo: { pause: [0.83, 2.53], deck: 0.6, weich: 0.23, rueckzug: 0.2, strafe: 0.45, naehe: 0.81, lust: 0.06 },
       kralle: { pause: [3.2, 4.6], deck: 0.3, weich: 0.29, rueckzug: 0.22, strafe: 0.3, naehe: 1.09, lust: 0.3 },
       bimmel: { pause: [2.8, 5.3], deck: 0.34, weich: 0.25, rueckzug: 0.25, strafe: 0.34 },
       kuppel: { pause: [2.4, 4.2], deck: 0.3, weich: 0.25, rueckzug: 0.25, strafe: 0.25 },
       lux: { pause: [1.8, 3.4], deck: 0.46, weich: 0.25, rueckzug: 0.25, strafe: 0.46 },
       nebelhorn: { pause: [0.5, 0.9], deck: 0.68, weich: 0.25, rueckzug: 0.25, strafe: 0.75 }
+    },
+    meister: {
+      name: 'Schwer', spezial: { warte: [0.2, 1], abwehr: 0.9, klug: true }, gefahr: 0.95, reaktion: 0.23, folge: [2, 3], autoDeckung: false,
+      bo: { pause: [0.8, 2.0], deck: 0.64, weich: 0.2, rueckzug: 0.2, strafe: 0.65, naehe: 0.81, lust: 0.06 },
+      kralle: { pause: [1.9, 2.8], deck: 0.48, weich: 0.29, rueckzug: 0.22, strafe: 0.5, naehe: 1.09, lust: 0.3 },
+      bimmel: { pause: [1.9, 3.5], deck: 0.45, weich: 0.25, rueckzug: 0.25, strafe: 0.55 },
+      kuppel: { pause: [1.7, 3.0], deck: 0.4, weich: 0.25, rueckzug: 0.25, strafe: 0.45 },
+      lux: { pause: [1.2, 2.3], deck: 0.55, weich: 0.25, rueckzug: 0.25, strafe: 0.65 },
+      nebelhorn: { pause: [0.5, 0.9], deck: 0.7, weich: 0.2, rueckzug: 0.25, strafe: 0.85 }
     }
   };
+  BK.WAHLSTUFEN = { mittel: BK.STUFEN.mittel, schwer: BK.STUFEN.schwer, meister: BK.STUFEN.meister };
 
   // Art zu kämpfen je Roboter, soweit die Stufe nichts anderes sagt (auch für die Prüf-Automaten).
   BK.STIL = {

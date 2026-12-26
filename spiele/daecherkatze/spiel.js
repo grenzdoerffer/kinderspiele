@@ -3,8 +3,8 @@
   'use strict';
   const $ = id => document.getElementById(id);
   const K = window.Katze, STRECKEN = window.STRECKEN, REIHE = Object.keys(STRECKEN);
-  const NAMEN = { leicht: 'Leicht', mittel: 'Mittel', schwer: 'Schwer' };
-  let welche = REIHE[0], stufe = 'leicht', strecke = K.bauen(STRECKEN[welche], stufe);
+  const NAMEN = { mittel: 'Leicht', schwer: 'Mittel', meister: 'Schwer' };          // an den Kennungen hängen die Rekorde
+  let welche = REIHE[0], stufe = 'mittel', strecke = K.bauen(STRECKEN[welche], stufe);
   const buehne = $('buehne'), c = buehne.getContext('2d');
 
   let phase = 'start';                       // start | spiel | fest (Katze geht in die Tür) | karte | ziel | verloren
@@ -38,6 +38,7 @@
     merk[k] = String(v);
     try { localStorage.setItem(SCHLUESSEL + k, String(v)); } catch (e) { /* nicht möglich */ }
   }
+  if (NAMEN[holen('stufe')]) stufe = holen('stufe');
   const musikKnopf = $('musik-knopf');
   function musikZeigen() {
     const an = holen('musik') !== 'aus';
@@ -138,6 +139,7 @@
     weiter: () => { letzte = null; TON.pause(false); },
     zurueck: () => zeige('start')
   });
+  $('pause').appendChild(musikKnopf);           // Musik an oder aus stellt man im Pausenbild
   function zeige(neu) {
     phase = neu;
     if (neu === 'start') { wartet = 0; $('laedt').hidden = true; }
@@ -160,23 +162,25 @@
     pause.spielt(neu === 'spiel');
     messen();
   }
-  // Eine Reihe je Strecke, aus den Streckendaten
-  for (const w of REIHE) {
-    const reihe = document.createElement('div');
-    reihe.className = 'reihe';
-    reihe.innerHTML = '<span class="reihe-name"></span><div class="reihe-knoepfe"></div>';
-    reihe.firstChild.textContent = STRECKEN[w].name;
-    for (const st of Object.keys(NAMEN)) {
-      const knopf = document.createElement('button');
-      knopf.id = 'k-' + w + '-' + st; knopf.className = 'stufe ' + st;
-      knopf.innerHTML = NAMEN[st] + '<small id="sterne-' + w + '-' + st + '">☆☆☆</small>';
-      knopf.addEventListener('click', () => starten(w, st));
-      reihe.lastChild.appendChild(knopf);
-    }
-    $('strecken').appendChild(reihe);
+  // Stufe für alle Welten, darunter je Welt eine Bildkachel: ein Tipp startet
+  for (const st of Object.keys(NAMEN)) {
+    const knopf = document.createElement('button');
+    knopf.type = 'button'; knopf.id = 'stufe-' + st; knopf.className = st; knopf.textContent = NAMEN[st];
+    knopf.addEventListener('click', () => { stufe = st; sichern('stufe', st); sterneZeigen(); });
+    $('stufen').appendChild(knopf);
   }
+  REIHE.forEach((w, i) => {
+    const knopf = document.createElement('button');
+    knopf.type = 'button'; knopf.id = 'k-' + w; knopf.className = 'welt';
+    knopf.innerHTML = '<img src="bilder/kachel-' + (i + 1) + '.webp" alt="" draggable="false"><span class="welt-name"></span><small id="sterne-' + w + '">☆☆☆</small>';
+    knopf.children[1].textContent = STRECKEN[w].name;
+    knopf.addEventListener('click', () => starten(w, stufe));
+    $('strecken').appendChild(knopf);
+  });
   function sterneZeigen() {
-    for (const w of REIHE) for (const st of Object.keys(NAMEN)) $('sterne-' + w + '-' + st).textContent = sternText(sterne(w, st));
+    for (const w of REIHE) $('sterne-' + w).textContent = sternText(sterne(w, stufe));
+    for (const st of Object.keys(NAMEN)) $('stufe-' + st).setAttribute('aria-pressed', st === stufe);
+    $('erklaerung').hidden = REIHE.some(w => Object.keys(K.STUFEN).some(st => sterne(w, st)));   // nur bis zum ersten Ziel
   }
   const naechste = () => REIHE[REIHE.indexOf(welche) + 1];
   function flussLeeren() { tropfen = []; ringe = []; spuren = []; aufgang = 0; radWinkel = 0; radTempo = 0; }

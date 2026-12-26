@@ -1,5 +1,4 @@
-// Spielt die Modenschau in der echten Oberfläche (Edge ohne Fenster): Mittel und Schwer perfekt, Leicht ohne
-// Tippen, dazu Zurück, Pause, Lookbook und alte Looks. Für alle Mottos auf iPad quer, Handy quer und PC:
+// Spielt die Modenschau in der echten Oberfläche (Edge ohne Fenster): alle drei Stufen perfekt, dazu Zurück, Pause, Lookbook und alte Looks. Für alle Mottos auf iPad quer, Handy quer und PC:
 // Knöpfe verdecken die Figur nicht, nichts ragt aus dem Bild. Braucht Node ab 22 und Edge.
 // Ein Wächter prüft in jedem Bild des Laufs: Figur nie gedreht, gespiegelt oder gestaucht (nur leichte Neigung),
 // Kopf und Füße im Bild, kein sichtbarer Bildpunkt über einem Knopf.
@@ -52,6 +51,7 @@ async function laden(url) {
   await bis('document.readyState==="complete" && !!document.getElementById("zu-gestalten") && !document.getElementById("zu-gestalten").disabled', 'Start ' + url);
 }
 const klick = id => js(`document.getElementById('${id}').click()`);
+const beginnen = async stufe => { await js(`document.querySelector('[data-stufe=${stufe}]').click()`); await klick('zu-schau'); };
 
 // Zieht den Look in der Oberfläche an, wie es ein Kind tun würde: Reiter, Kachel, Farbpunkt.
 const ANZIEHEN = `window.anziehen = z => {
@@ -218,13 +218,17 @@ async function lauf() {
     const freiVorher = await js('JSON.stringify(ATELIER.look())');
 
     // ---- Alle Mottos auf allen Größen ----
-    await klick('zu-schau'); await js('document.querySelector("[data-stufe=leicht]").click()');
+    await beginnen('meister');
     const ids = await js('ATELIER.L.MOTTOS.map(m => m.id)');
-    for (const [n, w, h] of GROESSEN) { await groesse(w, h); await warte(300); await foto('mottoliste-' + n); sag(n + ': alle Mottos passen auf die Auswahl', !(await js('ausserhalb("#motto-liste button")')).length); }
+    for (const [n, w, h] of [...GROESSEN, ['flach', 667, 331]]) {
+      await groesse(w, h); let schlecht = [];
+      for (const id of ids) { await js(`SCHAU.motto('${id}')`); schlecht = schlecht.concat(await js('(e => e.scrollHeight > e.clientHeight + 1 ? [document.getElementById("motto-name").textContent] : [])(document.getElementById("motto-karte"))'), await js('ausserhalb("#motto-karte, #motto-karte button")')); }
+      sag(n + ': Mottokarte passt mit fünf Wünschen', !schlecht.length, schlecht.join());
+    }
     for (const [i, id] of ids.entries()) {
       await groesse(1180, 820);
       if (i) await klick('neues-motto');
-      await js(`document.querySelectorAll('#motto-liste button')[${i}].click()`);
+      await js(`SCHAU.motto('${id}')`); await klick('motto-los');
       await js(`(() => { const L = ATELIER.L; let a; const bunt = ${i}; for (let k = 0; k < 300; k++) { a = L.aufgabe('${id}', 'schwer'); if (L.getragen(a.muster).length >= 5) break; } anziehen(a.muster); })()`);
       await zumLaufsteg(); await bilderDa();
       await js('springen(14)');
@@ -237,10 +241,9 @@ async function lauf() {
         await foto(n + '-' + id);
       }
       await js('springen(SCHAU.test().lauf.plan.dauer + 1)');
-      await bis('!document.getElementById("jury").hidden', 'Applaus');
+      await bis('!document.getElementById("jury").hidden', 'Jury');
     }
-    await groesse(1180, 820); await warte(1200); await foto('applaus');
-    sag('Leicht: Applaus statt Jury', await js('document.getElementById("jury-titel").textContent === "Bravo!" && !document.querySelector(".juror")'));
+    await groesse(1180, 820);
     await js('document.querySelector("#jury .zum-start").click()');
     sag('Zurück aus dem Ergebnis: Startbild, freies Gestalten unverändert', await js('!document.getElementById("start").hidden && JSON.stringify(ATELIER.look())') === freiVorher);
 
@@ -254,7 +257,7 @@ async function lauf() {
       if ([false, false, true, false, false, false, false].every(h => (i = plan.posen.findIndex((p, j) => j > i && !!p.halten === h)) >= 0)) return plan; } }; }`);
     for (const [n, w, h, look] of [...GROESSEN.map(g => [...g, GROSS]), ['ipad-umhang', 1180, 820, NEU('acc-umhang-schwarz--weinrot.webp')], ['handy-schmetterling', 844, 390, NEU('acc-schmetterling-blau.webp')]]) {
       await groesse(w, h);
-      await klick('zu-schau'); await js('document.querySelector("[data-stufe=schwer]").click()'); await klick('motto-los');
+      await beginnen('schwer'); await klick('motto-los');
       await js('anziehen(' + look + ')');
       await zumLaufsteg(); await bilderDa(); await js('waechter()');
       // Tippt die nächste Pose der gewünschten Art (vorher an ihren Zeitpunkt springen); halten = gedrückt lassen
@@ -279,25 +282,24 @@ async function lauf() {
       await js('document.querySelector("#jury .zum-start").click()');
     }
 
-    // ---- Leicht: ein ganzer Lauf in echter Zeit ----
+    // ---- Weites Kleid: ein ganzer Lauf in echter Zeit ----
     await groesse(1180, 820);
-    await klick('zu-schau'); await js('document.querySelector("[data-stufe=leicht]").click()');
-    await js('document.querySelectorAll("#motto-liste button")[0].click()');
+    await beginnen('mittel'); await klick('motto-los');
     await js('anziehen(' + GROSS + ')');
     await zumLaufsteg(); await js('waechter()'); await js('spielen()');
-    await bis('!document.getElementById("jury").hidden', 'Applaus', 60000);
-    wacheSag('leicht ganzer Lauf', await js('wache'));
+    await bis('!document.getElementById("jury").hidden', 'Jury', 60000);
+    wacheSag('weites Kleid, ganzer Lauf', await js('wache'));
     await js('document.querySelector("#jury .zum-start").click()');
 
-    // ---- Mittel und Schwer perfekt, in echter Zeit ----
-    for (const stufe of ['mittel', 'schwer']) {
+    // ---- Alle Stufen perfekt, in echter Zeit ----
+    for (const [stufe, name, wuensche] of [['mittel', 'Leicht', 2], ['schwer', 'Mittel', 4], ['meister', 'Schwer', 5]]) {
       await groesse(1180, 820);
-      await klick('zu-schau'); await js(`document.querySelector('[data-stufe=${stufe}]').click()`);
+      await beginnen(stufe);
       await bilderDa(); await foto('motto-' + stufe);
-      if (stufe === 'mittel') {
+      {
         const a = await js('SCHAU.test().runde.motto'); await klick('motto-ziehen');
-        sag('Mittel: einmal neu ziehen', await js(`SCHAU.test().runde.motto !== '${a}' && document.getElementById('motto-ziehen').hidden`));
-      } else sag('Schwer: kein Neuziehen, 4 Wünsche', await js('document.getElementById("motto-ziehen").hidden && document.querySelectorAll("#motto-wuensche li").length === 4'));
+        sag(name + ': einmal neu ziehen, ' + wuensche + ' Wünsche', await js(`SCHAU.test().runde.motto !== '${a}' && document.getElementById('motto-ziehen').hidden && document.querySelectorAll('#motto-wuensche li').length === ${wuensche}`));
+      }
       await klick('motto-los');
       sag(stufe + ': Wünsche beim Gestalten sichtbar, Zufall ausgeblendet', await js('!document.getElementById("aufgabe").hidden && document.getElementById("zufall").hidden && !document.querySelector("#aufgabe .ok")'));
       await js('anziehen(musterFuer())');
@@ -330,28 +332,29 @@ async function lauf() {
       await klick('pause-weiter'); await warte(2100 + 1200);   // zählt 3, 2, 1
       sag(stufe + ': Weiter läuft', await js('SCHAU.test().zeit') > t2 + 0.6);
       await js('document.querySelector("#lauf .zum-start").click()');
-      sag(stufe + ': Zurück aus dem Lauf -> Startbild', await js('!SCHAU.test().lauf && !document.getElementById("start").hidden'));
+      sag(stufe + ': Zurück aus dem Lauf -> Startbild mit Stufe und Bestwert', await js(`!SCHAU.test().lauf && !document.getElementById("start").hidden && document.getElementById('bestwert').textContent === 'Bestwert 30 von 30' && document.querySelector('#stufen [aria-pressed=true]').textContent === '${name}'`));
     }
     // ---- Ohne WebGL läuft die Schau wie in 1.7 ----
     await js('window.alteArt = HTMLCanvasElement.prototype.getContext');
     await laden(seite + 'spiele/modenschau/index.html');
     await js(ANZIEHEN);
     await js('(() => { const a = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (n) { return n === "webgl" ? null : a.apply(this, arguments); }; })()');
-    await klick('zu-schau'); await js('document.querySelector("[data-stufe=leicht]").click()'); await js('document.querySelectorAll("#motto-liste button")[0].click()');
+    sag('gewählte Stufe bleibt nach dem Neuladen', await js('document.querySelector("#stufen [aria-pressed=true]").textContent') === 'Schwer');
+    await beginnen('mittel'); await klick('motto-los');
     await js('anziehen(' + GROSS + ')'); await zumLaufsteg(); await js('springen(8)'); await warte(700); await foto('ohne-webgl');
     sag('ohne WebGL: Figur wie in 1.7 sichtbar', await js('document.getElementById("lauf-gang").hidden && document.getElementById("lauf-figur").style.display !== "none" && !!document.getElementById("lauf-huelle").style.transform'));
-    await js('springen(SCHAU.test().lauf.plan.dauer + 1)'); await bis('!document.getElementById("jury").hidden', 'Applaus ohne WebGL');
+    await js('springen(SCHAU.test().lauf.plan.dauer + 1)'); await bis('!document.getElementById("jury").hidden', 'Jury ohne WebGL');
     await laden(seite + 'spiele/modenschau/index.html');
     await js(ANZIEHEN);
 
     // Zufälliger Look ohne Treffer
-    await klick('zu-schau'); await js('document.querySelector("[data-stufe=schwer]").click()'); await klick('motto-los');
+    await beginnen('schwer'); await klick('motto-los');
     await zumLaufsteg(); await js('springen(SCHAU.test().lauf.plan.dauer + 1)'); await bis('!document.getElementById("jury").hidden', 'Jury'); await warte(4600);
     sag('leerer Look ohne Treffer bleibt unter 15', await js('SCHAU.test().runde.ergebnis.summe') < 15);
     await foto('jury-wenig');
     await js('document.querySelector("#jury .zum-start").click()');
     await klick('zu-lookbook'); await warte(1500); await foto('lookbook');
-    sag('Lookbook zeigt die gespeicherten Looks', await js('document.querySelectorAll("#kacheln .kachel").length') === 2);
+    sag('Lookbook zeigt die gespeicherten Looks', await js('document.querySelectorAll("#kacheln .kachel").length') === 3);
     sag('keine Netzzugriffe nach außen, keine Skriptfehler', !konsole.length && !(await js('performance.getEntriesByType("resource").some(e => !e.name.startsWith(location.origin))')), konsole.join(' | '));
   } catch (e) { sag('Ablauf', false, e.message); }
   finally {

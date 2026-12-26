@@ -1,5 +1,5 @@
 // Die Strecken als Daten, getrennt vom Programm. Weitere Strecken = weiterer Eintrag.
-// Werte dürfen [leicht, mittel, schwer] sein.
+// Werte dürfen [leicht, mittel, schwer, meister] sein; fehlt der letzte, gilt der davor.
 // Je Teil: l = Lücke zum Dach davor, b = Breite, dh = Höhenunterschied zum Dach davor (nach oben).
 // gw: Glühwürmchen auf dem Dach [Anteil der Breite, Höhe darüber]; lg: in der Lücke davor [Anteil, Höhe über dem Dach davor].
 // laterne: Anteil der Breite. markise: ab = Abstand vom vorigen Dach (liegt 140 tiefer).
@@ -142,7 +142,7 @@
     strecke4: {
       name: 'Am Fluss',
       wasser: 60,
-      leben: [0, 4, 3],          // hier kostet jedes Bad eines, darum mehr als auf den Dächern
+      leben: [0, 4, 3, 2],          // hier kostet jedes Bad eines, darum mehr als auf den Dächern
       welt: { hintergrund: 'hintergrund-fluss-nacht', tag: 'hintergrund-fluss-tag', grund: '#1b2c50', waende: ['wand-erde'], kante: 'graskante',
         laterne: ['lampion-aus', 'lampion-an'], feder: 'segel', turm: 'muehle', fluss: true,
         dinge: ['stein-a', 'stein-b', 'seerose', 'baumstamm', 'floss', 'ruderboot', 'hausboot', 'steg', 'schilf', 'muehlrad'],

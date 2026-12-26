@@ -35,7 +35,7 @@ function lauf(stufe, stimmung, versatz) {
 }
 
 const texte = new Set();
-for (const stufe of ['leicht', 'mittel', 'schwer']) {
+for (const stufe of ['mittel', 'schwer', 'meister']) {
   const S = L.STUFEN[stufe], haeufig = {};
   for (let i = 0; i < 10000; i++) {
     const m = L.MOTTOS[i % L.MOTTOS.length], a = L.aufgabe(m.id, stufe, zufall);
@@ -44,28 +44,24 @@ for (const stufe of ['leicht', 'mittel', 'schwer']) {
     if (!gueltig(a.muster)) melde('Muster-Look ungültig ' + m.id);
     a.wuensche.forEach(w => { texte.add(L.wunschText(w)); haeufig[L.wunschText(w)] = (haeufig[L.wunschText(w)] || 0) + 1;
       if (!L.erfuellt(w, a.muster)) melde('nicht erfüllbar: ' + w + ' ' + m.id); if (!L.wunschText(w) || /undefined/.test(L.wunschText(w))) melde('Text ' + w); });
-    if (S.wertung) {
-      const summe = L.mottopunkte(a.muster, m.id, a.wuensche) + L.farbpunkte(a.muster) + L.laufpunkte(lauf(stufe, m.musik, (zufall() - 0.5) * 2 * S.perfekt * 0.99).stand);
-      if (summe !== 30) melde(stufe + ' ' + m.id + ': perfekter Lauf nur ' + summe);
-    }
+    const summe = L.mottopunkte(a.muster, m.id, a.wuensche) + L.farbpunkte(a.muster) + L.laufpunkte(lauf(stufe, m.musik, (zufall() - 0.5) * 2 * S.perfekt * 0.99).stand);
+    if (summe !== 30) melde(stufe + ' ' + m.id + ': perfekter Lauf nur ' + summe);
   }
-  console.log(stufe + ': 10000 Aufgaben geprüft' + (S.wuensche ? ', ' + Object.keys(haeufig).length + ' verschiedene Wünsche' : ''));
+  console.log(stufe + ': 10000 Aufgaben geprüft' + ', ' + Object.keys(haeufig).length + ' verschiedene Wünsche');
 }
 console.log('Wünsche:', [...texte].sort().join(' | '));
 
-// Jedes Motto muss auch fünf Wünsche auf einmal hergeben (Vorrat für eine schwerere Stufe)
-L.STUFEN.probe = Object.assign({}, L.STUFEN.schwer, { wuensche: 5 });
+// Jedes Motto muss immer fünf Wünsche auf einmal hergeben (Stufe Schwer)
 L.MOTTOS.forEach(m => {
   let fehlt = 0;
-  for (let i = 0; i < 500; i++) { const a = L.aufgabe(m.id, 'probe', zufall); if (!a || !a.wuensche.every(w => L.erfuellt(w, a.muster)) || L.farbpunkte(a.muster) !== 10) fehlt++; }
+  for (let i = 0; i < 500; i++) { const a = L.aufgabe(m.id, 'meister', zufall); if (!a || !a.wuensche.every(w => L.erfuellt(w, a.muster)) || L.farbpunkte(a.muster) !== 10) fehlt++; }
   if (fehlt) melde(m.id + ': fünf Wünsche ' + fehlt + ' von 500 mal nicht möglich');
   const passend = g => TEILE.filter(t => t[0] === g && m.merkmale.some(x => t[3].merkmale.split(' ').includes(x))).length;
   console.log(m.name + ': passend ' + L.GRUPPEN.map(g => g + ' ' + passend(g)).join(', '));
 });
-delete L.STUFEN.probe;
 
 // Takt: Abstände, Anzahl, Halte-Posen, Grenzen
-for (const stufe of ['leicht', 'mittel', 'schwer']) for (const st of Object.keys(L.BPM)) for (let i = 0; i < 1000; i++) {
+for (const stufe of ['mittel', 'schwer', 'meister']) for (const st of Object.keys(L.BPM)) for (let i = 0; i < 1000; i++) {
   const S = L.STUFEN[stufe], p = L.ablauf(stufe, st, zufall);
   if (p.posen.length !== S.posen || p.posen.filter(x => x.halten).length !== S.halten) melde('Anzahl Posen ' + stufe);
   p.posen.forEach((x, j) => {
@@ -75,7 +71,7 @@ for (const stufe of ['leicht', 'mittel', 'schwer']) for (const st of Object.keys
     if (n && n.zeit - (x.zeit + x.halten) < p.sek - 1e-9) melde('Posen zu dicht ' + stufe + ' ' + st);
   });
 }
-for (const stufe of ['mittel', 'schwer']) {
+for (const stufe of ['mittel', 'schwer', 'meister']) {
   const S = L.STUFEN[stufe];
   const gut = L.laufpunkte(lauf(stufe, 'rockig', S.fenster * 0.95).stand), aus = L.laufpunkte(lauf(stufe, 'rockig', S.fenster + 0.05).stand);
   if (gut !== 9 || aus !== 1) melde(stufe + ': knapp getroffen ' + gut + ', daneben ' + aus);
@@ -86,7 +82,7 @@ for (const stufe of ['mittel', 'schwer']) {
 }
 
 // Zufälliger Look (jede Gruppe und jede Schminke beliebig oder leer) ohne einen Treffer
-for (const stufe of ['mittel', 'schwer']) {
+for (const stufe of ['mittel', 'schwer', 'meister']) {
   let summe = 0, ab15 = 0, max = 0;
   for (let i = 0; i < 10000; i++) {
     const a = L.aufgabe(L.MOTTOS[i % L.MOTTOS.length].id, stufe, zufall), z = L.leer();

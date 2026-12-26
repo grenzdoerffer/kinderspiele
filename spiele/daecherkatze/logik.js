@@ -65,13 +65,14 @@
   };
   const E = 1e-6;
   // leben 0 = unbegrenzt; ein Sturz oder ein Bad im Fluss kostet eines; stroemung: so viele Sekunden am Stück im Wasser, dann zieht sie die Katze zur letzten Lampe (0 = nie)
-  const STUFEN = { leicht: { nr: 0, leben: 0, stroemung: 0 }, mittel: { nr: 1, leben: 3, stroemung: 5 }, schwer: { nr: 2, leben: 2, stroemung: 3 } };
+  const STUFEN = { leicht: { nr: 0, leben: 0, stroemung: 0 }, mittel: { nr: 1, leben: 3, stroemung: 5 }, schwer: { nr: 2, leben: 2, stroemung: 3 }, meister: { nr: 3, leben: 1, stroemung: 3 } };
+  // Im Spiel heißen mittel, schwer und meister Leicht, Mittel und Schwer. leicht gibt es nur noch hier und in den Prüfungen.
   // So hoch liegt die Trittfläche über dem Wasser (Teile mit "art")
   const UEBER = { stein: 28, rose: 14, stamm: 22, boot: 25, floss: 21, hausboot: 88, steg: 40 };
   const SEGEL_HOCH = 80;       // das Sprungtuch über dem Floß
   const EIMER = 500;
 
-  // Aus den Streckendaten werden für eine Stufe feste Lagen. Werte dürfen [leicht, mittel, schwer] sein.
+  // Aus den Streckendaten werden für eine Stufe feste Lagen. Werte dürfen [leicht, mittel, schwer, meister] sein.
   function bauen(daten, stufe) {
     stufe = STUFEN[stufe] ? stufe : 'leicht';
     const nr = STUFEN[stufe].nr, w = v => Array.isArray(v) ? v[Math.min(nr, v.length - 1)] : v;     // fehlt ein Wert, gilt der letzte

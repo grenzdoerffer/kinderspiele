@@ -35,26 +35,45 @@ button, .gross, .knopf { font-family: inherit; font-weight: 700; cursor: pointer
 #anzeige span { display: flex; align-items: center; margin: 0 6px; padding: 4px 12px; border-radius: 12px; background: rgba(20,28,62,0.7); font-size: 1.05rem; }
 #anzeige b { margin-left: 6px; }
 .wurm { width: 10px; height: 10px; border-radius: 50%; background: #e9ff9c; box-shadow: 0 0 8px 3px rgba(200,255,100,0.7); }
-.stufe { margin: 3px 4px; min-width: 150px; min-height: 88px; padding: 4px 10px; border-radius: 18px; border: 2px solid rgba(255,255,255,0.4); background: #d4343c; color: #fff; font-size: 1.5rem; }
-.stufe.leicht { background: #2f7d5c; }
-.stufe.mittel { background: #b9771f; }
-/* vier Welten als 2 x 2 */
-#strecken { display: grid; grid-template-columns: auto auto; grid-column-gap: 26px; grid-row-gap: 10px; justify-content: center; }
-.reihe { display: flex; flex-direction: column; align-items: center; }
-.reihe-name { font-size: 1.25rem; font-weight: 700; color: #f3e3ae; }
-.reihe-knoepfe { display: flex; }
-.stufe small { display: block; font-size: 1.3rem; letter-spacing: 3px; color: #ffe9a6; }
-.stufe:active { transform: translateY(2px); }
-.schirm .klein { font-size: 0.95rem; opacity: 0.8; }
+/* Startbild: Stufe für alle Welten, darunter vier Bildkacheln */
+#stufen { display: flex; width: 100%; max-width: 620px; padding: 5px; border-radius: 20px; background: rgba(20,28,62,0.85); border: 2px solid rgba(255,255,255,0.35); }
+#stufen button { flex: 1 1 0; min-height: 60px; border: 0; border-radius: 14px; background: transparent; color: #eef1fb; font-size: 1.5rem; }
+#stufen button[aria-pressed="true"] { color: #1b2440; background: #a5e3bf; }
+#stufen .schwer[aria-pressed="true"] { background: #fbd98a; }
+#stufen .meister[aria-pressed="true"] { background: #f9b3a0; }
+#strecken { display: flex; flex-wrap: wrap; justify-content: center; width: 100%; max-width: 900px; margin: 1.6vh 0; }
+.welt { position: relative; overflow: hidden; width: calc(50% - 16px); height: 24vh; margin: 8px; padding: 0; border-radius: 20px; border: 2px solid rgba(255,255,255,0.6); background: #16204a; color: #fff; text-align: left; }
+.welt img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+.welt-name, .welt small { position: absolute; bottom: 0; line-height: 1.2; text-shadow: 0 1px 4px #000, 0 0 10px #000; }
+.welt-name { left: 0; right: 0; padding: 34px 14px 10px; font-size: 1.6rem; background: linear-gradient(to bottom, rgba(5,8,25,0), rgba(5,8,25,0.85)); }
+.welt small { right: 14px; bottom: 10px; font-size: 1.6rem; letter-spacing: 3px; color: #ffe07a; }
+.welt:active { transform: translateY(2px); }
+#start-schirm #erklaerung { margin: 0 0 1vh; font-size: 1.05rem; opacity: 0.9; }
+#pause #musik-knopf { margin-top: 18px; min-height: 60px; font-size: 1.35rem; }
 .ergebnis { background: rgba(10,16,42,0.45); }
 .ergebnis p, .ergebnis h1 { text-shadow: 0 2px 6px #000; }
 .gross-sterne { font-size: clamp(2.6rem, 14vh, 4.6rem); line-height: 1.1; color: #ffd95e; letter-spacing: 10px; text-shadow: 0 0 18px rgba(255,200,60,0.6); margin-bottom: 1vh; }
-@media (max-height: 480px) { #start-schirm { padding-top: 4px; padding-bottom: 6px; } #start-schirm h1 { font-size: 1.5rem; margin-bottom: 0; } #start-schirm p { font-size: 0.85rem; line-height: 1.2; margin-bottom: 2px; } #start-schirm .pc-hinweis { display: none; } #start-schirm .knoepfe { margin-top: 2px; } #start-schirm .gross { min-height: 50px; margin-top: 2px; margin-bottom: 0; } #strecken { grid-column-gap: 14px; grid-row-gap: 4px; margin-bottom: 2px; } .reihe-name { font-size: 1rem; line-height: 1.2; } .stufe { min-height: 52px; min-width: 112px; font-size: 1.15rem; line-height: 1.15; margin: 1px 3px; padding: 2px 6px; } .stufe small { font-size: 1.05rem; line-height: 1; } .schirm h1 { margin-bottom: 1vh; } .schirm p { margin-bottom: 1vh; } .version { display: none; } }
-/* sehr flache, schmale Handys: Name rechts, damit er nicht unter "Zurück" liegt */
-@media (max-height: 360px) { .reihe:nth-child(odd) .reihe-name { align-self: flex-end; margin-right: 6px; } }
-@media (max-height: 480px) and (max-width: 740px) { .stufe { min-width: 96px; font-size: 1.05rem; } #strecken { grid-column-gap: 8px; } }
-@media (max-width: 1000px) and (min-height: 481px) { .stufe { min-width: 116px; font-size: 1.25rem; } #strecken { grid-column-gap: 12px; } }
+/* Handy quer: alle vier Kacheln in einer Reihe */
+@media (max-height: 560px) {
+  .schirm h1 { margin-bottom: 1vh; } .schirm p { margin-bottom: 1vh; }
+  #start-schirm { padding-top: calc(var(--st) + 6px); padding-bottom: calc(var(--sb) + 6px); }
+  #start-schirm h1 { font-size: 1.7rem; line-height: 1.15; margin-bottom: 4px; }
+  #stufen { max-width: 420px; padding: 3px; }
+  #stufen button { min-height: 50px; font-size: 1.25rem; }
+  #strecken { flex-wrap: nowrap; margin: 6px 0; flex: 0 1 200px; min-height: 0; }
+  .welt { width: 25%; height: auto; margin: 0 5px; border-radius: 16px; }
+  .welt-name { padding: 26px 6px 32px; font-size: 1.15rem; text-align: center; }
+  .welt small { left: 0; right: 0; bottom: 6px; font-size: 1.25rem; line-height: 1.1; text-align: center; }
+  #start-schirm #erklaerung { font-size: 0.85rem; line-height: 1.25; margin-bottom: 4px; }
+  #start-schirm .gross { min-height: 50px; margin: 0; }
+  #pause .pause-text { margin-bottom: 10px; font-size: 34px; }
+  #pause .pause-weiter { min-height: 72px; }
+  #pause .pause-taste { margin-top: 8px; }
+  #pause #musik-knopf { margin-top: 10px; min-height: 52px; }
+}
 @media (max-height: 520px) { .version { display: none; } }
+/* schmale Handys: der Schalter bleibt neben dem Zurück-Knopf */
+@media (max-width: 700px) { #stufen { max-width: 312px; } #stufen button { font-size: 1.15rem; } }
 @media (max-width: 640px) { #anzeige { justify-content: flex-end; right: 8px; } }
 #laedt { position: absolute; left: 0; right: 0; top: 45%; z-index: 8; text-align: center; font-size: 2rem; font-weight: 700; text-shadow: 0 2px 8px #000; pointer-events: none; }
 /* "Zurück" liegt auch über den Erzählkarten */

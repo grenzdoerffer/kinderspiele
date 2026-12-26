@@ -33,30 +33,34 @@ const ohne=location.hash==='#ohnespeicher';
 bild(3);
 // Karten weiterblättern, bis keine mehr kommt
 const karten=()=>{ let n=0; while(T().phase()==='karte'&&n<6){ bild(30); $('karte-weiter').click(); bild(2); n++; } return n; };
-const starte=id=>{ $(id).click(); bild(2); return karten(); };
+const waehle=(w,st)=>{ $('stufe-'+st).click(); $('k-'+w).click(); };
+const starte=(w,st)=>{ waehle(w,st); bild(2); return karten(); };
 const ganz=()=>['karte-weiter','karte-ueber','ende-knopf','karte-text'].every(i=>sichtbar($(i)));
 // ---------- Geschichte ----------
-$('k-strecke1-leicht').click(); bild(2);
+waehle('strecke1','mittel'); bild(2);
 sag('erster Start: Karte 1, alles ganz sichtbar', T().phase()==='karte'&&T().karte()===0&&ganz()&&/Licht ist aus/.test($('karte-text').textContent));
 $('karte-weiter').click(); bild(2); sag('sofortiges Tippen überblättert noch nicht', T().karte()===0);
 bild(30); $('karte').click(); bild(2); sag('Tippen auf die Karte geht weiter', T().karte()===1&&ganz());
 $('ende-knopf').click(); bild(2); sag('Zurück von der Karte: Startbild', T().phase()==='start'&&$('karte').hidden);
-$('k-strecke1-leicht').click(); bild(30); sag('abgebrochene Geschichte kommt wieder', T().phase()==='karte'&&T().karte()===0);
+waehle('strecke1','mittel'); bild(30); sag('abgebrochene Geschichte kommt wieder', T().phase()==='karte'&&T().karte()===0);
 $('karte-ueber').click(); bild(2); sag('Überspringen startet das Spiel', T().phase()==='spiel'); $('ende-knopf').click();
-$('k-strecke1-leicht').click(); bild(2); sag('zweiter Start ohne Karten', T().phase()==='spiel'); $('ende-knopf').click();
+waehle('strecke1','mittel'); bild(2); sag('zweiter Start ohne Karten', T().phase()==='spiel'); $('ende-knopf').click();
 $('geschichte-knopf').click(); bild(2); sag('Knopf Geschichte zeigt Karte 1', T().phase()==='karte'&&T().karte()===0&&sichtbar($('karte-ueber')));
 const gezeigt=karten(); sag('Geschichte: drei Karten, dann Startbild', gezeigt===3&&T().phase()==='start', gezeigt);
-$('k-strecke2-leicht').click(); bild(2); sag('Hafen direkt: vorher Karte 4', T().phase()==='karte'&&/Hinter der Tür/.test($('karte-text').textContent)&&ganz());
+waehle('strecke2','mittel'); bild(2); sag('Hafen direkt: vorher Karte 4', T().phase()==='karte'&&/Hinter der Tür/.test($('karte-text').textContent)&&ganz());
 taste('keydown','Escape'); sag('Escape von der Karte: Startbild', T().phase()==='start');
-const knoepfe=['menue-knopf','geschichte-knopf'].concat(...['strecke1','strecke2','strecke3','strecke4'].map(w=>['leicht','mittel','schwer'].map(s=>'k-'+w+'-'+s)));
-sag('Startbild: vier Welten mit je drei Stufen und Zurück ganz sichtbar, ohne Scrollen, große Flächen', knoepfe.every(i=>sichtbar($(i))&&$(i).getBoundingClientRect().height>=50)&&$('start-schirm').scrollHeight<=innerHeight+1&&sichtbar(document.querySelector('#start-schirm h1'))&&sichtbar(document.querySelector('.klein')));
+sag('Startbild: Erklärung nur vor dem ersten Ziel', !$('erklaerung').hidden&&sichtbar($('erklaerung')));
+const knoepfe=['menue-knopf','geschichte-knopf','k-strecke1','k-strecke2','k-strecke3','k-strecke4','stufe-mittel','stufe-schwer','stufe-meister'];
+sag('Startbild: vier Welten, drei Stufen und Zurück ganz sichtbar, ohne Scrollen, große Flächen', knoepfe.every(i=>sichtbar($(i))&&$(i).getBoundingClientRect().height>=50)&&$('start-schirm').scrollHeight<=innerHeight+1&&sichtbar(document.querySelector('#start-schirm h1')));
+sag('Stufen heißen Leicht, Mittel, Schwer', $('stufen').innerText.split(/\s+/).join()==='Leicht,Mittel,Schwer');
+sag('Musik-Knopf im Pausenbild', $('musik-knopf').parentElement===$('pause'));
 sag('Startbild: Satz zum Doppelsprung', /Doppelsprung/.test($('start-schirm').innerText));
 sag('Alle Bilder geladen', ['katze','dachkante','stegkante','uhrturm','leuchtturm','wand-holz-licht','riesenrad-an','station','budenkante-an','karte-7-riesenrad','muehle','muehlrad','hausboot','karte-8-fluss','karte-9-sonnenaufgang'].every(n=>KatzeBilder.bild(n)));
 sag('Startbild: Wort "iPad" kommt nicht vor', !/ipad/i.test(document.body.innerText));
 sag('Startbild: Zurück führt zur Startseite', /\.\.\/\.\.\/index\.html\?v=/.test($('menue-knopf').getAttribute('href')));
-for(const w of ['strecke1','strecke2','strecke3','strecke4']) for(const [st,leben] of w==='strecke4'?[['leicht',0],['mittel',4],['schwer',3]]:[['leicht',0],['mittel',3],['schwer',2]]){
+for(const w of ['strecke1','strecke2','strecke3','strecke4']) for(const [st,leben] of w==='strecke4'?[['mittel',4],['schwer',3],['meister',2]]:[['mittel',3],['schwer',2],['meister',1]]){
   const fluss=w==='strecke4';
-  starte('k-'+w+'-'+st); bild(3); let z=T().zustand(), s=T().strecke();
+  starte(w,st); bild(3); let z=T().zustand(), s=T().strecke();
   sag(st+': ein Tipp startet', T().phase()==='spiel'&&T().stufe()===st&&s.stufe===st&&T().welche()===w);
   sag(st+': Anzeige Glühwürmchen und Leben', $('a-licht').textContent==='0/15'&&sichtbar($('a-licht'))&&(leben?$('a-leben').textContent==='●'.repeat(leben):$('a-leben-feld').hidden));
   const ids=['k-links','k-rechts','k-sprung','ende-knopf'];
@@ -83,9 +87,9 @@ for(const w of ['strecke1','strecke2','strecke3','strecke4']) for(const [st,lebe
   z=T().zustand(); s=T().strecke();
   const l=s.laternen[0]; z.x=l.x-20; z.y=l.y; z.boden=true; laufen('pointerdown','k-rechts'); bild(20); laufen('pointerup','k-rechts');
   sag(st+': Laterne geht an', z.laterne>=0);
-  if(!fluss||leben){ z.leben=leben; fall(); if(fluss){ sag(st+': nur ein Leben weg', z.leben===leben-1&&z.wasser); z.griff=null; z.x=nassX+30; z.wasserZeit=99; bild(2); sag(st+': die Strömung kostet kein zweites', z.leben===leben-1); } sag(st+': weiter an der Laterne', Math.abs(z.x-s.laternen[z.laterne].x)<1); }
-  if(st!=='leicht'&&fluss) z.baeder=2;
-  if(st==='leicht'){ z.stuerze=0; z.baeder=0; z.gesammelt=z.gesammelt.map(()=>true); z.anzahl=15; }
+  if(!fluss||leben){ z.leben=leben+1; fall(); if(fluss){ sag(st+': nur ein Leben weg', z.leben===leben&&z.wasser); z.griff=null; z.x=nassX+30; z.wasserZeit=99; bild(2); sag(st+': die Strömung kostet kein zweites', z.leben===leben); } sag(st+': weiter an der Laterne', Math.abs(z.x-s.laternen[z.laterne].x)<1); }
+  if(st!=='mittel'&&fluss) z.baeder=2;
+  if(st==='mittel'){ z.stuerze=0; z.baeder=0; z.gesammelt=z.gesammelt.map(()=>true); z.anzahl=15; }
   z.x=s.zielX-40; z.y=s.turmY; z.boden=true; z.wasser=false; z.nass=false; z.zeit=75; laufen('pointerdown','k-rechts'); bild(30); laufen('pointerup','k-rechts');
   sag(st+': am Turm geht die Katze in die Tür, Zurück bleibt da', T().phase()==='fest'&&$('ziel-schirm').hidden&&sichtbar($('ende-knopf')));
   bild(500);
@@ -114,24 +118,24 @@ for(const w of ['strecke1','strecke2','strecke3','strecke4']) for(const [st,lebe
     const feld=k=>document.querySelector('.e-welt '+k).textContent;
     sag(st+': Ergebnis zeigt "Im Wasser" statt Abstürze', /Im Wasser: \d ×/.test(document.querySelector('.e-welt').textContent)&&!/Abstürze/.test(document.querySelector('.e-welt').textContent));
     sag(st+': Ergebnis nur mit dem Fluss', T().phase()==='ziel'&&document.querySelectorAll('.e-welt').length===1&&['nochmal-knopf','zurueck-knopf','e-welten'].every(i=>sichtbar($(i)))&&/\/15/.test(feld('.e-licht'))&&feld('.e-best')==='neu!', $('e-welten').innerText.replace(/\n/g,' '));
-    sag(st+': Sterne im Ergebnis', feld('.gross-sterne')===(st==='leicht'?'★★★':'★☆☆'));
+    sag(st+': Sterne im Ergebnis', feld('.gross-sterne')===(st==='mittel'?'★★★':'★☆☆'));
     $('zurueck-knopf').click();
   }
   bild(2);
-  sag(st+': Zurück zum Startbild, Sterne dort sichtbar', T().phase()==='start'&&$('sterne-'+w+'-'+st).textContent===(st==='leicht'?'★★★':'★☆☆'));
-  if(!ohne) sag(w+' '+st+': gespeichert', localStorage.getItem('kinderspiele.daecherkatze.sterne.'+w+'.'+st)===(st==='leicht'?'7':'1')&&+localStorage.getItem('kinderspiele.daecherkatze.bestzeit.'+w+'.'+st)>70);
+  sag(st+': Zurück zum Startbild, Sterne dort sichtbar', T().phase()==='start'&&$('sterne-'+w).textContent===(st==='mittel'?'★★★':'★☆☆'));
+  if(!ohne) sag(w+' '+st+': gespeichert', localStorage.getItem('kinderspiele.daecherkatze.sterne.'+w+'.'+st)===(st==='mittel'?'7':'1')&&+localStorage.getItem('kinderspiele.daecherkatze.bestzeit.'+w+'.'+st)>70);
 }
 // Sterne bleiben aus früheren Läufen; beide Welten im Ergebnis
 const insZiel=()=>{ const z=T().zustand(), s=T().strecke(); z.stuerze=2; z.x=s.zielX-30; z.y=s.turmY; z.boden=true; z.wasser=false; z.zeit=99; laufen('pointerdown','k-rechts'); bild(30); laufen('pointerup','k-rechts'); bild(500); karten(); };
-starte('k-strecke1-leicht'); insZiel(); insZiel(); insZiel(); insZiel();
+starte('strecke1','mittel'); insZiel(); insZiel(); insZiel(); insZiel();
 const welten=[...document.querySelectorAll('.e-welt h2')].map(x=>x.textContent).join();
 sag('aus der Altstadt gekommen: Ergebnis zeigt alle vier Welten, ganz sichtbar', T().phase()==='ziel'&&welten==='Altstadt,Hafen,Rummelplatz,Am Fluss'&&['nochmal-knopf','zurueck-knopf','e-welten'].every(i=>sichtbar($(i)))&&sichtbar(document.querySelector('#ziel-schirm h1')), welten);
 const erste=document.querySelector('.e-welt');
 sag('Sterne bleiben, Bestzeit bleibt die bessere', erste.querySelector('.gross-sterne').textContent==='★☆☆'&&erste.querySelector('.e-best').textContent!=='neu!');
 $('nochmal-knopf').click(); bild(2); sag('Nochmal: ohne Karten wieder ab der Altstadt', T().phase()==='spiel'&&T().welche()==='strecke1');
-$('ende-knopf').click(); sag('Startbild behält drei Sterne', $('sterne-strecke1-leicht').textContent==='★★★');
+$('ende-knopf').click(); sag('Startbild behält drei Sterne', $('sterne-strecke1').textContent==='★★★'&&$('erklaerung').hidden);
 // Goldfalter: Leben dazu (auch über die volle Zahl), Eintrag im Ergebnis
-starte('k-strecke1-mittel'); { const z=T().zustand(), s=T().strecke(); z.falter=s.falter.length-1; z.falterSeit=-99; const p=s.falter[z.falter]; z.x=p.x; z.y=p.y+20; z.boden=false; z.vy=0; bild(2);
+starte('strecke1','mittel'); { const z=T().zustand(), s=T().strecke(); z.falter=s.falter.length-1; z.falterSeit=-99; const p=s.falter[z.falter]; z.x=p.x; z.y=p.y+20; z.boden=false; z.vy=0; bild(2);
 sag('Goldfalter gefangen: ein Leben mehr', z.falterDa&&z.leben===4&&$('a-leben').textContent==='●●●●'); }
 $('ende-knopf').click(); bild(2);
 // Tasten
