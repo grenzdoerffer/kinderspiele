@@ -10,9 +10,6 @@ const Wertung = (function () {
   const REKORD_KEY = 'kinderspiele.rhythmus.rekord.';
   const GOLD = '#FFC93C', GOLD_RAND = '#E0902A', LEER = 'rgba(255,255,255,0.28)', LEER_RAND = 'rgba(255,255,255,0.5)';
 
-  function hoechstzahl(lied, strophen) {
-    return 2 * (strophen || 1) * lied.melodie.split(/\s+/).filter(Boolean).length;
-  }
   function sterne(punkte, max) {
     let n = 0;
     if (max > 0) PROZENT.forEach(function (p) { if (punkte * 100 >= p * max) n++; });
@@ -79,10 +76,11 @@ const Wertung = (function () {
       ? '<span class="kroene" style="animation-delay:' + (0.25 + 3 * 0.4) + 's">' + kroneSvg(96) + '</span>' : '';
   }
 
-  // Kleine Anzeige auf einem Lied-Knopf: beste Sterne oder Krone der gewählten Stufe.
-  function kleinZeigen(box, lied, stufeId, strophen) {
-    const r = rekordLesen(lied.id, stufeId, strophen);
-    const max = hoechstzahl(lied, strophen);
+  // Kleine Anzeige auf einem Lied-Knopf und in der Auswahl: beste Sterne oder Krone.
+  // werte = Liste aus { r: Rekord oder null, max: Höchstzahl }; gezeigt wird der beste.
+  function kleinZeigen(box, werte) {
+    let r = null, max = 1;
+    werte.forEach(function (w) { if (w.r !== null && (r === null || w.r / w.max > r / max)) { r = w.r; max = w.max; } });
     if (r !== null && krone(r, max)) { box.innerHTML = kroneSvg(30); box.title = 'Krone'; return; }
     const n = r === null ? 0 : sterne(r, max);
     let html = '';
@@ -92,7 +90,7 @@ const Wertung = (function () {
   }
 
   return {
-    hoechstzahl: hoechstzahl, sterne: sterne, krone: krone, ziel: ziel,
+    sterne: sterne, krone: krone, ziel: ziel,
     rekordLesen: rekordLesen, rekordSpeichern: rekordSpeichern,
     ergebnisZeigen: ergebnisZeigen, kleinZeigen: kleinZeigen
   };
