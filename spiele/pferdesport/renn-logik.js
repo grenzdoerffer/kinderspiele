@@ -345,7 +345,7 @@
   function krone(st) { return st.huerden.length ? st.stufe === 'schwer' && platz(st) === 1 : st.stufe === (st.pferde[1].mensch ? 'schwer' : 'meister') && platz(st) === 1; }
   function besser(neuE, alt) { return !alt || neuE.platz < alt.platz || (neuE.platz === alt.platz && neuE.zeit < alt.zeit); }
 
-  const Renn = { WERTE: WERTE, STUFEN: STUFEN, HUERDEN: HUERDEN, SPRUNG: SPRUNG, BOEGEN: BOEGEN, kruemmung: kruemmung, springen: springen, naechste: naechste, hoehe: hoehe, ALLEIN: ALLEIN, ZU_ZWEIT: ZU_ZWEIT, neu: neu, schritt: schritt, weiter: weiter, gas: gas, bahnwechsel: bahnwechsel,
+  const Renn = { WERTE: WERTE, STUFEN: STUFEN, HUERDEN: HUERDEN, SPRUNG: SPRUNG, BOEGEN: BOEGEN, kruemmung: kruemmung, bogenFaktor: bogenFaktor, springen: springen, naechste: naechste, hoehe: hoehe, ALLEIN: ALLEIN, ZU_ZWEIT: ZU_ZWEIT, neu: neu, schritt: schritt, weiter: weiter, gas: gas, bahnwechsel: bahnwechsel,
     platz: platz, rangliste: rangliste, sterne: sterne, krone: krone, besser: besser, frei: frei, belegt: belegt, zufall: zufall, kopie: kopie, lage: lage };
   if (typeof module !== 'undefined' && module.exports) module.exports = Renn;
   else wurzel.Renn = Renn;
