@@ -39,6 +39,11 @@ for versuch in range(1, 9):
     rc, out = git('push', remote, 'HEAD:' + zweig, zeit=60)
     if rc == 0:
         print('Veröffentlicht (Versuch %d). %s' % (versuch, pr.stdout.strip()))
+        # Ist der eigene Webspace eingerichtet, geht der Stand auch dorthin (siehe werkzeuge/webspace.py).
+        if remote == 'origin' and (pathlib.Path(os.environ.get('APPDATA', '')) / 'SpieleWebspace/zugang.bin').exists():
+            w = subprocess.run([sys.executable, str(wurzel / 'werkzeuge/webspace.py')], cwd=wurzel)
+            if w.returncode:
+                sys.exit('Auf GitHub ist alles, auf dem Webspace NICHT. Noch einmal: python werkzeuge/webspace.py')
         sys.exit(0)
     print('Push abgelehnt (Versuch %d), hole neuen Stand …' % versuch)
     time.sleep(1)
