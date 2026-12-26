@@ -66,15 +66,13 @@ button { border: none; font-family: inherit; font-size: inherit; font-weight: 70
 /* Der Inhalt liegt in einem eigenen Kasten; passt er einmal nicht in das Fenster, verkleinert ihn spiel.js. */
 .inhalt { flex: none; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 0.6rem; }
 .wahl-reihe { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; column-gap: 2rem; row-gap: 0.6rem; width: 100%; }
-.gruppe { display: flex; flex-direction: column; align-items: center; gap: 0.4rem; }
-.gruppe.begleiter { flex-basis: 100%; }
 /* Weiche Abdunkelung hinter dem Text; reicht über die Begleiter-Spalte hinaus und läuft ganz aus (keine Kante). */
 .schirm::before {
   content: ''; position: absolute; top: 0; bottom: 0; left: calc(-1 * var(--sl)); right: calc(-1 * (var(--hund-breite) + var(--sr))); z-index: -1; pointer-events: none;
   background: radial-gradient(ellipse 52% 72% at calc(50% - var(--hund-breite) / 2) 50%, rgba(10,20,55,0.76) 0, rgba(10,20,55,0.5) 50%, rgba(10,20,55,0) 100%);
 }
 .schirm h1 { margin: 0; font-size: 2.2rem; text-shadow: 0 2px 10px rgba(0,0,0,0.45); }
-.schirm p, .begleiter-titel, .werte { text-shadow: 0 1px 6px rgba(0,0,0,0.5); }
+.schirm p, .werte { text-shadow: 0 1px 6px rgba(0,0,0,0.5); }
 .schirm p { margin: 0; font-size: 1.3rem; max-width: 34rem; }
 /* Festes Raster: alle Lieder sind ohne Wischen sichtbar. 5 Spalten, zwei Reihen (bis 10 Lieder). */
 #lied-wahl { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.8rem; width: 100%; max-width: 1100px; padding: 0 0.4rem; }
@@ -85,7 +83,7 @@ button { border: none; font-family: inherit; font-size: inherit; font-weight: 70
   display: flex; flex-direction: column; align-items: stretch;
 }
 .lied-knopf:active { transform: scale(0.97); border-color: #EE6C4D; }
-.lied-bild { flex: none; width: 100%; height: min(24vh, 200px); object-fit: cover; pointer-events: none; }
+.lied-bild { flex: none; width: 100%; height: min(22vh, 180px); object-fit: cover; pointer-events: none; }
 .lied-text {
   flex: 1; min-width: 0; padding: 0.3rem;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.25rem;
@@ -105,30 +103,15 @@ button { border: none; font-family: inherit; font-size: inherit; font-weight: 70
   background: #fff; color: #3D5A80; border: 5px solid transparent; font-size: 1.6rem;
   display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.15;
 }
-.stufe-tasten { font-size: 1rem; font-weight: 600; opacity: 0.8; }
 #stufe-wahl { display: flex; gap: 1.2rem; justify-content: center; }
-#strophen-wahl, #text-wahl { display: flex; gap: 0.6rem; justify-content: center; }
-.text-knopf {
-  min-width: 78px; min-height: 76px; padding: 0 0.6rem; border-radius: 1.2rem;
-  background: #fff; color: #3D5A80; border: 5px solid transparent; font-size: 1.6rem;
-}
-.text-knopf.gewaehlt { border-color: #EE6C4D; box-shadow: 0 0 0 4px rgba(238,108,77,0.45); }
 [hidden] { display: none !important; }
-.strophen-knopf {
-  width: 64px; min-height: 76px; padding: 0; border-radius: 1.2rem;
-  background: #fff; color: #3D5A80; border: 5px solid transparent; font-size: 1.6rem;
-}
-.stufe-knopf.gewaehlt, .strophen-knopf.gewaehlt { border-color: #EE6C4D; box-shadow: 0 0 0 4px rgba(238,108,77,0.45); }
-#begleiter-wahl { display: flex; gap: 1.2rem; flex-wrap: wrap; justify-content: center; }
-.begleiter-titel { font-size: 1.2rem; margin-top: 0.2rem; }
-.zusatz { font-size: 0.95rem; text-shadow: 0 1px 6px rgba(0,0,0,0.6); }
+.stufe-knopf.gewaehlt { border-color: #EE6C4D; box-shadow: 0 0 0 4px rgba(238,108,77,0.45); }
 .begleiter-knopf {
-  width: 112px; min-height: 112px; padding: 0.3rem; border-radius: 1.2rem;
+  min-width: 190px; min-height: 76px; padding: 0.3rem 1rem; border-radius: 1.2rem;
   background: #fff; color: #3D5A80; border: 5px solid transparent;
-  display: flex; flex-direction: column; align-items: center; gap: 0.2rem; font-size: 1.2rem;
+  display: flex; align-items: center; justify-content: center; gap: 0.5rem; font-size: 1.6rem;
 }
-.begleiter-knopf img { width: 76px; height: 76px; object-fit: contain; pointer-events: none; }
-.begleiter-knopf.gewaehlt { border-color: #EE6C4D; box-shadow: 0 0 0 4px rgba(238,108,77,0.45); }
+.begleiter-knopf img { width: 56px; height: 56px; object-fit: contain; pointer-events: none; }
 .knoepfe { display: flex; gap: 1.5rem; margin-top: 0.5rem; }
 .gross {
   min-width: 190px; min-height: 76px; padding: 0.6rem 1.6rem;
@@ -164,8 +147,6 @@ button { border: none; font-family: inherit; font-size: inherit; font-weight: 70
 button:disabled { opacity: 0.6; }
 /* Solange Start- oder Ergebnisbild offen ist, bleiben die Tasten unsichtbar (nur der Hintergrund soll wirken). */
 #spiel:has(#start-schirm:not([hidden])) #tasten,
-#spiel:has(#einstell-schirm:not([hidden])) #tasten,
-#spiel:has(#einstell-schirm:not([hidden])) #kopf,
 #spiel:has(#ergebnis-schirm:not([hidden])) #tasten,
 /* Auch die Kopfzeile: ihr "Zurück" läge dort unter dem Bild und ließe sich nicht antippen. */
 #spiel:has(#start-schirm:not([hidden])) #kopf,
@@ -203,14 +184,12 @@ button:disabled { opacity: 0.6; }
   .inhalt { gap: 0.35rem; }
   .schirm h1 { font-size: 1.8rem; }
   .schirm p { font-size: 1.1rem; }
-  .begleiter-titel { font-size: 1.05rem; margin-top: 0; }
   #lied-wahl { gap: 0.6rem; }
   .lied-knopf { font-size: 1rem; border-width: 4px; }
   .lied-text { padding: 0.2rem; }
-  .stufe-knopf, .strophen-knopf, .text-knopf { min-height: 58px; font-size: 1.35rem; }
+  .stufe-knopf { min-height: 58px; font-size: 1.35rem; }
   .wahl-reihe { row-gap: 0.35rem; }
-  .gruppe { gap: 0.25rem; }
-  .begleiter-knopf { width: auto; min-width: 132px; min-height: 58px; flex-direction: row; justify-content: center; gap: 0.4rem; }
+  .begleiter-knopf { min-width: 160px; min-height: 58px; font-size: 1.35rem; }
   .begleiter-knopf img { width: 42px; height: 42px; }
   .gross { min-height: 58px; font-size: 1.5rem; }
   .knoepfe { margin-top: 0.3rem; }
@@ -228,7 +207,6 @@ button:disabled { opacity: 0.6; }
   .inhalt { gap: 0.3rem; }
   .schirm h1 { font-size: 1.35rem; line-height: 1.15; }
   .schirm p { font-size: 0.95rem; }
-  .begleiter-titel { font-size: 0.9rem; }
   #lied-wahl { gap: 0.4rem; }
   .lied-knopf { font-size: 0.8rem; border-width: 3px; border-radius: 0.8rem; }
   .lied-bild { height: 21vh; object-fit: contain; }
@@ -236,19 +214,12 @@ button:disabled { opacity: 0.6; }
   .lied-sterne { min-height: 18px; }
   .lied-sterne .stern-bild { width: 16px; height: 16px; }
   .lied-sterne .krone-bild { width: 24px; height: 19px; }
-  .zusatz { font-size: 0.75rem; }
   #laedt { font-size: 1.4rem; }
   .wahl-reihe { align-items: flex-end; column-gap: 0.8rem; }
-  .gruppe { gap: 0.2rem; }
-  .gruppe.begleiter { flex-basis: auto; }
-  #strophen-wahl, #text-wahl { gap: 0.3rem; }
-  .text-knopf { min-width: 56px; min-height: 52px; border-width: 3px; border-radius: 0.8rem; font-size: 1.1rem; padding: 0 0.3rem; }
-  .strophen-knopf { width: 46px; min-height: 52px; border-width: 3px; border-radius: 0.8rem; font-size: 1.1rem; }
-  #stufe-wahl, #begleiter-wahl { gap: 0.4rem; flex-wrap: nowrap; }
+  #stufe-wahl { gap: 0.4rem; flex-wrap: nowrap; }
   .stufe-knopf, .begleiter-knopf { min-height: 52px; border-width: 3px; border-radius: 0.8rem; }
   .stufe-knopf { min-width: 92px; padding: 0.1rem 0.5rem; font-size: 1.1rem; }
-  .stufe-tasten { font-size: 0.8rem; }
-  .begleiter-knopf { min-width: 0; padding: 0.1rem 0.5rem; font-size: 0.95rem; }
+  .begleiter-knopf { min-width: 128px; padding: 0.1rem 0.5rem; font-size: 1.1rem; }
   .begleiter-knopf img { width: 34px; height: 34px; }
   .knoepfe { gap: 1rem; margin-top: 0.15rem; }
   .gross { min-width: 160px; min-height: 48px; padding: 0.2rem 1rem; font-size: 1.3rem; border-radius: 0.9rem; box-shadow: 0 4px 0 rgba(0,0,0,0.25); }
@@ -290,11 +261,10 @@ button:disabled { opacity: 0.6; }
   .gross { min-width: 0; }
 }
 
-/* ---------- Lieder und Einstellungen: ganze Breite, ohne Begleiter ---------- */
-#spiel:has(#start-schirm:not([hidden])) #hund,
-#spiel:has(#einstell-schirm:not([hidden])) #hund { display: none; }
-#start-schirm, #einstell-schirm { right: var(--sr); }
-#start-schirm::before, #einstell-schirm::before {
+/* ---------- Lieder: ganze Breite, ohne Begleiter ---------- */
+#spiel:has(#start-schirm:not([hidden])) #hund { display: none; }
+#start-schirm { right: var(--sr); }
+#start-schirm::before {
   right: calc(-1 * var(--sr)); background: radial-gradient(ellipse 60% 80% at 50% 50%, rgba(10,20,55,0.7) 0, rgba(10,20,55,0.45) 55%, rgba(10,20,55,0) 100%);
 }
 /* ---------- Begleiter "Keiner" ---------- */

@@ -3,15 +3,16 @@
   'use strict';
   const O = window.Orca, Bild = window.Bild, Ton = window.Ton;
   const $ = function (id) { return document.getElementById(id); };
-  const MENUE = '../../index.html?v=6.4';
+  const MENUE = '../../index.html?v=7.0';
   const STUFE_KEY = 'kinderspiele.orca.stufe';
   const REKORD_KEY = 'kinderspiele.orca.rekord5.';   // neue Schlüssel, seit Schwung, Abwechslung und Punkte neu abgestimmt sind
 
   const canvas = $('buehne'), c = canvas.getContext('2d');
   let W = 0, H = 0, dpr = 1;
   let st = null, bild = null, phase = 'start';         // start | spiel | ende
-  let stufeId = lesen(STUFE_KEY) || 'leicht';
-  if (!O.STUFEN[stufeId]) stufeId = 'leicht';
+  let stufeId = lesen(STUFE_KEY);
+  const WAHL = ['mittel', 'schwer', 'meister'];        // im Spiel: Leicht, Mittel, Schwer
+  if (WAHL.indexOf(stufeId) < 0) stufeId = 'mittel';
   const tasten = O.tasten();
   let letzte = 0, speicher = 0, endeIn = 0, hochkant = false;
   const schau = O.neu('leicht'), schauBild = Bild.neu(schau);   // Meer hinter dem Startbild
@@ -200,22 +201,23 @@
   document.addEventListener('touchmove', function (e) { e.preventDefault(); }, { passive: false });
 
   // ---------- Startbild ----------
+  // Ein Tipp auf eine Stufe startet sofort. Die zuletzt gespielte ist umrandet.
   function stufenZeigen() {
     const wahl = $('stufe-wahl');
     wahl.textContent = '';
-    Object.keys(O.STUFEN).forEach(function (id) {
+    WAHL.forEach(function (id) {
       const k = document.createElement('button');
       k.className = 'stufe-knopf' + (id === stufeId ? ' gewaehlt' : '');
+      k.dataset.id = id;
       k.textContent = O.STUFEN[id].name;
       const klein = document.createElement('small');
       klein.textContent = rekord(id) ? 'Rekord ' + rekord(id) : 'noch kein Rekord';
       k.appendChild(klein);
-      k.addEventListener('click', function () { stufeId = id; merken(STUFE_KEY, id); stufenZeigen(); });
+      k.addEventListener('click', function () { stufeId = id; merken(STUFE_KEY, id); los(); });
       wahl.appendChild(k);
     });
   }
 
-  $('start-knopf').addEventListener('click', los);
   $('nochmal-knopf').addEventListener('click', los);
   $('ende-knopf').addEventListener('click', zumStart);
   $('zurueck-knopf').addEventListener('click', zumStart);

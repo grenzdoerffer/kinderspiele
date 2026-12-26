@@ -1,9 +1,10 @@
 'use strict';
 
+// Die Kennungen hängen an den Bestzeiten und bleiben. Nur die Namen sind aufgerückt, als das alte Leicht (4×4) wegfiel.
 var STUFEN = {
-  leicht: { name: 'Leicht', groesse: 4, kastenHoehe: 2, kastenBreite: 2, vorgaben: 8 },
-  mittel: { name: 'Mittel', groesse: 6, kastenHoehe: 2, kastenBreite: 3, vorgaben: 18 },
-  schwer: { name: 'Schwer', groesse: 9, kastenHoehe: 3, kastenBreite: 3, vorgaben: 36 }
+  mittel:  { name: 'Leicht', groesse: 6, kastenHoehe: 2, kastenBreite: 3, vorgaben: 18 },
+  schwer:  { name: 'Mittel', groesse: 9, kastenHoehe: 3, kastenBreite: 3, vorgaben: 36 },
+  meister: { name: 'Schwer', groesse: 9, kastenHoehe: 3, kastenBreite: 3, vorgaben: 28 }
 };
 
 function gruppen(stufe) {

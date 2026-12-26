@@ -3,7 +3,7 @@
 (function () {
   'use strict';
 
-  const MENUE = '../../index.html?v=6.7';
+  const MENUE = '../../index.html?v=7.0';
   const SPURFARBEN = ['#EE6C4D', '#F4B942', '#5BBF8A', '#6CB4EE', '#9B5DE5']; // orange, gelb, grün, blau, violett
   // Tasten am PC (nur zum Testen) stehen je Stufe in lieder.js (stufe.tasten).
   const PUNKTE = { super: 2, gut: 1, daneben: 0 };   // je Note, kein Serienbonus
@@ -17,12 +17,11 @@
   const STUFE_KEY = 'kinderspiele.rhythmus.stufe';
   let STUFE_ID = 'leicht';
   let stufe = STUFEN[STUFE_ID];
-  // Strophen: Melodie und Begleitung laufen so oft hintereinander (1 bis 4).
+  // Strophen: Melodie und Begleitung laufen so oft hintereinander (1 bis 4). Im Spiel immer eine;
+  // mehr stellt nur der Testautomat ein (Adresse mit ?test=1).
   const STROPHEN_KEY = 'kinderspiele.rhythmus.strophen';
   let strophen = 1;
-  // Liedtext: Silben auf den Noten (nur bei Liedern mit Feld "text").
-  const TEXT_KEY = 'kinderspiele.rhythmus.text';
-  let textAn = true;
+  if (/[?&]test=1/.test(window.location.search)) strophen = Math.min(4, Math.max(1, +localStorage.getItem(STROPHEN_KEY) || 1));
   let strophenSchlaege = 0; // Länge einer Strophe in Schlägen
   let N = stufe.spuren;
   let sek = 60 / (lied.tempo * stufe.tempoFaktor); // Sekunden pro Schlag
@@ -70,7 +69,7 @@
   // Liedtext: Strophe k zeigt Text k (bei mehr Strophen als Texten wieder von vorn).
   // "_" = nichts anzeigen, "~" = Leerzeichen, "|" = Zeilenwechsel (zählt nicht als Note).
   function silbenSetzen(strophenNoten, k) {
-    if (!textAn || !lied.text || !lied.text.length) return;
+    if (!lied.text || !lied.text.length) return;
     const bloecke = lied.text[k % lied.text.length].split(/\s+/).filter(function (b) { return b && b !== '|'; });
     strophenNoten.forEach(function (n, i) {
       const b = bloecke[i] || '';
@@ -429,7 +428,7 @@
     const weiter = function () { Hintergruende.bereit(function () { if (nr === durchlauf) los(); }); };
     if (tonBereit && tonBereit.then) tonBereit.then(weiter, weiter); else weiter();
   }
-  // Ein gemerktes Lied wieder vergessen (z. B. wenn man inzwischen die Einstellungen öffnet).
+  // Ein gemerktes Lied wieder vergessen (z. B. wenn man inzwischen Tasten oder Begleiter wechselt).
   function wartenBeenden() {
     if (!wartet) return;
     wartet = false; durchlauf++;
@@ -839,18 +838,6 @@
   // ---------- Knöpfe ----------
   $('nochmal-knopf').addEventListener('click', starten);
   $('menue-knopf').addEventListener('click', function () { window.location.href = MENUE; });
-  $('einstell-knopf').addEventListener('click', function () {
-    wartenBeenden();
-    $('start-schirm').hidden = true;
-    $('einstell-schirm').hidden = false;
-    einpassen();
-  });
-  $('einstell-zurueck').addEventListener('click', function () {
-    $('einstell-schirm').hidden = true;
-    $('start-schirm').hidden = false;
-    stufeAnwenden();
-    einpassen();
-  });
   $('zurueck-knopf').addEventListener('click', zumStartbild);
   // Liegt "Zurück" unter der angetippten Kachel, darf ein Doppeltipp das Lied nicht gleich abbrechen.
   $('ende-knopf').addEventListener('click', function () { if (performance.now() - startTipp > 600) zumStartbild(); });
@@ -912,7 +899,7 @@
     try { localStorage.setItem(STUFE_KEY, wunschStufe); } catch (e) { /* ignorieren */ }
     stufeAnwenden();
   }
-  // Passt das Klavier bei einem Lied nicht auf den Bildschirm, gilt für dieses Lied Leicht.
+  // Passt das Klavier bei einem Lied nicht auf den Bildschirm, gelten für dieses Lied die 5 Tasten.
   // Die gespeicherte Wahl bleibt, beim nächsten passenden Lied ist wieder Klavier dran.
   let klavierErsetzt = false;
   function stufeFuer(l) {
@@ -940,63 +927,13 @@
       const knopf = document.createElement('button');
       knopf.className = 'stufe-knopf';
       knopf.dataset.id = id;
-      const name = document.createElement('span');
-      name.textContent = STUFEN[id].name;
-      const tasten = document.createElement('span');
-      tasten.className = 'stufe-tasten';
-      tasten.textContent = STUFEN[id].klaviatur ? 'wie echt' : STUFEN[id].spuren + ' Tasten';
-      knopf.appendChild(name); knopf.appendChild(tasten);
-      knopf.addEventListener('click', function () { stufeWaehlen(id); });
+      knopf.textContent = STUFEN[id].name;
+      knopf.addEventListener('click', function () { wartenBeenden(); stufeWaehlen(id); });
       wahl.appendChild(knopf);
     });
     let gespeichert = null;
     try { gespeichert = localStorage.getItem(STUFE_KEY); } catch (e) { /* ignorieren */ }
     stufeWaehlen(gespeichert);
-  }
-
-  // ---------- Strophen wählen (Wahl bleibt auf dem Gerät) ----------
-  function strophenWaehlen(n) {
-    strophen = n;
-    try { localStorage.setItem(STROPHEN_KEY, String(n)); } catch (e) { /* ignorieren */ }
-    Array.prototype.forEach.call($('strophen-wahl').children, function (b) {
-      b.classList.toggle('gewaehlt', +b.dataset.n === n);
-    });
-    sterneAktualisieren();
-  }
-  function strophenAufbauen() {
-    [1, 2, 3, 4].forEach(function (n) {
-      const knopf = document.createElement('button');
-      knopf.className = 'strophen-knopf';
-      knopf.dataset.n = n;
-      knopf.textContent = n;
-      knopf.addEventListener('click', function () { strophenWaehlen(n); });
-      $('strophen-wahl').appendChild(knopf);
-    });
-    let gespeichert = null;
-    try { gespeichert = localStorage.getItem(STROPHEN_KEY); } catch (e) { /* ignorieren */ }
-    strophenWaehlen(/^[1-4]$/.test(gespeichert) ? +gespeichert : 1);
-  }
-
-  // ---------- Text an/aus (Wahl bleibt auf dem Gerät, nur bei Liedern mit Text sichtbar) ----------
-  function textWaehlen(an) {
-    textAn = an;
-    try { localStorage.setItem(TEXT_KEY, an ? 'an' : 'aus'); } catch (e) { /* ignorieren */ }
-    Array.prototype.forEach.call($('text-wahl').children, function (b) {
-      b.classList.toggle('gewaehlt', (b.dataset.an === '1') === an);
-    });
-  }
-  function textAufbauen() {
-    [['An', true], ['Aus', false]].forEach(function (e) {
-      const knopf = document.createElement('button');
-      knopf.className = 'text-knopf';
-      knopf.dataset.an = e[1] ? '1' : '0';
-      knopf.textContent = e[0];
-      knopf.addEventListener('click', function () { textWaehlen(e[1]); });
-      $('text-wahl').appendChild(knopf);
-    });
-    let gespeichert = null;
-    try { gespeichert = localStorage.getItem(TEXT_KEY); } catch (e) { /* ignorieren */ }
-    textWaehlen(gespeichert !== 'aus');
   }
 
   // ---------- Begleiter wählen (Wahl bleibt auf dem Gerät) ----------
@@ -1006,44 +943,33 @@
     try { return localStorage.getItem(BG_KEY); } catch (e) { return null; }
   }
   const KEINER = 'keiner';   // abgewählt: kein Begleiter, das Spielfeld wird breiter
-  function begleiterWaehlen(ordner) {
-    Hund.wechseln(ordner === KEINER ? null : ordner);
-    $('spiel').classList.toggle('ohne-begleiter', ordner === KEINER);
-    try { localStorage.setItem(BG_KEY, ordner); } catch (e) { /* ignorieren */ }
-    Array.prototype.forEach.call($('begleiter-wahl').children, function (b) {
-      b.classList.toggle('gewaehlt', b.dataset.ordner === ordner);
-    });
+  // Ein Knopf unter den Liedern: Jeder Tipp zeigt den nächsten Begleiter, am Ende der Reihe "Keiner".
+  const REIHE = BEGLEITER.concat([{ name: 'Keiner', ordner: KEINER }]);
+  let begleiterNr = 0;
+  function begleiterWaehlen(nr) {
+    const b = REIHE[begleiterNr = nr % REIHE.length], keiner = b.ordner === KEINER;
+    Hund.wechseln(keiner ? null : b.ordner);
+    $('spiel').classList.toggle('ohne-begleiter', keiner);
+    try { localStorage.setItem(BG_KEY, b.ordner); } catch (e) { /* ignorieren */ }
+    const knopf = $('begleiter-knopf'), img = knopf.querySelector('img');
+    let versuch = 0;
+    img.onerror = function () { if (versuch++ === 0) img.src = '../../bilder/begleiter/' + b.ordner + '/normal.svg' + BG_V; };
+    img.src = keiner ? KEINER_BILD : '../../bilder/begleiter/' + b.ordner + '/normal.png' + BG_V;
+    knopf.querySelector('span').textContent = b.name;
+    knopf.setAttribute('aria-label', 'Begleiter: ' + b.name);
   }
   // Zeichen für "Keiner": durchgestrichener Kreis (selbst gezeichnet, ohne Netz).
   const KEINER_BILD = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none" stroke="#8A9AB8" stroke-width="9" stroke-linecap="round"><circle cx="50" cy="50" r="36"/><path d="M25 25L75 75"/></svg>');
   function begleiterAufbauen() {
-    const wahl = $('begleiter-wahl');
-    BEGLEITER.concat([{ name: 'Keiner', ordner: KEINER }]).forEach(function (b) {
-      const knopf = document.createElement('button');
-      knopf.className = 'begleiter-knopf';
-      knopf.dataset.ordner = b.ordner;
-      const img = document.createElement('img');
-      img.alt = ''; img.draggable = false;
-      let versuch = 0;
-      img.onerror = function () { if (versuch++ === 0) img.src = '../../bilder/begleiter/' + b.ordner + '/normal.svg' + BG_V; };
-      if (b.ordner === KEINER) img.src = KEINER_BILD;
-      else img.src = '../../bilder/begleiter/' + b.ordner + '/normal.png' + BG_V;
-      const text = document.createElement('span');
-      text.textContent = b.name;
-      knopf.appendChild(img); knopf.appendChild(text);
-      knopf.addEventListener('click', function () { begleiterWaehlen(b.ordner); });
-      wahl.appendChild(knopf);
-    });
     const g = begleiterGespeichert();
-    const ordner = g === KEINER || BEGLEITER.some(function (b) { return b.ordner === g; }) ? g : BEGLEITER[0].ordner;
-    Hund.init(ordner === KEINER ? null : ordner);
-    begleiterWaehlen(ordner);
+    const nr = Math.max(0, REIHE.findIndex(function (b) { return b.ordner === g; }));
+    Hund.init(REIHE[nr].ordner === KEINER ? null : REIHE[nr].ordner);
+    begleiterWaehlen(nr);
+    $('begleiter-knopf').addEventListener('click', function () { wartenBeenden(); begleiterWaehlen(begleiterNr + 1); });
   }
   Hintergruende.start($('grund'));
   liedAufbauen();
   stufeAufbauen();
-  strophenAufbauen();
-  textAufbauen();
   begleiterAufbauen();
   // Nur für den Testautomaten am PC (Adresse mit ?test=1): liest Zeit und Noten, ändert nichts.
   if (/[?&]test=1/.test(window.location.search)) {

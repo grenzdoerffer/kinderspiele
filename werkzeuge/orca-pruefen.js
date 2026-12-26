@@ -445,7 +445,7 @@ function viele(id, art, anzahl) {
 }
 const pz = function (a, b) { return Math.round(100 * a / b) + ' %'; };
 const anteile = {};
-console.log('Bauchklatscher je 500 Sprünge          Leicht   Mittel   Schwer');
+console.log('Bauchklatscher je 500 Sprünge          leicht   mittel   schwer   meister');
 for (const [art, titel] of [['nichts', 'nichts drücken'], ['hoch', 'Hoch bleibt dauernd gedrückt'], ['zulang', 'Drehen und zu lange halten'], ['gut', 'guter Testspieler']]) {
   const r = STUFEN.map(function (id) { return anteile[art + ' ' + id] = viele(id, art, 500); });
   const zeile = function (t, fn) { console.log((t + '                                        ').slice(0, 39) + r.map(function (x) { return (fn(x) + '         ').slice(0, 9); }).join('')); };
@@ -469,6 +469,8 @@ for (const id of STUFEN) {
   pruefe(id + ': zu langes Drehen kann platschen', q('zulang ' + id) > 0, Math.round(100 * q('zulang ' + id)) + ' %');
   pruefe(id + ': guter Spieler höchstens 10 %', q('gut ' + id) <= 0.1, Math.round(100 * q('gut ' + id)) + ' %');
 }
+// Kennungen, im Spiel heißen sie: mittel = Leicht, schwer = Mittel, meister = Schwer; leicht ist nicht mehr wählbar.
+pruefe('meister ist mindestens so streng wie schwer', q('zulang meister') >= q('zulang schwer') && O.STUFEN.meister.ring < O.STUFEN.schwer.ring);
 pruefe('zu langes Drehen: auf Leicht selten, auf Mittel und Schwer häufiger', q('zulang leicht') < 0.25 && q('zulang leicht') < q('zulang mittel') && q('zulang mittel') <= q('zulang schwer') + 0.02, 'Leicht ' + Math.round(100 * q('zulang leicht')) + ' %, Mittel ' + Math.round(100 * q('zulang mittel')) + ' %, Schwer ' + Math.round(100 * q('zulang schwer')) + ' %');
 
 console.log('--- Ganze Runde ---');

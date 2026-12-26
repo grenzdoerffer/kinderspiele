@@ -9,7 +9,9 @@
     mittel: { pauseVon: 550, pauseBis: 900,  maxFiguren: 3, obenMs: 800,  baelle: 6,
               nachladeMs: 1200, autoNachladen: false, freundAnteil: 0.15, toleranz: 1.2 },
     schwer: { pauseVon: 400, pauseBis: 700,  maxFiguren: 4, obenMs: 500,  baelle: 6,
-              nachladeMs: 1200, autoNachladen: false, freundAnteil: 0.25, toleranz: 1.1 }
+              nachladeMs: 1200, autoNachladen: false, freundAnteil: 0.25, toleranz: 1.1 },
+    meister: { pauseVon: 300, pauseBis: 550,  maxFiguren: 5, obenMs: 380,  baelle: 6,
+              nachladeMs: 1200, autoNachladen: false, freundAnteil: 0.32, toleranz: 1.1 }
   };
 
   var VERSTECKE = [

@@ -9,7 +9,7 @@
 // für diese Spurenzahl; das Spiel baut Tasten und Spuren aus der Stufe.
 const STUFEN = {
   leicht: {
-    name: 'Leicht',
+    name: '5 Tasten',
     spuren: 5,
     tasten: ['D', 'F', ' ', 'J', 'K'],
     tempoFaktor: 1,

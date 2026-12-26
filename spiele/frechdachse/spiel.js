@@ -6,14 +6,14 @@
   const $ = id => document.getElementById(id);
   const buehne = $('buehne'), c = buehne.getContext('2d');
   const hinten = document.createElement('canvas');
-  const STUFEN = [['leicht', 'Leicht'], ['mittel', 'Mittel'], ['schwer', 'Schwer']];
+  const STUFEN = [['mittel', 'Leicht'], ['schwer', 'Mittel'], ['meister', 'Schwer']];   // Kennungen hängen an den Rekorden, nie ändern
   const PRAE = 'kinderspiele.frechdachse.';
   const FLUG = 120;   // ms, nur Anzeige
 
   let phase = 'laden';                      // laden | start | spiel | pause | ergebnis
   let geladen = false;
   const posen = new Map();                  // je Figur: 'frech' oder 'guckt', bleibt gleich
-  let stufe = 'leicht', s = null;
+  let stufe = 'mittel', s = null;
   let sicht = { w: 1, h: 1, dpr: 1, m: 1, ox: 0, oy: 0 };
   let uhr = 0, letzte = null, wackel = 0;
   let baelle = [], spritzer = [], texte = [];
@@ -228,7 +228,6 @@
       k.classList.toggle('gewaehlt', id === stufe);
       k.innerHTML = name + '<small>' + (r ? r.punkte + ' · ' + sterne(r.sterne) + (r.krone ? ' <span class="stern">♛</span>' : '') : 'noch kein Rekord') + '</small>';
     });
-    $('warnung').classList.toggle('aus', !(L.STUFEN[stufe].freundAnteil > 0));
   }
   function ende() {
     const e = L.ergebnis(s), alt = rekord(stufe);
@@ -267,12 +266,11 @@
   $('zurueck-knopf').addEventListener('click', zumStart);
   $('pause-zurueck').addEventListener('click', e => { e.stopPropagation(); zumStart(); });
   $('pause-schirm').addEventListener('click', weiter);
-  $('los-knopf').addEventListener('click', los);
   $('nochmal-knopf').addEventListener('click', los);
   STUFEN.forEach(([id]) => {
     const k = document.createElement('button');
     k.className = 'stufe'; k.id = 'stufe-' + id;
-    k.addEventListener('click', () => { stufe = id; merken('stufe', id); wahlZeigen(); });
+    k.addEventListener('click', () => { stufe = id; merken('stufe', id); los(); });
     $('stufe-wahl').appendChild(k);
   });
   ['pointerdown', 'touchend', 'click'].forEach(n => document.addEventListener(n, () => Ton.wecken(), true));
@@ -344,7 +342,7 @@
   }
   $('neu-laden-knopf').addEventListener('click', bilderLaden);
 
-  stufe = STUFEN.some(x => x[0] === lesen('stufe')) ? lesen('stufe') : 'leicht';
+  stufe = STUFEN.some(x => x[0] === lesen('stufe')) ? lesen('stufe') : 'mittel';
   wahlZeigen();
   messen();
   requestAnimationFrame(bild);
