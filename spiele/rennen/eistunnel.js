@@ -58,14 +58,21 @@ Rennen.Eistunnel = {
     { bild: 'truhe', h: 2.1, fuss: 0.12, name: 'Schatztruhe', text: 'Der Schatz ist erfunden. Wem hat er wohl gehört?' }
   ],
 
+  // Andere Welten (hoehlen.js) bringen eigene Bilder mit: Feld "motive" im Tunnel der Landschaft, Dateien tunnel-<bild>.webp
+  motive: function (D) { return D.motive || Rennen.Eistunnel.SZENEN; },
+  pfad: function (D, art) {
+    return (D.motive ? 'bilder/' + D.ordner + '/tunnel-' : 'bilder/winterberge/eisszene-') + Rennen.Eistunnel.motive(D)[art].bild + '.webp';
+  },
+
   // Welche Szene wo: fest aus der Lage der Tunnel; auf der ganzen Strecke keine doppelt, solange es noch andere gibt
   reihen: function (strecke) {
-    var E = Rennen.Eistunnel, stapel = [];
+    var E = Rennen.Eistunnel, stapel = [], D = strecke.daten.tunnel, alle = D.szeneAlle || E.SZENE_ALLE;
     strecke.tunnel.forEach(function (tu) {
+      if (D.motive) stapel = [];                         // wenige Bilder: in jedem Tunnel von vorn, so steht keines doppelt
       var arten, out = tu.szenen = [], i, s, seite = E.zahl(tu.von, 501) < 0.5 ? -1 : 1;
-      for (i = 0, s = E.SZENE_ERSTE; s <= tu.laenge - E.SZENE_ENDE; s += E.SZENE_ALLE, i++) {
+      for (i = 0, s = D.szeneErste || E.SZENE_ERSTE; s <= tu.laenge - E.SZENE_ENDE; s += alle, i++) {
         if (!stapel.length) {
-          arten = E.SZENEN.map(function (x, j) { return j; });
+          arten = E.motive(D).map(function (x, j) { return j; });
           while (arten.length) stapel.push(arten.splice(Math.floor(E.zahl(tu.von + out.length, 510 + arten.length) * arten.length), 1)[0]);
         }
         out.push({ seg: tu.von + s, art: stapel.shift(), seite: i % 2 ? -seite : seite, spiegel: E.zahl(tu.von + s, 520) < 0.5 });
@@ -79,14 +86,22 @@ Rennen.Eistunnel = {
 
   // Das Bild einer Szene mit feinen Rissen und kleinen Kristallen davor, einmal gezeichnet und gemerkt
   imEis: function (Z, art) {
-    var E = Rennen.Eistunnel, merk = Z.eisSzenen || (Z.eisSzenen = {}), o = E.SZENEN[art];
+    var E = Rennen.Eistunnel, merk = Z.eisSzenen || (Z.eisSzenen = {}), D = Z.daten.tunnel;
     if (merk[art]) return merk[art];
-    var bild = Rennen.Bilder.holen('bilder/winterberge/eisszene-' + o.bild + '.webp');
+    var bild = Rennen.Bilder.holen(E.pfad(D, art));
     if (!bild) return null;
     var alt = Object.keys(merk);                         // hoechstens zwoelf behalten (Bildspeicher)
     if (alt.length >= 12) for (var weg = 0; weg < 6; weg++) delete merk[alt[weg]];
     var c = document.createElement('canvas'), W = c.width = bild.naturalWidth, H = c.height = bild.naturalHeight;
     var x = c.getContext('2d'), i, j, px, py, winkel, lang;
+    if (D.motive) {                                      // Nische im Fels: warmer Schein hinter dem Bild, keine Risse
+      x.save(); x.translate(W / 2, H / 2); x.scale(W / 2, H / 2);
+      var g = x.createRadialGradient(0, 0, 0.1, 0, 0, 1);
+      g.addColorStop(0, 'rgba(' + D.farben.schein + ',0.75)'); g.addColorStop(0.6, 'rgba(' + D.farben.schein + ',0.4)'); g.addColorStop(1, 'rgba(' + D.farben.schein + ',0)');
+      x.fillStyle = g; x.fillRect(-1, -1, 2, 2); x.restore();
+      x.drawImage(bild, W * 0.06, H * 0.06, W * 0.88, H * 0.88);
+      return (merk[art] = c);
+    }
     x.drawImage(bild, 0, 0);
     x.lineCap = 'round'; x.lineJoin = 'round';
     for (i = 0; i < 5; i++) {                            // Risse: gezackte duenne Linien mit einem Seitenast
@@ -120,18 +135,18 @@ Rennen.Eistunnel = {
     var N = Z.strecke.teile.length, hier = v.teil(0).index, tu = v.teil(v.von).tunnel;
     var szenen = E.szenenVon(Z.strecke, tu), i;
     for (i = 0; i < szenen.length; i++) {
-      var sz = szenen[i], k = (sz.seg - hier + N) % N, o = E.SZENEN[sz.art];
+      var sz = szenen[i], k = (sz.seg - hier + N) % N, o = E.motive(Z.daten.tunnel)[sz.art];
       if (k < 1 || k >= E.FERN) continue;
       var t = v.teil(k), p = t.p1.kamera;
       if (p.z <= T.NAH) continue;
       var bild = E.imEis(Z, sz.art);
       if (!bild) continue;
       var R = T.punkt(Z, p, p, 0, v.tiefe), h = o.h * R.w, w = h * bild.width / bild.height;
-      var x = o.flug ? R.x + sz.seite * 0.3 * R.w - w / 2 : R.x + sz.seite * (E.INNEN * R.w + w / 2) - w / 2;
+      var x = o.flug ? R.x + sz.seite * 0.3 * R.w - w / 2 : R.x + sz.seite * (Math.min(E.INNEN, Z.daten.tunnel.halb) * R.w + w / 2) - w / 2;
       var y = R.y - o.fuss * R.w - h;
       if (x + w < 0 || x > Z.breite || y + h < 0 || y > Z.hoehe) continue;
       out.push({ k: k, seg: sz.seg, art: sz.art, bild: bild, x: x, y: y, w: w, h: h, spiegel: sz.spiegel,
-        alpha: E.DECKUNG * Math.min(1, (E.FERN - k) / E.EINBLENDEN) });
+        alpha: (Z.daten.tunnel.motive ? 1 : E.DECKUNG) * Math.min(1, (E.FERN - k) / E.EINBLENDEN) });
     }
     out.sort(function (a, b) { return b.k - a.k; });     // fern zuerst
     return out;
@@ -250,6 +265,7 @@ Rennen.Eistunnel = {
 
     // Boden: Schnee, Piste mit Kanten und Spuren; im Dunkel weniger stark als die Waende (Hindernisse bleiben klar)
     var sf = Z.daten.farben, piste = Z.daten.piste, hell = 0.45 + 0.55 * nebel;
+    var rand = piste && !piste.steine ? piste.kante : t.hell ? sf.randstein.hell : sf.randstein.dunkel;
     function band(u1, u2) {                                    // Streifen laengs in den laufenden Pfad
       ctx.moveTo(P.x + u1 * P.w, P.y); ctx.lineTo(P.x + u2 * P.w, P.y);
       ctx.lineTo(Q.x + u2 * Q.w, Q.y); ctx.lineTo(Q.x + u1 * Q.w, Q.y);
@@ -258,9 +274,12 @@ Rennen.Eistunnel = {
     function streifen(u1, u2, farbe) { ctx.fillStyle = farbe; ctx.beginPath(); band(u1, u2); ctx.fill(); }
     var breit = D.halb + E.RAUH;
     ctx.fillStyle = f(F.boden, hell); ctx.beginPath(); band(-breit, -1.07); band(1.07, breit); ctx.fill();
-    ctx.fillStyle = f(piste.kante, hell); ctx.beginPath(); band(-1.08, -0.99); band(0.99, 1.08); ctx.fill();
+    ctx.fillStyle = f(rand, hell); ctx.beginPath(); band(-1.08, -0.99); band(0.99, 1.08); ctx.fill();
     streifen(-1, 1, f(t.hell ? sf.strasse.hell : sf.strasse.dunkel, hell));
-    if (P.w > 70) {                                            // alle Spuren in einem Zug
+    if (piste && piste.linie) { ctx.fillStyle = f(piste.linie, hell); ctx.beginPath(); band(-1.04, -0.98); band(0.98, 1.04); ctx.fill(); }
+    if (piste && piste.neon) Z.neonLinien(P.x, P.y, P.w, Q.x, Q.y, Q.w, t, piste.neon);
+    if (!piste && t.hell) for (i = 1; i < Rennen.Technik.spuren; i++) { k = -1 + 2 * i / Rennen.Technik.spuren; streifen(k - 0.03, k + 0.03, f(sf.linie, hell)); }
+    if (piste && piste.rillen.length && P.w > 70) {                                            // alle Spuren in einem Zug
       ctx.fillStyle = f(piste.rille, hell); ctx.beginPath();
       for (i = 0; i < piste.rillen.length; i++) band(piste.rillen[i] - piste.rillenBreite, piste.rillen[i] + piste.rillenBreite);
       ctx.fill();
@@ -277,7 +296,7 @@ Rennen.Eistunnel = {
       ctx.closePath(); ctx.fill();
       // Lichtflecken im Eis: eigene, kuerzere und versetzte Flaechen
       if (a < 24 && E.zahl(Math.floor((index + i * 7) / 6), i + 40) < 0.22) {
-        ctx.fillStyle = 'rgba(190,240,255,0.14)';
+        ctx.fillStyle = F.fleck || 'rgba(190,240,255,0.14)';
         ctx.fill();
       }
     }
@@ -315,6 +334,7 @@ Rennen.Eistunnel = {
     var T = Rennen.Tunnel, E = Rennen.Eistunnel, D = Z.daten.tunnel, teil = v.teil(k), n = teil.index;
     var bogen = n % T.RING === 0, zapfen = !bogen && n % E.ZAPFEN_ALLE === 3, kristall = n % E.KRISTALL_ALLE === 0;
     if (k > E.SCHMUCK_WEIT) zapfen = kristall = false;
+    zapfen = zapfen && D.zapfen.length > 0; kristall = kristall && D.kristalle.length > 0;
     if (!bogen && !zapfen && !kristall) return;
     var kam = teil.p1.kamera;
     if (kam.z <= T.NAH) return;
@@ -379,9 +399,10 @@ Rennen.Eistunnel = {
     if (Z.eisSchein) return Z.eisSchein;
     var c = document.createElement('canvas'); c.width = c.height = 64;
     var x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
-    g.addColorStop(0, 'rgba(130,235,255,0.55)');
-    g.addColorStop(0.5, 'rgba(110,190,255,0.22)');
-    g.addColorStop(1, 'rgba(110,190,255,0)');
+    var farbe = Z.daten.tunnel.farben.schein || '115,205,255';
+    g.addColorStop(0, 'rgba(' + farbe + ',0.55)');
+    g.addColorStop(0.5, 'rgba(' + farbe + ',0.22)');
+    g.addColorStop(1, 'rgba(' + farbe + ',0)');
     x.fillStyle = g; x.fillRect(0, 0, 64, 64);
     return (Z.eisSchein = c);
   },
