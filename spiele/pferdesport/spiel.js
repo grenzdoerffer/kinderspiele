@@ -3,7 +3,7 @@
   'use strict';
   const R = window.Regeln, D = window.Daten, Bild = window.Bild, Ton = window.Ton, Bilder = window.Bilder;
   const $ = function (id) { return document.getElementById(id); };
-  const MENUE = '../../index.html?v=5.1';
+  const MENUE = '../../index.html?v=5.2';
   const VOR = 'kinderspiele.pferdesport.';
   const DISZIPLIN = 'springen', STUFE = 'leicht';
   const REKORD_KEY = VOR + 'rekord3.' + DISZIPLIN + '.' + STUFE;
@@ -19,7 +19,7 @@
   const canvas = $('buehne'), c = canvas.getContext('2d');
   let W = 0, H = 0, dpr = 1;
   let st = null, bild = null, phase = 'start';     // start | laden | spiel | aus | ende
-  let restZeit = 0, letzte = 0, bildUhr = 0, endeIn = 0, hochkant = false, hufPhase = 0, ladeNr = 0;
+  let angehalten = false, restZeit = 0, letzte = 0, bildUhr = 0, endeIn = 0, hochkant = false, hufPhase = 0, ladeNr = 0;
 
   function zeitText(s) {
     const z = Math.round(s * 10);
@@ -77,8 +77,8 @@
     st = R.neu(STUFE); bild = Bild.neu();
     restZeit = 0; endeIn = 0; hufPhase = 0;
     bildUhr = performance.now();
-    allesLos(); platz = 0;
-    phase = 'spiel';
+    allesLos(); platz = 0; angehalten = false;
+    phase = 'spiel'; window.Sport.pause.spielt(true);
     $('start-schirm').hidden = true; $('ergebnis-schirm').hidden = true;
     $('leiste').hidden = false; knoepfeZeigen(true);
     $('meldung').className = ''; $('meldung').textContent = '';
@@ -86,7 +86,7 @@
   }
 
   function zumStart() {
-    st = null; phase = 'start'; ladeNr++;
+    st = null; phase = 'start'; ladeNr++; angehalten = false; window.Sport.pause.spielt(false);
     $('lade-schirm').hidden = true;
     $('ergebnis-schirm').hidden = true; $('leiste').hidden = true; knoepfeZeigen(false);
     $('meldung').className = ''; $('meldung').textContent = '';
@@ -95,7 +95,7 @@
   }
 
   function fertig() {
-    phase = 'ende';
+    phase = 'ende'; window.Sport.pause.spielt(false);
     const erg = { fehler: st.fehler, zeit: st.zeit }, alt = rekord(), neuer = R.besser(erg, alt);
     if (neuer) merken(REKORD_KEY, JSON.stringify(erg));
     const sterne = R.sterne(st.fehler);
@@ -139,7 +139,7 @@
   function takt(jetzt) {
     const dt = Math.min(0.1, Math.max(0, (jetzt - letzte) / 1000 || 0));
     letzte = jetzt;
-    if (!hochkant && !document.hidden) {
+    if (!hochkant && !document.hidden && !angehalten) {
       if (st) {
         bildUhr = jetzt;
         if (phase !== 'ende') restZeit = R.weiter(st, restZeit, dt);
@@ -166,7 +166,7 @@
   const gasHalter = new Set();             // alles, was gerade "Schneller" hält
 
   function sprungAn(wer) {
-    if (phase !== 'spiel' || hochkant || sprung) return;
+    if (phase !== 'spiel' || hochkant || angehalten || sprung) return;
     sprungKnopf.classList.add('gedrueckt');
     sprung = { wer: wer, seit: performance.now() };
     R.springen(st, versatz());
@@ -179,7 +179,7 @@
   }
   function gasSetzen(wer, an) {
     const vorher = gasHalter.size > 0;
-    if (an) { if (phase !== 'spiel' || hochkant) return; gasHalter.add(wer); } else gasHalter.delete(wer);
+    if (an) { if (phase !== 'spiel' || hochkant || angehalten) return; gasHalter.add(wer); } else gasHalter.delete(wer);
     const jetzt = gasHalter.size > 0;
     gasKnopf.classList.toggle('gedrueckt', jetzt);
     if (st && jetzt !== vorher) R.gas(st, jetzt, versatz());
@@ -251,13 +251,12 @@
   window.addEventListener('keydown', function (e) {
     if (window.Sport.galopp() || e.ctrlKey || e.metaKey || e.altKey) return;
     const taste = e.code || e.key;
-    const springt = taste === 'Space' || taste === 'ArrowUp';
-    if (springt || taste === 'ArrowRight' || taste === 'Enter') {
+    if (['Space', 'ArrowUp', 'ArrowRight', 'Enter'].indexOf(taste) >= 0) {        // im Ritt gehört die Leertaste der Pause
       e.preventDefault();
       if (e.repeat) return;
       if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
       Ton.wecken();
-      if (phase === 'spiel') { if (springt) sprungAn('k' + taste); else if (taste === 'ArrowRight') gasSetzen('k', true); }
+      if (phase === 'spiel') { if (taste === 'ArrowUp') sprungAn('k' + taste); else if (taste === 'ArrowRight') gasSetzen('k', true); }
       else if ((phase === 'start' || phase === 'ende') && taste !== 'ArrowRight') los();
     } else if (e.key === 'Escape') {
       e.preventDefault();
@@ -269,6 +268,12 @@
     const taste = e.code || e.key;
     if (taste === 'Space' || taste === 'ArrowUp') { e.preventDefault(); sprungAus('k' + taste); }
     else if (taste === 'ArrowRight') { e.preventDefault(); gasSetzen('k', false); }
+  });
+  window.Sport.pauseFuer('springen', {
+    anhalten: function () { allesLos(); angehalten = true; },
+    weiter: function () { angehalten = false; letzte = bildUhr = performance.now(); },
+    zurueck: zumStart,
+    darfWeiter: function () { return !hochkant; }
   });
   window.addEventListener('blur', allesLos);
   window.addEventListener('pagehide', allesLos);
@@ -299,7 +304,7 @@
     else if (st && hochkant === false) { c.setTransform(dpr, 0, 0, dpr, 0, 0); platz = unten(); Bild.zeichnen(c, W, H, st, bild, R, 0, 0, platz); }
   }
   window.addEventListener('resize', formPruefen);
-  document.addEventListener('visibilitychange', function () { allesLos(); letzte = 0; });
+  document.addEventListener('visibilitychange', function () { allesLos(); letzte = 0; if (document.hidden) window.Sport.pause.anhalten(); });
 
   window.Sport.beiWechsel(function (art) { if (art === 'springen') { rekordZeigen(); auswahlZeichnen(); } else Bilder.freigeben(); });
   auswahlBauen($('wahl-pferd'), D.PFERDE, 'pferd');

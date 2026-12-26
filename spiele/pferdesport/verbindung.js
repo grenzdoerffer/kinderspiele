@@ -12,12 +12,23 @@
 //     beiVerbunden(nummer) {},       // Gerät 2 bis 4: verbunden, eigene Nummer
 //     beiTeilnehmer(nummern) {},     // Liste hat sich geändert, z. B. [1, 2, 3]
 //     beiDazu(nummer) {},            // ein Gerät kam dazu
-//     beiWeg(nummer) {},             // ein Gerät ist weg (Gerät 2 bis 4; geht Gerät 1, kommt beiFehler)
+//     beiWeg(nummer, grund) {},      // grund: 'beendet' oder 'verloren' (nur bei Gerät 1); ein Gerät ist weg (Gerät 2 bis 4; geht Gerät 1, kommt beiFehler)
 //     beiLos(nummern) {},            // die Gruppe ist geschlossen
 //     beiNachricht(daten, von) {},   // von = Nummer des Absenders
 //     beiFehlversuch(art) {},        // Gerät 1: ein Beitritt kam nicht zustande ('direkt'), die Gruppe bleibt
 //     beiFehler(art) {},             // Ende: 'vermittlung', 'code', 'gesperrt', 'direkt', 'verloren'
+//     halten: true,                  // Unterbrechungen überstehen (siehe unten), ohne Angabe aus. Auf allen Geräten gleich.
+//     beiUnterbrochen(nummer) {},    // nur mit halten: dieses Gerät antwortet gerade nicht, es wird gesucht
+//     beiWieder(nummer) {},          // nur mit halten: es ist wieder da
 //   });
+//
+// halten: true (ab geschlossener Gruppe): Antwortet ein Gerät nicht (Bildschirm gesperrt, andere App, WLAN-Aussetzer), bleibt die Gruppe
+// bis zu HALTEN_MS bestehen. Lebt die alte Leitung wieder auf, geht es dort weiter. Sonst verbinden sich die Geräte von selbst neu: Gerät 1
+// holt dafür im Voraus alle zwei Minuten einen Ersatzcode und schickt ihn über die bestehende Leitung, zu sehen ist er nie. Ein geheimes
+// Merkwort je Gerät stellt sicher, dass nur dieses Gerät seinen Platz zurückbekommt. sendenSicher() geht dabei nicht verloren: Nachrichten
+// werden gezählt, bestätigt und nach der Unterbrechung nachgeliefert. Beendet jemand absichtlich (schliessen(), Seite verlassen), kommt sofort
+// beiWeg oder beiFehler('beendet'). Der Bildschirm bleibt an, solange die Gruppe besteht (ab iPadOS/iOS 16.4, als App ab 18.4, sonst wie bisher).
+//
 //   v.einladen();  oder  v.beitreten('1234');
 //   v.los();                  Gerät 1: Gruppe schließen (ab zwei Geräten)
 //   v.senden(daten);          schnell an alle anderen, Verlorenes wird nicht wiederholt
@@ -30,7 +41,11 @@ const Verbindung = (() => {
   const ADRESSE = 'https://verbinden.spiele-ag.de/';
   const SAMMELN_MS = 3000;      // höchstens so lange Adressen sammeln
   const DIREKT_MS = 20000;      // so lange dürfen die Geräte brauchen, um sich zu erreichen
-  const STILLE_MS = 5000;       // so lange ohne Nachricht: Verbindung verloren
+  const STILLE_MS = 5000;       // so lange ohne Nachricht: Verbindung verloren (mit "halten": unterbrochen)
+  const HALTEN_MS = 170000;     // so lange wird ein verschwundenes Gerät gesucht (der Ersatzcode gilt mindestens so lange)
+  const ERSATZ_MS = 130000;     // so oft holt Gerät 1 einen neuen Ersatzcode (er gilt 300 Sekunden)
+  const PLATZ_MS = 21500;       // so lange hält die Vermittlung einen Platz frei, auf den niemand geantwortet hat (dort 20 Sekunden)
+  const VERSUCHE = 9;           // so oft darf ein Gerät einen Ersatzcode benutzen (die Vermittlung erlaubt 10)
 
   function neu(wahl) {
     const rufe = wahl || {};
@@ -41,6 +56,9 @@ const Verbindung = (() => {
     let offen = null;                       // {code, schluessel} solange der Code auf der Vermittlung liegt
     let taktUhr = 0, letzterTakt = 0, frageUhr = 0, fragtGerade = false, gleichNochmal = false, aussetzer = 0, ende = 0;
     const uhren = [];
+    const halten = !!rufe.halten;
+    const anwaerter = new Set();            // neue Leitungen für ein Gerät, das gerade fehlt
+    let ersatz = [], ersatzCode = null, ersatzUm = 0, holtErsatz = false, suchtGerade = false, wach = null;
 
     const spaeter = (f, ms) => { const u = setTimeout(f, ms); uhren.push(u); return u; };
     const ruf = (name, a, b) => { if (rufe[name]) rufe[name](a, b); };
@@ -77,6 +95,12 @@ const Verbindung = (() => {
       clearTimeout(frageUhr);
       clearInterval(taktUhr);
       codeLoeschen();
+      ersatz.splice(0).forEach(ersatzLoeschen);
+      anwaerter.forEach(g => g.pc.close());
+      anwaerter.clear();
+      document.removeEventListener('visibilitychange', wachBleiben);
+      window.removeEventListener('pagehide', schliessen);
+      if (wach) { wach.release().catch(() => {}); wach = null; }
     }
 
     function fehler(art) {
@@ -88,23 +112,24 @@ const Verbindung = (() => {
     }
 
     // ---------- eine Verbindung ----------
-    function glied(nr, kennung) {
+    function glied(nr, kennung, istNeu) {
       const pc = new RTCPeerConnection({ iceServers: [] });
       const g = {
         nr, kennung, pc, da: false, zuletzt: 0, uhr: 0,
+        fehlt: 0, marke: '', aus: 0, rein: 0, quittiert: 0, post: [],     // nur mit halten
         schnell: pc.createDataChannel('schnell', { negotiated: true, id: 0, ordered: false, maxRetransmits: 0 }),
         sicher: pc.createDataChannel('sicher', { negotiated: true, id: 1 }),
       };
-      const meins = () => !zu && glieder.get(nr) === g;
+      const meins = () => !zu && (glieder.get(g.nr) === g || anwaerter.has(g));
       for (const k of [g.schnell, g.sicher]) {
         k.onopen = () => { if (meins()) pruefeOffen(g); };
-        k.onclose = () => { if (meins() && g.da) gliedWeg(g); };
+        k.onclose = () => { if (meins() && g.da) gliedStill(g); };
         k.onmessage = e => { if (meins()) empfangen(g, k === g.sicher, e); };
       }
       pc.oniceconnectionstatechange = pc.onconnectionstatechange = () => {
-        if (meins() && (pc.iceConnectionState === 'failed' || pc.connectionState === 'failed')) gliedWeg(g);
+        if (meins() && (pc.iceConnectionState === 'failed' || pc.connectionState === 'failed')) gliedStill(g);
       };
-      glieder.set(nr, g);
+      if (istNeu) anwaerter.add(g); else glieder.set(nr, g);
       return g;
     }
 
@@ -114,12 +139,173 @@ const Verbindung = (() => {
       g.pc.close();
     }
 
-    function gliedWeg(g) {
-      if (rolle === 'zweites') return fehler(nummer ? 'verloren' : 'direkt');
+    // ---------- Unterbrechungen überstehen (halten) ----------
+    const zufall = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), b => ('0' + b.toString(16)).slice(-2)).join('');
+    const ersatzLoeschen = e => { frage({ a: 'abbrechen', code: e.code, schluessel: e.schluessel }).catch(() => {}); };
+
+    function wachBleiben() {
+      if (zu || document.visibilityState !== 'visible' || !navigator.wakeLock) return;
+      navigator.wakeLock.request('screen').then(w => { if (zu) w.release().catch(() => {}); else wach = w; }).catch(() => {});
+    }
+
+    function haltenBeginnt() {
+      if (!halten) return;
+      window.addEventListener('pagehide', schliessen);
+      document.addEventListener('visibilitychange', wachBleiben);
+      wachBleiben();
+    }
+
+    // Die Leitung schweigt oder ist zu
+    function gliedStill(g) {
+      if (anwaerter.has(g)) { anwaerter.delete(g); g.pc.close(); return; }
+      if (!halten || !geschlossen || !g.da) return gliedWeg(g);
+      if (g.fehlt) return;
+      g.fehlt = Date.now();
+      ruf('beiUnterbrochen', g.nr);
+      if (zu) return;
+      if (rolle === 'erstes') suchen();
+      else neuVerbinden(g);
+    }
+
+    function wiederDa(g) {
+      g.fehlt = 0;
+      g.zuletzt = performance.now();
+      ruf('beiWieder', g.nr);
+    }
+
+    // Die neue Leitung nimmt den Platz der alten ein. quittung = so weit hat das andere Gerät die sicheren Nachrichten schon
+    function umhaengen(alt, g, quittung) {
+      anwaerter.delete(g);
+      clearTimeout(g.uhr);
+      const fehlte = alt.fehlt;
+      Object.assign(g, { nr: alt.nr, marke: alt.marke, aus: alt.aus, rein: alt.rein, quittiert: alt.quittiert, post: alt.post, da: true, zuletzt: performance.now() });
+      glieder.set(g.nr, g);
+      alt.pc.close();
+      if (rolle === 'erstes') roh(g, true, { du: g.nr, wieder: 1, q: g.rein });
+      quittieren(g, quittung);
+      g.post.forEach(m => roh(g, true, m));
+      if (rolle === 'erstes') ersatzUm = 0;            // der benutzte Ersatzcode ist verbraucht
+      if (fehlte) wiederDa(g);
+    }
+
+    function quittieren(g, q) {
+      if (typeof q !== 'number') return;
+      g.quittiert = Math.max(g.quittiert, q);
+      while (g.post.length && g.post[0].s <= g.quittiert) g.post.shift();
+    }
+
+    // Sichere Nachricht: mit halten gezählt und aufgehoben, bis das andere Gerät sie bestätigt
+    function sicher(g, m) {
+      if (halten && geschlossen) { m = Object.assign({ s: ++g.aus }, m); g.post.push(m); }
+      roh(g, true, m);
+    }
+
+    // Gerät 1: rechtzeitig einen neuen Ersatzcode holen. Der alte wird erst gelöscht, wenn alle den neuen haben.
+    async function ersatzPflegen() {
+      const neuster = ersatz[ersatz.length - 1], alle = Array.from(glieder.values());
+      if (ersatz.length > 1 && alle.every(g => g.quittiert >= (neuster.nach[g.nr] || 0))) ersatz.splice(0, ersatz.length - 1).forEach(ersatzLoeschen);
+      if (holtErsatz || Date.now() < ersatzUm || alle.some(g => g.fehlt)) return;
+      holtErsatz = true;
+      try {
+        const n = await frage({ a: 'neu', hoechstens }), e = { code: n.code, schluessel: n.schluessel, bis: Date.now() + n.gueltig * 1000, da: [], nach: {} };
+        if (zu) return ersatzLoeschen(e);
+        ersatz.push(e);
+        glieder.forEach(g => {
+          if (!g.marke) g.marke = zufall();
+          sicher(g, { ersatz: { code: e.code, marke: g.marke, rest: n.gueltig * 1000 } });
+          e.nach[g.nr] = g.aus;
+        });
+        ersatzUm = Date.now() + ERSATZ_MS;
+      } catch (x) {
+        ersatzUm = Date.now() + 10000;
+      } finally {
+        holtErsatz = false;
+      }
+    }
+
+    // Gerät 1: Solange jemand fehlt, bei den Ersatzcodes nachsehen
+    async function suchen() {
+      if (suchtGerade) return;
+      suchtGerade = true;
+      while (!zu && Array.from(glieder.values()).some(g => g.fehlt)) {
+        for (const e of ersatz.slice()) {
+          try {
+            const w = await frage({ a: 'warten', code: e.code, schluessel: e.schluessel, da: e.da });
+            if (zu) return;
+            if (w.voll) ersatz = ersatz.filter(x => x !== e);
+            else w.neue.forEach(n => wiederAnnehmen(n, e));
+          } catch (x) {
+            if (x.art === 'code') ersatz = ersatz.filter(y => y !== e);
+          }
+        }
+        await new Promise(f => setTimeout(f, 1000));
+      }
+      suchtGerade = false;
+    }
+
+    async function wiederAnnehmen(anfrage, e) {
+      if (Array.from(anwaerter).some(g => g.kennung === anfrage.kennung)) return;
+      const g = glied(0, anfrage.kennung, true);
+      g.uhr = setTimeout(() => { if (anwaerter.has(g)) gliedStill(g); }, DIREKT_MS);
+      try {
+        await g.pc.setRemoteDescription({ type: 'offer', sdp: anfrage.angebot });
+        await g.pc.setLocalDescription(await g.pc.createAnswer());
+        await gesammelt(g.pc);
+        if (zu || !anwaerter.has(g)) return;
+        await frage({ a: 'antwort', code: e.code, schluessel: e.schluessel, nummer: anfrage.nummer, kennung: g.kennung, antwort: g.pc.localDescription.sdp });
+      } catch (x) {
+        if (!zu && anwaerter.has(g)) gliedStill(g);
+      }
+    }
+
+    // Gerät 2 bis 4: mit dem Ersatzcode neu verbinden, bis eine der beiden Leitungen steht
+    async function neuVerbinden(alt) {
+      const pause = ms => new Promise(f => setTimeout(f, ms)), weiter = () => !zu && glieder.get(1) === alt && alt.fehlt;
+      await pause(1000);
+      let platzFrei = 0, abgelehnt = 0;                // schläft Gerät 1 noch, bleibt der eigene Platz bis platzFrei belegt
+      for (let versuch = 0; weiter() && versuch < VERSUCHE;) {
+        if (Date.now() < platzFrei) { await pause(500); continue; }
+        if (!ersatzCode || Date.now() > ersatzCode.bis || Date.now() - alt.fehlt > HALTEN_MS) break;
+        const g = glied(1, '', true), code = ersatzCode.code;
+        try {
+          await g.pc.setLocalDescription(await g.pc.createOffer());
+          await gesammelt(g.pc);
+          if (!weiter()) { gliedStill(g); break; }
+          let h;
+          try {
+            h = await frage({ a: 'beitreten', code, angebot: g.pc.localDescription.sdp });
+          } catch (e) {
+            if (e.art === 'gesperrt' || (e.art === 'code' && ++abgelehnt >= 2)) versuch = VERSUCHE;
+            if (e.art === 'code') platzFrei = Date.now() + PLATZ_MS;
+            throw e;
+          }
+          versuch++;
+          platzFrei = Date.now() + PLATZ_MS;
+          let antwort = null;
+          for (; weiter() && !antwort && Date.now() < platzFrei - 2500;) {
+            await pause(1000);
+            if (weiter()) antwort = (await frage({ a: 'abholen', code, gast: h.gast })).antwort;
+          }
+          if (antwort && weiter()) {
+            await g.pc.setRemoteDescription({ type: 'answer', sdp: antwort });
+            for (let i = 0; i < 80 && weiter() && anwaerter.has(g); i++) await pause(100);
+          }
+        } catch (e) {
+          if (weiter()) await pause(1500);             // nach dem Aufwachen ist das Netz oft noch nicht da
+        }
+        if (anwaerter.has(g)) gliedStill(g);
+      }
+      if (!weiter()) return;
+      await pause(8000);                               // letzte Hoffnung: die alte Leitung
+      if (weiter()) fehler('verloren');
+    }
+
+    function gliedWeg(g, absicht) {
+      if (rolle === 'zweites') return fehler(absicht && halten ? 'beendet' : nummer ? 'verloren' : 'direkt');
       verwerfen(g);
       if (g.da) {
         neueListe();
-        ruf('beiWeg', g.nr);
+        ruf('beiWeg', g.nr, absicht ? 'beendet' : 'verloren');
         nachsehenBald();
       } else {
         ruf('beiFehlversuch', 'direkt');
@@ -136,6 +322,7 @@ const Verbindung = (() => {
     function takten() {
       if (taktUhr) return;
       letzterTakt = performance.now();
+      haltenBeginnt();
       taktUhr = setInterval(() => {
         const jetzt = performance.now();
         // Hat die eigene Uhr geschlafen (Seite im Hintergrund), wird nicht sofort geurteilt.
@@ -144,13 +331,20 @@ const Verbindung = (() => {
         for (const g of Array.from(glieder.values())) {
           if (zu) return;
           if (!g.da) continue;
-          if (jetzt - g.zuletzt > STILLE_MS) gliedWeg(g);
-          else roh(g, false, { puls: 1 });
+          if (g.fehlt && rolle === 'erstes' && Date.now() - g.fehlt > HALTEN_MS) { gliedWeg(g); continue; }
+          if (jetzt - g.zuletzt > STILLE_MS) gliedStill(g);
+          if (!zu) roh(g, false, halten ? { puls: 1, q: g.rein } : { puls: 1 });
         }
+        if (!zu && halten && geschlossen && rolle === 'erstes' && glieder.size) ersatzPflegen();
       }, 1000);
     }
 
     function pruefeOffen(g) {
+      if (anwaerter.has(g)) {
+        const alt = glieder.get(1);
+        if (rolle === 'zweites' && alt && g.schnell.readyState === 'open' && g.sicher.readyState === 'open') roh(g, true, { wieder: alt.marke, q: alt.rein });
+        return;
+      }
       if (g.da || g.schnell.readyState !== 'open' || g.sicher.readyState !== 'open') return;
       if (rolle === 'zweites') return;                 // Gerät 2 bis 4 warten auf die Liste von Gerät 1
       if (geschlossen) return verwerfen(g);
@@ -173,19 +367,33 @@ const Verbindung = (() => {
       ruf('beiTeilnehmer', liste.slice());
     }
 
+    const weitergeben = (g, zuverlaessig, m) => { if (zuverlaessig) sicher(g, m); else roh(g, false, m); };
+
     function empfangen(g, sicher, ereignis) {
       let m;
       try { m = JSON.parse(ereignis.data); } catch (e) { return; }
       if (!m || typeof m !== 'object') return;
+      if (anwaerter.has(g)) {
+        const alt = rolle === 'zweites' ? glieder.get(1) : Array.from(glieder.values()).find(a => a.marke && a.marke === m.wieder);
+        if (alt && m.wieder) umhaengen(alt, g, m.q); else gliedStill(g);
+        return;
+      }
       g.zuletzt = performance.now();
-      if (m.ende) return gliedWeg(g);
+      if (m.ende) return gliedWeg(g, true);
+      if (g.fehlt) wiederDa(g);                        // die alte Leitung lebt wieder
+      if ('q' in m) quittieren(g, m.q);
+      if (m.s) {
+        if (m.s <= g.rein) return;                     // schon bekommen
+        g.rein = m.s;
+      }
+      if (m.ersatz) { g.marke = m.ersatz.marke; ersatzCode = { code: m.ersatz.code, bis: Date.now() + m.ersatz.rest }; return; }
       if (rolle === 'erstes') {
         // Von den anderen zählen nur Daten und Ziel. Den Absender bestimmt Gerät 1 selbst.
         if (!g.da || !('n' in m)) return;
-        if (m.an === undefined) glieder.forEach(z => { if (z !== g && z.da) roh(z, sicher, { n: m.n, v: g.nr }); });
+        if (m.an === undefined) glieder.forEach(z => { if (z !== g && z.da) weitergeben(z, sicher, { n: m.n, v: g.nr }); });
         else if (m.an !== 1) {
           const z = glieder.get(m.an);
-          if (z && z !== g && z.da) roh(z, sicher, { n: m.n, v: g.nr });
+          if (z && z !== g && z.da) weitergeben(z, sicher, { n: m.n, v: g.nr });
           return;
         }
         ruf('beiNachricht', m.n, g.nr);
@@ -343,9 +551,9 @@ const Verbindung = (() => {
       }
     }
 
-    function senden(sicher, daten, an) {
-      if (rolle === 'zweites') roh(glieder.get(1), sicher, { n: daten, an });
-      else glieder.forEach(g => { if (g.da && (an === undefined || an === g.nr)) roh(g, sicher, { n: daten, v: 1 }); });
+    function senden(zuverlaessig, daten, an) {
+      if (rolle === 'zweites') { if (glieder.get(1)) weitergeben(glieder.get(1), zuverlaessig, { n: daten, an }); }
+      else glieder.forEach(g => { if (g.da && (an === undefined || an === g.nr)) weitergeben(g, zuverlaessig, { n: daten, v: 1 }); });
     }
 
     function schliessen() {

@@ -1,14 +1,16 @@
 // Prüft das Galopprennen zu zweit (spiele/pferdesport/renn-duell.js, renn-zuzweit.js): zuerst den Rechenteil in Node mit
 // schlechtem Netz, dann das Spiel in zwei getrennten Edge-Fenstern (ohne Anzeige) über die echte Verbindung. Die Vermittlung
 // läuft dabei auf diesem PC (php), spiele-ag.de und verbinden.spiele-ag.de werden abgefangen: Nichts geht ins Internet.
-// Braucht C:\SPIELE-LAUFMAPPE\verbinden\web. Aufruf: node werkzeuge/pferderennen-zuzweit-pruefen.js [Ordner für Bildschirmfotos]
-// Drei Fensterpaare prüfen gleichzeitig verschiedene Abläufe, zusammen etwa 90 Sekunden (ein Rennen dauert knapp eine Minute).
+// Braucht C:\SPIELE-LAUFMAPPE\verbinden\web. Aufruf: node werkzeuge/pferderennen-zuzweit-pruefen.js [Ordner für Bildschirmfotos | lang]
+// "lang" (etwa 4 Minuten) prüft nur, was geschieht, wenn ein Gerät für immer verschwindet.
+// Mehrere Fensterpaare prüfen gleichzeitig verschiedene Abläufe, zusammen etwa 90 Sekunden (ein Rennen dauert knapp eine Minute).
 'use strict';
 const fs = require('fs'), path = require('path'), os = require('os'), http = require('http'), net = require('net');
 const { spawn } = require('child_process');
 const WURZEL = path.join(__dirname, '..'), P = path.join(WURZEL, 'spiele/pferdesport'), WEB = 'C:/SPIELE-LAUFMAPPE/verbinden/web';
 const R = require(path.join(P, 'renn-logik.js')), Duell = require(path.join(P, 'renn-duell.js'));
-const FOTOS = process.argv[2] ? path.resolve(process.argv[2]) : '';
+const LANG = process.argv[2] === 'lang';
+const FOTOS = !LANG && process.argv[2] ? path.resolve(process.argv[2]) : '';
 const EDGE = ['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe'].find(fs.existsSync);
 const TYP = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css', png: 'image/png', webp: 'image/webp', jpg: 'image/jpeg', json: 'application/json' };
 const warte = ms => new Promise(r => setTimeout(r, ms));
@@ -76,7 +78,7 @@ function rechenteil() {
   const u = Duell.uhr(); u.probe(100, 5130, 160); u.probe(200, 5210, 210); u.probe(300, 5390, 400);
   ok(Math.abs(u.versatz - 5005) < 1e-9, 'gemeinsame Uhr nimmt die schnellste Antwort');
   const glatt = f => fs.readFileSync(f, 'utf8').replace(/\r/g, '');
-  ok(glatt(path.join(P, 'verbindung.js')) === glatt(path.join(WURZEL, 'spiele/verbindungsprobe/verbindung.js')), 'verbindung.js ist dieselbe wie in der Verbindungsprobe');
+  ok(glatt(path.join(P, 'verbindung.js')) === glatt(path.join(WURZEL, 'spiele/rennen/verbindung.js')), 'verbindung.js ist dieselbe wie im Rennen');
   ok(!/Math\.(sin|cos|tan|pow|exp|log|sqrt|hypot|random)|\*\*/.test(glatt(path.join(P, 'renn-logik.js')).replace(/\/\/.*/g, '')), 'die Regeln benutzen nur Rechenarten, die überall gleich ausgehen');
 }
 
@@ -113,6 +115,11 @@ class Fenster {
     f.id = (await cdp('Target.attachToTarget', { targetId, flatten: true })).sessionId;
     seiten.set(f.id, f); if (alt) altesSpiel = f;
     for (const m of ['Network.enable', 'Runtime.enable', 'Page.enable']) await f.ruf(m);
+    // Zum Nachstellen von Unterbrechungen: __stumm() macht alle jetzigen Leitungen taub, __zu() schließt sie
+    await f.ruf('Page.addScriptToEvaluateOnNewDocument', { source: `(()=>{const P=RTCPeerConnection,alle=[],k=new Set(),tot=new WeakSet(),s=RTCDataChannel.prototype.send;
+      const c=P.prototype.createDataChannel;P.prototype.createDataChannel=function(...a){if(!alle.includes(this))alle.push(this);const d=c.apply(this,a);k.add(d);d.addEventListener('message',e=>{if(tot.has(d))e.stopImmediatePropagation()});return d};
+      RTCDataChannel.prototype.send=function(m){if(!tot.has(this))s.call(this,m)};
+      window.__stumm=()=>k.forEach(d=>tot.add(d));window.__zu=()=>alle.forEach(p=>p.close())})()` });
     await f.ruf('Fetch.enable', { patterns: [{ urlPattern: '*' }] });
     await f.ruf('Emulation.setDeviceMetricsOverride', { width: b, height: h, deviceScaleFactor: 1, mobile: false });
     await f.ruf('Page.navigate', { url: 'https://spiele-ag.de/spiele/pferdesport/' + zusatz });
@@ -128,6 +135,7 @@ class Fenster {
     for (const type of ['mousePressed', 'mouseReleased']) await this.ruf('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
   }
   taste(an, code = 39) { return this.ruf('Input.dispatchKeyEvent', { type: an ? 'keyDown' : 'keyUp', windowsVirtualKeyCode: code, key: { 38: 'ArrowUp', 39: 'ArrowRight', 40: 'ArrowDown' }[code], code: { 38: 'ArrowUp', 39: 'ArrowRight', 40: 'ArrowDown' }[code] }); }
+  async leer() { for (const type of ['rawKeyDown', 'keyUp']) await this.ruf('Input.dispatchKeyEvent', { type, code: 'Space', key: ' ', windowsVirtualKeyCode: 32 }); }
   text(id) { return this.js(`document.getElementById("${id}").textContent`); }
   da(id) { return this.js(`(()=>{const e=document.getElementById("${id}"),r=e.getBoundingClientRect();if(!r.width)return false;const t=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return !!t&&(t===e||e.contains(t))})()`); }
   bisDa(id, ms = 15000) { return this.bis(`(()=>{const e=document.getElementById("${id}"),r=e.getBoundingClientRect();if(!r.width)return false;const t=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return !!t&&(t===e||e.contains(t))})()`, ms); }
@@ -207,11 +215,16 @@ async function ganzesRennen() {
   ok(gewechselt > 2, gewechselt + ' von 9 Bahnwechseln gelungen (die anderen Bahnen waren belegt)');
   await a.foto('06-rennen-1'); await b.foto('06-rennen-2');
   await b.taste(true);
-  console.log('4. Pause (noch ohne Knopf)');
-  await b.js(T + 'duo.anhalten()'); await warte(500);
+  console.log('4. Pause');
+  await b.tipp('#pause-knopf'); await warte(500);
+  ok(await a.da('pause-weiter') && await b.da('pause-weiter') && /andere Gerät hat angehalten/.test(await a.text('pause-zeile')), 'Pausenbild auf beiden Geräten'); await a.foto('09-pause-1'); await b.foto('09-pause-2');
   const steht = [await a.js(T + 'duell().tick()'), await b.js(T + 'duell().tick()')]; await warte(1500);
   ok(await a.js(T + 'duo.pausiert()') && await a.js(T + 'duell().tick()') === steht[0] && await b.js(T + 'duell().tick()') === steht[1] && Math.abs(steht[0] - steht[1]) < 15, 'Gerät 2 hält an: beide stehen (' + Math.abs(steht[0] - steht[1]) + ' Schritte auseinander)');
-  await b.js(T + 'duo.weitermachen()'); await warte(1500);
+  await b.leer();
+  ok(await a.bis('document.getElementById("meldung").textContent==="3"', 2000) && await b.bis('/^[32]$/.test(document.getElementById("meldung").textContent)', 1000) && !await a.da('pause-weiter') && !await b.da('pause-weiter'), 'Leertaste auf Gerät 2: auf beiden 3, 2, 1');
+  await a.foto('10-zaehlt'); await a.leer(); await warte(400);                    // mitten im Zählen noch einmal Pause
+  ok(await a.da('pause-weiter') && await b.da('pause-weiter'), 'auch beim Zählen hält Pause beide an');
+  await a.tipp('#pause-weiter'); await warte(3600);
   ok(await a.js(T + 'duell().tick()') > steht[0] && await b.js(T + 'duell().tick()') > steht[1] && Math.abs(await a.js(T + 'duell().tick()') - await b.js(T + 'duell().tick()')) < 20, 'weiter: beide laufen gemeinsam weiter');
   await a.taste(true); await b.taste(true);
   ok(await a.bis('!document.getElementById("renn-ergebnis").hidden', 70000) && await b.bis('!document.getElementById("renn-ergebnis").hidden', 5000), 'beide sehen das Ergebnis'); await a.taste(false); await b.taste(false);
@@ -233,11 +246,51 @@ async function ganzesRennen() {
   await b.tipp('#renn-nochmal');
   ok(await imRennen(a) && await imRennen(b), '"Nochmal" auf Gerät 2 startet beide');
 }
+// Verbunden bleiben: "Zurück" in jeder Reihenfolge, Schlaf und tote Leitungen mitten im Rennen
+const steht = async f => { const t = await f.js(T + 'duell().tick()'); await warte(700); return await f.js(T + 'duell().tick()') === t && f.da('pause-weiter'); };
+async function halten() {
+  const [a, b] = await verbundenes('Halten');
+  await a.tipp('#renn-ende'); await b.tipp('#renn-ende');
+  ok(await a.bisDa('renn-start-knopf') && await b.bisDa('renn-menue'), 'Halten: beide zurück zur Wahl');
+  await a.tipp('#renn-menue'); await b.tipp('#renn-menue');
+  ok(await a.da('zz-weiter') && await b.da('zz-weiter'), 'Halten: noch einmal "Zurück": "Ihr seid noch verbunden"'); await a.foto('11-noch-verbunden-1'); await b.foto('11-noch-verbunden-2');
+  await a.tipp('#zz-weiter'); await a.tipp(kachel('stufe', 'mittel')); await warte(300);
+  ok(await b.da('zz-weiter'), 'Halten: das Bild bleibt offen, wenn das andere Gerät etwas wählt');
+  await a.tipp('#renn-start-knopf');
+  ok(await imRennen(a) && await imRennen(b), 'Halten: Gerät 1 startet ohne neuen Code, Gerät 2 reitet aus diesem Bild heraus mit');
+  await b.ruf('Debugger.enable'); b.ruf('Debugger.pause'); await warte(8000);
+  ok(await steht(a) && /kurz weg/.test(await a.text('pause-zeile')), 'Halten: Gerät 2 schläft, Gerät 1 wartet in der Pause'); await a.foto('12-kurz-weg');
+  await a.tipp('#pause-weiter'); await warte(300); ok(await steht(a), 'Halten: "Weiter" wirkt erst, wenn das andere Gerät wieder da ist');
+  await b.ruf('Debugger.resume'); await b.ruf('Debugger.disable');
+  ok(await a.bis('/wieder da/.test(document.getElementById("pause-zeile").textContent)', 8000) && await b.bisDa('pause-weiter', 5000), 'Halten: aufgewacht, wieder da');
+  const weiter = async (f, text) => { await f.tipp('#pause-weiter'); await warte(3800); const t = await Promise.all([a, b].map(q => q.js(T + 'duell().tick()'))); ok(!await a.da('pause-weiter') && !await b.da('pause-weiter') && Math.abs(t[0] - t[1]) < 20, text + ' (' + Math.abs(t[0] - t[1]) + ' Schritte auseinander)'); };
+  await weiter(b, 'Halten: danach laufen beide gemeinsam weiter');
+  for (const [name, tot] of [['taub', '__stumm()'], ['geschlossen', '__zu()']]) {
+    const vorher = Date.now();
+    if (name === 'taub') { await b.js(tot); await a.js(tot); } else await b.js(tot);
+    ok(await a.bis('/kurz weg/.test(document.getElementById("pause-zeile").textContent)', 9000) && await b.bis('/kurz weg/.test(document.getElementById("pause-zeile").textContent)', 9000), 'Halten: Leitung ' + name + ': beide warten');
+    ok(await a.bis('/wieder da/.test(document.getElementById("pause-zeile").textContent)', 30000) && await b.bis('/wieder da/.test(document.getElementById("pause-zeile").textContent)', 5000), 'Halten: von selbst neu verbunden nach ' + ((Date.now() - vorher) / 1000).toFixed(1) + ' s');
+    await weiter(a, 'Halten: es geht gemeinsam weiter');
+  }
+  await a.taste(true); await b.taste(true);
+  ok(await a.bis('!document.getElementById("renn-ergebnis").hidden', 80000) && await b.bis('!document.getElementById("renn-ergebnis").hidden', 5000) && await liste(a) === await liste(b), 'Halten: nach allen Unterbrechungen dieselbe Rangliste'); await a.taste(false); await b.taste(false);
+  await b.js('__zu()');
+  ok(await a.bis('/kurz weg/.test(document.getElementById("re-warten").textContent)', 9000) && !await a.da('renn-nochmal') && await a.bis('!document.getElementById("re-warten").textContent', 30000) && await a.bisDa('renn-nochmal'), 'Halten: Unterbrechung beim Ergebnis, "Nochmal" erst danach');
+}
+async function lang() {
+  const [a, b] = await verbundenes('Lang');
+  await b.js('__stumm()'); await b.zu(); const u = Date.now();                   // erst taub, sonst meldet sich das Fenster beim Schließen ab
+  ok(await a.bis('/kurz weg/.test(document.getElementById("pause-zeile").textContent)', 9000), 'Lang: Gerät 1 wartet in der Pause');
+  ok(await a.bis('/Verbindung ist weg/.test(document.getElementById("pause-zeile").textContent)', 185000), 'Lang: endgültig weg nach ' + Math.round((Date.now() - u) / 1000) + ' s'); 
+  await a.tipp('#pause-weiter'); await a.taste(true);
+  ok(await a.bis('!document.getElementById("renn-ergebnis").hidden', 80000) && !await a.da('renn-nochmal'), 'Lang: mit "Weiter" allein ins Ziel');
+}
 async function aussteigen() {
   const [a, b] = await verbundenes('Aussteigen');
   await b.tipp('#renn-ende');
   ok(await b.bis('/reitet noch/.test(document.getElementById("renn-rekord").textContent)') && await b.da('renn-menue'), 'Gerät 2 steigt aus: eine Stufe zurück, weiter verbunden');
   ok(await a.bis('/aufgehört/.test(document.getElementById("hinweis").textContent)') && await a.js(T + 'phase()') === 'lauf', 'Hinweis, Gerät 1 reitet weiter');
+  await a.leer(); ok(await steht(a), 'Pause auch, wenn das andere Gerät aufgehört hat'); await a.leer(); await warte(2600);
   await a.taste(true);
   ok(await a.bis('!document.getElementById("renn-ergebnis").hidden', 80000) && (await liste(a)).split('\n').length === 6, 'Gerät 1 kommt allein ins Ziel'); await a.taste(false);
   ok(await b.bis('/Gerät wählt/.test(document.getElementById("renn-rekord").textContent)'), 'Gerät 2 wartet wieder auf den Start');
@@ -246,8 +299,8 @@ async function aussteigen() {
 }
 async function abbruch() {
   const [a, b] = await verbundenes('Abbruch');
-  await warte(1500); await a.zu();
-  ok(await b.bis('/Verbindung ist weg/.test(document.getElementById("hinweis").textContent)', 12000) && await b.js(T + 'phase()') === 'lauf', 'Gerät 1 plötzlich weg: Hinweis, das Rennen läuft weiter');
+  await warte(1500); await a.ruf('Page.navigate', { url: 'about:blank' });
+  ok(await b.bis('/Verbindung beendet/.test(document.getElementById("hinweis").textContent)', 12000) && await b.js(T + 'phase()') === 'lauf', 'Gerät 1 verlässt die Seite: Hinweis, das Rennen läuft weiter');
   await b.taste(true);
   ok(await b.bis('!document.getElementById("renn-ergebnis").hidden', 80000) && !await b.da('renn-nochmal') && /Verbindung ist weg/.test(await b.text('re-warten')), 'allein ins Ziel, Ergebnis ohne "Nochmal"'); await b.taste(false);
   await b.foto('08-allein-im-ziel');
@@ -264,14 +317,14 @@ async function versionen() {
   ok(await d.bis(T + 'phase()==="lauf"', 25000) && await d.js('!RennTest.duell() && RennTest.zustand().pferde.filter(p=>p.mensch).length===1') && !vermittlung(d).length, 'allein: fünf Computerpferde wie bisher, kein Netzwerkzugriff');
 }
 async function lauf() {
-  await Promise.all([ganzesRennen(), aussteigen(), abbruch(), versionen()].map(p => p.catch(e => { console.log('  FEHLER ' + e.message); fehler++; })));
+  await Promise.all((LANG ? [lang()] : [ganzesRennen(), halten(), aussteigen(), abbruch(), versionen()]).map(p => p.catch(e => { console.log('  FEHLER ' + e.message); fehler++; })));
   const alle = [...seiten.values()];
   ok(!alle.flatMap(f => f.anfragen).some(u => !/^(data:|blob:|about:|https:\/\/(verbinden\.)?spiele-ag\.de\/)/.test(u)), 'keine fremden Adressen');
   ok(!alle.flatMap(f => f.konsole).length, 'keine Skriptfehler ' + alle.flatMap(f => f.konsole).join(' | '));
 }
 
 (async () => {
-  rechenteil();
+  if (!LANG) rechenteil();
   if (FOTOS) fs.mkdirSync(FOTOS, { recursive: true });
   fs.cpSync(WEB, web, { recursive: true, filter: q => !/(stand|geheim)\.php$|sperre\.lock$/.test(q) });
   phpPort = await freierPort();

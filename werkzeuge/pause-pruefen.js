@@ -25,6 +25,8 @@ const SPIELE = {
   sudoku: { start: [[klick('#start-knopf'), 400]], zeit: '(t=>+t[0]*60+ +t[1])(document.getElementById("zeit").textContent.split(":"))', grob: true, darunter: true,
     amStart: '!document.getElementById("start-schirm").hidden' },
   rhythmus: { frage: '?test=1', start: [['', 1500], [klick('.lied-knopf'), 3000]], zeit: '__rhythmusTest.zeit()', amStart: '__rhythmusTest.phase()==="start"', zaehlt: 2100 },
+  blechkrawall: { start: [['localStorage.setItem("kinderspiele.blechkrawall.uebung","fertig")', 100], [klick('#frei-knopf'), 300], [klick('#roboter-wahl [data-id=bo]'), 300], [klick('#start-knopf'), 5500]],
+    zeit: 'BlechkrawallTest.spiel().zeit', amStart: '!document.getElementById("gegner-schirm").hidden' },
   modenschau: { start: [['', 2500], [klick('#zu-schau'), 400], [klick('[data-stufe=leicht]'), 400], [klick('#motto-liste button'), 400], [klick('#motto-los'), 900], [klick('#fertig'), 3500]],
     zeit: 'SCHAU.test().zeit', amStart: '!document.getElementById("start").hidden', zaehlt: 2100 },
 };
