@@ -211,6 +211,19 @@ async function lauf() {
     await groesse(1180, 820);
     sag('kein Hintergrund geladen, bevor ein Motto feststeht', !(await js('performance.getEntriesByType("resource").some(e => e.name.includes("laufsteg/"))')));
 
+    // Nie zweimal hintereinander dieselbe Szenerie: nach "Zurück", nach dem Neuziehen und nach neuem Öffnen
+    const folge = [];
+    for (let i = 0; i < 12; i++) {
+      folge.push(...await js(`(() => { const l = [], m = () => l.push(SCHAU.test().runde.motto), k = i => document.getElementById(i).click();
+        for (let n = 0; n < 25; n++) { k('zu-schau'); m(); if (n % 3 === 0) { k('motto-ziehen'); m(); } if (n % 4 === 0) { k('neues-motto'); m(); }
+          document.querySelector('#motto .zum-start').click(); } return l; })()`));
+      await laden(seite + 'spiele/modenschau/index.html');
+    }
+    sag('Szenerie nie zweimal hintereinander (auch nach neuem Öffnen), alle kommen vor', folge.every((m, i) => !i || m !== folge[i - 1]) && new Set(folge).size === await js('ATELIER.L.MOTTOS.length'), folge.length + ' gezogen');
+    await js('localStorage.setItem("kinderspiele.modenschau.mottos", "quatsch")'); await laden(seite + 'spiele/modenschau/index.html');
+    await klick('zu-schau'); sag('unbekannter gespeicherter Wert stört nicht', await js('!!SCHAU.test().runde.motto')); await js('document.querySelector("#motto .zum-start").click()');
+    await js(ANZIEHEN);
+
     // Freies Gestalten merken
     await klick('zu-gestalten');
     await js('anziehen(Object.assign(ATELIER.L.leer(), { kleid: "kleid-sommer-koralle.webp" }))');
@@ -321,6 +334,14 @@ async function lauf() {
       for (const [n, w, h] of GROESSEN) { await groesse(w, h); await warte(600); await foto('jury-' + stufe + '-' + n); const a = await js('ausserhalb(".juror, .juror p, .jury-knoepfe button, #jury-fazit")'); sag(n + ' ' + stufe + ': Jury passt', !a.length, a.join()); }
       await klick('speichern-spiel');
       sag(stufe + ': Ins Lookbook', await js('document.getElementById("spiel-meldung").textContent === "Gespeichert!"'));
+      // Derselbe Knopf öffnet jetzt das Lookbook, ohne noch einmal zu speichern; "Zurück" führt zum Ergebnis
+      for (const [n, w, h] of GROESSEN) { await groesse(w, h); await warte(300); await foto('jury-anzeigen-' + stufe + '-' + n); sag(n + ' ' + stufe + ': Knopf "Lookbook anzeigen" passt', await js('document.getElementById("speichern-spiel").textContent === "Lookbook anzeigen"') && !(await js('ausserhalb(".jury-knoepfe button, .juror")')).length); }
+      const zahl = 'JSON.parse(localStorage.getItem("kinderspiele.modenschau.looks")).length', vorher = await js(zahl);
+      await klick('speichern-spiel');
+      sag(stufe + ': Lookbook offen, nichts doppelt', await js('!document.getElementById("lookbook").hidden && document.querySelectorAll("#kacheln .kachel").length') === vorher && await js(zahl) === vorher);
+      await js('document.querySelector("#kacheln .kachel").click()'); await js('document.querySelector("#schau .zurueck").click()');
+      await js('document.querySelector("#lookbook .zurueck").click()');
+      sag(stufe + ': Zurück aus dem Lookbook -> Ergebnis', await js('!document.getElementById("jury").hidden && document.querySelectorAll(".juror").length === 3 && document.getElementById("speichern-spiel").textContent === "Lookbook anzeigen"'));
       // Nochmal laufen, dann Pause und Zurück
       await groesse(1180, 820);
       await klick('nochmal'); await bis('!!(SCHAU.test().lauf && SCHAU.test().lauf.plan)', 'nochmal');
@@ -355,6 +376,19 @@ async function lauf() {
     await js('document.querySelector("#jury .zum-start").click()');
     await klick('zu-lookbook'); await warte(1500); await foto('lookbook');
     sag('Lookbook zeigt die gespeicherten Looks', await js('document.querySelectorAll("#kacheln .kachel").length') === 3);
+    await js('document.querySelector("#lookbook .zurueck").click()');
+    sag('Zurück aus dem Lookbook -> Startbild', await js('!document.getElementById("start").hidden'));
+    // Aus dem Ergebnis ins Lookbook, Look löschen, zurück: wieder speicherbar. Dann von dort weiter gestalten.
+    await beginnen('mittel'); await klick('motto-los'); await zumLaufsteg(); await js('springen(SCHAU.test().lauf.plan.dauer + 1)'); await bis('!document.getElementById("jury").hidden', 'Jury');
+    await klick('speichern-spiel'); await klick('speichern-spiel');
+    await js('document.querySelector("#kacheln .kachel").click()'); await klick('loeschen'); await klick('ja'); await js('document.querySelector("#lookbook .zurueck").click()');
+    sag('gelöschter Look lässt sich im Ergebnis neu speichern', await js('!document.getElementById("jury").hidden && document.getElementById("speichern-spiel").textContent === "Ins Lookbook"'));
+    await klick('speichern-spiel'); await klick('speichern-spiel'); await js('document.querySelectorAll("#kacheln .kachel")[1].click()'); await klick('weiter');
+    sag('Weiter gestalten aus dem Lookbook: freies Gestalten', await js('!document.getElementById("gestalten").hidden && document.getElementById("fertig").textContent === "Fertig" && !document.getElementById("zufall").hidden'));
+    await klick('fertig');
+    sag('Freies Gestalten: gespeicherter Look zeigt "Lookbook anzeigen"', await js('document.getElementById("speichern").textContent === "Lookbook anzeigen"'));
+    await klick('speichern'); await js('document.querySelector("#lookbook .zurueck").click()');
+    sag('und Zurück führt wieder zum Look', await js('!document.getElementById("schau").hidden && !document.getElementById("speichern").hidden'));
     sag('keine Netzzugriffe nach außen, keine Skriptfehler', !konsole.length && !(await js('performance.getEntriesByType("resource").some(e => !e.name.startsWith(location.origin))')), konsole.join(' | '));
   } catch (e) { sag('Ablauf', false, e.message); }
   finally {

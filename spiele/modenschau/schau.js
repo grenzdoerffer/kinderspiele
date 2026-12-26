@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var A = window.ATELIER, L = A.L, $ = A.$, neu = A.neu;
-  var REKORD = 'kinderspiele.modenschau.rekord.', STUFE = 'kinderspiele.modenschau.stufe';
+  var REKORD = 'kinderspiele.modenschau.rekord.', STUFE = 'kinderspiele.modenschau.stufe', ZULETZT = 'kinderspiele.modenschau.mottos';
   var runde = null;   // { stufe, motto, wuensche, gezogen, look, ergebnis }
   var lauf = null;    // der laufende Lauf
 
@@ -23,13 +23,18 @@
   function hintergrundVon(id) { return 'bilder/laufsteg/' + id + '.jpg' + A.ANHANG; }
   function hintergrundSetzen(id) { Array.prototype.forEach.call(document.querySelectorAll('.hintergrund'), function (i) { i.src = hintergrundVon(id); }); }
 
-  function zufallsMotto(ausser) {
-    var l = L.MOTTOS.filter(function (m) { return m.id !== ausser && (!runde || m.id !== runde.letztes); });
+  // Die beiden zuletzt gezeigten Mottos kommen nicht gleich wieder, auch nicht nach "Zurück" oder neuem Öffnen.
+  var zuletzt = [];
+  try { zuletzt = String(localStorage.getItem(ZULETZT) || '').split(' ').slice(0, 2); } catch (e) { /* gilt dann nur bis zum Neuladen */ }
+  function zufallsMotto() {
+    var l = L.MOTTOS.filter(function (m) { return zuletzt.indexOf(m.id) < 0; });
     return l[Math.floor(Math.random() * l.length)].id;
   }
   function stellen(id) {
     var a = L.aufgabe(id, runde.stufe);
     runde.motto = id;
+    zuletzt = [id, zuletzt[0] || ''];
+    try { localStorage.setItem(ZULETZT, zuletzt.join(' ').trim()); } catch (e) { /* siehe oben */ }
     runde.wuensche = a.wuensche;
     hintergrundSetzen(id);
   }
@@ -39,7 +44,6 @@
   }
   function neuesMotto() {
     stopp();
-    runde.letztes = runde.motto || runde.letztes;
     runde.motto = null;
     runde.gezogen = false;
     A.neueRunde();
@@ -504,8 +508,7 @@
     var z = runde.look;
     A.bild('jury');
     A.figurMalen($('jury-figur'), z, null);
-    $('speichern-spiel').disabled = false;
-    $('speichern-spiel').textContent = 'Ins Lookbook';
+    A.speicherKnopf($('speichern-spiel'), z);
     $('spiel-meldung').textContent = '';
     var box = $('jury-reihe'), fazit = $('jury-fazit');
     box.textContent = ''; fazit.textContent = '';
@@ -559,11 +562,14 @@
   stufeZeigen();
   $('zu-schau').onclick = schauBeginnen;
   $('motto-los').onclick = gestalten;
-  $('motto-ziehen').onclick = function () { runde.gezogen = true; stellen(zufallsMotto(runde.motto)); mottoZeigen(); };
+  $('motto-ziehen').onclick = function () { runde.gezogen = true; stellen(zufallsMotto()); mottoZeigen(); };
   $('speichern-spiel').onclick = function () {
-    var r = A.lookSpeichern(runde.look);
-    $('spiel-meldung').textContent = r.text;
-    if (r.ok) { $('speichern-spiel').textContent = 'Im Lookbook ✓'; $('speichern-spiel').disabled = true; }
+    // Aus dem Lookbook führt "Zurück" wieder zum Ergebnis dieser Runde.
+    A.speicherTipp($('speichern-spiel'), $('spiel-meldung'), runde.look, function () {
+      A.bild('jury');
+      $('spiel-meldung').textContent = '';
+      A.speicherKnopf($('speichern-spiel'), runde.look);
+    });
   };
   $('nochmal').onclick = laufen;
   $('neues-motto').onclick = neuesMotto;
