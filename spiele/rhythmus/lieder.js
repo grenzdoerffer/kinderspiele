@@ -26,7 +26,41 @@ const STUFEN = {
     tempoFaktor: 1,
     fallzeit: 2.0,
     fenster: { super: 0.10, gut: 0.20, daneben: 0.30 }
+  },
+  // Nur die linke Hand (Feld "linke"); die Melodie spielt das Spiel dazu.
+  links: {
+    name: 'Linke Hand',
+    klaviatur: true,
+    nurLinke: true,
+    spuren: 0,
+    tasten: [],
+    tempoFaktor: 1,
+    fallzeit: 2.0,
+    fenster: { super: 0.10, gut: 0.20, daneben: 0.30 }
+  },
+  // Beide Hände auf einer Tastatur: melodie = rechte Hand (R), linke = linke Hand (L). Gibt es nur bei
+  // Liedern mit dem Feld "linke", sonst gilt "Klavier".
+  // linkeSpielen = true: das Kind spielt auch die linke Hand. false: sie ist nur zu sehen und spielt von allein.
+  beide: {
+    name: 'Beide Hände',
+    klaviatur: true,
+    beideHaende: true,
+    linkeSpielen: true,
+    spuren: 0,
+    tasten: [],
+    tempoFaktor: 1,
+    fallzeit: 2.0,
+    fenster: { super: 0.10, gut: 0.20, daneben: 0.30 }
   }
+};
+
+// Tempowahl vor dem Lied, gilt für alle Lieder und auch beim Anhören; die Tonhöhe bleibt gleich.
+// Der Schlüssel hängt an den Rekorden und bleibt für immer ('normal' nutzt den Schlüssel ohne Zusatz).
+const TEMPI = {
+  langsam: { name: 'Langsam', faktor: 0.6 },
+  mittel: { name: 'Mittel', faktor: 0.8 },
+  normal: { name: 'Normal', faktor: 1 },
+  schnell: { name: 'Schnell', faktor: 1.25 }
 };
 
 // Ein Lied: Tempo in Schlägen pro Minute, Einzählen in Schlägen, dazu die Melodie.

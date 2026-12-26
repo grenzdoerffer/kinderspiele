@@ -187,3 +187,7 @@ Alle Stücke sind gemeinfrei. Übernommen sind nur Töne und Längen, die Melodi
 ## Vier Ballons (spiele/vierballons/)
 
 - Alle Bilder samt Kachel (kachel.webp) sind selbst im Code gezeichnet, die Töne im Code erzeugt.
+
+## Tic-Tac-Toe (spiele/dreier/)
+
+- Alle Bilder samt Kachel (kachel.webp) sind selbst im Code gezeichnet, die Töne im Code erzeugt.

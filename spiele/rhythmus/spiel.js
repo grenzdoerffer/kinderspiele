@@ -3,7 +3,7 @@
 (function () {
   'use strict';
 
-  const MENUE = '../../index.html?v=7.6';
+  const MENUE = '../../index.html?v=8.0';
   const SPURFARBEN = ['#EE6C4D', '#F4B942', '#5BBF8A', '#6CB4EE', '#9B5DE5']; // orange, gelb, grün, blau, violett
   // Tasten am PC (nur zum Testen) stehen je Stufe in lieder.js (stufe.tasten).
   const PUNKTE = { super: 2, gut: 1, daneben: 0 };   // je Note, kein Serienbonus
@@ -23,8 +23,17 @@
   let strophen = 1;
   if (/[?&]test=1/.test(window.location.search)) strophen = Math.min(4, Math.max(1, +localStorage.getItem(STROPHEN_KEY) || 1));
   let strophenSchlaege = 0; // Länge einer Strophe in Schlägen
+  // Tempo: 'langsam', 'mittel', 'normal' oder 'schnell' (TEMPI in lieder.js), Wahl bleibt auf dem Gerät.
+  const TEMPO_KEY = 'kinderspiele.rhythmus.tempo';
+  let tempoId = 'normal';
+  try { if (TEMPI.hasOwnProperty(localStorage.getItem(TEMPO_KEY))) tempoId = localStorage.getItem(TEMPO_KEY); } catch (e) { /* ignorieren */ }
+  // Andere Tempi haben eigene Rekorde; "Normal" behält die bisherigen.
+  function rekordStufe(id, tempo) { return (tempo || tempoId) === 'normal' ? id : id + '.' + (tempo || tempoId); }
+  // Anhören: das Spiel trägt das Lied vor, Noten laufen mit, Tasten leuchten. Keine Wertung.
+  let hoeren = false;
   let N = stufe.spuren;
-  let sek = 60 / (lied.tempo * stufe.tempoFaktor); // Sekunden pro Schlag
+  let sek = sekunden(); // Sekunden pro Schlag
+  function sekunden() { return 60 / (lied.tempo * stufe.tempoFaktor * TEMPI[tempoId].faktor); }
   let F = stufe.fenster;
 
   const $ = function (id) { return document.getElementById(id); };
@@ -102,7 +111,33 @@
       });
       silbenSetzen(liste.slice(k * eine.length), k);
     }
+    mitspiel = [];
+    if (stufe.klaviatur) liste.forEach(function (n) { n.hand = 'R'; });
+    if (stufe.beideHaende) linkeDazu(liste);
+    // Nur die linke Hand: die Melodie ist nicht zu sehen, sie spielt von allein mit.
+    if (stufe.nurLinke) { mitspiel = liste.splice(0); linkeDazu(liste); }
+    if (hoeren) liste.forEach(function (n) { n.nurZeigen = true; });
     return liste;
+  }
+  let mitspiel = [];            // Melodie, die das Spiel übernimmt (nur bei der linken Hand)
+  // Noten der linken Hand (Feld "linke") dazu, alles nach Zeit sortiert.
+  // Treffen sich beide Hände gleichzeitig auf einer Taste, bleibt nur die Note der rechten Hand.
+  function linkeDazu(liste) {
+    const rechts = {};
+    liste.forEach(function (n) { rechts[n.schlag.toFixed(3) + '/' + n.spur] = true; });
+    for (let k = 0; k < strophen; k++) {
+      let schlag = k * strophenSchlaege;
+      lied.linke.trim().split(/\s+/).forEach(function (teil) {
+        const p = teil.split(':'), dauer = parseFloat(p[1]);
+        if (p[0] !== 'P') p[0].split('+').forEach(function (ton) {
+          const nr = halbtonNr(ton);
+          if (rechts[schlag.toFixed(3) + '/' + nr]) return;
+          liste.push({ ton: ton, typ: 'tipp', schlag: schlag, dauer: dauer, spur: nr, ergebnis: null, silbe: '', hand: 'L', nurZeigen: !!stufe.beideHaende && !stufe.linkeSpielen });
+        });
+        schlag += dauer;
+      });
+    }
+    liste.sort(function (a, b) { return a.schlag - b.schlag || a.spur - b.spur; });
   }
 
   // ---------- Tasten ----------
@@ -142,13 +177,20 @@
   let klaviatur = null;         // { tasten: [{ nr, schwarz, x, b }], weiss: Anzahl }; x und b in weißen Tasten
   function istWeiss(nr) { return WEISS[nr % 12] !== undefined; }
   // Vom tiefsten bis zum höchsten Ton des Lieds, je eine weiße Taste Rand, mindestens 8 weiße Tasten.
-  function klaviaturFuer(l) {
-    const nrs = l.melodie.split(/\s+/).filter(Boolean).map(function (t) { return halbtonNr(t.split(':')[0]); });
+  // Bei beiden Händen zählt die linke mit; der Rand entfällt, damit die Tasten breit bleiben.
+  function klaviaturFuer(l, st) {
+    const beide = !!st.beideHaende;
+    const nrs = [];
+    (st.nurLinke ? l.linke : l.melodie + (beide ? ' ' + l.linke : '')).split(/\s+/).filter(Boolean).forEach(function (t) {
+      const name = t.split(':')[0];
+      if (name !== 'P') name.split('+').forEach(function (x) { nrs.push(halbtonNr(x)); });
+    });
     let a = Math.min.apply(null, nrs), b = Math.max.apply(null, nrs);
     const tiefer = function () { do { a--; } while (!istWeiss(a)); };
     const hoeher = function () { do { b++; } while (!istWeiss(b)); };
     const zahl = function () { let z = 0; for (let n = a; n <= b; n++) if (istWeiss(n)) z++; return z; };
-    tiefer(); hoeher();
+    if (!beide || !istWeiss(a)) tiefer();
+    if (!beide || !istWeiss(b)) hoeher();
     for (let oben = true; zahl() < 8; oben = !oben) { if (oben) hoeher(); else tiefer(); }
     const liste = [];
     let w = 0;
@@ -159,13 +201,13 @@
     return { tasten: liste, weiss: w };
   }
   // Passen die weißen Tasten dieses Lieds mit mindestens 44 px nebeneinander?
-  function klavierPasst(l) {
+  function klavierPasst(l, st) {
     const m = $('mitte'), stil = getComputedStyle(m);
     const breit = m.clientWidth - parseFloat(stil.paddingLeft) - parseFloat(stil.paddingRight);
-    return breit / klaviaturFuer(l).weiss >= MIN_WEISS_PX;
+    return breit / klaviaturFuer(l, st).weiss >= MIN_WEISS_PX;
   }
   function klaviaturAufbauen() {
-    klaviatur = klaviaturFuer(lied);
+    klaviatur = klaviaturFuer(lied, stufe);
     tastenFeld.innerHTML = '';
     tasten = klaviatur.tasten.map(function (t) {
       const b = document.createElement('button');
@@ -180,7 +222,7 @@
         e.preventDefault();
         if (e.pointerType === 'mouse' && e.button !== 0) return;
         b.classList.add('an');
-        anschlagen(e.pointerId, t.nr);
+        anschlagen(e.pointerId, t.nr, handFuer(t.nr));
         tipp(t.nr, e.timeStamp);
       });
       const aus = function (e) { b.classList.remove('an'); loslassen(e.pointerId); };
@@ -213,25 +255,37 @@
     s.ende = ab + tau * 8;
     try { s.q.stop(s.ende); } catch (e) { /* ältere Safari-Versionen: der erste Stopp gilt */ }
   }
-  function anschlagen(finger, nr) {
-    if (phase !== 'spiel' || pausiert || !melBus) return;
+  // Welche Hand spielt diese Taste? Die der nächsten offenen Note darauf. Nur bei beiden Händen wichtig.
+  function handFuer(nr) {
+    if (!stufe.beideHaende) return stufe.nurLinke ? 'L' : 'R';
+    const t = spielzeit();
+    let hand = nr < 60 ? 'L' : 'R', nah = 1;
+    noten.forEach(function (n) {
+      const a = Math.abs(n.zeit - t);
+      if (n.spur === nr && !n.ergebnis && a < nah) { nah = a; hand = n.hand; }
+    });
+    return hand;
+  }
+  function anschlagen(finger, nr, hand) {
+    if (phase !== 'spiel' || pausiert || hoeren || !melBus) return;
     loslassen(finger);
     const jetzt = audio.currentTime;
     // Platz für den neuen Ton: dieselbe Taste schnell weg, andere losgelassene kurz mitklingen lassen.
     nachklang = nachklang.filter(function (s) { return s.ende > jetzt; });
     nachklang.forEach(function (s) {
       if (s.nr === nr) { ausblenden(s, jetzt, GLEICHE_TAU); s.blendet = true; }
-      else if (!s.blendet) { ausblenden(s, Math.max(jetzt + UEBERLAPP, s.ab), BLENDE_TAU); s.blendet = true; }
+      else if (!s.blendet && s.hand === hand) {   // die andere Hand klingt ungestört weiter
+        ausblenden(s, Math.max(jetzt + UEBERLAPP, s.ab), BLENDE_TAU); s.blendet = true; }
     });
     stimmen.forEach(function (s, f) {
-      if (s.nr !== nr) { s.ueberholt = true; return; }
+      if (s.nr !== nr) { if (s.hand === hand) s.ueberholt = true; return; }
       ausblenden(s, jetzt, GLEICHE_TAU);
       stimmen.delete(f);
       nachklang.push(s);
       s.blendet = true;
     });
     const v = audio.createGain();
-    let q, laut = 2.6;
+    let q, laut = hand === 'L' ? 1.9 : 2.6;   // die linke Hand begleitet und ist etwas leiser
     if (klavier) {
       let wurzel = null;
       Object.keys(klavier).forEach(function (k) {
@@ -255,7 +309,7 @@
       q.start(jetzt);
       q.stop(jetzt + 6);
     }
-    stimmen.set(finger, { q: q, v: v, nr: nr, start: jetzt, laut: laut });
+    stimmen.set(finger, { q: q, v: v, nr: nr, hand: hand, start: jetzt, laut: laut });
   }
   // Taste losgelassen: der Ton klingt langsam weiter aus (auch ein ganz kurzer Tipp trägt).
   // Kam inzwischen schon eine neue Taste, blendet er wie die anderen alten Töne aus.
@@ -406,8 +460,9 @@
   let startTipp = -1e9;      // wann zuletzt gestartet wurde (gegen Doppeltipps)
 
   // Ein Tipp auf ein Lied oder auf "Nochmal". Es läuft immer nur ein Start.
-  function starten() {
+  function starten(nurHoeren) {
     if (wartet) return;
+    hoeren = nurHoeren === true;
     if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)();
     const nr = ++durchlauf;
     startTipp = performance.now();
@@ -420,8 +475,7 @@
   function abspielen(nr) {
     if (nr !== durchlauf) return;
     stufeAnwenden();
-    $('start-schirm').hidden = true;
-    $('ergebnis-schirm').hidden = true;
+    $('start-schirm').hidden = $('wahl-schirm').hidden = $('ergebnis-schirm').hidden = true;
     const weiter = function () { Hintergruende.bereit(function () { if (nr === durchlauf) los(); }); };
     if (tonBereit && tonBereit.then) tonBereit.then(weiter, weiter); else weiter();
   }
@@ -484,22 +538,26 @@
     feedback.zeit = -99; ringe = [];
     Hund.neueRunde();
 
-    t0 = audio.currentTime + 0.4 + lied.einzaehlen * sek;
-    for (let k = 1; k <= lied.einzaehlen; k++) klick(t0 - k * sek);
+    // Beim Anhören kein Vorzählen, nur so viel Zeit, dass die erste Note von oben kommt.
+    t0 = audio.currentTime + 0.4 + (hoeren ? fallzeit() : lied.einzaehlen * sek);
+    if (!hoeren) for (let k = 1; k <= lied.einzaehlen; k++) klick(t0 - k * sek);
     noten.forEach(function (n) {
       n.zeit = t0 + n.schlag * sek;
-      if (stufe.klaviatur) return; // Klavier: die Melodie spielt nicht von allein
+      if (stufe.klaviatur && !hoeren) return; // Klavier: die Melodie spielt nicht von allein
       // Der Ton dauert so lange wie die Note (Viertel, Halbe, Ganze) und klingt dann aus.
+      if (n.hand === 'L') return;  // kommt aus der Begleitung
       n.daempfer = klavierTon(halbtonNr(n.ton), n.zeit, n.dauer * sek, 2.6, melBus);
     });
-    begleitPlan = Begleitung.plan(lied, strophen, halbtonNr);
+    // Übt das Kind die linke Hand, spielt das Spiel die Melodie, etwas leiser als sonst.
+    mitspiel.forEach(function (n) { klavierTon(halbtonNr(n.ton), t0 + n.schlag * sek, n.dauer * sek, hoeren ? 2.6 : 1.7, melBus); });
+    // Spielt das Kind die linke Hand selbst, läuft sie nicht noch einmal mit.
+    begleitPlan = (stufe.nurLinke || stufe.beideHaende && stufe.linkeSpielen) && !hoeren ? [] : Begleitung.plan(lied, strophen, halbtonNr);
     planNr = 0;
     if (begleitPlan.length) {
       begleitungPlanen();
       planer = setInterval(begleitungPlanen, 50);
     }
-    const letzte = noten[noten.length - 1];
-    endeZeit = letzte.zeit + letzte.dauer * sek + 1.6;
+    endeZeit = noten.concat(mitspiel).reduce(function (z, n) { return Math.max(z, t0 + (n.schlag + n.dauer) * sek); }, 0) + 1.6;
 
     phase = 'spiel';
     dimmen(true);
@@ -523,12 +581,16 @@
   function dimmen(an) {
     $('spiel').classList.toggle('laeuft', an);
     $('spiel').classList.toggle('klavier', an && !!stufe.klaviatur);
+    $('spiel').classList.toggle('hoeren', an && hoeren);
+    // Oben steht, welche Farbe und welcher Buchstabe zu welcher Hand gehört (nur die Hände, die dran sind).
+    $('haende').hidden = !(an && stufe.klaviatur);
+    $('haende').className = stufe.beideHaende ? '' : stufe.nurLinke ? 'nur-l' : 'nur-r';
     if (!an && g) g.clearRect(0, 0, W, H);
   }
 
-  // "Zurück" aus dem laufenden Lied oder aus dem Ergebnis: zum Startbild, ohne Neuladen.
+  // "Zurück" aus dem laufenden Lied oder aus dem Ergebnis: zur Auswahl des Lieds, ohne Neuladen.
   // Ein abgebrochenes Lied wird nicht gewertet.
-  function zumStartbild() {
+  function zurAuswahl() {
     durchlauf++;
     wartenBeenden();
     pause.spielt(false);
@@ -551,10 +613,11 @@
     Hund.ruhe();
     stufeAnwenden();
     $('ergebnis-schirm').hidden = true;
-    $('start-schirm').hidden = false;
+    wahlZeigen();
   }
 
   function ende() {
+    if (hoeren) { zurAuswahl(); return; }
     phase = 'ende';
     pause.spielt(false);
     $('klavier-hinweis').hidden = true;
@@ -562,7 +625,7 @@
     dimmen(false);
     planerStoppen();
     busseAbbauen(true);
-    const gesamt = noten.length;
+    const gesamt = noten.filter(function (n) { return !n.nurZeigen; }).length;
     const max = 2 * gesamt;
     $('e-punkte').textContent = punkte;
     $('e-max').textContent = max;
@@ -574,7 +637,7 @@
     $('e-ziel').textContent = Wertung.ziel(punkte, max);
     $('e-nett').hidden = Wertung.sterne(punkte, max) > 0;
     // Rekord je Lied und Stufe: nur zu Ende gespielte Lieder zählen (Abbruch mit "Zurück" kommt nie hierher).
-    const rek = Wertung.rekordSpeichern(lied.id, STUFE_ID, punkte, strophen);
+    const rek = Wertung.rekordSpeichern(lied.id, rekordStufe(STUFE_ID), punkte, strophen);
     $('e-rekord').textContent = rek.neu ? 'Neuer Rekord!' : (rek.alt !== null ? 'Dein Rekord: ' + rek.alt + ' Punkte' : '');
     $('e-rekord').classList.toggle('neu', rek.neu);
     sterneAktualisieren();
@@ -584,7 +647,7 @@
 
   // ---------- Treffer ----------
   function tipp(spur, ereigniszeit) {
-    if (phase !== 'spiel' || pausiert) return;
+    if (phase !== 'spiel' || pausiert || hoeren) return;
     // Zeit zwischen Berührung und jetzt (Touch-Verzögerung) herausrechnen.
     let lag = (performance.now() - ereigniszeit) / 1000;
     if (!(lag >= 0 && lag < 0.15)) lag = 0;
@@ -595,7 +658,7 @@
     let beste = null, bestAbstand = 1e9, fruehe = null;
     for (let i = 0; i < noten.length; i++) {
       const n = noten[i];
-      if (n.ergebnis || n.spur !== spur) continue;
+      if (n.ergebnis || n.nurZeigen || n.spur !== spur) continue;
       const a = Math.abs(t - n.zeit);
       if (a <= F.daneben && a < bestAbstand) { beste = n; bestAbstand = a; }
       if (a <= F.gut && (!fruehe || n.zeit < fruehe.zeit)) fruehe = n;
@@ -603,7 +666,7 @@
     if (fruehe) { beste = fruehe; bestAbstand = Math.abs(t - fruehe.zeit); }
     if (!beste) {
       // Klavier: falsche Taste, während eine andere Note dran ist, zählt als "Daneben".
-      if (stufe.klaviatur && noten.some(function (n) { return !n.ergebnis && Math.abs(t - n.zeit) <= F.daneben; })) falscheTaste();
+      if (stufe.klaviatur && noten.some(function (n) { return !n.ergebnis && !n.nurZeigen && Math.abs(t - n.zeit) <= F.daneben; })) falscheTaste();
       return; // sonst: Tipp ohne Note in der Nähe zählt nicht
     }
     if (bestAbstand <= F.super) bewerten(beste, 'super');
@@ -659,7 +722,7 @@
     nach: $('ende-knopf'),
     anhalten: function () { pauseAktualisieren(); },
     weiter: function () { pauseAktualisieren(); },
-    zurueck: function () { zumStartbild(); },
+    zurueck: function () { zurAuswahl(); },
     vorzaehlen: 3                 // Zeit, die Finger wieder auf die Tasten zu legen
   });
   function pauseAktualisieren() {
@@ -675,6 +738,27 @@
   window.addEventListener('resize', function () { if (phase !== 'spiel') stufeAnwenden(); groesse(); einpassen(); pauseAktualisieren(); });
   window.addEventListener('orientationchange', function () { setTimeout(function () { if (phase !== 'spiel') stufeAnwenden(); groesse(); pauseAktualisieren(); }, 200); });
   document.addEventListener('visibilitychange', pauseAktualisieren);
+
+  // ---------- Auswahl vor dem Lied: Tasten, Hand und Tempo ----------
+  let wahlTipp = -1e9;          // wann zuletzt geöffnet (gegen Doppeltipps)
+  function wahlZeigen() {
+    wahlTipp = performance.now();
+    $('wahl-titel').textContent = lied.name;
+    $('start-schirm').hidden = true;
+    $('wahl-schirm').hidden = false;
+    wahlAktualisieren();
+  }
+  $('wahl-zurueck').addEventListener('click', function () {
+    if (performance.now() - wahlTipp < 400) return;
+    wartenBeenden();
+    $('wahl-schirm').hidden = true;
+    $('start-schirm').hidden = false;
+    gruppenTipp = performance.now();
+    sterneAktualisieren();
+    einpassen();
+  });
+  $('wahl-los').addEventListener('click', function () { if (performance.now() - wahlTipp > 400) starten(false); });
+  $('wahl-hoeren').addEventListener('click', function () { if (performance.now() - wahlTipp > 400) starten(true); });
 
   // ---------- Zeichnen ----------
   function groesse() {
@@ -720,7 +804,7 @@
   function masse() {
     if (stufe.klaviatur) {
       const weiss = W / klaviatur.weiss;
-      const h = Math.max(14, Math.min(weiss * 0.4, H * 0.1, 36));
+      const h = Math.max(26, Math.min(weiss * 0.55, H * 0.1, 40));
       const orte = {};
       klaviatur.tasten.forEach(function (t, i) {
         const rand = t.schwarz ? weiss * 0.03 : weiss * 0.1;
@@ -766,6 +850,35 @@
     g.fillText(n.silbe, x, y + 1);
   }
 
+  // Klavier: jede Hand hat ihre Farbe und zusätzlich einen Buchstaben, damit es nicht nur an der Farbe hängt.
+  // Steht auf der Note eine Silbe, sitzt der Buchstabe in einem Kreis darüber.
+  const HANDFARBEN = { L: '#6CB4EE', R: '#F4B942' };
+  function handZeichnen(n, o, y, h) {
+    const x = o.x + o.b / 2;
+    let px = Math.min(h * 0.86, o.b * 0.95);
+    if (n.silbe) {
+      px = 19; y -= h / 2 + 11;
+      g.beginPath(); g.arc(x, y, 13, 0, Math.PI * 2);
+      g.fillStyle = HANDFARBEN[n.hand]; g.fill();
+      g.strokeStyle = '#fff'; g.lineWidth = 2; g.stroke();
+    }
+    g.font = '900 ' + Math.round(px) + 'px system-ui, -apple-system, sans-serif';
+    g.textBaseline = 'middle';
+    g.textAlign = 'center';
+    g.fillStyle = '#10204a';
+    g.fillText(n.hand, x, y + 1);
+  }
+
+  // Anderes Tempo: Noten fallen im gleichen Maß langsamer oder schneller, die Abstände auf dem Bild bleiben gleich.
+  function fallzeit() { return stufe.fallzeit / TEMPI[tempoId].faktor; }
+  // Taste leuchtet, solange eine von allein gespielte Note klingt.
+  function leuchten(n, sz) {
+    const t = tasten[stufe.klaviatur ? n.spur - klaviatur.tasten[0].nr : n.spur];
+    const bis = n.zeit + Math.max(0.12, n.dauer * sek * 0.85);
+    if (!n.an && sz < bis) { n.an = true; t.classList.add('an'); ringe.push({ spur: n.spur, zeit: sz }); }
+    else if (n.an && !n.aus && sz >= bis) { n.aus = true; t.classList.remove('an'); }
+  }
+
   function zeichnen() {
     if (phase !== 'spiel') return;
     bild = requestAnimationFrame(zeichnen);
@@ -781,16 +894,20 @@
       const n = noten[i];
       // Verpasste Noten abrechnen
       // Wer bis "gut" nichts getippt hat, kann die Note nicht mehr treffen: Ton leiser (Wertung folgt später).
-      if (!n.ergebnis && !n.leiser && sz > n.zeit + F.gut) tonLeiser(n);
-      if (!n.ergebnis && sz > n.zeit + F.daneben) bewerten(n, 'daneben');
+      if (n.nurZeigen) { if (sz >= n.zeit) { leuchten(n, sz); continue; } }   // spielt von allein, zählt nicht
+      else if (!n.ergebnis && !n.leiser && sz > n.zeit + F.gut) tonLeiser(n);
+      if (!n.ergebnis && !n.nurZeigen && sz > n.zeit + F.daneben) bewerten(n, 'daneben');
       if (n.ergebnis === 'super' || n.ergebnis === 'gut') continue;
-      const y = linieY * (1 - (n.zeit - sz) / stufe.fallzeit);
+      const y = linieY * (1 - (n.zeit - sz) / fallzeit());
       if (y < -h || y > H + h) continue;
       const o = m.ort(n.spur);
       rundRechteck(o.x, y - h / 2, o.b, h, h / 2);
-      g.fillStyle = n.ergebnis ? 'rgba(200,205,215,0.45)' : o.farbe;
+      g.fillStyle = n.ergebnis ? 'rgba(200,205,215,0.45)' : n.hand ? HANDFARBEN[n.hand] : o.farbe;
+      if (n.nurZeigen && !hoeren) g.globalAlpha = 0.55;
       g.fill();
       if (!n.ergebnis) { g.strokeStyle = '#fff'; g.lineWidth = 3; g.stroke(); }
+      if (n.hand && !n.ergebnis) handZeichnen(n, o, y, h);
+      g.globalAlpha = 1;
       if (n.silbe) silbeZeichnen(n, o, y, h);
     }
 
@@ -822,11 +939,14 @@
     // Die Zahl erscheint mit ihrem Klick; davor bleibt es leer.
     const seit = sz - t0;
     let z = '';
-    if (seit >= -lied.einzaehlen * sek && seit < 0) z = String(Math.ceil(-seit / sek));
+    if (hoeren) z = '';
+    else if (seit >= -lied.einzaehlen * sek && seit < 0) z = String(Math.ceil(-seit / sek));
     else if (seit >= 0 && seit < 0.5) z = 'Los!';
     if (z !== anzeigeZaehler) { $('zaehler').textContent = z; anzeigeZaehler = z; }
     // Die Wahl war Klavier, es passt hier aber nicht: beim Einzählen kurz sagen.
-    const hinweis = klavierErsetzt && seit < 0;
+    const hinweis = klavierErsetzt && !hoeren && seit < 0;
+    if (hinweis) $('klavier-hinweis').textContent = !stufe.klaviatur ? 'Klavier passt hier nicht. Du spielst mit 5 Tasten.'
+      : lied.linke ? 'Das passt hier nicht auf den Bildschirm. Du spielst die rechte Hand.' : 'Dieses Lied gibt es nur für die rechte Hand.';
     if ($('klavier-hinweis').hidden === hinweis) $('klavier-hinweis').hidden = !hinweis;
 
     let s = '';
@@ -834,6 +954,7 @@
       const nr = Math.floor(seit / (strophenSchlaege * sek));
       s = 'Strophe ' + (Math.max(0, Math.min(strophen - 1, nr)) + 1) + ' von ' + strophen;
     }
+    if (hoeren) s = 'Zuhören';
     if (s !== $('strophe').textContent) $('strophe').textContent = s;
 
     if (punkte !== anzeigePunkte) { $('punkte').textContent = punkte; anzeigePunkte = punkte; }
@@ -843,22 +964,22 @@
   }
 
   // ---------- Knöpfe ----------
-  $('nochmal-knopf').addEventListener('click', starten);
+  $('nochmal-knopf').addEventListener('click', function () { starten(false); });
   // "Zurück" auf dem Startbild: aus einer Gruppe zum Startbild, von dort zur Startseite.
   $('menue-knopf').addEventListener('click', function () {
     if (performance.now() - gruppenTipp < 400) return;   // Doppeltipp: nicht gleich zwei Stufen zurück
     wartenBeenden();
     if (gruppe !== START_GRUPPE) gruppeZeigen(START_GRUPPE); else window.location.href = MENUE;
   });
-  $('zurueck-knopf').addEventListener('click', zumStartbild);
+  $('zurueck-knopf').addEventListener('click', zurAuswahl);
   // Liegt "Zurück" unter der angetippten Kachel, darf ein Doppeltipp das Lied nicht gleich abbrechen.
-  $('ende-knopf').addEventListener('click', function () { if (performance.now() - startTipp > 600) zumStartbild(); });
+  $('ende-knopf').addEventListener('click', function () { if (performance.now() - startTipp > 600) zurAuswahl(); });
 
   // ---------- Lied wählen (Wahl bleibt auf dem Gerät) ----------
   const LIED_KEY = 'kinderspiele.rhythmus.lied';
   function liedWaehlen(id) {
     lied = LIEDER.filter(function (l) { return l.id === id; })[0] || LIEDER[0];
-    sek = 60 / (lied.tempo * stufe.tempoFaktor);
+    sek = sekunden();
     try { localStorage.setItem(LIED_KEY, lied.id); } catch (e) { /* ignorieren */ }
     Hintergruende.waehle(lied.hintergrund, lied.id);
     stufeAnwenden();
@@ -902,11 +1023,38 @@
     knopf.addEventListener('click', function () { wartenBeenden(); gruppeZeigen(id); });
     return knopf;
   }
-  // Auf den Lied-Knöpfen: beste Sterne oder Krone der gewählten Stufe.
+  // So viele Noten hat das Kind in dieser Stufe zu spielen (eine Strophe).
+  function notenZahl(l, id) {
+    const rechts = {};
+    let zahl = 0, schlag = 0;
+    if (!STUFEN[id].nurLinke) l.melodie.trim().split(/\s+/).forEach(function (teil) {
+      const p = teil.split(':');
+      zahl++;
+      rechts[schlag.toFixed(3) + '/' + halbtonNr(p[0])] = true;
+      schlag += parseFloat(p[1]);
+    });
+    if (!STUFEN[id].nurLinke && !STUFEN[id].beideHaende) return zahl;
+    schlag = 0;
+    l.linke.trim().split(/\s+/).forEach(function (teil) {
+      const p = teil.split(':');
+      if (p[0] !== 'P') p[0].split('+').forEach(function (ton) { if (!rechts[schlag.toFixed(3) + '/' + halbtonNr(ton)]) zahl++; });
+      schlag += parseFloat(p[1]);
+    });
+    return zahl;
+  }
+  function rekordWert(l, id, tempo) {
+    return { r: Wertung.rekordLesen(l.id, rekordStufe(id, tempo), strophen), max: 2 * strophen * notenZahl(l, id) };
+  }
+  function braucht(id) { return !!(STUFEN[id].nurLinke || STUFEN[id].beideHaende); }   // braucht das Feld "linke"
+  // Auf den Lied-Knöpfen: das Beste aus allen Händen und Tempi.
   function sterneAktualisieren() {
     Array.prototype.forEach.call($('lied-wahl').querySelectorAll('.lied-knopf'), function (b) {
       const l = LIEDER.filter(function (x) { return x.id === b.dataset.id; })[0];
-      Wertung.kleinZeigen(b.querySelector('.lied-sterne'), l, stufeFuer(l), strophen);
+      const werte = [];
+      Object.keys(STUFEN).forEach(function (id) {
+        if (!braucht(id) || l.linke) Object.keys(TEMPI).forEach(function (tempo) { werte.push(rekordWert(l, id, tempo)); });
+      });
+      Wertung.kleinZeigen(b.querySelector('.lied-sterne'), werte);
     });
   }
   function liedAufbauen() {
@@ -930,13 +1078,20 @@
       klein.className = 'lied-sterne';
       text.appendChild(name); text.appendChild(klein);
       knopf.appendChild(kachel); knopf.appendChild(text);
-      knopf.addEventListener('click', function () {
+      // Lautsprecher auf der Kachel: Lied erst einmal anhören.
+      const ohr = document.createElement('span');
+      ohr.className = 'hoer-knopf';
+      ohr.setAttribute('role', 'button');
+      ohr.setAttribute('aria-label', l.name + ' anhören');
+      ohr.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Anhören</span>';
+      knopf.appendChild(ohr);
+      knopf.addEventListener('click', function (e) {
         if (wartet || $('start-schirm').hidden) return; // nur ein Start, auch bei schnellem Tippen
         if (performance.now() - gruppenTipp < 400) return; // Doppeltipp auf den Gruppen-Knopf startet kein Lied
         // Auch für das Prüfwerkzeug, das ein Lied direkt antippt: Es gehört die Gruppe des Lieds dazu.
         if (l.gruppe !== gruppe) gruppeZeigen(l.gruppe);
         liedWaehlen(l.id);
-        starten();
+        if (ohr.contains(e.target)) starten(true); else wahlZeigen();
       });
       wahl.appendChild(knopf);
     });
@@ -950,7 +1105,7 @@
     sterneAktualisieren();
   }
 
-  // ---------- Stufe wählen (Wahl bleibt auf dem Gerät) ----------
+  // ---------- Tasten und Hand wählen (Wahl bleibt auf dem Gerät) ----------
   let wunschStufe = null; // vom Kind gewählt und gespeichert
   function stufeWaehlen(id) {
     wunschStufe = STUFEN.hasOwnProperty(id) ? id : 'leicht';
@@ -962,36 +1117,80 @@
   let klavierErsetzt = false;
   function stufeFuer(l) {
     if (wunschStufe === null) return STUFE_ID; // beim Aufbau: die Wahl ist noch nicht gelesen
-    return STUFEN[wunschStufe].klaviatur && !klavierPasst(l) ? 'leicht' : wunschStufe;
+    let id = wunschStufe;
+    if (braucht(id) && !(l.linke && klavierPasst(l, STUFEN[id]))) id = 'klavier';
+    return STUFEN[id].klaviatur && !klavierPasst(l, STUFEN[id]) ? 'leicht' : id;
   }
   function stufeAnwenden() {
     if (wunschStufe === null) return;
     const id = stufeFuer(lied);
     klavierErsetzt = id !== wunschStufe;
     STUFE_ID = id; stufe = STUFEN[id]; N = stufe.spuren; F = stufe.fenster;
-    sek = 60 / (lied.tempo * stufe.tempoFaktor);
+    sek = sekunden();
     if (!stufe.klaviatur) tastenAufbauen();
     tastenFeld.classList.toggle('klaviatur', !!stufe.klaviatur);
-    Array.prototype.forEach.call($('stufe-wahl').children, function (b) {
-      b.classList.toggle('gewaehlt', b.dataset.id === wunschStufe);
+    if (!$('wahl-schirm').hidden) wahlAktualisieren();
+  }
+  // Zeigt, was bei diesem Lied wirklich gespielt wird, und lässt nur antippen, was geht.
+  function wahlAktualisieren() {
+    const markieren = function (box, gewaehlt) {
+      Array.prototype.forEach.call(box.children, function (b) {
+        b.classList.toggle('gewaehlt', b.dataset.id === gewaehlt);
+        b.setAttribute('aria-pressed', b.dataset.id === gewaehlt ? 'true' : 'false');
+      });
+    };
+    markieren($('stufe-wahl'), stufe.klaviatur ? 'klavier' : 'leicht');
+    markieren($('hand-wahl'), stufe.klaviatur ? STUFE_ID : '');
+    markieren($('tempo-wahl'), tempoId);
+    let eng = false;
+    const geht = function (id) {
+      if (braucht(id) && !lied.linke) return false;
+      if (klavierPasst(lied, STUFEN[id])) return true;
+      eng = true; return false;
+    };
+    Array.prototype.forEach.call($('hand-wahl').children, function (b) {
+      b.hidden = braucht(b.dataset.id) && !lied.linke;
+      b.disabled = !geht(b.dataset.id);
     });
-    sterneAktualisieren();
+    $('stufe-wahl').querySelector('[data-id=klavier]').disabled = !geht('klavier');
+    $('hand-hinweis').textContent = eng ? 'Grau: Dafür ist der Bildschirm zu schmal.'
+      : !lied.linke ? 'Dieses Lied gibt es nur für die rechte Hand.'
+      : STUFE_ID === 'links' ? 'Du spielst links. Rechts spielt das Spiel mit.'
+      : STUFE_ID === 'klavier' ? 'Du spielst rechts. Links spielt das Spiel mit.' : '';
+    Wertung.kleinZeigen($('wahl-sterne'), [rekordWert(lied, STUFE_ID)]);
+    einpassen();
+  }
+  function wahlKnopf(box, id, html, tun) {
+    const knopf = document.createElement('button');
+    knopf.type = 'button';
+    knopf.className = 'stufe-knopf';
+    knopf.dataset.id = id;
+    knopf.innerHTML = html;
+    knopf.addEventListener('click', function () { wartenBeenden(); tun(id); });
+    box.appendChild(knopf);
   }
   function stufeAufbauen() {
-    const wahl = $('stufe-wahl');
-    // Nach Tastenzahl sortiert, Klavier zuletzt.
-    const rang = function (id) { return STUFEN[id].klaviatur ? 99 : STUFEN[id].spuren; };
-    Object.keys(STUFEN).sort(function (a, b) { return rang(a) - rang(b); }).forEach(function (id) {
-      const knopf = document.createElement('button');
-      knopf.className = 'stufe-knopf';
-      knopf.dataset.id = id;
-      knopf.textContent = STUFEN[id].name;
-      knopf.addEventListener('click', function () { wartenBeenden(); stufeWaehlen(id); });
-      wahl.appendChild(knopf);
-    });
+    // "Klavier" behält eine schon gewählte Hand; ein Tipp auf eine Hand schaltet gleich auf Klavier um.
+    wahlKnopf($('stufe-wahl'), 'leicht', '5 Tasten', stufeWaehlen);
+    wahlKnopf($('stufe-wahl'), 'klavier', 'Klavier', function () { if (!stufe.klaviatur) stufeWaehlen('klavier'); });
+    const L = '<i class="zeichen-l">L</i>', R = '<i class="zeichen-r">R</i>';
+    wahlKnopf($('hand-wahl'), 'links', L + '<span>Linke Hand</span>', stufeWaehlen);
+    wahlKnopf($('hand-wahl'), 'beide', L + '<span>Beide Hände</span>' + R, stufeWaehlen);
+    wahlKnopf($('hand-wahl'), 'klavier', '<span>Rechte Hand</span>' + R, stufeWaehlen);
     let gespeichert = null;
     try { gespeichert = localStorage.getItem(STUFE_KEY); } catch (e) { /* ignorieren */ }
     stufeWaehlen(gespeichert);
+  }
+
+  // ---------- Tempo wählen ----------
+  function tempoAufbauen() {
+    Object.keys(TEMPI).forEach(function (id) {
+      wahlKnopf($('tempo-wahl'), id, TEMPI[id].name, function () {
+        tempoId = id;
+        try { localStorage.setItem(TEMPO_KEY, id); } catch (e) { /* ignorieren */ }
+        stufeAnwenden();
+      });
+    });
   }
 
   // ---------- Begleiter wählen (Wahl bleibt auf dem Gerät) ----------
@@ -1028,6 +1227,7 @@
   Hintergruende.start($('grund'));
   liedAufbauen();
   stufeAufbauen();
+  tempoAufbauen();
   begleiterAufbauen();
   // Nur für den Testautomaten am PC (Adresse mit ?test=1): liest Zeit und Noten, ändert nichts.
   if (/[?&]test=1/.test(window.location.search)) {
@@ -1041,6 +1241,7 @@
       phase: function () { return phase; },
       lied: function () { return lied; },
       stufe: function () { return STUFE_ID; },
+      hoeren: function () { return hoeren; },
       punkte: function () { return anzahl; }
     };
   }

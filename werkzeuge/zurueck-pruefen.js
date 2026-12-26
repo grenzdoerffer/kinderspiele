@@ -3,7 +3,7 @@
 // Vier Fenstergrößen, jeweils ohne und mit nachgestelltem Geräterand.
 // Aufruf:  node werkzeuge/zurueck-pruefen.js [seite,seite] [Ordner für Bildschirmfotos]   -> "GESAMT: OK"
 // Seiten: seifenblasen sudoku orca frechdachse pferdesport rhythmus daecherkatze wuerfel rennen modenschau
-//         blechkrawall ballduell vierballons zuzweit verbindungsprobe liederheft startseite. Neues Spiel: unten bei SEITEN eintragen.
+//         blechkrawall ballduell vierballons dreier zuzweit verbindungsprobe liederheft startseite. Neues Spiel: unten bei SEITEN eintragen.
 'use strict';
 const fs = require('fs'), path = require('path'), http = require('http'), os = require('os');
 const { spawn } = require('child_process');
@@ -39,7 +39,7 @@ const SEITEN = {
     ['zu-zweit', klick('#pause-zurueck') + ';' + klick('#ort-zurueck') + ';' + klick('#sport-galopp') + ';RennTest.duo.oeffnen()', 300], ['zz-verbunden', zeig(['zz-verbunden'], ['zz-start']), 300], ['zz-eingabe', zeig([], ['zz-verbunden']) + ';' + klick('#zz-eingeben'), 300],
     ['zz-code', zeig(['zz-code'], ['zz-eingabe']) + ';document.getElementById("zz-code-zahl").textContent="1234"', 300],
     ['galopp-ergebnis', zeig(['renn-ergebnis'], ['zz-code', 'renn-start'])], ['galopp-laden', zeig(['renn-lade'], ['renn-ergebnis'])]]],
-  rhythmus: ['spiele/rhythmus/', [['lieder', '', 1200], ['weihnachten', klick('.gruppen-knopf'), 600], ['spiel', klick('.lied-knopf'), 1500],
+  rhythmus: ['spiele/rhythmus/', [['lieder', '', 1200], ['weihnachten', klick('.gruppen-knopf'), 600], ['auswahl', klick('.lied-knopf'), 700], ['spiel', klick('#wahl-los'), 1500],
     ['ergebnis', zeig(['ergebnis-schirm'], [])]]],
   daecherkatze: ['spiele/daecherkatze/', [['start', '', 1200], ['geschichte', klick('#geschichte-knopf'), 1500],
     ['spiel', klick('#ende-knopf') + ';' + klick('#k-strecke1') + ';', 2500],
@@ -65,6 +65,8 @@ const SEITEN = {
     ['ergebnis', zeig(['ergebnis-schirm'], ['ende-knopf'])]]],
   vierballons: ['spiele/vierballons/', [['start', ''], ['spiel', klick('[data-stufe=schwer]'), 500],
     ['ergebnis', klick('#ende-knopf') + ';' + klick('[data-stufe=mittel]') + ';(async()=>{for(const k of "1212121"){dispatchEvent(new KeyboardEvent("keydown",{key:k}));await new Promise(r=>setTimeout(r,650))}})()', 300]]],
+  dreier: ['spiele/dreier/', [['start', ''], ['spiel', klick('[data-stufe=schwer]'), 500],
+    ['ergebnis', klick('#ende-knopf') + ';' + klick('[data-stufe=leicht]') + ';(async()=>{for(const k of "74859"){dispatchEvent(new KeyboardEvent("keydown",{code:"Numpad"+k}));await new Promise(r=>setTimeout(r,300))}})()', 300]]],
   zuzweit: ['zuzweit/', [['auswahl', '']]],
   verbindungsprobe: ['spiele/verbindungsprobe/', [['start', ''], ['eingabe', klick('#eingeben-knopf'), 300],
     ['code', zeig(['code-schirm'], ['eingabe-schirm'])], ['spiel', zeig(['spiel-schirm'], ['code-schirm'])]]],
