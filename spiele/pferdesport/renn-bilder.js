@@ -2,7 +2,7 @@
 // eingefärbtem Trikot, verkleinert auf den Maßstab), im Rennen wird nichts nachgeladen.
 (function (wurzel) {
   'use strict';
-  const D = wurzel.RennDaten, V = '?v=8.1';
+  const D = wurzel.RennDaten, V = '?v=9.1';
   const URL = function (name) { return 'bilder/' + name + '.webp' + V; };
   const UMGEBUNG = ['renn-buesche', 'renn-blumen', 'renn-rasen', 'renn-zielpfosten'];
   for (let i = 1; i <= 10; i++) UMGEBUNG.push('renn-landschaft-' + (i < 10 ? '0' : '') + i);
@@ -39,11 +39,11 @@
 
   // Vorschaubild auf dem Startbild (nur eine Zelle)
   const klein = {};
-  function vorschau(cv, pferd, trikot) {
+  function vorschau(cv, pferd, trikot, sprung) {
     const hole = function (n) { return klein[n] || (klein[n] = laden(n)); };
-    const marke = pferd + '/' + trikot.id;
+    const marke = pferd + '/' + trikot.id, art = sprung ? '-sprung' : '';
     cv.dataset.soll = marke;
-    return Promise.all([hole('renn-klein-' + pferd), hole('renn-klein-' + pferd + '-trikot')]).then(function (b) {
+    return Promise.all([hole('renn-klein-' + pferd + art), hole('renn-klein-' + pferd + art + '-trikot')]).then(function (b) {
       if (cv.dataset.soll !== marke) return;
       const zw = D.zelle[0], zh = D.zelle[1];
       cv.width = zw; cv.height = zh;

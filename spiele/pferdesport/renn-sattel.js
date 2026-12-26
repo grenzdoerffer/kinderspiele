@@ -3,22 +3,26 @@
 // Neuer Ort: Eintrag in ORT und in ORTE (renn-daten.js), Bilder renn-sattel-fern_<ort>, -<boden>1 (nah) und -<boden>4 (fern).
 (function (wurzel) {
   'use strict';
-  const D = wurzel.RennDaten, R = wurzel.Renn, V = '?v=8.1';
+  const D = wurzel.RennDaten, R = wurzel.Renn, V = '?v=9.1';
   const BAHN = 1.55, SPRUNGWEITE = 6.6, HOCH = 2.35;       // Bahnbreite, Meter je Galoppsprung, Augenhöhe
   const LINKS = -1.6, RECHTS = 5 * BAHN + 1.6;             // Geländer
   const WEISS = ['#fbfcfa', '#b9c2bd', '#e9eeea', '#f4f6f4'];
   // cut = Anteil der Landschaft über dem Horizont, boden = Bildname, farbe = Boden in der Ferne, zaun = Holm oben, Unterkante, zweiter Holm, Pfosten
   const ORT = {
-    park: { cut: 655 / 832, boden: 'gras', farbe: '#5a8a3a', baum: ['renn-sattel-baum0', 'renn-sattel-baum1'], hecke: 'renn-sattel-busch', zaun: WEISS },
-    turnier: { cut: 1, boden: 'gras', farbe: '#5a8a3a', baum: ['renn-sattel-baum1', 'renn-sattel-baum0'], hecke: 'renn-sattel-busch', zaun: WEISS },
-    strand: { cut: 1, boden: 'strand', farbe: '#d9ba8c', baum: ['ritt-gras', 'ritt-gras'], hecke: 'ritt-gras', zaun: ['#a97a4e', '#7d5735', '#97693f', '#8d623c'] },
-    winter: { cut: 1, boden: 'winter', farbe: '#e2e9f3', baum: ['ritt-tanne', 'ritt-tanne'], hecke: '', zaun: ['#8a6040', '#5f402a', '#7a5437', '#6d4a30'] }
+    park: { cut: 655 / 832, boden: 'gras', farbe: '#5a8a3a', baum: ['renn-sattel-baum0', 'renn-sattel-baum1'], hecke: 'renn-sattel-busch', huerde: 'renn-huerde-reisig', zaun: WEISS },
+    turnier: { cut: 1, boden: 'gras', farbe: '#5a8a3a', baum: ['renn-sattel-baum1', 'renn-sattel-baum0'], hecke: 'renn-sattel-busch', huerde: 'renn-huerde-hecke', zaun: WEISS },
+    strand: { cut: 1, boden: 'strand', farbe: '#d9ba8c', baum: ['ritt-gras', 'ritt-gras'], hecke: 'ritt-gras', huerde: 'renn-huerde-reisig', zaun: ['#a97a4e', '#7d5735', '#97693f', '#8d623c'] },
+    winter: { cut: 1, boden: 'winter', farbe: '#e2e9f3', baum: ['ritt-tanne', 'ritt-tanne'], hecke: '', huerde: 'renn-huerde-winter', zaun: ['#8a6040', '#5f402a', '#7a5437', '#6d4a30'] }
   };
   // Eigener Pferdekopf: dunkler und heller Ton des Fells (der Bildbogen zeigt einen Braunen)
   const FELL = {
     dunkelbrauner: [[5, 3, 2], [0.66, 0.42, 0.31]], rappe: [[5, 5, 6], [0.36, 0.36, 0.38]], schimmel: [[105, 105, 106], [1.25, 1.24, 1.21]],
     fuchs: [[12, 4, 2], [2.0, 0.95, 0.45]], palomino: [[40, 26, 12], [2.1, 1.5, 0.8]]
   };
+  // Hindernisrennen: Hürde so hoch und so dick (m). ZEIG: Der goldene Streifen liegt so weit hinter dem besten Absprung, dass er
+  // genau dann unter dem eigenen Pferd verschwindet, wenn man drücken soll.
+  const HUERDE = { hoch: 1.2, tief: 0.6 }, ZEIG = 2.6;
+  let nick = 0, nickUhr = 0;
   let bild = {}, boegen = null, kopf = null, ort = 'park', nummer = 0;
 
   const rund = function (a, n) { return ((a % n) + n) % n; };
@@ -73,9 +77,9 @@
     boegen = null; kopf = null; bild = {};
   }
   // paare wie in renn-bilder.js, ich = Platz des eigenen Pferds darin
-  function bereit(paare, neuerOrt, ich) {
+  function bereit(paare, neuerOrt, ich, mitHuerden) {
     const nr = ++nummer, O = ORT[neuerOrt] || ORT.park, F = 'renn-sattel-fern_' + (ORT[neuerOrt] ? neuerOrt : 'park');
-    const brauche = [F, 'renn-sattel-' + O.boden + '1', 'renn-sattel-' + O.boden + '4'].concat(O.baum, O.hecke || []);
+    const brauche = [F, 'renn-sattel-' + O.boden + '1', 'renn-sattel-' + O.boden + '4'].concat(O.baum, O.hecke || [], mitHuerden ? O.huerde : []);
     Object.keys(bild).forEach(function (n) { if (brauche.indexOf(n) < 0) { bild[n].width = 0; delete bild[n]; } });
     if (boegen) boegen.forEach(function (b) { if (b) b.cv.width = 0; });
     boegen = null;
@@ -111,7 +115,13 @@
     const vorn = function (p) { return p.x + p.v * rest + (versatz ? versatz[p.nr].x : 0); };
     seite = quer(me) * BAHN;
     const mx = vorn(me), ph = rund(mx / SPRUNGWEITE, 1), gang = Math.min(1, me.v / 8);
-    const kam = mx - 1.2, F = W * 0.62, wipp = Math.sin(ph * 6.283) * gang, hoch = HOCH + wipp * 0.07, hz = H * 0.36 + wipp * H * 0.008;
+    const kam = mx - 1.2, F = W * 0.62, flug = R.hoehe(st, me, mx), wipp = flug ? 0 : Math.sin(ph * 6.283) * gang;
+    // Im Sprung steigt das Auge mit, der Blick geht erst hoch, dann hinunter; ein gestreiftes Hindernis rüttelt.
+    const steil = R.hoehe(st, me, mx + 0.5) - R.hoehe(st, me, mx - 0.5), dt = Math.max(0, Math.min(0.05, uhr - nickUhr));
+    nickUhr = uhr; nick += (steil - nick) * Math.min(1, dt * 11);
+    const sp = me.sprung, weg = sp && sp.drueber && (sp.wie === 'gestreift' || sp.wie === 'rumpler') ? mx - st.huerden[sp.nr] : -1;
+    const wack = weg >= 0 ? Math.sin(weg * 5) * Math.exp(-weg / 2.2) * (sp.wie === 'rumpler' ? 1.5 : 1) : 0;
+    const hoch = HOCH + wipp * 0.07 + flug * 0.95, hz = H * 0.36 + wipp * H * 0.008 + nick * H * 0.2 + wack * H * 0.025;
     const neig = me.w < 1 ? (me.bahn - me.von) * Math.sin(me.w * 3.14) * 0.022 : 0;
     c.imageSmoothingQuality = 'low';
     c.save(); c.translate(W / 2, hz); c.rotate(-neig); c.scale(1.05, 1.05); c.translate(-W / 2, -hz);
@@ -167,12 +177,17 @@
       c.fillStyle = O.zaun[3];
       for (let i = Math.ceil((kam + 1.1) / 4); i * 4 - kam < 110; i++) { const z = i * 4 - kam, w = Math.max(0.8, 0.07 * F / z); c.fillRect(X(x, z) - w / 2, Y(1.1, z), w, 1.1 * F / z); }
     });
-    // Ziel und Pferde, von hinten nach vorn
+    const naechste = R.naechste(st, me);
+    if (naechste && !me.sprung && st.stufe !== 'schwer') streifen(c, X, Y, naechste.x - R.SPRUNG.VOR + ZEIG - kam, R.HUERDEN[st.stufe], R.lage(me) * BAHN, st.stufe === 'leicht');
+    st.huerden.forEach(function (h) { const z = h - kam; if (z > 0.55 && z < 170) innen.push([z, h]); });
+    innen.sort(fern);
+    // Hürden, Ziel und Pferde, von hinten nach vorn
     innen.forEach(function (e) {
       const z = e[0], k = F / z, p = e[1];
+      if (typeof p === 'number') { huerde(c, bild[O.huerde], X, Y, z); return; }
       if (!p) { zielbogen(c, X(LINKS, z), X(RECHTS, z), Y(5.2, z), Y(4, z), Y(0, z), Math.max(2, Y(0, Math.max(0.8, z - 0.9)) - Y(0, z)), Math.max(2, 0.22 * k)); return; }
-      const im = boegen[p.nr].cv, zb = im.width / 6, zh = im.height / 2, i = p.x <= 0 ? 0 : Math.floor(rund(e[3] / SPRUNGWEITE + p.nr * 0.37, 1) * 12);
-      const h = 2.62 * k, b = h * zb / zh, x = X(e[2], z), y = Y(0, z) - Math.abs(Math.sin(e[3] / SPRUNGWEITE * 6.283 + p.nr)) * 0.05 * k * Math.min(1, p.v / 8);
+      const im = boegen[p.nr].cv, zb = im.width / 6, zh = im.height / 2, sprung = R.hoehe(st, p, e[3]), i = sprung ? 2 : p.x <= 0 ? 0 : Math.floor(rund(e[3] / SPRUNGWEITE + p.nr * 0.37, 1) * 12);
+      const h = 2.62 * k, b = h * zb / zh, x = X(e[2], z), y = Y(sprung, z) - (sprung ? 0 : 1) * Math.abs(Math.sin(e[3] / SPRUNGWEITE * 6.283 + p.nr)) * 0.05 * k * Math.min(1, p.v / 8);
       c.globalAlpha = Math.min(1, (z - 0.7) / 1.1);
       c.fillStyle = 'rgba(16,36,18,0.38)'; c.beginPath(); c.ellipse(x, Y(0, z), 0.62 * k, 0.13 * k, 0, 0, 7); c.fill();
       c.drawImage(im, (i % 6) * zb, Math.floor(i / 6) * zh, zb, zh, x - b / 2, y - h, b, h);
@@ -190,8 +205,8 @@
     }
     c.restore();
     // Eigener Pferdekopf
-    const s = kopf.cv, zb = s.width / 3, zh = s.height / 4, i = me.v > 0.2 ? Math.floor(ph * 12) : 1, sh = Math.min(W * 0.47, H * 0.72);
-    c.drawImage(s, (i % 3) * zb, Math.floor(i / 3) * zh + 1, zb, zh - 1, -W * 0.01 + neig * W * 0.6, H - sh + 4, W * 1.02, sh);
+    const s = kopf.cv, zb = s.width / 3, zh = s.height / 4, i = flug ? (steil > 0.12 ? 1 : steil > -0.12 ? 3 : 2) : me.v > 0.2 ? Math.floor(ph * 12) : 1, sh = Math.min(W * 0.47, H * 0.72) * (1 + nick * 0.22);
+    c.drawImage(s, (i % 3) * zb, Math.floor(i / 3) * zh + 1, zb, zh - 1, -W * 0.01 + neig * W * 0.6, H - sh + 4 + Math.max(0, -nick) * H * 0.1, W * 1.02, sh);
     // Wer neben mir läuft, ist nicht zu sehen: Punkt in der Trikotfarbe am Rand
     neben.forEach(function (p, j) {
       if (!p) return;
@@ -201,7 +216,26 @@
       c.fillStyle = '#fff'; c.strokeStyle = 'rgba(0,0,0,0.55)'; c.lineWidth = 2; const r = j ? 1 : -1;
       c.beginPath(); c.moveTo(x + 11 * r, y); c.lineTo(x - 7 * r, y - 10); c.lineTo(x - 7 * r, y + 10); c.closePath(); c.stroke(); c.fill();
     });
-    return { kam: kam, ich: { quer: seite }, vor: innen.length, neben: neben };
+    return { kam: kam, ich: { quer: seite }, vor: innen.length, neben: neben, flug: flug };
+  }
+  function huerde(c, im, X, Y, z) {
+    [z + HUERDE.tief, z].forEach(function (q, i) {
+      if (q < 0.5) return;
+      const l = X(LINKS, q), o = Y(HUERDE.hoch, q);
+      c.drawImage(im, l, o, X(RECHTS, q) - l, Y(0, q) - o);
+      if (!i) { c.fillStyle = 'rgba(10,14,8,0.35)'; c.fillRect(l, o + (Y(0, q) - o) * 0.12, X(RECHTS, q) - l, (Y(0, q) - o) * 0.88); }
+    });
+  }
+  // Goldener Streifen auf der eigenen Bahn: hell = perfekt, blass (nur Leicht) = gut
+  function streifen(c, X, Y, z, S, quer, breit) {
+    const feld = function (weit, farbe) {
+      const a = Math.max(1, z - weit), b = z + weit;
+      if (b < 1.2 || a > 90) return;
+      c.fillStyle = farbe; c.beginPath();
+      c.moveTo(X(quer - 1.5, a), Y(0, a)); c.lineTo(X(quer + 1.5, a), Y(0, a)); c.lineTo(X(quer + 1.5, b), Y(0, b)); c.lineTo(X(quer - 1.5, b), Y(0, b)); c.fill();
+    };
+    if (breit) feld(S.gut, 'rgba(255,214,90,0.38)');
+    feld(S.perfekt, 'rgba(255,196,20,0.9)');
   }
   function zielbogen(c, l, r, o, u, boden, tief, w) {
     for (let i = 0; i < 12; i++) { c.fillStyle = i & 1 ? '#222' : '#f8f8f2'; c.fillRect(l + (r - l) * i / 12, boden, (r - l) / 12 + 0.5, tief); }

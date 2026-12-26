@@ -25,7 +25,7 @@ const taste=(typ,code)=>{const e=new KeyboardEvent(typ,{code:code,key:code==='Sp
 const Z=()=>T().zustand();
 const pause=()=>new Promise(r=>setTimeout(r,20));
 const warte=async()=>{for(let i=0;i<1500&&T().phase()!=='zaehlen';i++)await pause();bild(1);};
-const zuOrten=()=>{if(!Sport.galopp())Sport.waehlen('galopp');if(Sport.seite()!=='ort')Sport.zeigen('ort');}, meinOrt=()=>localStorage.getItem('kinderspiele.pferdesport.galopp.ort')||'park';
+const zuOrten=()=>{if(Sport.art()!=='galopp')Sport.waehlen('galopp');if(Sport.seite()!=='ort')Sport.zeigen('ort');}, meinOrt=()=>localStorage.getItem('kinderspiele.pferdesport.galopp.ort')||'park';
 const start=async(k,wo)=>{if(k)$(k).click();else{zuOrten();$('orte').querySelector('[data-id='+(wo||meinOrt())+']').click();}await warte();};
 const auswahl=()=>{zuOrten();$('aussehen-knopf').click();};
 const kachel=(art,id)=>document.querySelector('.kachelwahl[data-art="'+art+'"][data-id="'+id+'"]');
@@ -183,6 +183,46 @@ L.push(__err.length?'FEHLER Seite: '+__err.join('; '):'ok    keine Fehlermeldung
 const p=document.createElement('pre'); p.id='aus'; p.textContent=L.join('\n'); document.body.appendChild(p);
 })();
 """
+# Hindernisrennen: Knöpfe, Tasten, Zählen, Hürden im Bild, ganzes Rennen, Rekord
+HINDERNIS = GEMEINSAM + r"""
+(async()=>{try{
+const K='kinderspiele.pferdesport.', kasten=e=>e.getBoundingClientRect(), drin=e=>{const k=kasten(e);return k.left>=-0.5&&k.top>=-0.5&&k.right<=innerWidth+0.5&&k.bottom<=innerHeight+0.5&&k.width>0;};
+const frei=(a,b)=>{const x=kasten(a),y=kasten(b);return x.right<=y.left+1||y.right<=x.left+1||x.bottom<=y.top+1||y.bottom<=x.top+1;};
+const los=async o=>{if(Sport.art()!=='hindernis')Sport.waehlen('hindernis');if(Sport.seite()!=='ort')Sport.zeigen('ort');$('orte').querySelector('[data-id='+(o||'park')+']').click();await warte();};
+const tipp=c=>{taste('keydown',c);taste('keyup',c);};
+bild(3); $('sport-hindernis').click();
+sag('Hindernisrennen: vier Orte, drei Stufen, voreingestellt Leicht', $('ort-titel').textContent==='Hindernisrennen'&&[...$('orte').children].map(b=>b.dataset.id).join()==='park,turnier,strand,winter'&&$('stufen').querySelector('.gewaehlt').dataset.id==='leicht'&&!$('tipp').hidden);
+{ const l=[$('ort-zurueck'),$('ort-titel'),$('aussehen-knopf'),...$('stufen').children,...$('orte').children,$('tipp')]; sag('Ortswahl passt', l.every(drin)&&l.every((a,i)=>l.slice(i+1).every(b=>frei(a,b)))); }
+$('aussehen-knopf').click(); sag('Pferd und Farbe', !$('renn-start').hidden&&$('renn-titel').textContent==='Hindernisrennen'); $('renn-menue').click(); sag('zurück zu den Orten', !$('ort-schirm').hidden);
+for(const [ort,h] of [['turnier','hecke'],['strand','reisig'],['winter','winter'],['park','reisig']]){ await los(ort); const n=RennSattel.geladen().filter(x=>x.includes('huerde')); sag(ort+': richtige Hürde geladen', T().sattel()&&n.join()==='renn-huerde-'+h, n.join()); $('renn-ende').click(); }
+await los(); bild(170);
+const kn=[$('renn-gas'),$('renn-sprung'),$('bahn-hoch'),$('bahn-runter'),$('renn-ende'),$('pause-knopf')];
+sag('Knöpfe passen, groß genug, nichts überlappt', kn.every(drin)&&kn.slice(0,2).every(b=>kasten(b).width>=90)&&kn.every((a,i)=>kn.slice(i+1).every(b=>frei(a,b))));
+sag('Hürden stehen auf der Streckenleiste', $('strecke').querySelectorAll('b').length===6);
+const ich=()=>Z().pferde[0], bis=(d,f)=>{for(let i=0;i<4000&&Renn.naechste(Z(),ich())&&Renn.naechste(Z(),ich()).rest>d;i++){if(f)f();bild(1);}};
+const texte=new Set(); bis(0.25,()=>{if(+$('zaehler').style.opacity)texte.add($('zaehler-zahl').textContent);});
+sag('Leicht zählt 3, 2, 1, Hopp und der Knopf leuchtet', [...texte].join()==='3,2,1,Hopp'&&$('renn-sprung').classList.contains('jetzt'), [...texte].join());
+sag('Zähler verdeckt weder Leiste noch Knöpfe', frei($('zaehler'),$('strecke'))&&kn.every(k=>frei($('zaehler'),k)));
+zeiger('pointerdown',5,$('renn-sprung')); zeiger('pointerup',5); bild(1);
+sag('Knopf „Sprung“ springt, Perfekt', ich().sprung&&ich().zahl.perfekt===1&&$('meldung').textContent==='Perfekt!'); let h=0; for(let i=0;i<70;i++){bild(1);h=Math.max(h,T().lage().flug);} sag('das Bild hebt ab und landet wieder', h>1.1&&T().lage().flug===0, h.toFixed(2)+' m');
+bis(10); tipp('Enter'); sag('viel zu früh: Hinweis, kein Sprung', !ich().sprung&&$('hinweis').textContent==='Zu früh!'); bis(4.5); tipp('Enter'); bild(1); sag('Enter springt; zu früh gestreift', ich().zahl.gestreift===1); let v=ich().v; for(let i=0;i<60&&$('meldung').textContent!=='Gestreift!';i++)bild(1); sag('gestreift: Meldung und langsamer', $('meldung').textContent==='Gestreift!'&&ich().v<v-1);
+for(let i=0;i<1500&&ich().zahl.rumpler<1;i++)bild(1); bild(8); sag('nicht gedrückt: Meldung, das Rennen geht weiter', ich().zahl.rumpler===1&&$('meldung').textContent==='Sprung verpasst!'&&T().phase()==='lauf');
+taste('keydown','ArrowUp'); bild(120); const v1=ich().v; taste('keyup','ArrowUp'); bild(60); sag('„Schneller“ loslassen: langsamer', ich().v<v1-0.5, v1.toFixed(1)+' auf '+ich().v.toFixed(1));
+{ taste('keydown','Space'); taste('keyup','Space'); const t=Z().t; tipp('Enter'); bild(30); sag('Leertaste = Pause, in der Pause kein Sprung', !$('pause').hidden&&Z().t===t&&!ich().sprung); taste('keydown','Space'); taste('keyup','Space'); bild(5); sag('weiter', Z().t>t); }
+$('renn-ende').click(); sag('Abbruch zählt nicht, zurück zu den Orten', !$('ort-schirm').hidden&&localStorage.getItem(K+'hindernis.rekord.leicht')===null&&$('renn-sprung').hidden);
+await los('strand'); let ab=0; for(let i=0;i<9000&&T().phase()!=='ergebnis';i++){if(T().phase()==='lauf'){reiten();const n=Renn.naechste(Z(),ich());if(n&&n.rest<0.6&&!ich().sprung){tipp('Enter');ab++;}}bild(1);}
+const rek=JSON.parse(localStorage.getItem(K+'hindernis.rekord.leicht')||'null');
+sag('ganzes Rennen: sechs perfekte Sprünge, Ergebnis nennt sie', T().phase()==='ergebnis'&&ab===6&&$('re-warten').textContent==='Sprünge: 6 perfekt', $('re-platz').textContent+' '+$('re-zeit').textContent+' '+$('re-warten').textContent);
+sag('eigener Rekord, der vom Galopprennen bleibt leer', rek&&rek.platz>=1&&localStorage.getItem(K+'galopp.rekord.mittel')===null&&localStorage.getItem(K+'hindernis.ort')==='strand');
+sag('Ergebnis passt', drin($('renn-nochmal'))&&[...$('re-liste').children].every(drin)&&drin($('re-warten')));
+$('renn-zurueck').click(); sag('Rekord steht bei den Orten, die Erklärung ist weg', $('rekord').textContent.startsWith('Rekord: Platz')&&$('tipp-text').hidden);
+$('stufen').querySelector('[data-id=schwer]').click(); await los(); bild(170); let gez=false; bis(0.5,()=>{gez=gez||+$('zaehler').style.opacity>0;}); sag('Schwer: zehn Hürden, kein Zählen', Z().huerden.length===10&&!gez); $('renn-ende').click();
+await start(); sag('Galopprennen danach: keine Hürden, kein Sprungknopf', !Z().huerden.length&&$('renn-sprung').hidden&&!RennSattel.geladen().some(x=>x.includes('huerde'))); $('renn-ende').click();
+}catch(x){L.push('FEHLER '+x.stack)}
+L.push(__err.length?'FEHLER Seite: '+__err.join('; '):'ok    keine Fehlermeldungen');
+const p=document.createElement('pre'); p.id='aus'; p.textContent=L.join('\n'); document.body.appendChild(p);
+})();
+"""
 FOTO = GEMEINSAM + r"""
 (async()=>{
 bild(3); auswahl(); kachel('pferd','fuchs').click(); kachel('trikot','gelb').click(); $('renn-menue').click(); stufe('schwer');
@@ -219,12 +259,12 @@ with tempfile.TemporaryDirectory(prefix='renntest-', ignore_cleanup_errors=True)
             text = html.unescape(m.group(1)) if m else 'FEHLER keine Ausgabe'
             alles &= 'FEHLER' not in text
             print('--- %s ---\n%s' % (name, text), flush=True)
-        for name, groesse in groessen:
-            d = lauf(ordner, seite(ordner, SATTEL), groesse, '--dump-dom').stdout.decode('utf-8', 'replace')
+        for was, probe, name, groesse in [('Aus dem Sattel', SATTEL, *g) for g in groessen] + [('Hindernisrennen', HINDERNIS, *g) for g in groessen + [('kleines Handy quer', (667, 375))]]:
+            d = lauf(ordner, seite(ordner, probe), groesse, '--dump-dom').stdout.decode('utf-8', 'replace')
             m = re.search(r'<pre id="aus">(.*?)</pre>', d, re.S)
             text = html.unescape(m.group(1)) if m else 'FEHLER keine Ausgabe'
             alles &= 'FEHLER' not in text
-            print('--- Aus dem Sattel, %s ---\n%s' % (name, text), flush=True)
+            print('--- %s, %s ---\n%s' % (was, name, text), flush=True)
     if bilder:
         bilder.mkdir(parents=True, exist_ok=True)
         for name, groesse in groessen:

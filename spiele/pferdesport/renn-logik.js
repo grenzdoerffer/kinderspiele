@@ -1,7 +1,8 @@
 // Regeln für das Galopprennen, ohne Zeichnung und ohne Oberfläche. Gerechnet wird in festen kleinen
 // Zeitschritten, deshalb ist das Ergebnis bei 30, 60 oder 120 Bildern pro Sekunde gleich.
 // Längen in Metern, Zeiten in Sekunden. x = Stelle der Nase. Bahn 0 ist die hinterste, 5 die vorderste.
-// Später kommen Hürden als eigene Einträge in STUFEN bzw. eigene Regeln dazu; die Zeichnung liest nur den Zustand.
+// Hindernisrennen: dieselben Regeln, dazu Hürden (st.huerden, Stufen in HUERDEN) mit Absprungpunkt; ohne Hürden ändert sich nichts.
+// Die Zeichnung liest nur den Zustand.
 (function (wurzel) {
   'use strict';
 
@@ -28,6 +29,15 @@
     mittel: { name: 'Mittel', zeiten: [53.1, 53.7, 54.4, 55.1, 56.0] },
     schwer: { name: 'Schwer', zeiten: [52.5, 52.9, 53.3, 53.8, 54.6] },
     meister: { name: 'Meister', zeiten: [52.2, 52.6, 53.0, 53.5, 54.3] }
+  };
+  // Hindernisrennen. VOR: bester Absprung so weit vor der Hürde (Nase), LANG: ganzer Sprung, HOCH: Scheitel, FINGER: Ausgleich für
+  // die Verzögerung beim Tippen (Sekunden). Neben dem besten Punkt: bis "perfekt" bzw. "gut" Meter, bis WEIT gestreift, sonst kein Sprung.
+  const SPRUNG = { VOR: 6.3, LANG: 14, HOCH: 1.25, WEIT: 6.4, FINGER: 0.04, ZITTER: 6, KRAFT: 0.05,
+    gestreift: { v: 12, kraft: 0.05 }, rumpler: { v: 9.5, kraft: 0.08 } };
+  const HUERDEN = {
+    leicht: { name: 'Leicht', stellen: [110, 240, 340, 470, 590, 720], perfekt: 1.6, gut: 3.6, zeiten: [52.9, 53.6, 54.4, 55.2, 56.2] },
+    mittel: { name: 'Mittel', stellen: [100, 215, 300, 365, 440, 530, 600, 720], perfekt: 1.3, gut: 2.8, zeiten: [52.5, 53.0, 53.6, 54.4, 55.4] },
+    schwer: { name: 'Schwer', stellen: [90, 145, 225, 290, 355, 440, 505, 570, 625, 715], perfekt: 1.0, gut: 2.2, zeiten: [51.7, 52.1, 52.7, 53.4, 54.4] }
   };
   // Angezeigte Stufen: allein ohne die leichteste, dafür mit "meister" als Schwer; zu zweit mit den alten Namen.
   // An den Kennungen hängen die Rekorde, nie ändern.
@@ -71,8 +81,8 @@
   // Gleiche Stufe, Saat und Eingaben ergeben auf jedem Gerät genau dasselbe Rennen: hier nur + - * / und Vergleiche
   // benutzen, nie Math.sin, Math.pow oder Ähnliches (das rechnen Browser verschieden).
   // Aussehen (Pferd, Trikot) vergibt die Oberfläche.
-  function neu(stufe, saat, menschen, ich) {
-    const S = STUFEN[stufe] || STUFEN.leicht, r = zufall(saat === undefined ? 1 : saat);
+  function neu(stufe, saat, menschen, ich, mitHuerden) {
+    const L = mitHuerden ? HUERDEN : STUFEN, S = L[stufe] || L.leicht, r = zufall(saat === undefined ? 1 : saat);
     const zeiten = mischen(S.zeiten.map(function (z) { return z + (r() * 0.7 - 0.35); }), r);
     const teil = mischen(EINTEILUNG.slice(), r);
     const zwei = menschen === 2;
@@ -86,7 +96,9 @@
       g.ziel = zeiten[i]; g.a = teil[i];
       liste.push(g);
     }
-    return Object.assign(new Zustand(), { stufe: STUFEN[stufe] ? stufe : 'leicht', t: 0, pferde: liste, ich: ich || 0, ende: false, ereignisse: [] });
+    const huerden = mitHuerden ? S.stellen.map(function (x) { return x + (r() * 2 - 1) * SPRUNG.ZITTER; }) : [];
+    if (mitHuerden) liste[0].zahl = { perfekt: 0, gut: 0, gestreift: 0, rumpler: 0 };
+    return Object.assign(new Zustand(), { stufe: L[stufe] ? stufe : 'leicht', huerden: huerden, t: 0, pferde: liste, ich: ich || 0, ende: false, ereignisse: [] });
   }
 
   // Gemeldet wird nur, was das eigene Pferd betrifft.
@@ -114,12 +126,61 @@
   // Eigener Bahnwechsel: -1 = nach hinten (▲), +1 = nach vorn (▼)
   function bahnwechsel(st, richtung, nr) {
     const p = st.pferde[nr === undefined ? st.ich : nr];
-    if (p.w < 1 || p.zeit !== null) return false;
+    if (p.w < 1 || p.zeit !== null || p.sprung) return false;         // im Sprung geht es geradeaus
     const ok = wechseln(st, p, richtung);
     if (!ok) melden(st, p, 'belegt');
     return ok;
   }
   function gas(st, an, nr) { st.pferde[nr === undefined ? st.ich : nr].gas = !!an; }
+
+  // ---------- Hürden ----------
+  // Nächste Hürde und wie weit es bis zum besten Absprung ist (negativ: schon vorbei)
+  function naechste(st, p) {
+    const nr = p.huerde || 0;
+    return nr < st.huerden.length ? { nr: nr, x: st.huerden[nr], rest: st.huerden[nr] - SPRUNG.VOR - p.x } : null;
+  }
+  // Der Knopf "Sprung". Viel zu früh gedrückt springt das Pferd nicht.
+  function springen(st, nr) {
+    const p = st.pferde[nr === undefined ? st.ich : nr], h = naechste(st, p);
+    if (!h || p.sprung || p.zeit !== null || st.ende) return false;
+    const d = h.rest + p.v * SPRUNG.FINGER, a = Math.abs(d), S = HUERDEN[st.stufe];
+    if (d > SPRUNG.WEIT) { if (d < 16) melden(st, p, 'zufrueh'); return false; }
+    abheben(st, p, h.nr, a <= S.perfekt ? 'perfekt' : a <= S.gut ? 'gut' : 'gestreift', SPRUNG.LANG, SPRUNG.HOCH, d);
+    return true;
+  }
+  function abheben(st, p, nr, wie, lang, hoch, d) {
+    p.sprung = { nr: nr, von: p.x, lang: lang, hoch: hoch, wie: wie, drueber: false };
+    p.huerde = nr + 1; p.zahl[wie]++;
+    if (wie === 'perfekt') p.kraft = Math.min(1, p.kraft + SPRUNG.KRAFT);
+    melden(st, p, 'ab', { wie: wie, d: d });
+  }
+  function huerdenSchritt(st, p) {
+    const s = p.sprung;
+    if (s) {
+      if (!s.drueber && p.x >= st.huerden[s.nr]) {
+        s.drueber = true;
+        const f = SPRUNG[s.wie];
+        if (f) { p.v = Math.min(p.v, f.v); p.kraft = Math.max(0, p.kraft - f.kraft); }
+        melden(st, p, 'drueber', { wie: s.wie });
+      }
+      if (p.x >= s.von + s.lang) { p.sprung = null; melden(st, p, 'land', { wie: s.wie }); }
+      return;
+    }
+    const h = naechste(st, p);                       // nicht gedrückt: Das Pferd rumpelt hinüber, es stürzt nie
+    if (h && p.x >= h.x - 1.2) abheben(st, p, h.nr, 'rumpler', 6, 0.7, h.rest);
+  }
+  // Höhe über dem Boden an der Stelle x (für das Bild). Gegner springen immer am besten Punkt.
+  function hoehe(st, p, x) {
+    let von = 0, lang = SPRUNG.LANG, hoch = SPRUNG.HOCH;
+    if (p.mensch) { if (!p.sprung) return 0; von = p.sprung.von; lang = p.sprung.lang; hoch = p.sprung.hoch; }
+    else {
+      const h = st.huerden.filter(function (q) { return x > q - SPRUNG.VOR && x < q - SPRUNG.VOR + SPRUNG.LANG; })[0];
+      if (h === undefined) return 0;
+      von = h - SPRUNG.VOR;
+    }
+    const t = ((x - von) / lang - 0.08) / 0.84;
+    return t > 0 && t < 1 ? hoch * 4 * t * (1 - t) : 0;
+  }
 
   // Nächstes Pferd vor p auf einer gemeinsamen Bahn
   function vordermann(st, p) {
@@ -145,7 +206,7 @@
   // Gegner, die auflaufen, suchen eine freie Nachbarbahn.
   function ausweichen(st, p, dt) {
     p.warte -= dt;
-    if (p.warte > 0 || p.w < 1) return;
+    if (p.warte > 0 || p.w < 1 || (st.huerden.length && hoehe(st, p, p.x) > 0)) return;
     const v = vordermann(st, p);
     if (!v || v.x - p.x > 5.5) return;
     const wunsch = wunschTempo(st, p, 0);
@@ -201,6 +262,7 @@
     st.t += dt;
 
     menschen.forEach(function (p) {
+      if (p.zahl && p.zeit === null) huerdenSchritt(st, p);
       if (!p.spurt && p.x >= WERTE.laenge - WERTE.spurtAb) { p.spurt = true; melden(st, p, 'spurt'); }
     });
     if (st.pferde.every(function (p) { return p.zeit !== null; }) || st.t > 150) st.ende = true;
@@ -241,10 +303,10 @@
     });
   }
   function sterne(p) { return p <= 3 ? 4 - p : 0; }
-  function krone(st) { return st.stufe === (st.pferde[1].mensch ? 'schwer' : 'meister') && platz(st) === 1; }
+  function krone(st) { return st.huerden.length ? st.stufe === 'schwer' && platz(st) === 1 : st.stufe === (st.pferde[1].mensch ? 'schwer' : 'meister') && platz(st) === 1; }
   function besser(neuE, alt) { return !alt || neuE.platz < alt.platz || (neuE.platz === alt.platz && neuE.zeit < alt.zeit); }
 
-  const Renn = { WERTE: WERTE, STUFEN: STUFEN, ALLEIN: ALLEIN, ZU_ZWEIT: ZU_ZWEIT, neu: neu, schritt: schritt, weiter: weiter, gas: gas, bahnwechsel: bahnwechsel,
+  const Renn = { WERTE: WERTE, STUFEN: STUFEN, HUERDEN: HUERDEN, SPRUNG: SPRUNG, springen: springen, naechste: naechste, hoehe: hoehe, ALLEIN: ALLEIN, ZU_ZWEIT: ZU_ZWEIT, neu: neu, schritt: schritt, weiter: weiter, gas: gas, bahnwechsel: bahnwechsel,
     platz: platz, rangliste: rangliste, sterne: sterne, krone: krone, besser: besser, frei: frei, belegt: belegt, zufall: zufall, kopie: kopie, lage: lage };
   if (typeof module !== 'undefined' && module.exports) module.exports = Renn;
   else wurzel.Renn = Renn;
