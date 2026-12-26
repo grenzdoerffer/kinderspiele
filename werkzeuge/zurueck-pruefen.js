@@ -18,6 +18,7 @@ const zeig = (an, aus) => `(()=>{${JSON.stringify(aus)}.forEach(i=>{const e=docu
 // Je Seite: Liste von [Name des Bildschirms, Schritt dorthin (JS), Wartezeit ms]
 const SEITEN = {
   startseite: ['index.html', [['feedback', klick('#feedback-knopf'), 300], ['feedback-danke', zeig(['feedback-danke'], ['feedback-form'])]]],
+  datenschutz: ['datenschutz.html', [['seite', '']]],
   seifenblasen: ['spiele/seifenblasen/', [['start', ''], ['spiel', klick('.stufe-knopf'), 500],
     ['ergebnis', zeig(['ergebnis-schirm'], [])]]],
   sudoku: ['spiele/sudoku/', [['start', ''], ['spiel', klick('.stufe-knopf'), 500],
