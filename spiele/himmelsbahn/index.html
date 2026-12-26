@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Himmelsbahn</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<link rel="manifest" href="../../manifest.json?v=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Spiele">
+<link rel="apple-touch-icon" href="../../icon-180.png?v=1.0">
+<meta name="theme-color" content="#3D5A80">
+<link rel="stylesheet" href="../../css/leiste.css?v=1.0">
+<link rel="stylesheet" href="../../css/zurueck.css?v=1.0">
+<link rel="stylesheet" href="../../css/pause.css?v=1.0">
+<link rel="stylesheet" href="stil.css?v=1.0">
+</head>
+<body>
+<div class="ios-leiste" aria-hidden="true" style="background-color: #0a0e18"></div>
+<canvas id="bild" aria-label="Himmelsbahn"></canvas>
+
+<main id="start" class="schirm">
+  <a id="menue-knopf" class="zurueck-knopf" href="../../index.html?v=1.0">Zurück</a>
+  <h1>Himmelsbahn</h1>
+  <div class="strecken" role="group" aria-label="Strecke">
+    <button id="strecke-grusel" type="button" data-strecke="grusel" aria-pressed="true"><img alt="" src="grusel.webp?v=1.0"><b>Gruselbahn</b><span>lang</span></button>
+    <button id="strecke-neon" type="button" data-strecke="neon" aria-pressed="false"><img alt="" src="neon.webp?v=1.0"><b>Neonstadt</b><span>lang</span></button>
+    <button id="strecke-wolken" type="button" data-strecke="wolken" aria-pressed="false"><img alt="" src="wolken.webp?v=1.0"><b>Wolkenbahn</b><span>kurz</span></button>
+  </div>
+  <div class="wagen" role="group" aria-label="Fahrzeug">
+    <button id="wagen-phantom" type="button" data-wagen="phantom" aria-pressed="true"><img alt=""><i><b>Phantom</b><span>schnell, driftet</span></i></button>
+    <button id="wagen-brecher" type="button" data-wagen="brecher" aria-pressed="false"><img alt=""><i><b>Brecher</b><span>starker Grip</span></i></button>
+  </div>
+  <div class="stufen" role="group" aria-label="Stufe wählen und losfahren">
+    <button id="stufe-leicht" type="button" data-stufe="leicht"><b>Leicht</b><span></span></button>
+    <button id="stufe-mittel" type="button" data-stufe="mittel"><b>Mittel</b><span></span></button>
+    <button id="stufe-schwer" type="button" data-stufe="schwer"><b>Schwer</b><span></span></button>
+  </div>
+  <div class="version">Version 1.0</div>
+</main>
+
+<section id="spiel" hidden>
+  <button id="ende" class="zurueck-knopf" type="button">Zurück</button>
+  <div id="anzeige"><span id="zeit">0,0</span><span id="sterne"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1 19 12 12 23 5 12z"/></svg><i id="sternzahl">0</i></span></div>
+  <div id="weg" aria-hidden="true"><i></i></div>
+  <p id="ruf" aria-live="polite"></p>
+  <div id="links" class="taste" data-t="links" aria-label="Links lenken"><svg viewBox="0 0 24 24"><path d="M15.500 4 7 12l8.500 8"/></svg></div>
+  <div id="rechts" class="taste" data-t="rechts" aria-label="Rechts lenken"><svg viewBox="0 0 24 24"><path d="M8.500 4 17 12l-8.500 8"/></svg></div>
+  <div id="bremse" class="taste" data-t="bremse">Bremse</div>
+  <div id="gas" class="taste" data-t="gas">Gas</div>
+  <div id="tempo" aria-hidden="true"><b>0</b> km/h</div>
+</section>
+
+<section id="ergebnis" class="schirm" hidden>
+  <button id="ergebnis-zurueck" class="zurueck-knopf" type="button">Zurück</button>
+  <h2 id="urteil">Im Ziel</h2>
+  <p id="werte"></p>
+  <p id="best"></p>
+  <button id="nochmal" class="gross" type="button">Nochmal</button>
+</section>
+
+<p id="laden">Strecke wird gebaut …</p>
+<p id="messen" hidden></p>
+<script src="three.min.js?v=1.0"></script>
+<script src="strecke.js?v=1.0"></script>
+<script src="fahrt.js?v=1.0"></script>
+<script src="klang.js?v=1.0"></script>
+<script src="teile.js?v=1.0"></script>
+<script src="deko.js?v=1.0"></script>
+<script src="welt.js?v=1.0"></script>
+<script src="../../js/pause.js?v=1.0"></script>
+<script src="spiel.js?v=1.0"></script>
+</body>
+</html>

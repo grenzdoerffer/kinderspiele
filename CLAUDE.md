@@ -70,6 +70,7 @@ Mehrere Sitzungen arbeiten gleichzeitig, jede in ihrem Ordner, alle auf `main`, 
 | C:\SPIELE | Startseite und Gemeinsames | `start` |
 | C:\SPIELE-RHYTHMUS | Rhythmus | `rhythmus` |
 | C:\SPIELE-RENNEN | Rennen | `rennen` |
+| C:\SPIELE-HIMMELSBAHN | Himmelsbahn (Quelle in `spiel\`, Auszug der Webseite in `netz\`, übertragen mit `werkzeug\ausliefern.py`; nutzt als Ausnahme die mitgelieferte 3D-Bibliothek three.js) | `himmelsbahn` |
 | C:\SPIELE-ORCA | Orca-Sprung | `orca` |
 | C:\SPIELE-SEIFENBLASEN | Seifenblasen | `seifenblasen` |
 | C:\SPIELE-SUDOKU | Sudoku | `sudoku` |

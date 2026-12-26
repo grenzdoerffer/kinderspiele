@@ -2,7 +2,7 @@
 // genau ein Knopf, 10 px vom sicheren Rand, 112 x 52 px, ganz antippbar; kein Text und kein Knopf liegt darunter.
 // Vier Fenstergrößen, jeweils ohne und mit nachgestelltem Geräterand.
 // Aufruf:  node werkzeuge/zurueck-pruefen.js [seite,seite] [Ordner für Bildschirmfotos]   -> "GESAMT: OK"
-// Seiten: seifenblasen sudoku orca frechdachse pferdesport rhythmus daecherkatze wuerfel rennen modenschau
+// Seiten: seifenblasen sudoku orca frechdachse pferdesport rhythmus daecherkatze wuerfel himmelsbahn rennen modenschau
 //         blechkrawall ballduell vierballons dreier zuzweit denksport bilderraetsel lichteraus leitungen schiebebild wimmelbild verbindungsprobe liederheft startseite. Neues Spiel: unten bei SEITEN eintragen.
 'use strict';
 const fs = require('fs'), path = require('path'), http = require('http'), os = require('os');
@@ -47,6 +47,7 @@ const SEITEN = {
     ['ziel', zeig(['ziel-schirm'], ['ende-knopf', 'karte', 'steuer', 'anzeige'])],
     ['abgestuerzt', zeig(['aus-schirm'], ['ziel-schirm'])]]],
   wuerfel: ['spiele/wuerfel/', [['spiel', ''], ['sechs', '[...document.querySelectorAll("#anzahl button")].pop().click()', 900]]],
+  himmelsbahn: ['spiele/himmelsbahn/', [['start', '', 3500], ['spiel', klick('[data-stufe=leicht]'), 1500], ['ergebnis', zeig(['ergebnis'], ['spiel'])]]],
   rennen: ['spiele/rennen/', [['start', '', 1500], ['einstellungen', klick('#pille-steuer'), 500],
     ['laden', 'document.getElementById("einstellfenster").style.display="none";document.getElementById("ladeschirm").style.display="flex"'],
     ['rennen', 'document.getElementById("ladeschirm").style.display="none";' + klick('.welt'), 6000],

@@ -29,6 +29,7 @@ const SPIELE = {
   rhythmus: { frage: '?test=1', start: [['', 1500], [klick('.lied-knopf'), 700], [klick('#wahl-los'), 3000]], zeit: '__rhythmusTest.zeit()', amStart: '__rhythmusTest.phase()==="start"', zaehlt: 2100 },
   blechkrawall: { start: [['localStorage.setItem("kinderspiele.blechkrawall.uebung","fertig")', 100], [klick('#frei-knopf'), 300], [klick('#gegner-wahl [data-id=kralle]'), 5500]],
     zeit: 'BlechkrawallTest.spiel().zeit', amStart: '!document.getElementById("gegner-schirm").hidden', hinten: 'buehne', taste: ['KeyP', 'p', 80] },
+  himmelsbahn: { start: [['new Promise(r=>{const u=setInterval(()=>{if(window.Himmelsbahn){clearInterval(u);r()}},50)})', 200], [klick('[data-stufe=leicht]'), 1500]], zeit: 'Himmelsbahn.stand().uhr', amStart: 'Himmelsbahn.lage()==="start"' },
   rennen: { start: [[klick('.welt'), 100], ['new Promise(r=>{const u=setInterval(()=>{if(Rennen.Lauf.phase==="rennen"){clearInterval(u);r()}},50)})', 1200]],
     zeit: 'Rennen.Lauf.zeit', amStart: 'document.getElementById("startschirm").style.display!=="none"', zaehlt: 2100 },
   pferdesport: { start: [[klick('#sport-springen'), 200], [klick('#orte button'), 2000], ['window.dispatchEvent(new KeyboardEvent("keydown",{code:"ArrowUp",key:"ArrowUp"}))', 1200]],

@@ -212,3 +212,8 @@ Alle Stücke sind gemeinfrei. Übernommen sind nur Töne und Längen, die Melodi
 ## Schiebebild (spiele/schiebebild/)
 
 - Alle Bilder samt Kachel (kachel.webp) sind selbst im Code gezeichnet, die Töne im Code erzeugt.
+
+## Himmelsbahn (spiele/himmelsbahn/)
+
+- 3D-Bibliothek three.js r160 (`three.min.js`): MIT-Lizenz, Text in `three-LIZENZ.txt`. Mitgeliefert, kein Nachladen aus dem Netz.
+- Strecken, Fahrzeuge, Umgebungen und Klänge: selbst entworfen und im Spiel berechnet. Streckenbilder sind Aufnahmen aus dem Spiel. Kachelbild selbst erzeugt mit Z-Image-Turbo (Apache 2.0), Dezember 2026.
