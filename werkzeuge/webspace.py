@@ -1,13 +1,12 @@
 # Bringt den veröffentlichten Stand (origin/main) auf den eigenen Webspace, hinter die Anmeldeseite.
 # Aufruf:  python werkzeuge/webspace.py              hochladen, was sich geändert hat (macht veroeffentlichen.py von selbst)
-#          python werkzeuge/webspace.py einrichten   Zugang und Passwort der Seite eintragen (nur der Betreiber, von Hand)
-#          python werkzeuge/webspace.py passwort     neues Passwort für die Seite, alle Geräte melden sich neu an
+#          Zugang und Passwort der Seite trägt der Betreiber von Hand ein: werkzeuge/webspace_fenster.py
 #          python werkzeuge/webspace.py pruefen URL  nachsehen, ob ohne Anmeldung wirklich nichts herauskommt
 # Der FTP-Zugang liegt nur auf diesem PC, verschlüsselt für dieses Windows-Konto. Übertragen wird nur mit TLS.
 # Welche Dateien oben sind, merkt sich .htstand.json auf dem Webspace. Was nicht von hier stammt, bleibt unberührt.
 import sys
 sys.stdout.reconfigure(encoding='utf-8')
-import ctypes, ctypes.wintypes, getpass, hashlib, io, json, msvcrt, os, pathlib, secrets, shutil, subprocess, tarfile, tempfile, time, unicodedata
+import contextlib, ctypes, ctypes.wintypes, hashlib, io, json, msvcrt, os, pathlib, secrets, shutil, subprocess, tarfile, tempfile, time, unicodedata
 import urllib.error, urllib.request
 from urllib.parse import quote
 
@@ -140,15 +139,17 @@ def rang(n):
     return 100 + (n.endswith('.html')) + (n == 'index.html')
 
 
-def hochladen(ftp):
+def hochladen(ftp, sagen=lambda t: print('  ' + t, flush=True)):
     if QUELLE == 'origin/main':
         git('fetch', '-q', 'origin')
     d = soll()
     roh = ftp.holen(STAND)
     if roh is None:
-        fremd = ftp.namen()
-        if fremd:
-            raise Fehler('Der Ordner auf dem Webspace ist nicht leer und gehört nicht zur Spieleseite: %s. Es wurde nichts geändert.' % ', '.join(sorted(fremd)[:8]))
+        # Ein abgebrochener erster Lauf hat schon den Schutz hinterlassen, dann geht es einfach weiter.
+        schutz = ftp.holen('.htaccess')
+        fremd = [n for n in ftp.namen() if n != '.ftpquota']
+        if fremd and not (schutz or b'').startswith(b'# SPIELESEITE:'):
+            raise Fehler('In diesem Ordner auf dem Webspace liegt schon etwas anderes: %s. Es wurde nichts geändert. Landet der Zugang nicht direkt im Ordner der Spieleseite, trag bei "Ordner" den Namen ein, zum Beispiel probe.spiele-ag.de.' % ', '.join(sorted(fremd)[:8]))
     ist = json.loads(roh) if roh else {}
     neu = sorted((n for n in d if ist.get(n) != d[n][0]), key=lambda n: (rang(n), n))
     weg = [n for n in ist if n not in d]
@@ -172,7 +173,7 @@ def hochladen(ftp):
                 ist[n] = d[n][0]
             merken()
             fertig += len(paket)
-            print('  %d von %d Dateien' % (fertig, len(neu)), flush=True)
+            sagen('%d von %d Dateien' % (fertig, len(neu)))
         if weg:
             ftp.loeschen(weg)
             for n in weg:
@@ -189,19 +190,8 @@ def frage(t, geheim=False):
     return getpass.getpass(t + ' ') if geheim else input(t + ' ')
 
 
-def seiten_passwort(ftp):
-    print('\nJetzt das Passwort für die Spieleseite. Du legst es selbst fest und gibst es Familie und Freunden.')
-    while True:
-        a = unicodedata.normalize('NFC', frage('Neues Passwort (mindestens 8 Zeichen, wird nicht angezeigt):', True).strip())
-        if not a:
-            raise Fehler('Kein Passwort eingegeben.')
-        if len(a) < 8 or len(a.encode()) > 200:
-            print('Bitte mindestens 8 Zeichen.')
-            continue
-        if a != unicodedata.normalize('NFC', frage('Noch einmal:', True).strip()):
-            print('Die beiden Eingaben sind verschieden.')
-            continue
-        break
+def seiten_passwort(ftp, a):
+    a = unicodedata.normalize('NFC', a.strip())
     salz = secrets.token_bytes(16)
     wert = {'wert': hashlib.pbkdf2_hmac('sha256', a.encode(), salz, RUNDEN).hex(), 'salz': salz.hex(), 'runden': RUNDEN, 'kennung': secrets.token_hex(8)}
     f, n = tempfile.mkstemp()
@@ -213,19 +203,30 @@ def seiten_passwort(ftp):
         os.unlink(n)
 
 
-def einrichten():
-    print('Spieleseite einrichten\n\nZugang zum Webspace (FTP), wie bei der Vermittlung. Er bleibt verschlüsselt auf diesem PC.')
-    g = {'server': frage('Server (z. B. w0123456.kasserver.com):').strip().removeprefix('ftp://').strip('/'), 'name': frage('Benutzername:').strip(),
-         'passwort': frage('Passwort (wird nicht angezeigt):', True), 'ordner': frage('Ordner der Spieleseite (leer lassen, wenn der Zugang direkt dort landet):').strip().strip('/')}
+def passwort_mangel(a, b):
+    """Was am Seitenpasswort nicht stimmt, oder ''."""
+    a, b = (unicodedata.normalize('NFC', t.strip()) for t in (a, b))
+    if len(a) < 8:
+        return 'Das Passwort für die Spieleseite braucht mindestens 8 Zeichen.'
+    if len(a.encode()) > 200:
+        return 'Das Passwort für die Spieleseite ist zu lang.'
+    return '' if a == b else 'Die beiden Passwörter für die Spieleseite sind verschieden.'
+
+
+def zugang_pruefen(server, name, passwort, ordner):
+    server = server.strip().removeprefix('ftps://').removeprefix('ftp://').strip('/')
+    g = {'server': server, 'name': name.strip(), 'passwort': passwort.strip(), 'ordner': ordner.strip().strip('/')}
     if not (g['server'] and g['name'] and g['passwort']):
-        raise Fehler('Server, Benutzername und Passwort werden gebraucht.')
-    ftp = Ftp(g)
-    print('Lade hoch, das dauert beim ersten Mal einige Minuten ...')
-    print(hochladen(ftp))
-    seiten_passwort(ftp)
+        raise Fehler('Server, Benutzername und FTP-Passwort werden gebraucht.')
+    if any(ord(c) < 32 for t in g.values() for c in t):
+        raise Fehler('In einem Feld steckt ein unsichtbares Zeichen. Bitte das Feld leeren und neu ausfüllen.')
+    Ftp(g).namen()          # meldet Anmeldefehler, bevor irgendetwas übertragen wird
+    return g
+
+
+def zugang_speichern(g):
     KONFIG.mkdir(parents=True, exist_ok=True)
     ZUGANG.write_bytes(dpapi('CryptProtectData', json.dumps(g).encode()))
-    return 'Eingerichtet. Ab jetzt landet jede Veröffentlichung von selbst auch hier.'
 
 
 # ---------- Prüfung im Netz, ohne Anmeldung ----------
@@ -267,13 +268,9 @@ def pruefen(adresse):
     return 'Dicht: %d Adressen geprüft, ohne Anmeldung kommt nichts heraus.' % (len(set(probe)) + 7)
 
 
-def main():
-    was = sys.argv[1] if len(sys.argv) > 1 else 'hochladen'
-    if was == 'pruefen':
-        return pruefen(sys.argv[2])
-    if was not in ('hochladen', 'einrichten', 'passwort'):
-        raise Fehler('Unbekannt: ' + was)
-    # Immer nur eine Sitzung gleichzeitig; die nächste wartet.
+@contextlib.contextmanager
+def allein():
+    """Immer nur eine Sitzung gleichzeitig; die nächste wartet."""
     with open(pathlib.Path(tempfile.gettempdir()) / 'spiele-webspace.lock', 'a+') as sperre:
         for _ in range(600):
             try:
@@ -285,18 +282,22 @@ def main():
         else:
             raise Fehler('Eine andere Sitzung lädt seit zehn Minuten hoch.')
         try:
-            if was == 'einrichten':
-                return einrichten()
-            if not ZUGANG.exists():
-                raise Fehler('Auf diesem PC ist noch kein Zugang gespeichert. Bitte "Spieleseite einrichten" starten.')
-            ftp = Ftp(zugang_lesen())
-            if was == 'passwort':
-                seiten_passwort(ftp)
-                return 'Das neue Passwort gilt. Alle Geräte müssen sich einmal neu anmelden.'
-            return hochladen(ftp)
+            yield
         finally:
             sperre.seek(0)
             msvcrt.locking(sperre.fileno(), msvcrt.LK_UNLCK, 1)
+
+
+def main():
+    was = sys.argv[1] if len(sys.argv) > 1 else 'hochladen'
+    if was == 'pruefen':
+        return pruefen(sys.argv[2])
+    if was != 'hochladen':
+        raise Fehler('Unbekannt: %s. Einrichten und neues Passwort: werkzeuge/webspace_fenster.py' % was)
+    if not ZUGANG.exists():
+        raise Fehler('Auf diesem PC ist noch kein Zugang gespeichert. Bitte "Spieleseite einrichten" starten.')
+    with allein():
+        return hochladen(Ftp(zugang_lesen()))
 
 
 if __name__ == '__main__':

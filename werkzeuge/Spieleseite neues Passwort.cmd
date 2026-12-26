@@ -1,7 +1,6 @@
 @echo off
 chcp 65001 >nul
 title Spieleseite
-python "%~dp0webspace.py" passwort
-echo.
-echo Zum Schliessen eine Taste druecken.
-pause >nul
+echo Es oeffnet sich ein eigenes Fenster. Dieses hier bitte offen lassen.
+python "%~dp0webspace_fenster.py" passwort
+if errorlevel 1 pause

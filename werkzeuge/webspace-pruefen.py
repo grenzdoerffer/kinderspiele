@@ -63,7 +63,8 @@ openssl = shutil.which('openssl') or r'C:\Program Files\Git\mingw64\bin\openssl.
 subprocess.run([openssl, 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-keyout', str(tmp / 'a.key'), '-out', str(tmp / 'a.pem'),
                 '-subj', '/CN=localhost', '-addext', 'subjectAltName=DNS:localhost'], check=True, capture_output=True)
 ziel = tmp / 'server/spiele'; ziel.mkdir(parents=True)
-PW, SEITE = secrets.token_urlsafe(12), 'Probe-' + secrets.token_urlsafe(8)
+# mit allem, was beim Übergeben schiefgehen kann
+PW, SEITE = 'Ä ß§"\\%€:#\'$&' + secrets.token_urlsafe(8), 'Grün ß"\\%€&+' + secrets.token_urlsafe(6)
 cfg = tmp / 'cfg.json'
 cfg.write_text(json.dumps({'cert': str(tmp / 'a.pem'), 'key': str(tmp / 'a.key'), 'user': 'test', 'pass': PW, 'log': str(tmp / 'ftp.log')}))
 (tmp / 'router.php').write_text(ROUTER, encoding='utf-8')
@@ -77,6 +78,33 @@ NETZ = 'http://127.0.0.1:%d' % W
 def lauf(*a, ein=()):
     r = subprocess.run([sys.executable, str(hier / 'webspace.py'), *a], env=umg, input=''.join(e + '\n' for e in ein).encode(), capture_output=True, timeout=900)
     return r.returncode, (r.stdout + r.stderr).decode('utf-8', 'replace')
+
+
+# Das Fenster wird wirklich geöffnet (unsichtbar), ausgefüllt und geklickt; Einfügen läuft über das Einfüge-Ereignis.
+FENSTER = r'''
+import json, sys, time
+sys.path.insert(0, sys.argv[1])
+import webspace_fenster as wf
+auf = json.loads(sys.stdin.buffer.read())
+f = wf.Fenster(auf['was']); f.withdraw(); aus = []
+for schritt in auf['schritte']:
+    for k, v in schritt.items():
+        f.feld[k].delete(0, 'end')
+        if k in auf['einfuegen']:
+            f.tk.eval('proc ::tk::GetSelection {w {sel PRIMARY}} {return $::probe}'); f.tk.setvar('probe', v)
+            f.feld[k].event_generate('<<Paste>>')
+        else: f.feld[k].insert(0, v)
+    f.start(); ende = time.time() + 100
+    while f.fertig is None and time.time() < ende: f.update(); time.sleep(.02)
+    aus.append([f.fertig, f.text.cget('text'), {k: v.get() for k, v in f.wert.items()}, f.feld['seite1'].cget('show')])
+sys.stdout.buffer.write(json.dumps(aus).encode())
+'''
+
+
+def fenster(was, *schritte, einfuegen=()):
+    r = subprocess.run([sys.executable, '-c', FENSTER, str(hier)], env=umg, input=json.dumps({'was': was, 'schritte': schritte, 'einfuegen': list(einfuegen)}).encode(), capture_output=True, timeout=300)
+    if r.returncode: print(r.stderr.decode('utf-8', 'replace')); return [[False, 'Absturz', {}, '']] * len(schritte)
+    return json.loads(r.stdout.decode().split('\n')[-1])
 
 
 class Halt(urllib.request.HTTPRedirectHandler):
@@ -97,17 +125,25 @@ def ruf(p, keks='', post=None, **kopf):
 def anmelden(pw, wohin='/'): return ruf('/anmelden/', post={'passwort': pw, 'ziel': wohin})
 
 
-zug = ['localhost:%d' % F, 'test', PW, 'spiele']
+zug = {'server': 'localhost:%d' % F, 'name': 'test', 'passwort': PW, 'ordner': '/spiele/', 'seite1': SEITE, 'seite2': SEITE}
 try:
     time.sleep(1)
     (ziel / 'fremd.txt').write_text('x')
-    c, t = lauf('einrichten', ein=zug + [SEITE, SEITE]); ok(c == 1 and 'nicht leer' in t and not (ziel / '.htaccess').exists(), 'fremder Ordner: Abbruch')
+    a = fenster('einrichten', dict(zug, seite2='anders'), dict(zug, seite1='kurz', seite2='kurz'), dict(zug, passwort='falsch'), dict(zug, ordner='gibtsnicht'), zug)
+    ok('verschieden' in a[0][1] and 'mindestens 8' in a[1][1] and not (tmp / 'konfig').exists(), 'Seitenpasswort: verschieden oder zu kurz')
+    ok(a[2][0] is False and 'Passwort ist falsch' in a[2][1] and a[2][2]['server'] == zug['server'] and a[2][2]['seite1'] == SEITE, 'falsches FTP-Passwort: klare Meldung, Eingaben bleiben')
+    ok('gibt es nicht' in a[3][1] and not (tmp / 'server/gibtsnicht').exists(), 'falscher Ordner: klare Meldung')
+    ok('etwas anderes: fremd.txt' in a[4][1] and not (ziel / '.htaccess').exists(), 'fremder Ordner: nichts geändert')
+    ok(a[0][3] == '•', 'Passwörter sind verdeckt')
     (ziel / 'fremd.txt').unlink()
-    c, t = lauf('einrichten', ein=zug[:2] + ['falsch', 'spiele']); ok(c == 1 and 'Passwort ist falsch' in t, 'falscher Zugang: klare Meldung')
-    c, t = lauf('einrichten', ein=zug + ['kurz', SEITE, 'anders', SEITE, SEITE]); ok(c == 0 and 'Eingerichtet' in t, 'Einrichten lädt alles hoch')
-    if c: print(t)
+    # Abbruch gleich nach dem Schutz, dann ein zweiter Start
+    schutz = subprocess.run(['git', 'show', 'HEAD:werkzeuge/webspace/htaccess.txt'], cwd=hier.parent, capture_output=True).stdout
+    (ziel / '.htaccess').write_bytes(schutz); (ziel / 'anmelden').mkdir()
+    a = fenster('einrichten', zug, einfuegen=['passwort', 'seite1', 'seite2'])
+    ok(a[0][0] is True, 'Einrichten mit eingefügten Passwörtern, auch nach einem abgebrochenen Lauf')
+    if not a[0][0]: print(a[0][1])
     log = [z for z in (tmp / 'ftp.log').read_text(encoding='utf-8').splitlines() if ' STOR ' in z]
-    ok(log[0].endswith('spiele/.htaccess') and all(z.startswith('TLS') for z in log), 'Schutz zuerst, nur verschlüsselt')
+    ok(log and log[0].endswith('spiele/.htaccess') and all(z.startswith('TLS') for z in log), 'Schutz zuerst, nur verschlüsselt')
     ok(not list(ziel.rglob('*.py')) and not list(ziel.rglob('pruefen*')) and not (ziel / 'CLAUDE.md').exists() and not (ziel / 'CNAME').exists(), 'keine Werkzeuge auf dem Webspace')
     alles = ''.join(p.read_text(encoding='utf-8', errors='replace') for p in (ziel / 'anmelden/daten').rglob('*') if p.is_file())
     ok(SEITE not in alles and PW not in (tmp / 'konfig/zugang.bin').read_bytes().decode('latin1'), 'Passwörter nirgends im Klartext')
@@ -143,7 +179,7 @@ try:
     ok(ruf('/', k)[0] == 200, 'Angemeldete spielen trotzdem weiter')
     (ziel / 'anmelden/daten/falsch.php').unlink()
     neu = 'Neu-' + secrets.token_urlsafe(8)
-    c, t = lauf('passwort', ein=[neu, neu]); ruf('/anmelden/')
+    c = not fenster('passwort', {'seite1': ' ' + neu + ' ', 'seite2': neu})[0][0]; ruf('/anmelden/')
     ok(c == 0 and ruf('/', k)[0] == 401 and anmelden(SEITE)[0] == 401 and anmelden(neu)[0] == 303, 'neues Passwort meldet alle Geräte ab')
 finally:
     web.kill(); ftp.kill()
