@@ -120,7 +120,7 @@ try:
     ok(ruf('/js/pause.js', Sec_Fetch_Dest='script')[2] == b'Bitte anmelden.', 'für Dateien nur eine kurze Antwort')
     ok(all(ruf(p)[0] == 200 for p in ('/icon-180.png', '/manifest.json', '/sw.js', '/anmelden/datenschutz.html')), 'Symbole, sw.js und Datenschutz ohne Anmeldung')
     ok(ruf('/', X_TEST_KLAR='off')[0] == 301, 'unverschlüsselt wird umgeleitet')
-    ok(ruf('/ANMELDEN/daten/passwort.php')[0] in (401, 403) and ruf('/anmelden/../index.html')[0] == 401 and ruf('/anmelden/index.php/../../index.html')[0] in (401, 404), 'Umwege führen nicht hinein')
+    ok(ruf('/ANMELDEN/daten/passwort.php')[0] in (401, 403) and all(ruf(p)[0] in (401, 403) for p in ('/anmelden/../index.html', '/anmelden/index.php/../../index.html')), 'Umwege führen nicht hinein')
     s, h, t = anmelden('falsch'); ok(s == 401 and 'stimmt nicht' in t.decode() and not h['Set-Cookie'], 'falsches Passwort abgelehnt')
     s, h, t = anmelden(SEITE, '/spiele/rennen/?v=9.2'); k = (h['Set-Cookie'] or '').split(';')[0]
     ok(s == 303 and h['Location'] == '/spiele/rennen/?v=9.2', 'richtiges Passwort führt zum Ziel')
