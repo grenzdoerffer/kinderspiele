@@ -1,20 +1,21 @@
 // Startbild und Ortswahl für alle Sportarten: erst die Sportart antippen, dann den Ort, der sofort startet. Die Stufe steht darüber.
 // Jede Sportart meldet sich mit Sport.menue an: { titel, orte: [{ id, name, url }], stufen: [{ id, name }], ort(), stufe(),
 // waehleOrt(id), waehleStufe(id), rekord(), tipp(), tasten, los() }. Gemerkt wird die letzte Sportart, voreingestellt ist Springreiten.
-// Dazu die eine Pause-Taste (js/pause.js) für beide Sportarten: Jede meldet mit pauseFuer an, was beim Anhalten geschieht.
+// Dazu die eine Pause-Taste (js/pause.js) für alle Sportarten: Jede meldet mit pauseFuer an, was beim Anhalten geschieht.
 (function (wurzel) {
   'use strict';
   const KEY = 'kinderspiele.pferdesport.sportart';
   let art = 'springen';
-  try { if (localStorage.getItem(KEY) === 'galopp') art = 'galopp'; } catch (e) { /* ignorieren */ }
+  try { const a = localStorage.getItem(KEY); if (a === 'galopp' || a === 'hindernis') art = a; } catch (e) { /* ignorieren */ }
   if (/[?&]zuzweit\b/.test(location.search)) art = 'galopp';     // über die Seite "Zu zweit", wird nicht gemerkt
   const hoerer = [], menues = {}, el = function (id) { return document.getElementById(id); };
   let seite = 'haupt';
   wurzel.Sport = {
     art: function () { return art; },
-    galopp: function () { return art === 'galopp'; },
+    rennen: function () { return art !== 'springen'; },             // Galopprennen oder Hindernisrennen (renn-spiel.js)
+    hindernis: function () { return art === 'hindernis'; },
     waehlen: function (neu) {
-      art = neu === 'galopp' ? 'galopp' : 'springen';
+      art = neu === 'galopp' || neu === 'hindernis' ? neu : 'springen';
       try { localStorage.setItem(KEY, art); } catch (e) { /* ignorieren */ }
       wurzel.Sport.zeigen(seite);
       hoerer.forEach(function (f) { f(art); });
@@ -25,7 +26,7 @@
       seite = neu;
       el('haupt').hidden = seite !== 'haupt';
       el('start-schirm').hidden = seite !== 'wahl' || art !== 'springen';
-      el('renn-start').hidden = seite !== 'wahl' || art !== 'galopp';
+      el('renn-start').hidden = seite !== 'wahl' || art === 'springen';
       el('ort-schirm').hidden = seite !== 'ort';
       if (seite === 'ort') wurzel.Sport.zeichnen();
     },
