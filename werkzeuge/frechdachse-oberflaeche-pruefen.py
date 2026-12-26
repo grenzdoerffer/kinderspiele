@@ -149,12 +149,12 @@ $('ende-knopf').click();
 // Zwei Finger, Knöpfe werfen nicht, Nachladen, Pause
 $('stufe-mittel').click(); bild(2);
 let s=T().zustand();
-tipp(100,200,1); tipp(1500,200,2); sag('Zwei Finger: beide werfen', s.baelle===4);
+tipp(100,500,1); tipp(1500,500,2); sag('Zwei Finger: beide werfen', s.baelle===4);
 zeiger($('ende-knopf'),10,10,3); zeiger($('lade-knopf'),...[R($('lade-knopf')).left+5,R($('lade-knopf')).top+5],4);
 sag('Tipp auf Knöpfe wirft nicht, Nachladen startet', s.baelle===4&&s.laedt>0); bild(90); sag('Nachgeladen', s.baelle===6&&s.laedt===0);
-for(let i=0;i<6;i++) tipp(100,200); bild(2);
+for(let i=0;i<6;i++) tipp(100,500); bild(2);
 sag('Leer: Knopf fällt auf', $('lade-knopf').classList.contains('leer')&&$('ball-tafel').classList.contains('leer'));
-tipp(100,200); sag('Leer: Wurf ändert nichts', s.baelle===0);
+tipp(100,500); sag('Leer: Wurf ändert nichts', s.baelle===0);
 const z0=s.zeit; window.dispatchEvent(new Event('blur')); bild(60);
 sag('Verdeckt: Pause, Zeit steht', T().phase()==='pause'&&!$('pause').hidden&&s.zeit===z0);
 tipp(800,450); sag('Pause: Tipp wirft nicht', s.baelle===0&&T().phase()==='pause'); $('pause-weiter').click(); bild(30);
