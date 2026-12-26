@@ -213,6 +213,10 @@ Alle Stücke sind gemeinfrei. Übernommen sind nur Töne und Längen, die Melodi
 
 - Alle Bilder samt Kachel (kachel.webp) sind selbst im Code gezeichnet, die Töne im Code erzeugt.
 
+## Auswahlseiten Rennen und Geschicklichkeit (rennen/, geschicklichkeit/)
+
+- Die Kacheln (kachel.webp) sind aus den Kacheln der enthaltenen Spiele zusammengesetzt (werkzeuge/gruppen-kacheln.py), Herkunft siehe dort.
+
 ## Himmelsbahn (spiele/himmelsbahn/)
 
 - 3D-Bibliothek three.js r160 (`three.min.js`): MIT-Lizenz, Text in `three-LIZENZ.txt`. Mitgeliefert, kein Nachladen aus dem Netz.

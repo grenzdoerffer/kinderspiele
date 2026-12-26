@@ -134,7 +134,7 @@ bt('hoch',true); const te=new Event('touchend'); Object.defineProperty(te,'touch
 sag('Sicherheitsnetz: kein Finger mehr auf dem Glas', !halten().hoch);
 bt('links',true); window.dispatchEvent(new Event('blur')); bild(1);
 sag('Fensterwechsel mit Finger: nichts hängt', !halten().links);
-// Esc: Spiel -> Startbild; im Startbild zur Startseite (eigener Lauf)
+// Esc: Spiel -> Startbild; im Startbild zur Auswahl Geschicklichkeit (eigener Lauf)
 taste('keydown','Escape','Escape');
 sag('Esc aus dem laufenden Spiel -> Startbild (eine Stufe)', T().phase()==='start' && !$('start-schirm').hidden);
 }catch(x){ sag('AUSNAHME',false,x.stack); }
@@ -199,7 +199,7 @@ if __name__ == '__main__':
         for art in ('tasten', 'beruehrung'):
             ausgaben.append(lauf(BOT, stufe + '-' + art))
     ausgaben.append(lauf(BOT, 'mittel-beruehrung', '868,482'))
-    # Esc im Startbild führt zur Startseite
+    # Esc im Startbild führt zur Auswahl Geschicklichkeit
     with tempfile.TemporaryDirectory(prefix='orcatest-', ignore_cleanup_errors=True) as ordner:
         t = (wurzel / 'spiele/orca/index.html').read_text(encoding='utf-8')
         t = t.replace('<head>', '<head><base href="%s/">' % (wurzel / 'spiele/orca').as_uri(), 1)
@@ -210,8 +210,8 @@ if __name__ == '__main__':
             r = subprocess.run([browser, '--headless=new', '--disable-gpu', '--no-first-run', '--user-data-dir=' + ordner + '/profil', '--virtual-time-budget=3000', '--dump-dom', kopie.as_uri()], capture_output=True, timeout=120)
         finally:
             kopie.unlink()
-        ok = '<title>Spiele</title>' in r.stdout.decode('utf-8', 'replace')
-        ausgaben.append(('ok    ' if ok else 'FEHLER') + ' Esc im Startbild geht zur Startseite')
+        ok = '<title>Geschicklichkeit</title>' in r.stdout.decode('utf-8', 'replace')
+        ausgaben.append(('ok    ' if ok else 'FEHLER') + ' Esc im Startbild geht zur Auswahl Geschicklichkeit')
     text = '\n'.join(ausgaben)
     gut = 'FEHLER' not in text and text.count('ok   ') >= 60
     print(text); print('GESAMT: OK' if gut else 'GESAMT: FEHLER')
