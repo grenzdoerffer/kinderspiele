@@ -50,34 +50,51 @@
     ton(85, 45, 0.07, 0.09 * laut);
     zisch('lowpass', 420, 0.06, 0.07 * laut);
   }
-  let jubel = null;
-  function jubelAn(laut) {
+  // Zuschauer: zwei Klänge aus werkzeuge/pferdesport-jubel.py (12 s, ohne Naht wiederholbar). Erst Stimmengewirr mit gemeinsamem
+  // Klatschen, zum Ziel hin kommt der laute Jubel dazu. Geladen wird vor dem Rennen; fehlt eine Datei, bleibt es still.
+  const DATEIEN = ['klang/publikum.mp3?v=9.1', 'klang/jubel.mp3?v=9.1'];
+  let klang = [], jubel = null;
+  function publikumLaden() {
     if (!audio) return;
+    DATEIEN.forEach(function (datei, i) {
+      if (klang[i]) return;
+      klang[i] = 'lädt';
+      const leer = function () { klang[i] = null; }, x = new XMLHttpRequest();
+      x.open('GET', datei); x.responseType = 'arraybuffer'; x.onerror = leer;
+      x.onload = function () { if (x.status >= 400 || !x.response) leer(); else audio.decodeAudioData(x.response, function (b) { klang[i] = b; }, leer); };
+      x.send();
+    });
+  }
+  function jubelAn(laut) {
+    if (!audio || !klang[0] || !klang[0].duration || !klang[1] || !klang[1].duration) return;
     const t = audio.currentTime;
     if (!jubel) {
-      const q = audio.createBufferSource(), f = audio.createBiquadFilter(), g = audio.createGain();
-      const welle = audio.createOscillator(), tiefe = audio.createGain();
-      q.buffer = rauschen; q.loop = true;
-      f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = 0.7;
-      g.gain.value = 0.0001;
-      welle.frequency.value = 3.1; tiefe.gain.value = 260;       // das Rufen schwillt auf und ab
-      welle.connect(tiefe); tiefe.connect(f.frequency);
-      q.connect(f); f.connect(g); g.connect(audio.destination);
-      q.start(t); welle.start(t);
-      jubel = { q: q, welle: welle, g: g };
+      const stelle = Math.random() * 11;
+      jubel = klang.map(function (b) {
+        const q = audio.createBufferSource(), g = audio.createGain();
+        q.buffer = b; q.loop = true; q.loopStart = 1; q.loopEnd = 13;
+        g.gain.value = 0;
+        q.connect(g); g.connect(audio.destination); q.start(t, 1 + stelle);
+        return { q: q, g: g };
+      });
     }
-    jubel.g.gain.cancelScheduledValues(t);
-    jubel.g.gain.setTargetAtTime(Math.max(0.0001, laut), t, 0.4);
+    const viel = Math.min(1, Math.max(0, (laut - 0.05) / 0.09));
+    [laut * 3 * (1 - 0.4 * viel), laut * 3.4 * viel].forEach(function (w, i) {
+      jubel[i].g.gain.cancelScheduledValues(t);
+      jubel[i].g.gain.setTargetAtTime(w, t, 0.4);
+    });
   }
-  function jubelAus() {
+  function jubelAus(langsam) {
     if (!jubel) return;
-    try { jubel.g.gain.value = 0; jubel.q.stop(); jubel.welle.stop(); jubel.g.disconnect(); } catch (e) { /* schon aus */ }
+    const t = audio.currentTime;
+    jubel.forEach(function (j) { try { j.g.gain.cancelScheduledValues(t); j.g.gain.setTargetAtTime(0, t, langsam ? 0.9 : 0.06); j.q.stop(t + (langsam ? 5 : 0.4)); } catch (e) { /* schon aus */ } });
     jubel = null;
   }
 
   wurzel.Ton = {
     wecken: wecken,
-    feld: feld, jubelAn: jubelAn, jubelAus: jubelAus,
+    feld: feld, publikumLaden: publikumLaden, jubelAn: jubelAn, jubelAus: jubelAus,
+    publikum: function () { return { geladen: klang.map(function (b) { return b && b.duration || 0; }), laut: jubel ? jubel.map(function (j) { return j.g.gain.value; }) : [] }; },
     zaehl: function (los) { ton(los ? 880 : 440, los ? 880 : 440, los ? 0.5 : 0.18, 0.18, 0, 'triangle'); },
     belegt: function () { ton(180, 140, 0.12, 0.15, 0, 'square'); },
     huf: huf,

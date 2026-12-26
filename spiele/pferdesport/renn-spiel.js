@@ -4,7 +4,7 @@
   'use strict';
   const R = window.Renn, D = window.RennDaten, Seite = window.RennBild, Sattel = window.RennSattel, B = window.RennBilder, Ton = window.Ton, Sport = window.Sport, Duell = window.RennDuell;
   const $ = function (id) { return document.getElementById(id); };
-  const MENUE = '../../index.html?v=9.0';
+  const MENUE = '../../index.html?v=9.1';
   const VOR = 'kinderspiele.pferdesport.galopp.', HVOR = 'kinderspiele.pferdesport.hindernis.';
 
   function lesen(k) { try { return localStorage.getItem(VOR + k); } catch (e) { return null; } }
@@ -100,7 +100,7 @@
     laden(aussehen(), starten);
   }
   function laden(neuePaare, dann) {
-    Ton.wecken(); Ton.jubelAus(); knoepfeZeigen(false);
+    Ton.wecken(); Ton.publikumLaden(); Ton.jubelAus(); knoepfeZeigen(false);
     phase = 'laden'; st = null; duell = null; angehalten = false; Sport.pause.spielt(false);
     const nr = ++ladeNr;
     paare = neuePaare;
@@ -196,7 +196,7 @@
       li.appendChild(nr); li.appendChild(farbe); li.appendChild(name); li.appendChild(zeit);
       liste.appendChild(li);
     });
-    Ton.jubelAus(); Ton.ziel();
+    Ton.jubelAus(true); Ton.ziel();
     $('renn-leiste').hidden = true;
     $('meldung').className = ''; $('meldung').textContent = '';
     $('renn-ergebnis').hidden = false;
