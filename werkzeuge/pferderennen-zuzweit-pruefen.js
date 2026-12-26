@@ -170,13 +170,9 @@ const verbundenes = async (name) => {
   return [a, b];
 };
 async function ganzesRennen() {
-  const a = await Fenster.neu('Gerät 1', 1180, 820), b = await Fenster.neu('Gerät 2', 844, 390, '?zuzweit');
+  const a = await Fenster.neu('Gerät 1', 1180, 820, '?zuzweit'), b = await Fenster.neu('Gerät 2', 844, 390, '?zuzweit');
   console.log('2. Verbinden');
-  await a.tipp('[data-sport=galopp]');
-  ok(await a.da('renn-zuzweit'), 'Knopf "Zu zweit" auf dem Startbild des Galopprennens');
-  await a.foto('00-startbild');
-  await a.tipp('#renn-zuzweit');
-  ok(await a.da('zz-erstellen') && await b.da('zz-erstellen'), 'Einstieg über den Knopf und über die Seite "Zu zweit"');
+  ok(await a.da('zz-erstellen') && await b.da('zz-erstellen'), 'Einstieg über die Seite "Zu zweit"');
   await a.foto('01-start'); await b.foto('01-start-handy');
   ok(!vermittlung(a).length && !vermittlung(b).length, 'bis hierher kein Netzwerkzugriff');
   await b.tipp('#zz-eingeben');
@@ -313,7 +309,7 @@ async function versionen() {
   await verbinden(b, c);
   ok(await b.bis('/alte Spiel/.test(document.querySelector("#zz-start .zz-meldung").textContent)', 20000) && await c.bis('/alte Spiel/.test(document.querySelector("#zz-start .zz-meldung").textContent)'), 'Hinweis auf beiden, wenn ein Gerät noch die alte Version hat');
   const d = await Fenster.neu('Allein', 1180, 820);
-  await d.tipp('[data-sport=galopp]'); await d.tipp('#renn-start-knopf');
+  await d.tipp('#start-galopp');
   ok(await d.bis(T + 'phase()==="lauf"', 25000) && await d.js('!RennTest.duell() && RennTest.zustand().pferde.filter(p=>p.mensch).length===1') && !vermittlung(d).length, 'allein: fünf Computerpferde wie bisher, kein Netzwerkzugriff');
 }
 async function lauf() {

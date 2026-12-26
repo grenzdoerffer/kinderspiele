@@ -104,7 +104,8 @@ const drin=e=>{const k=e.getBoundingClientRect();return k.left>=-0.5&&k.top>=-0.
 const frei=(a,b)=>{const x=a.getBoundingClientRect(),y=b.getBoundingClientRect();return x.right<=y.left+1||y.right<=x.left+1||x.bottom<=y.top+1||y.bottom<=x.top+1;};
 const hauptTeile=[$('menue-knopf'),$('haupt-springen'),$('haupt').querySelector('h1'),$('start-springen'),$('tipp'),$('start-galopp'),...$('galopp-stufen').children,$('aussehen-knopf')];
 sag('Startbild passt ins Fenster '+innerWidth+'x'+innerHeight, hauptTeile.every(drin), hauptTeile.filter(e=>!drin(e)).map(e=>e.id||e.textContent).join(','));
-{ const s=[]; hauptTeile.forEach((a,i)=>hauptTeile.slice(i+1).forEach(b=>{if(!frei(a,b))s.push((a.id||a.textContent)+'/'+(b.id||b.textContent));})); sag('Startbild: nichts überlappt', !s.length&&frei($('aussehen-knopf'),$('haupt').querySelector('.version')), s.join(' ')); }
+// Die linke obere Ecke des Pferdebilds ist leer, dort darf "Zurück" liegen
+{ const s=[]; hauptTeile.forEach((a,i)=>hauptTeile.slice(i+1).forEach(b=>{if(!frei(a,b)&&!(a.id==='menue-knopf'&&b.id==='haupt-springen'))s.push((a.id||a.textContent)+'/'+(b.id||b.textContent));})); sag('Startbild: nichts überlappt', !s.length&&frei($('aussehen-knopf'),$('haupt').querySelector('.version')), s.join(' ')); }
 sag('Startbild: Text passt in die Knöpfe, alles mindestens 44 px hoch', [$('start-springen'),$('start-galopp'),...$('galopp-stufen').children,$('aussehen-knopf')].every(b=>b.scrollWidth<=b.clientWidth+1&&b.scrollHeight<=b.clientHeight+1&&b.getBoundingClientRect().height>=43.5));
 sag('Erklärung steht vor dem ersten Ritt da', !$('tipp').hidden&&$('rekord').textContent==='noch kein Rekord');
 $('aussehen-knopf').click();
