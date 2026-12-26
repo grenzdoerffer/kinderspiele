@@ -23,6 +23,8 @@ function rennen(art, stufe, saat) {
     R.gas(st, an);
     wz -= dt;
     if (art !== 'nie' && art !== 'immer' && wz < 0 && ich.zeit === null) {
+      // vor und in den Bögen nach innen, wenn dort Platz ist
+      if (art !== 'wild' && wz < 0 && R.BOEGEN.stellen.some((b) => ich.x > b[0] - 45 && ich.x < b[1] - 25) && R.frei(st, ich, ich.bahn + st.richtung, 7)) { R.bahnwechsel(st, st.richtung); wz = 0.6; }
       const vorn = (b) => st.pferde.filter((p) => p !== ich && R.belegt(p, b) && p.x > ich.x).map((p) => p.x - ich.x);
       const block = Math.min(99, ...vorn(ich.bahn));
       if (art === 'profi' && !st.wind) {
@@ -80,6 +82,10 @@ sag('kein Pferd läuft durch ein anderes hindurch', hindurch === 0, String(hindu
 sag('jedes Rennen endet, alle kommen ins Ziel', offen === 0, ANZAHL * 5 * Object.keys(erg).length + ' Rennen');
 
 // Einzelne Regeln
+{ const weg = (bahn, saat) => { const s = R.neu('leicht', saat); s.pferde.forEach((p, i) => { p.x = i ? -300 - 9 * i : 100; }); const p = s.pferde[0]; p.bahn = p.von = bahn; p.v = W.ruhig; while (p.x < 520) R.schritt(s); return { t: s.t, r: s.richtung }; };
+  const l = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => { const a = weg(0, n), b = weg(5, n); return a.r < 0 ? b.t - a.t : a.t - b.t; }), beide = new Set([1, 2, 3, 4, 5, 6, 7, 8].map((n) => weg(0, n).r));
+  sag('im Bogen ist innen der kürzere Weg, links und rechts gleich viel', beide.size === 2 && l.every((d) => d > 0.4 && d < 0.75), 'ganz innen ' + l[0].toFixed(2) + ' s früher als ganz außen'); }
+{ const s = R.neu('leicht', 1); sag('Start, Mitte und die letzten 300 m sind gerade', [0, 100, 160, 300, 385, 500, 600, 799].every((x) => R.kruemmung(s, x) === 0) && Math.abs(R.kruemmung(s, 200)) > 0.019); }
 let st = R.neu('leicht', 5); st.pferde[1].bahn = st.pferde[1].von = 1; st.pferde[1].x = 0;
 sag('belegte Bahn: kein Wechsel, Hinweis', !R.bahnwechsel(st, -1) && st.ereignisse.some((e) => e.art === 'belegt') && st.pferde[0].bahn === 2);
 st = R.neu('leicht', 5); st.pferde.slice(1).forEach((p) => { p.x = 100; });

@@ -3,7 +3,7 @@
 // Vier Fenstergrößen, jeweils ohne und mit nachgestelltem Geräterand.
 // Aufruf:  node werkzeuge/zurueck-pruefen.js [seite,seite] [Ordner für Bildschirmfotos]   -> "GESAMT: OK"
 // Seiten: seifenblasen sudoku orca frechdachse pferdesport rhythmus daecherkatze wuerfel rennen modenschau
-//         blechkrawall ballduell vierballons dreier zuzweit verbindungsprobe liederheft startseite. Neues Spiel: unten bei SEITEN eintragen.
+//         blechkrawall ballduell vierballons dreier zuzweit denksport bilderraetsel wimmelbild verbindungsprobe liederheft startseite. Neues Spiel: unten bei SEITEN eintragen.
 'use strict';
 const fs = require('fs'), path = require('path'), http = require('http'), os = require('os');
 const { spawn } = require('child_process');
@@ -68,7 +68,11 @@ const SEITEN = {
     ['ergebnis', klick('#ende-knopf') + ';' + klick('[data-stufe=mittel]') + ';(async()=>{for(const k of "1212121"){dispatchEvent(new KeyboardEvent("keydown",{key:k}));await new Promise(r=>setTimeout(r,650))}})()', 300]]],
   dreier: ['spiele/dreier/', [['start', ''], ['spiel', klick('[data-stufe=schwer]'), 500],
     ['ergebnis', klick('#ende-knopf') + ';' + klick('[data-stufe=leicht]') + ';(async()=>{for(const k of "74859"){dispatchEvent(new KeyboardEvent("keydown",{code:"Numpad"+k}));await new Promise(r=>setTimeout(r,300))}})()', 300]]],
+  wimmelbild: ['spiele/wimmelbild/', [['start', ''], ['spiel', klick('[data-stufe=leicht]'), 2500], ['ergebnis', zeig(['fertig'], [])]]],
   zuzweit: ['zuzweit/', [['auswahl', '']]],
+  denksport: ['denksport/', [['auswahl', '']]],
+  bilderraetsel: ['spiele/bilderraetsel/', [['start', ''], ['bilder', klick('#bilder-knopf'), 300], ['spiel', klick('#bilder-zurueck') + ';' + klick('[data-stufe=schwer]'), 500],
+    ['ergebnis', '(()=>{for(let i=0;i<300&&RaetselTest.zustand().laeuft;i++)document.getElementById("hilfe-knopf").click()})()', 2700]]],
   verbindungsprobe: ['spiele/verbindungsprobe/', [['start', ''], ['eingabe', klick('#eingeben-knopf'), 300],
     ['code', zeig(['code-schirm'], ['eingabe-schirm'])], ['spiel', zeig(['spiel-schirm'], ['code-schirm'])]]],
   liederheft: ['liederheft/', [['verzeichnis', '', 500], ['verzeichnis-unten', 'scrollTo(0,1e5)', 300],
@@ -179,7 +183,7 @@ async function lauf() {
     // Streifen gegen die iPadOS-Unschärfe (css/leiste.css): auf jeder Seite, im Browser unsichtbar, als App 12 px,
     // volle Breite, deckende Farbe, nicht antippbar. Die iOS-Bedingung wird hier nachgestellt.
     if (!nur.length) {
-      const seiten = ['index.html', 'liederheft/index.html', 'liederheft/druck.html', 'zuzweit/index.html', ...fs.readdirSync(path.join(wurzel, 'spiele')).map(n => 'spiele/' + n + '/index.html')];
+      const seiten = ['index.html', 'liederheft/index.html', 'liederheft/druck.html', 'zuzweit/index.html', 'denksport/index.html', ...fs.readdirSync(path.join(wurzel, 'spiele')).map(n => 'spiele/' + n + '/index.html')];
       const css = fs.readFileSync(path.join(wurzel, 'css/leiste.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
       const alsApp = css.match(/\.ios-leiste \{\s*display: block;[^}]*\}/)[0];
       await cdp('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, bottom: 0, left: 0, right: 0 } });

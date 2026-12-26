@@ -37,6 +37,8 @@ Rennen.Inhalte = {
       strecke.bergPlan = [];
       // Verkehr, Hindernisse und Rampen (bergverkehr.js)
       if (Rennen.BergVerkehr && !regeln.ohneRampen && !regeln.ohneVerkehr) Rennen.BergVerkehr.setzen(strecke, daten, regeln);
+      strecke.tunnel = [];
+      if (Rennen.Tunnel && !regeln.ohneRampen) Rennen.Tunnel.setzen(strecke, daten);
       return strecke;
     }
 

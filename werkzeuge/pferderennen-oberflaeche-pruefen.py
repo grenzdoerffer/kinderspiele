@@ -206,7 +206,8 @@ sag('Zähler verdeckt weder Leiste noch Knöpfe', frei($('zaehler'),$('strecke')
 zeiger('pointerdown',5,$('renn-sprung')); zeiger('pointerup',5); bild(1);
 sag('Knopf „Sprung“ springt, Perfekt', ich().sprung&&ich().zahl.perfekt===1&&$('meldung').textContent==='Perfekt!'); let h=0; for(let i=0;i<70;i++){bild(1);h=Math.max(h,T().lage().flug);} sag('das Bild hebt ab und landet wieder', h>1.1&&T().lage().flug===0, h.toFixed(2)+' m');
 bis(10); tipp('Enter'); sag('viel zu früh: Hinweis, kein Sprung', !ich().sprung&&$('hinweis').textContent==='Zu früh!'); bis(4.5); tipp('Enter'); bild(1); sag('Enter springt; zu früh gestreift', ich().zahl.gestreift===1); let v=ich().v; for(let i=0;i<60&&$('meldung').textContent!=='Gestreift!';i++)bild(1); sag('gestreift: Meldung und langsamer', $('meldung').textContent==='Gestreift!'&&ich().v<v-1);
-for(let i=0;i<1500&&ich().zahl.rumpler<1;i++)bild(1); bild(8); sag('nicht gedrückt: Meldung, das Rennen geht weiter', ich().zahl.rumpler===1&&$('meldung').textContent==='Sprung verpasst!'&&T().phase()==='lauf');
+for(let i=0;i<1500&&ich().zahl.verpasst<1;i++)bild(1); bild(8); sag('nicht gedrückt: verweigert, neuer Anlauf', ich().zahl.verpasst===1&&$('meldung').textContent==='Verweigert!'&&$('hinweis').textContent.startsWith('Neuer Anlauf')&&T().phase()==='lauf'&&ich().v===0);
+{ const x=ich().x; for(let i=0;i<400&&ich().halt>0;i++)bild(1); const zurueck=x-ich().x; bis(0.3); tipp('Enter'); bild(60); sag('geht zurück, der zweite Versuch klappt', zurueck>13&&zurueck<14.5&&ich().huerde===3, zurueck.toFixed(1)+' m'); }
 taste('keydown','ArrowUp'); bild(120); const v1=ich().v; taste('keyup','ArrowUp'); bild(60); sag('„Schneller“ loslassen: langsamer', ich().v<v1-0.5, v1.toFixed(1)+' auf '+ich().v.toFixed(1));
 { taste('keydown','Space'); taste('keyup','Space'); const t=Z().t; tipp('Enter'); bild(30); sag('Leertaste = Pause, in der Pause kein Sprung', !$('pause').hidden&&Z().t===t&&!ich().sprung); taste('keydown','Space'); taste('keyup','Space'); bild(5); sag('weiter', Z().t>t); }
 $('renn-ende').click(); sag('Abbruch zählt nicht, zurück zu den Orten', !$('ort-schirm').hidden&&localStorage.getItem(K+'hindernis.rekord.leicht')===null&&$('renn-sprung').hidden);
@@ -215,9 +216,19 @@ const rek=JSON.parse(localStorage.getItem(K+'hindernis.rekord.leicht')||'null');
 sag('ganzes Rennen: sechs perfekte Sprünge, Ergebnis nennt sie', T().phase()==='ergebnis'&&ab===6&&$('re-warten').textContent==='Sprünge: 6 perfekt', $('re-platz').textContent+' '+$('re-zeit').textContent+' '+$('re-warten').textContent);
 sag('eigener Rekord, der vom Galopprennen bleibt leer', rek&&rek.platz>=1&&localStorage.getItem(K+'galopp.rekord.mittel')===null&&localStorage.getItem(K+'hindernis.ort')==='strand');
 sag('Ergebnis passt', drin($('renn-nochmal'))&&[...$('re-liste').children].every(drin)&&drin($('re-warten')));
-$('renn-zurueck').click(); sag('Rekord steht bei den Orten, die Erklärung ist weg', $('rekord').textContent.startsWith('Rekord: Platz')&&$('tipp-text').hidden);
-$('stufen').querySelector('[data-id=schwer]').click(); await los(); bild(170); let gez=false; bis(0.5,()=>{gez=gez||+$('zaehler').style.opacity>0;}); sag('Schwer: zehn Hürden, kein Zählen', Z().huerden.length===10&&!gez); $('renn-ende').click();
-await start(); sag('Galopprennen danach: keine Hürden, kein Sprungknopf', !Z().huerden.length&&$('renn-sprung').hidden&&!RennSattel.geladen().some(x=>x.includes('huerde'))); $('renn-ende').click();
+$('renn-zurueck').click(); sag('Rekord steht bei den Orten, die Erklärung ist weg, die Regel bleibt', $('rekord').textContent.startsWith('Rekord: Platz')&&!$('tipp').textContent.includes('Streifen')&&$('tipp').textContent.includes('zweimal nicht springt'));
+$('stufen').querySelector('[data-id=schwer]').click(); await los(); bild(170); let gez=false; bis(0.5,()=>{gez=gez||+$('zaehler').style.opacity>0;}); sag('Schwer: zehn Hürden, kein Zählen', Z().huerden.length===10&&!gez);
+for(let i=0;i<600&&T().phase()==='lauf';i++)bild(1); sag('Schwer, nicht gesprungen: ausgeschieden', T().phase()==='ziel'&&$('meldung').textContent==='Ausgeschieden!'&&ich().raus&&$('renn-gas').hidden); bild(170);
+sag('Ergebnis: ausgeschieden, kein Platz, kein Rekord, Noch einmal', T().phase()==='ergebnis'&&$('re-titel').textContent==='Ausgeschieden'&&$('re-platz').hidden&&$('re-sterne').hidden&&$('re-rekord').textContent===''&&$('renn-nochmal').textContent==='Noch einmal'&&localStorage.getItem(K+'hindernis.rekord.schwer')===null&&$('re-liste').lastChild.textContent.includes('raus'));
+sag('Ergebnis nach dem Ausscheiden passt', drin($('renn-nochmal'))&&drin($('re-zeit'))&&[...$('re-liste').children].every(drin));
+$('renn-nochmal').click(); await warte(); sag('Noch einmal startet neu', T().phase()==='zaehlen'&&!ich().raus); $('renn-ende').click();
+await start(); { bild(170); const l={}; let breit=new Set(),ruck=0,um=0,vor=null,dv=null; 
+for(let i=0;i<4000&&ich().x<280;i++){bild(1);const g=T().lage().landschaft;breit.add(g.breite);if(vor!==null){const d=g.x-vor;if(dv!==null){ruck=Math.max(ruck,Math.abs(d-dv));if(d*dv<0&&Math.abs(d)>0.3)um++;}dv=d;}vor=g.x;}
+sag('Bogen: Die Landschaft behält ihre Breite und dreht sich gleichmäßig', breit.size===1&&um===0&&ruck<innerWidth/1200, 'größter Ruck '+ruck.toFixed(2)+' px'); $('renn-ende').click(); }
+await start(); { bild(170); const l={}; for(const [x,n] of [[60,'gerade'],[215,'bogen'],[320,'zwischen'],[440,'bogen2'],[640,'ziel']]){for(let i=0;i<4000&&ich().x<x;i++)bild(1);l[n]=T().lage();} const r=Z().richtung;
+sag('Bahn biegt sich zweimal in dieselbe Richtung, der Zieleinlauf ist gerade', l.gerade.biegung===0&&l.bogen.biegung===r&&l.zwischen.biegung===0&&l.bogen2.biegung===r&&l.ziel.biegung===0&&Math.abs(l.ziel.dreht)<1e-6&&Math.abs(l.gerade.dreht)>2.5, 'dreht insgesamt '+(Math.abs(l.gerade.dreht)*57.3).toFixed(0)+' Grad');
+sag('die Leiste zeigt beide Bögen', $('strecke').querySelectorAll('u').length===2&&(r<0?'Linksbogen!':'Rechtsbogen!')===$('hinweis').textContent); }
+sag('Galopprennen danach: keine Hürden, kein Sprungknopf', !Z().huerden.length&&$('renn-sprung').hidden&&!RennSattel.geladen().some(x=>x.includes('huerde'))); $('renn-ende').click();
 }catch(x){L.push('FEHLER '+x.stack)}
 L.push(__err.length?'FEHLER Seite: '+__err.join('; '):'ok    keine Fehlermeldungen');
 const p=document.createElement('pre'); p.id='aus'; p.textContent=L.join('\n'); document.body.appendChild(p);

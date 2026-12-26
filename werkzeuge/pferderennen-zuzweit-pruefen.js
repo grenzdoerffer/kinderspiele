@@ -21,8 +21,9 @@ const ok = (bed, text) => { console.log((bed ? '  ok     ' : '  FEHLER ') + text
 // Ob nach dem eigenen Ziel noch gedrückt wird, ist ohne Wirkung und darf verschieden sein.
 const abdruck = st => JSON.stringify([st.t, st.stufe, st.pferde.map(p => Object.assign({}, p, { gas: 0 }))]);
 // Zwei Geräte in einem nachgestellten Netz. stoer: { ms, verlust }. Liefert beide Endstände.
-function duell(saat, stufe, stoer, wild, wegBei) {
-  const z = R.zufall(saat * 31 + 7), g = [0, 1].map(i => ({ d: Duell.neu(stufe, saat, i), post: [], versatz: (z() - 0.5) * 30, naechste: 0, an: false, groesst: 0, letzte: 0, bild: 0 }));
+// sprung: undefined = Galopprennen, sonst Hindernisrennen, und so oft wird eine Hürde vergessen (Anteil)
+function duell(saat, stufe, stoer, wild, wegBei, sprung) {
+  const z = R.zufall(saat * 31 + 7), g = [0, 1].map(i => ({ d: Duell.neu(stufe, saat, i, sprung !== undefined), nr: -1, post: [], versatz: (z() - 0.5) * 30, naechste: 0, an: false, groesst: 0, letzte: 0, bild: 0 }));
   let t = 0, streit = 0;
   while (t < 90000 && !(g[0].d.entschieden() && g[1].d.entschieden())) {
     t += 1000 / 120;
@@ -36,6 +37,9 @@ function duell(saat, stufe, stoer, wild, wegBei) {
       let sofort = false;
       if (z() < wild) { q.an = !q.an; q.d.eingabe(q.an ? 1 : 0); sofort = true; }
       if (z() < wild) { q.d.eingabe(z() < 0.5 ? 2 : 3); sofort = true; }
+      const p = q.d.schau().pferde[i], h = sprung === undefined ? null : R.naechste(q.d.schau(), p);
+      if (h && h.nr !== q.nr && h.rest < (h.nr % 3 - 1) * 2) { q.nr = h.nr; if (z() >= sprung) { q.d.eingabe(Duell.SPRUNG); sofort = true; } }
+      if (p.halt > 0) q.nr = -1;
       q.groesst = Math.max(q.groesst, ...q.d.versatz.map(v => Math.abs(v.x)));
       if (sofort || t >= q.naechste) { q.naechste = t + 45; if (z() >= stoer.verlust) g[1 - i].post.push([t + 3 + z() * stoer.ms, JSON.stringify(q.d.paket())]); }
     });
@@ -54,6 +58,17 @@ function rechenteil() {
     }
     ok(gleich === n && !streit && platz.size > 5, name + ': ' + gleich + ' von ' + n + ' Rennen enden auf beiden Geräten bis zur letzten Stelle gleich; größter Ausgleich im Bild ' + groesst.toFixed(2) + ' m, ' + (spruenge / n).toFixed(2) + ' über 0,5 m je Rennen');
   }
+  for (const [name, stoer] of [['gutes WLAN', { ms: 20, verlust: 0.01 }], ['schlechtes WLAN', { ms: 120, verlust: 0.2 }]]) {
+    let gleich = 0, n = 0, raus = 0, ziel = 0, streit = 0;
+    for (const stufe of Object.keys(R.HUERDEN)) for (let saat = 1; saat <= 40; saat++) {
+      const e = duell(saat, stufe, stoer, 0.01, 0, 0.06); n++; streit += e.streit;
+      if (abdruck(e.a) === abdruck(e.b) && e.a.huerden.length && e.a.pferde.every(p => p.zeit !== null || p.raus)) gleich++;
+      e.a.pferde.slice(0, 2).forEach(p => { if (p.raus) raus++; else if (p.zeit !== null) ziel++; });
+    }
+    ok(gleich === n && !streit && raus > 20 && ziel > 80, 'Hindernisrennen, ' + name + ': ' + gleich + ' von ' + n + ' enden auf beiden Geräten gleich (' + ziel + ' Reiterinnen im Ziel, ' + raus + ' ausgeschieden)');
+  }
+  const hw = duell(3, 'schwer', { ms: 20, verlust: 0 }, 0, 20000, 0);
+  ok(hw.a.pferde.every(p => p.zeit !== null), 'Hindernisrennen, ein Gerät fällt aus: sein Pferd springt von selbst weiter bis ins Ziel');
   const st = R.neu('mittel', 5, 2, 1);
   ok(st.pferde.length === 6 && st.pferde.filter(p => p.mensch).length === 2 && new Set(st.pferde.map(p => p.bahn)).size === 6 && st.ich === 1, 'sechs Pferde auf sechs Bahnen, zwei davon reiten Menschen');
   let durch = 0, eng = 99;
@@ -73,7 +88,7 @@ function rechenteil() {
   const w = duell(3, 'leicht', { ms: 20, verlust: 0 }, 0.02, 20000);
   ok(w.a.pferde.every(p => p.zeit !== null), 'ein Gerät fällt aus: das Rennen geht zu Ende, das andere Pferd läuft allein ins Ziel');
   const d = Duell.neu('leicht', 1, 0); d.vor(100, 0.1);
-  const schlecht = [null, {}, { t: 5, n: 1, e: [], q: 0 }, { t: 5, n: 0, e: [[9, 1]], q: 0 }, { t: 5, n: 0, e: [[3, 7]], q: 0 }, { t: 1e9, n: 0, e: [], q: 0 }, { t: 5, n: 0, e: [[4, 1], [2, 0]], q: 0 }, { t: 5, n: 0, e: [], q: 3 }, { t: 5, n: 0, e: 'x', q: 0 }];
+  const schlecht = [null, {}, { t: 5, n: 1, e: [], q: 0 }, { t: 5, n: 0, e: [[9, 1]], q: 0 }, { t: 5, n: 0, e: [[3, 5]], q: 0 }, { t: 1e9, n: 0, e: [], q: 0 }, { t: 5, n: 0, e: [[4, 1], [2, 0]], q: 0 }, { t: 5, n: 0, e: [], q: 3 }, { t: 5, n: 0, e: 'x', q: 0 }];
   ok(schlecht.every(p => !d.empfangen(p)) && d.empfangen({ t: 50, n: 0, e: [[20, 1]], q: 0 }) && d.empfangen({ t: 50, n: 0, e: [[20, 1]], q: 0 }), 'kaputte Nachrichten zählen nicht, doppelte schaden nicht');
   const u = Duell.uhr(); u.probe(100, 5130, 160); u.probe(200, 5210, 210); u.probe(300, 5390, 400);
   ok(Math.abs(u.versatz - 5005) < 1e-9, 'gemeinsame Uhr nimmt die schnellste Antwort');
@@ -304,6 +319,39 @@ async function abbruch() {
   await b.tipp('#renn-zurueck');
   ok(await b.bisDa('zz-erstellen'), 'danach zurück zu "Zu zweit reiten"');
 }
+// Hindernisrennen: Gerät 1 wählt es aus, beide springen; Gerät 2 vergisst eine Hürde, scheidet aus und schaut zu
+const springer = (f, bis) => f.js(`window.__s=${bis};window.__n=-1;if(!window.__j){window.__j=1;(function n(){const s=RennTest.zustand();
+  if(s&&RennTest.phase()==='zaehlen')window.__n=-1;
+  if(s&&RennTest.phase()==='lauf'){const h=Renn.naechste(s,s.pferde[s.ich]);if(h&&h.rest<.5&&h.nr!==__n&&h.nr<__s){__n=h.nr;dispatchEvent(new KeyboardEvent('keydown',{code:'Enter',key:'Enter'}))}}
+  requestAnimationFrame(n)})()}`);
+async function hindernis() {
+  const a = await Fenster.neu('Hindernis, Gerät 1', 1180, 820, '?zuzweit'), b = await Fenster.neu('Hindernis, Gerät 2', 667, 375, '?zuzweit');
+  await verbinden(a, b);
+  await a.bis('/Verbunden/.test(document.getElementById("renn-rekord").textContent) && document.querySelectorAll(".kachelwahl:disabled").length === 2', 20000);
+  ok(await a.da('renn-arten') && !await b.da('renn-arten'), 'Hindernis: das Rennen wählt Gerät 1');
+  await a.tipp(kachel('rennen', 'hindernis')); await a.tipp(kachel('stufe', 'mittel'));
+  ok(await b.bis('document.getElementById("renn-titel").textContent==="Hindernisrennen"&&document.getElementById("renn-duo-stufe").textContent==="Stufe: Mittel"') && await a.js(`document.querySelector('${kachel('ort', 'seite')}').hidden`) && await b.js(`document.querySelector('${kachel('ort', 'seite')}').hidden`), 'Hindernis: Gerät 2 sieht Hindernisrennen und Stufe, "Seitlich" fehlt');
+  await b.tipp(kachel('ort', 'winter')); await warte(500); await a.foto('20-hindernis-wahl-1'); await b.foto('20-hindernis-wahl-2');
+  if (FOTOS) for (const [w, h] of [[667, 375], [1180, 820]]) { await a.ruf('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false }); await warte(400); await a.foto('23-wahl-' + w); }
+  ok(await a.js('(()=>{const z=document.getElementById("renn-menue").getBoundingClientRect();return [...document.querySelectorAll("#renn-arten button")].every(b=>{const r=b.getBoundingClientRect();return r.width>90&&r.height>=48&&(r.top>=z.bottom||r.left>=z.right)&&b.firstChild.scrollWidth<=b.firstChild.clientWidth+1})})()'), 'Hindernis: die Knöpfe für das Rennen sind frei und lesbar');
+  await springer(a, 99); await springer(b, 3);
+  await a.tipp('#renn-start-knopf');
+  ok(await a.bis(T + 'phase()==="zaehlen"', 25000) && await a.bis('/scheidet aus/.test(document.getElementById("hinweis").textContent)', 3000), 'Hindernis: die Regel steht beim Zählen da');
+  ok(await imRennen(a) && await imRennen(b) && await a.js(T + 'zustand().huerden.join()') === await b.js(T + 'zustand().huerden.join()') && await a.js(T + 'zustand().richtung') === await b.js(T + 'zustand().richtung') && await b.da('renn-sprung'), 'Hindernis: gleiche Hürden und Bögen, Sprungknopf ist da');
+  await warte(9000); await b.leer(); await warte(500);
+  ok(await steht(a) && await steht(b), 'Hindernis: Pause hält beide an'); await a.leer(); await warte(2600);
+  ok(await b.bis('document.getElementById("meldung").textContent==="Ausgeschieden!"', 40000) && await b.js('document.getElementById("renn-sprung").hidden'), 'Hindernis: Gerät 2 springt nicht und scheidet aus');
+  ok(await a.bis('/andere Gerät ist ausgeschieden/.test(document.getElementById("hinweis").textContent)', 3000) && await a.js(T + 'phase()') === 'lauf', 'Hindernis: Gerät 1 erfährt es und reitet weiter');
+  ok(await b.bis('RennTest.lage().zuschau===true&&/schaust/.test(document.getElementById("hinweis").textContent)', 6000) && !await b.da('kraft'), 'Hindernis: Gerät 2 schaut dem anderen Pferd zu');
+  await warte(3000); await a.foto('21-hindernis-1'); await b.foto('21-hindernis-2');
+  ok(await a.bis('!document.getElementById("renn-ergebnis").hidden', 80000) && await b.bis('!document.getElementById("renn-ergebnis").hidden', 5000), 'Hindernis: beide sehen das Ergebnis');
+  await warte(600); await a.foto('22-hindernis-1'); await b.foto('22-hindernis-2');
+  const l = [await liste(a), await liste(b)];
+  ok(l[0] === l[1] && /–\|.*raus$/m.test(l[0]) && await a.text('re-rekord') === 'Das andere Gerät ist ausgeschieden.' && await b.text('re-titel') === 'Ausgeschieden' && /ins Ziel geschafft/.test(await b.text('re-rekord')) && /8 perfekt|Sprünge/.test(await a.text('re-warten')), 'Hindernis: gleiche Rangliste, wer ausgeschieden ist, steht dabei (' + await a.text('re-warten') + ')');
+  ok(await a.js('Object.keys(localStorage).every(k=>!/rekord/.test(k))'), 'Hindernis: zählt nicht als Rekord');
+  await b.bisDa('renn-nochmal'); await springer(b, 99); await b.tipp('#renn-nochmal');
+  ok(await imRennen(a) && await imRennen(b) && await b.js('!RennTest.lage().zuschau'), 'Hindernis: "Noch einmal" startet beide, beide reiten wieder selbst');
+}
 async function versionen() {
   const c = await Fenster.neu('Altes Spiel', 1180, 820, '?zuzweit', true);
   const b = await Fenster.neu('Neues Spiel', 844, 390, '?zuzweit');
@@ -314,7 +362,7 @@ async function versionen() {
   ok(await d.bis(T + 'phase()==="lauf"', 25000) && await d.js('!RennTest.duell() && RennTest.zustand().pferde.filter(p=>p.mensch).length===1') && !vermittlung(d).length, 'allein: fünf Computerpferde wie bisher, kein Netzwerkzugriff');
 }
 async function lauf() {
-  await Promise.all((LANG ? [lang()] : [ganzesRennen(), halten(), aussteigen(), abbruch(), versionen()]).map(p => p.catch(e => { console.log('  FEHLER ' + e.message); fehler++; })));
+  await Promise.all((LANG ? [lang()] : [ganzesRennen(), halten(), aussteigen(), abbruch(), versionen(), hindernis()]).map(p => p.catch(e => { console.log('  FEHLER ' + e.message); fehler++; })));
   const alle = [...seiten.values()];
   ok(!alle.flatMap(f => f.anfragen).some(u => !/^(data:|blob:|about:|https:\/\/(verbinden\.)?spiele-ag\.de\/)/.test(u)), 'keine fremden Adressen');
   ok(!alle.flatMap(f => f.konsole).length, 'keine Skriptfehler ' + alle.flatMap(f => f.konsole).join(' | '));

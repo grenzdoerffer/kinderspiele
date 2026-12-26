@@ -1,6 +1,7 @@
 // Prüft das Anschauen der Bilder im Eistunnel (spiele/rennen/umschau.js), Edge ohne Fenster, Node ab 22, etwa 1 Minute:
 // Knopf nur im Tunnel, das Rennen steht, drehen mit Tasten, Knöpfen und Finger, "Nächstes Bild" zeigt jede Szene des Tunnels,
 // Weiterfahren zählt 3, 2, 1 und gibt das Tempo zurück, Bremsen bis zum Stand öffnet auch, "Zurück" führt ins Rennen.
+// Andere Welt: vorher WELT=sommerwald setzen (wueste, unterwasser, planet, versunkenestadt, korallenriff, bergpass).
 // Aufruf:  node werkzeuge/rennen-umschau-pruefen.js [Ordner für Bildschirmfotos]   -> "GESAMT: OK"
 'use strict';
 const fs = require('fs'), path = require('path'), http = require('http'), os = require('os');
@@ -28,14 +29,14 @@ const tipp = async (w, ms = 40) => { const r = await mitte(w); await maus('mouse
 const groesse = (width, height) => cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
 const foto = async n => { if (!FOTOS) return; const r = await cdp('Page.captureScreenshot', { format: 'jpeg', quality: 85 }); fs.writeFileSync(path.join(FOTOS, n + '.jpg'), Buffer.from(r.data, 'base64')); };
 // Spieler an eine Stelle des ersten Tunnels setzen (Teilstuecke ab Einfahrt)
-const setze = (ab, tempo) => js(`(()=>{const l=Rennen.Lauf,s=l.strecke,L=s.segLaenge;let w=(s.tunnel[0].von+${ab}-s.ziellinie)*L;if(w<0)w+=s.laenge;const p=l.spieler;p.weg=w;p.x=0;p.tempo=${tempo};p.flug=null;return 1})()`);
+const setze = (ab, tempo) => js(`(()=>{const l=Rennen.Lauf,s=l.strecke,L=s.segLaenge;const t=s.tunnel[0];let w=(t.von+Math.min(${ab},t.laenge*0.4)-s.ziellinie)*L;if(w<0)w+=s.laenge;const p=l.spieler;p.weg=w;p.x=0;p.tempo=${tempo};p.flug=null;return 1})()`);
 const test = () => js('Rennen.Umschau.test()');
 const an = 'Rennen.Umschau.an()', knopfDa = '!document.getElementById("umschau-knopf").hidden';
 
 async function lauf() {
   await cdp('Page.navigate', { url: 'http://127.0.0.1:' + server.address().port + '/spiele/rennen/' });
   await bis('document.readyState === "complete" && !!(window.Rennen && Rennen.ZeichnerObjekt)');
-  await js('document.querySelector("[data-land=winterberge]").click()');
+  await js('document.querySelector("[data-land=' + (process.env.WELT || 'winterberge') + ']").click()');
   await bis('Rennen.Lauf.phase === "rennen"', 25000);
   await setze(-60, 0); await warte(150);
   ok(!await js(knopfDa), 'vor dem Tunnel: kein Knopf');
@@ -81,7 +82,7 @@ async function lauf() {
   ok(!await js(an) && await js('document.getElementById("pause-text").classList.contains("zahl")'), 'Weiterfahren: es zählt 3, 2, 1');
   await bis('document.getElementById("pause").hidden'); const t2 = await js('Rennen.Lauf.spieler.tempo');
   ok(t2 > v[2] * 0.9, 'danach fährt das Auto mit dem Tempo von vorher (' + Math.round(v[2]) + ', ' + Math.round(t2) + ')');
-  await setze(120, 9000); await warte(60); await taste('ArrowDown', 1800);
+  await setze(120, 9000); await warte(60); await taste('ArrowDown', process.env.WELT === 'bergpass' ? 2600 : 1800);
   ok(await js(an) && await js('Rennen.Lauf.spieler.tempo') > 7000, 'Bremsen bis zum Stand öffnet das Umschauen, das Tempo ist gemerkt');
   await warte(700); await taste('Space'); await warte(200); ok(!await js(an), 'Leertaste: weiterfahren');
   await bis('document.getElementById("pause").hidden');

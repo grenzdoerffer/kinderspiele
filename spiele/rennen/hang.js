@@ -156,7 +156,7 @@ Rennen.Hang = {
     var P = G.aufbauen(zeichner, z, z.position);
     var X = P.X, Y = P.Y, Z = P.Z, Ri = P.R, anzahl = P.anzahl;
     var horizont = H / 2 + P.blick * tiefe * H / 2;
-    G.hintergrund(zeichner, z, horizont);
+    if (!zeichner.hangBilder || !S.tunnel || !S.tunnel.length) G.hintergrund(zeichner, z, horizont);     // sonst zeichnet ihn hangtunnel.js an seiner Stelle
     var tex = G.texturen(zeichner);
     var halbW = T.strassenBreite, NAH = G.NAH;
 
@@ -168,6 +168,7 @@ Rennen.Hang = {
       dist = Math.hypot((X[i] + X[i + 1]) / 2, (Z[i] + Z[i + 1]) / 2);
       lang = dist > 90 * 200 ? 8 : dist > 50 * 200 ? 4 : dist > 24 * 200 ? 2 : 1;
       if (lang > 1) lang = Math.min(lang, lang - (idx % lang), anzahl - i);
+      for (n = 1; n < lang; n++) if (teile[(idx + n) % N].tunnel !== teile[idx].tunnel) lang = n;      // nicht ueber ein Tunnelende
       ende = i + lang;
       mx = (X[i] + X[ende]) / 2; mz = (Z[i] + Z[ende]) / 2;
       // ganz hinter der Kamera: nichts
@@ -260,8 +261,8 @@ Rennen.Hang = {
     }
 
     var f = zeichner.daten.farben;
-    for (k = 0; k < liste.length; k++) {
-      var gr = liste[k], a = gr.a, b = gr.b;
+    function stueck(gr) {
+      var a = gr.a, b = gr.b, l;
       idx = (P.basis + a) % N;
       var teil = teile[idx], nebel = W.nebel(Math.max(0, gr.d) / (T.sichtweite * S.segLaenge), T.nebelDichte);
       var berg = S.wandH.berg, tief = S.wandH.tief, hoch = S.wandH.hoch;
@@ -322,7 +323,12 @@ Rennen.Hang = {
         G.wandStueck(zeichner, tiefe, punkt(a, quer), punkt(b, quer), 0, 0, D.niedrig, D.niedrig, 'mauer', tex.mauer, idx, lang_(a, b), nebel);
       }
 
-      // 4. was in diesem Stueck faehrt und schwebt (fernes zuerst)
+      dinge(gr, nebel);
+    }
+    // 4. was in diesem Stueck faehrt und schwebt (fernes zuerst)
+    function dinge(gr, nebel) {
+      if (nebel === undefined) nebel = W.nebel(Math.max(0, gr.d) / (T.sichtweite * S.segLaenge), T.nebelDichte);
+      var l;
       if (gr.extra) {
         gr.extra.sort(function (p1, p2) { return (p1.art === 'rampe' ? 0 : 1) - (p2.art === 'rampe' ? 0 : 1) || p2.j + p2.f - p1.j - p1.f; });
         for (l = 0; l < gr.extra.length; l++) {
@@ -332,6 +338,10 @@ Rennen.Hang = {
         }
       }
     }
+    if (S.tunnel && S.tunnel.length)
+      Rennen.Hangtunnel.zeichne({ Z: zeichner, P: P, teile: teile, L: S.segLaenge, position: z.position, tiefe: tiefe, halbW: halbW, wandH: S.wandH, tex: tex,
+        punkt: punkt, vier: vier, hintergrund: function () { G.hintergrund(zeichner, z, horizont); } }, liste, stueck, dinge);
+    else for (k = 0; k < liste.length; k++) stueck(liste[k]);
     // das eigene Auto liegt immer obenauf: die Wand daneben verdeckt es nie
     G.spieler(zeichner, z, P, tiefe);
 
