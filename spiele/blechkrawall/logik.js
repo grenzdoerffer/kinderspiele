@@ -3,6 +3,7 @@
 // hindurch können, bleibt [0] immer links und beide schauen sich immer an.
 // Drei Arten (spiel.modus): 'kampf' (Runden, Gegner aus ki.js), 'uebung' (drei Schritte) und
 // 'pruefstand' (ohne Runden, nur für die Prüfprogramme). Alle drei benutzen dieselben Regeln.
+// Zu zweit (neuDuell) ist auch [1] ein Mensch: schritt(s, eingabe0, eingabe1), siehe gleichlauf.js.
 // eingabe: { links, rechts, hoch, runter } gehalten; { drueck: ['schlag'|'tritt'|'sprung', ...] } neu gedrückt.
 (function (wurzel) {
   'use strict';
@@ -49,6 +50,13 @@
     s.sieger = -1; s.rundenSieger = -1;
     s.gefahr = BK.Gefahr ? BK.Gefahr.neu(arena) : null;       // ohne Arena keine Gefahr
     bereit(s);
+    return s;
+  }
+
+  // Zwei Menschen: kein selbst spielender Gegner, keine Stufe, keine Hilfe beim Decken, für beide dasselbe
+  function neuDuell(links, rechts, saat, arena) {
+    const s = neuKampf(links, 'leicht', saat, null, arena, rechts);
+    s.duell = true; s.pause = false; s.stufe = null; s.ki = [null, null]; s.autoDeckung = false; s.spezialPlus = 0;
     return s;
   }
 
@@ -148,7 +156,7 @@
         const ex = px - (ax + dx * k), ey = py - (ay + dy * k);
         const r = sp.r + c.r;
         if (ex * ex + ey * ey <= r * r) {
-          const n = Math.hypot(ex, ey) || 1;
+          const n = P.laenge(ex, ey) || 1;
           return { x: px - ex / n * sp.r * 0.7, y: py - ey / n * sp.r * 0.7 };
         }
       }
@@ -295,7 +303,7 @@
     if (f.landT > 0) f.landT = Math.max(0, f.landT - dt);
     f.x += f.vx * dt + f.schub * dt;
     if (f.blind > 0) f.blind = Math.max(0, f.blind - dt);
-    f.schub *= Math.exp(-W.reibung * dt);
+    f.schub *= Po().hoch(-W.reibung * dt);
     if (Math.abs(f.schub) < 2) f.schub = 0;
     if (f.y > 0 && f.aktion !== 'haengt') {
       f.vy -= W.schwerkraft * dt;
@@ -360,21 +368,23 @@
     }
   }
 
-  function schritt(s, ein) {
+  function schritt(s, ein, ein2) {
     const W = BK.WERTE, dt = W.schritt;
     s.zeit += dt;
     if (s.phase !== 'kampf') { ohneKampf(s, dt); return; }
     // Stillstand nach einem Treffer: nichts bewegt sich, gedrückte Knöpfe werden gemerkt
     if (s.still > 0) {
       s.still -= dt;
-      const f = s.kaempfer[0];
-      for (const k of (ein && ein.drueck) || []) if (f.aktion !== 'sitzen' && restZeit(f) <= W.puffer + 1e-9) f.puffer = k;
+      [ein, ein2].forEach((e, i) => {
+        const f = s.kaempfer[i];
+        for (const k of (e && e.drueck) || []) if (f.aktion !== 'sitzen' && restZeit(f) <= W.puffer + 1e-9) f.puffer = k;
+      });
       return;
     }
     const vorher = [s.kaempfer[0].x, s.kaempfer[1].x];
     // Beide Eingaben stehen fest, bevor sich etwas bewegt: der Gegner sieht nur, was schon zu sehen war
     const e0 = s.ki[0] ? BK.KI.eingabe(s, 0, dt) : ein;
-    const e1 = s.ki[1] ? BK.KI.eingabe(s, 1, dt) : s.modus === 'uebung' ? uebungsGegner(s, dt) : null;
+    const e1 = s.ki[1] ? BK.KI.eingabe(s, 1, dt) : s.modus === 'uebung' ? uebungsGegner(s, dt) : ein2 || null;
     steuere(s, 0, e0, dt);
     gegnerEingabe(s, dt);
     steuere(s, 1, e1, dt);
@@ -445,7 +455,7 @@
     s.zeitAbgelaufen = a.akku > 0 && b.akku > 0;
     if (w < 0) {
       if (s.wdh === 0) s.wdh = 1;                                   // einmal wird wiederholt
-      else { w = s.treffer[1] > s.treffer[0] ? 1 : 0; }             // dann Treffer, sonst die Spielerin
+      else if (!s.duell || s.treffer[0] !== s.treffer[1]) w = s.treffer[1] > s.treffer[0] ? 1 : 0;   // dann Treffer, sonst die Spielerin (zu zweit: nochmal)
     }
     if (w >= 0) { s.punkte[w]++; s.wdh = 0; }
     s.rundenSieger = w; s.phase = 'rundenende'; s.phaseUhr = 0; s.still = 0;
@@ -553,6 +563,6 @@
     return n;
   }
 
-  BK.Logik = { ausbau: ausbau, neu: neu, neuKampf: neuKampf, neuUebung: neuUebung, rundeEnde: rundeEnde, schritt: schritt, takt: takt, zielPunkt: zielPunkt, beruehrt: beruehrt, bedroht: bedroht, restZeit: restZeit, starteAngriff: starteAngriff };
+  BK.Logik = { ausbau: ausbau, neu: neu, neuKampf: neuKampf, neuDuell: neuDuell, neuUebung: neuUebung, rundeEnde: rundeEnde, schritt: schritt, takt: takt, zielPunkt: zielPunkt, beruehrt: beruehrt, bedroht: bedroht, restZeit: restZeit, starteAngriff: starteAngriff };
   if (typeof module !== 'undefined') module.exports = BK;
 })(typeof window !== 'undefined' ? window : globalThis);

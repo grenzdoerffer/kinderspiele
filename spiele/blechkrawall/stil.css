@@ -256,3 +256,32 @@ button { font-family: inherit; font-weight: 700; cursor: pointer; border: none; 
   .vor-karte p { font-size: 0.8rem; }
 }
 @media (prefers-reduced-motion: reduce) { .kino-schicht { animation: none; } }
+
+/* Zu zweit an zwei Geräten (zuzweit.js) */
+.zz p { font-size: 1.25rem; font-weight: 600; }
+.zz .zz-meldung { color: #ffd58a; font-weight: 800; min-height: 1.5em; }
+.start:disabled { opacity: 0.45; cursor: default; }
+.zz-zahl { font-size: clamp(3.4rem, 17vh, 7.5rem); line-height: 1.1; font-weight: 900; letter-spacing: 0.16em; margin-right: -0.16em; font-variant-numeric: tabular-nums; }
+.zz-spalten { display: flex; align-items: center; justify-content: center; gap: clamp(20px, 7vw, 90px); }
+.zz-spalten > div:first-child { display: flex; flex-direction: column; align-items: center; gap: 12px; width: min(360px, 44vw); }
+.zz-spalten h1 { font-size: clamp(1.6rem, 6vh, 2.8rem); }
+#zz-tasten { display: grid; grid-template-columns: repeat(3, 88px); gap: 12px; }
+#zz-tasten button { height: 80px; border-radius: 20px; background: #2b7486; border: 3px solid #bfe3e8; color: #fff; font-size: 2rem; }
+#zz-tasten button:active { background: #ee6c4d; }
+#zz-arena .wahl { min-width: 190px; }
+#zz-stockt { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); padding: 12px 24px; border-radius: 16px; background: rgba(10,40,48,0.9); border: 3px solid #ffd58a; font-size: 1.4rem; font-weight: 800; white-space: nowrap; pointer-events: none; }
+/* vor der ersten Runde: auf welcher Seite man kämpft */
+#zz-seite { position: absolute; bottom: 6%; width: 50%; text-align: center; font-size: clamp(1.2rem, 5vh, 2.2rem); font-weight: 900; color: #fff; text-shadow: 0 3px 0 #06161b, 0 0 14px #06161b; pointer-events: none; }
+#zz-seite.links { left: 0; }
+#zz-seite.rechts { right: 0; }
+.akku.ich em { color: #ffd58a; }
+#ergebnis-lohn:empty { display: none; }
+@media (max-height: 560px) {
+  .zz p { font-size: 1rem; }
+  .zz-zahl { font-size: 3.4rem; }
+  .zz-spalten > div:first-child { gap: 6px; width: 270px; }
+  #zz-tasten { grid-template-columns: repeat(3, 72px); gap: 7px; }
+  #zz-tasten button { height: min(62px, 17vh); font-size: 1.6rem; }
+  #zz-arena .wahl { min-width: 170px; min-height: 48px; }
+  #zz-stockt { font-size: 1.1rem; }
+}

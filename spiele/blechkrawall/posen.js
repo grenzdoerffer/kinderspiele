@@ -10,6 +10,21 @@
   const weich = k => k * k * (3 - 2 * k);
   const P = (x, y) => ({ x: x, y: y });
 
+  // Eigene Winkelfunktionen aus reinem Malnehmen und Zusammenzählen. Math.sin, .cos, .hypot und .exp dürfen in
+  // Safari und Chrome in der letzten Stelle verschieden sein. Zu zweit (gleichlauf.js) muss aber auf beiden
+  // Geräten bis zur letzten Stelle dasselbe herauskommen. Darum in den Regeln nur diese hier benutzen.
+  const VIERTEL = Math.PI / 2;
+  function sinus(r) { const q = r * r; return r * (1 - q / 6 * (1 - q / 20 * (1 - q / 42 * (1 - q / 72 * (1 - q / 110 * (1 - q / 156 * (1 - q / 210))))))); }
+  function kosinus(r) { const q = r * r; return 1 - q / 2 * (1 - q / 12 * (1 - q / 30 * (1 - q / 56 * (1 - q / 90 * (1 - q / 132 * (1 - q / 182)))))); }
+  function sin(w) {
+    const n = Math.floor(w / VIERTEL + 0.5), r = w - n * VIERTEL, v = ((n % 4) + 4) % 4;
+    return v === 0 ? sinus(r) : v === 1 ? kosinus(r) : v === 2 ? -sinus(r) : -kosinus(r);
+  }
+  const cos = w => sin(w + VIERTEL);
+  const laenge = (x, y) => Math.sqrt(x * x + y * y);
+  // e hoch x, für kleine x (Auslaufen je Rechenschritt)
+  function hoch(x) { let s = 1, g = 1; for (let i = 1; i < 14; i++) { g *= x / i; s += g; } return s; }
+
   function mischPose(a, b, k) {
     const o = {};
     for (const n in b) {
@@ -22,7 +37,7 @@
 
   // Schulter einer Pose (lokal)
   function schulter(R, p) {
-    return P(p.hx + Math.sin(p.neigung) * R.rumpf * p.stauchen, p.hy + Math.cos(p.neigung) * R.rumpf * p.stauchen);
+    return P(p.hx + sin(p.neigung) * R.rumpf * p.stauchen, p.hy + cos(p.neigung) * R.rumpf * p.stauchen);
   }
 
   function grundPose(R, atem) {
@@ -44,7 +59,7 @@
     let u = phase % 1; if (u < 0) u += 1;
     if (u < 0.5) return P(mitte + S * 0.5 - S * (u / 0.5), R.fuss * 0.5);
     const v = (u - 0.5) / 0.5;
-    return P(mitte - S * 0.5 + S * weich(v), R.fuss * 0.5 + Math.sin(Math.PI * v) * S * (0.32 + 0.14 * R.wucht));
+    return P(mitte - S * 0.5 + S * weich(v), R.fuss * 0.5 + sin(Math.PI * v) * S * (0.32 + 0.14 * R.wucht));
   }
 
   function angriffPose(R, f, p, ziel) {
@@ -85,7 +100,7 @@
   // Spezialangriff: erst Schwung holen (tiefer, Arme zurück, zittern), dann nach vorn.
   function spezialPose(R, f, p) {
     const art = f.art, holen = weich(klemm(f.t / 0.3, 0, 1)), raus = f.t >= f.tHit ? weich(klemm((f.t - f.tHit) / 0.08, 0, 1)) : 0;
-    const arm = R.oberarm + R.unterarm, zittern = Math.sin(f.t * 34) * 0.025 * holen * (1 - raus);
+    const arm = R.oberarm + R.unterarm, zittern = sin(f.t * 34) * 0.025 * holen * (1 - raus);
     const tief = (art === 'kuppel' ? 0.3 : art === 'lux' ? 0.04 : 0.14) * R.hueft;
     p.hy -= tief * holen * (1 - raus * 0.8);
     p.vF = P(R.beinAbstand * (1 + 0.6 * holen), R.fuss * 0.5); p.hF = P(-R.beinAbstand * (1 + 0.6 * holen), R.fuss * 0.5);
@@ -114,7 +129,7 @@
   // Ziel-Pose eines Kämpfers. "ziel" = wohin Faust oder Fuß im Treffermoment sollen (lokal).
   function zielPose(R, f, ziel) {
     const W = BK.WERTE;
-    const atem = Math.sin(f.uhr * (f.aktion === 'frei' ? 4.2 : 0)) * R.hueft * 0.018;
+    const atem = sin(f.uhr * (f.aktion === 'frei' ? 4.2 : 0)) * R.hueft * 0.018;
     let p = grundPose(R, atem);
     const luft = f.y > 0;
 
@@ -131,7 +146,7 @@
 
     if (f.aktion === 'jubel') {
       // beide Arme hoch, federnd
-      const h = Math.abs(Math.sin(f.t * 6.5));
+      const h = Math.abs(sin(f.t * 6.5));
       p.hy = R.hueft * (0.93 + 0.08 * h); p.neigung = -0.04; p.kopfKipp = -0.15;
       const s = schulter(R, p), arm = R.oberarm + R.unterarm;
       // kurze Arme (Bo) ganz durchstrecken und weit auseinander, sonst sieht man den Jubel nicht
@@ -143,8 +158,8 @@
 
     if (f.aktion === 'haengt') {
       // am Magneten: Arme hoch, Beine baumeln und strampeln
-      const z = Math.sin(f.uhr * 11), s = schulter(R, p), arm = R.oberarm + R.unterarm, bein = (R.oberschenkel + R.unterschenkel) * 0.92;
-      p.neigung = Math.sin(f.uhr * 3.2) * 0.07;
+      const z = sin(f.uhr * 11), s = schulter(R, p), arm = R.oberarm + R.unterarm, bein = (R.oberschenkel + R.unterschenkel) * 0.92;
+      p.neigung = sin(f.uhr * 3.2) * 0.07;
       p.vF = P(R.beinAbstand + z * bein * 0.16, p.hy - bein); p.hF = P(-R.beinAbstand - z * bein * 0.16, p.hy - bein * 0.96);
       p.vH = P(s.x + arm * 0.5, s.y + arm * (0.42 + 0.08 * z)); p.hH = P(s.x - arm * 0.45 * R.hinterArm, s.y + arm * (0.42 - 0.08 * z) * R.hinterArm);
       return p;
@@ -172,12 +187,12 @@
       p.hF = P(misch(p.hF.x, hF.x, l), misch(p.hF.y, hF.y, l));
       // Wucht: schwerer Gang, sackt bei jedem Aufsetzen tief ein und hebt den Fuß höher
       const tief = R.hueft * (0.035 + 0.04 * R.wucht);
-      const wipp = Math.abs(Math.sin(f.phase * Math.PI * 2)) * tief * l;
+      const wipp = Math.abs(sin(f.phase * Math.PI * 2)) * tief * l;
       p.hy += wipp - tief * l;
-      p.vH.x += Math.sin(f.phase * Math.PI * 2) * R.oberarm * -0.12 * l; p.hH.x += Math.sin(f.phase * Math.PI * 2) * R.oberarm * 0.2 * l;
+      p.vH.x += sin(f.phase * Math.PI * 2) * R.oberarm * -0.12 * l; p.hH.x += sin(f.phase * Math.PI * 2) * R.oberarm * 0.2 * l;
       p.vH.y += wipp; p.hH.y += wipp;
     } else if (f.landT > 0) {
-      const k = Math.sin(Math.PI * klemm(f.landT / 0.14, 0, 1));
+      const k = sin(Math.PI * klemm(f.landT / 0.14, 0, 1));
       p.hy -= R.hueft * 0.16 * k; p.vH.y -= R.hueft * 0.12 * k; p.hH.y -= R.hueft * 0.12 * k;
     }
 
@@ -205,7 +220,7 @@
 
   // Zweiteiliges Glied von a nach b. "seite" bestimmt, wohin das Gelenk zeigt.
   function gelenk(a, b, l1, l2, dehnung, seite) {
-    let dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
+    let dx = b.x - a.x, dy = b.y - a.y, d = laenge(dx, dy);
     if (d < 1e-4) { dx = 1e-4; dy = 0; d = 1e-4; }
     let k = 1;
     if (d > l1 + l2) { k = Math.min(dehnung, d / (l1 + l2)); }
@@ -225,7 +240,7 @@
   function skelett(R, p) {
     const s = schulter(R, p), h = P(p.hx, p.hy);
     const kn = p.neigung + p.kopfKipp * 0.6;
-    const kopf = P(s.x + Math.sin(kn) * p.kopf, s.y + Math.cos(kn) * p.kopf);
+    const kopf = P(s.x + sin(kn) * p.kopf, s.y + cos(kn) * p.kopf);
     const vS = P(s.x + R.schulterX, s.y - 4), hS = P(s.x - R.schulterX, s.y - 2);
     const arm = (von, nach, k) => gelenk(von, nach, R.oberarm * k, R.unterarm * k, R.armDehnung, -1);
     // Das Knie zeigt nach vorn; würde es dabei im Boden stecken (tief geduckt), knickt es nach hinten
@@ -268,16 +283,16 @@
   const mal = (m, n) => [m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1], m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3],
     m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5]];
   const schiebe = (x, y) => [1, 0, 0, 1, x, y];
-  const drehe = w => [Math.cos(w), Math.sin(w), -Math.sin(w), Math.cos(w), 0, 0];
+  const drehe = w => [cos(w), sin(w), -sin(w), cos(w), 0, 0];
   const dehne = (x, y) => [x, 0, 0, y, 0, 0];
 
   function glieder(R, f, sk) {
     const M = R.mass, liste = [], U = p => ({ x: p.x, y: -p.y }), teil = n => BK.TEILE[f.art + '-' + n];
     // Teil zwischen zwei Gelenken: die Länge folgt den Gelenken, die Breite bleibt
     const strecke = (n, a, b, breit, hinten) => {
-      const T = teil(n), vx = T.q[0] - T.p[0], vy = T.q[1] - T.p[1], l = Math.hypot(vx, vy);
+      const T = teil(n), vx = T.q[0] - T.p[0], vy = T.q[1] - T.p[1], l = laenge(vx, vy);
       let m = mal(schiebe(a.x, a.y), drehe(Math.atan2(b.y - a.y, b.x - a.x)));
-      m = mal(m, dehne(Math.max(0.5, Math.hypot(b.x - a.x, b.y - a.y)) / l, breit / T.b));
+      m = mal(m, dehne(Math.max(0.5, laenge(b.x - a.x, b.y - a.y)) / l, breit / T.b));
       liste.push({ n: n, hinten: hinten, m: mal(mal(m, drehe(-Math.atan2(vy, vx))), schiebe(-T.p[0], -T.p[1])) });
     };
     // Teil an einem Punkt, gedreht, mit fester Breite
@@ -294,7 +309,7 @@
     const arm = (b, hinten) => {
       const a = U(b.start), n = U(b.knick), e = U(b.ende), w = Math.atan2(e.y - n.y, e.x - n.x);
       strecke('oberarm', a, n, M.arm, hinten); strecke('unterarm', n, e, M.arm * 0.92, hinten);
-      setze('hand', { x: e.x - Math.cos(w) * M.hand * 0.45, y: e.y - Math.sin(w) * M.hand * 0.45 }, w, M.hand, hinten);
+      setze('hand', { x: e.x - cos(w) * M.hand * 0.45, y: e.y - sin(w) * M.hand * 0.45 }, w, M.hand, hinten);
     };
     arm(sk.hArm, true); bein(sk.hBein, true); bein(sk.vBein, false);
     const s = U(sk.schulter), h = U({ x: sk.huefte.x, y: sk.huefte.y - M.rumpfU });
@@ -329,12 +344,12 @@
     if (!kran) dazu(P((sk.huefte.x + sk.schulter.x) / 2, (sk.huefte.y + sk.schulter.y) / 2 + 3), R.rumpfR * (1 + (1 - Math.min(1, sk.stauchen + 0.06)) * 0.45) + 4);
     dazu(sk.kopf, R.kopfR * (kran ? 1.75 : 1.55));
     // Lampe über dem Kopf
-    dazu(P(sk.kopf.x + Math.sin(sk.kopfKipp) * R.kopfR * 1.2, sk.kopf.y + Math.cos(sk.kopfKipp) * R.kopfR * 1.2), R.kopfR * (kran ? 0.35 : 1.15));
+    dazu(P(sk.kopf.x + sin(sk.kopfKipp) * R.kopfR * 1.2, sk.kopf.y + cos(sk.kopfKipp) * R.kopfR * 1.2), R.kopfR * (kran ? 0.35 : 1.15));
     o.u = Math.max(o.u, f.y - R.fuss);      // unter die Sohle ragt nichts
     if (f.aktion === 'getroffen') { o.l -= 4; o.r += 4; }     // bild.js lässt ihn kurz zittern
     return o;
   }
 
-  BK.Posen = { glieder: glieder, umriss: umriss, zielPose: zielPose, skelett: skelett, koerper: koerper, schlagPunkt: schlagPunkt, mischPose: mischPose, grundPose: grundPose, klemm: klemm };
+  BK.Posen = { sin: sin, cos: cos, laenge: laenge, hoch: hoch, glieder: glieder, umriss: umriss, zielPose: zielPose, skelett: skelett, koerper: koerper, schlagPunkt: schlagPunkt, mischPose: mischPose, grundPose: grundPose, klemm: klemm };
   if (typeof module !== 'undefined') module.exports = BK;
 })(typeof window !== 'undefined' ? window : globalThis);
