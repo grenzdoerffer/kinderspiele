@@ -137,12 +137,18 @@ try:
     ok('etwas anderes: fremd.txt' in a[4][1] and not (ziel / '.htaccess').exists(), 'fremder Ordner: nichts geändert')
     ok(a[0][3] == '•', 'Passwörter sind verdeckt')
     (ziel / 'fremd.txt').unlink()
+    # Jede 97. Übertragung scheitert so, wie es beim echten Server vorkam; einmal reißt die Verbindung mitten in der Datei
+    e = json.loads(cfg.read_text()); cfg.write_text(json.dumps(dict(e, stoerung_alle=97, abbruch_bei_stor=300)))
     # Abbruch gleich nach dem Schutz, dann ein zweiter Start
     schutz = subprocess.run(['git', 'show', 'HEAD:werkzeuge/webspace/htaccess.txt'], cwd=hier.parent, capture_output=True).stdout
     (ziel / '.htaccess').write_bytes(schutz); (ziel / 'anmelden').mkdir()
     a = fenster('einrichten', zug, einfuegen=['passwort', 'seite1', 'seite2'])
     ok(a[0][0] is True, 'Einrichten mit eingefügten Passwörtern, auch nach einem abgebrochenen Lauf')
     if not a[0][0]: print(a[0][1])
+    cfg.write_text(json.dumps(e))
+    ok(all((ziel / n).stat().st_size for n in json.loads((ziel / '.htstand.json').read_text()) if not n.endswith('.nojekyll')), 'nach Abbrüchen von selbst weiter, keine leere Datei')
+    (ziel / 'icon-180.png').write_bytes(b''); st = json.loads((ziel / '.htstand.json').read_text()); st['icon-180.png'] = 'alt'; (ziel / '.htstand.json').write_text(json.dumps(st)); lauf()
+    ok((ziel / 'icon-180.png').stat().st_size > 1000, 'halbe Datei wird ersetzt')
     log = [z for z in (tmp / 'ftp.log').read_text(encoding='utf-8').splitlines() if ' STOR ' in z]
     ok(log and log[0].endswith('spiele/.htaccess') and all(z.startswith('TLS') for z in log), 'Schutz zuerst, nur verschlüsselt')
     ok(not list(ziel.rglob('*.py')) and not list(ziel.rglob('pruefen*')) and not (ziel / 'CLAUDE.md').exists() and not (ziel / 'CNAME').exists(), 'keine Werkzeuge auf dem Webspace')

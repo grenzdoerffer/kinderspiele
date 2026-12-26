@@ -17,6 +17,8 @@ CACERT = os.environ.get('SPIELE_WEBSPACE_CACERT', '')          # nur für die Pr
 QUELLE = os.environ.get('SPIELE_WEBSPACE_STAND', 'origin/main')
 CURL = pathlib.Path(os.environ['SystemRoot']) / 'System32/curl.exe'
 STAND = '.htstand.json'
+ENDGUELTIG = {6, 9, 60, 64, 67}      # Wiederholen hilft nicht: Name, Ordner, Zertifikat, Verschlüsselung, Anmeldung
+PAUSEN = [1, 3, 6, 12, 20, 30, 30]  # Sekunden vor jedem neuen Versuch
 RUNDEN = 300000
 # Der Schutz kommt immer zuerst hinauf, die Startseite zuletzt.
 SCHUTZ = ['.htaccess', 'anmelden/daten/.htaccess', 'anmelden/index.php', 'anmelden/datenschutz.html', 'robots.txt']
@@ -59,10 +61,12 @@ class Ftp:
     def url(self, rel):
         return self.basis + quote(rel)
 
-    def lauf(self, zeilen, zeit=900):
+    def lauf(self, zeilen, zeit=900, tls12=True):
         # Benutzer und Passwort gehen nur über die Standardeingabe an curl
         k = ['user = ' + z(self.g['name'] + ':' + self.g['passwort']), 'ssl-reqd', 'silent', 'show-error', 'verbose', 'fail-early',
              'connect-timeout = 20', 'speed-limit = 1', 'speed-time = 60']
+        if tls12:       # mit TLS 1.3 brechen manche FTP-Server Übertragungen ab ("450 Transfer aborted. Link to file server lost")
+            k.append('tls-max = 1.2')
         if CACERT:
             k += ['cacert = ' + z(CACERT), 'ssl-revoke-best-effort']
         r = subprocess.run([str(CURL), '-K', '-'], input='\n'.join(k + zeilen).encode('utf-8'), capture_output=True, timeout=zeit)
@@ -79,23 +83,58 @@ class Ftp:
             raise Fehler('%s (curl %d)%s' % (text, code, '\nWörtliche Antwort des Servers: ' + err if err else ''))
         return aus
 
+    def beharrlich(self, zeilen, sagen=None):
+        """Wie lauf(), wiederholt aber abgebrochene Übertragungen."""
+        for i, pause in enumerate(PAUSEN + [0]):
+            erg = self.lauf(zeilen, tls12=i % 3 != 2)
+            if erg[0] in ENDGUELTIG | {0} or erg[0] == 78 and erg[2].startswith('550'):
+                break
+            time.sleep(pause)
+        return erg
+
     def namen(self):
-        aus = self.pruefe(self.lauf(['list-only', 'url = ' + z(self.basis)])).decode('utf-8', 'replace')
+        aus = self.pruefe(self.beharrlich(['list-only', 'url = ' + z(self.basis)])).decode('utf-8', 'replace')
         return [n for n in (t.strip().rsplit('; ', 1)[-1].rsplit('/', 1)[-1] for t in aus.splitlines()) if n not in ('', '.', '..')]
 
     def holen(self, rel):
-        erg = self.lauf(['url = ' + z(self.url(rel))])
-        return None if erg[0] in (78, 9) else self.pruefe(erg)
+        erg = self.beharrlich(['url = ' + z(self.url(rel))])
+        return None if erg[0] == 9 or erg[0] == 78 and erg[2].startswith('550') else self.pruefe(erg)
 
-    def senden(self, paare):
-        zeilen = ['ftp-create-dirs']
-        for datei, rel in paare:
-            zeilen += ['upload-file = ' + z(str(datei).replace('\\', '/')), 'url = ' + z(self.url(rel))]
-        self.pruefe(self.lauf(zeilen))
+    def senden(self, paare, angekommen=lambda rel: None, sagen=lambda t: None):
+        """Schickt Dateien. Bricht etwas ab, geht es mit der ersten nicht bestätigten Datei weiter."""
+        offen, versuch = list(paare), 0
+        while offen:
+            zeilen = ['ftp-create-dirs', 'write-out = "%{urlnum} %{exitcode}\\n"']
+            for datei, rel in offen:
+                zeilen += ['upload-file = ' + z(str(datei).replace('\\', '/')), 'url = ' + z(self.url(rel))]
+            erg = self.lauf(zeilen, tls12=versuch % 3 != 2)
+            gut = {int(a) for a, b in (t.split() for t in erg[1].decode().splitlines() if len(t.split()) == 2) if b == '0'}
+            for n in sorted(gut):
+                angekommen(offen[n][1])
+            offen = [p for n, p in enumerate(offen) if n not in gut]
+            if not offen:
+                return
+            versuch = 0 if gut else versuch + 1       # kommt etwas voran, zählt es nicht als Fehlversuch
+            if erg[0] in ENDGUELTIG or versuch > len(PAUSEN):
+                self.pruefe(erg)
+                raise Fehler('Die Übertragung ist unvollständig.')
+            sagen('Verbindung unterbrochen, mache gleich weiter ...')
+            time.sleep(PAUSEN[max(versuch - 1, 0)])
+
+    def groessen(self, ordner):
+        """Dateigrößen in einem Ordner, so wie der Server sie nennt."""
+        aus = self.pruefe(self.beharrlich(['request = "MLSD"', 'url = ' + z(self.url(ordner + '/') if ordner else self.basis)])).decode('utf-8', 'replace')
+        d = {}
+        for t in aus.splitlines():
+            fakten, _, name = t.strip().partition(' ')
+            m = re.search(r'(?:^|;)size=(\d+)', fakten, re.I)
+            if m:
+                d[name] = int(m[1])
+        return d
 
     def loeschen(self, rels):
         vor = '/'.join(t for t in self.g['ordner'].split('/') if t)
-        self.pruefe(self.lauf(['list-only', 'output = "NUL"', 'url = ' + z('ftp://' + self.g['server'] + '/')]
+        self.pruefe(self.beharrlich(['list-only', 'output = "NUL"', 'url = ' + z('ftp://' + self.g['server'] + '/')]
                               + ['quote = ' + z('*DELE ' + (vor + '/' if vor else '') + r) for r in rels]))
 
 
@@ -169,13 +208,28 @@ def hochladen(ftp, sagen=lambda t: print('  ' + t, flush=True)):
         erst = [n for n in neu if n in SCHUTZ]
         rest = [n for n in neu if n not in SCHUTZ]
         fertig = 0
-        for paket in ([erst] if erst else []) + [rest[i:i + 150] for i in range(0, len(rest), 150)]:
-            ftp.senden([(t / 'q' / d[n][1], n) for n in paket])
-            for n in paket:
-                ist[n] = d[n][0]
-            merken()
+        for paket in ([erst] if erst else []) + [rest[i:i + 50] for i in range(0, len(rest), 50)]:
+            try:
+                ftp.senden([(t / 'q' / d[n][1], n) for n in paket], lambda n: ist.__setitem__(n, d[n][0]), sagen)
+            finally:            # auch nach einem Abbruch merken, was schon angekommen ist
+                merken()
             fertig += len(paket)
             sagen('%d von %d Dateien' % (fertig, len(neu)))
+        # Gegenprobe: Stimmen die Größen auf dem Server? Was nicht stimmt, kommt noch einmal.
+        for runde in range(3):
+            sagen('Prüfe, ob alles vollständig angekommen ist ...')
+            falsch = []
+            for o in sorted({n.rpartition('/')[0] for n in neu}):
+                da = ftp.groessen(o)
+                falsch += [n for n in neu if n.rpartition('/')[0] == o and da.get(n.rpartition('/')[2]) != (t / 'q' / d[n][1]).stat().st_size]
+            if not falsch:
+                break
+            if runde == 2:
+                for n in falsch:
+                    ist.pop(n, None)
+                merken()
+                raise Fehler('%d Dateien sind unvollständig angekommen, zum Beispiel %s. Bitte noch einmal starten.' % (len(falsch), falsch[0]))
+            ftp.senden([(t / 'q' / d[n][1], n) for n in falsch], sagen=sagen)
         if weg:
             ftp.loeschen(weg)
             for n in weg:
