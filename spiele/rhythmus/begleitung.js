@@ -97,9 +97,11 @@ const Begleitung = (function () {
   STILE.wiegend.eigenerSchluss = true;   // Schlussakkord-Regel für 4/4 gilt hier nicht
 
   // Ausgeschriebene linke Hand (Feld "linke"): jede Note einzeln, "P" ist eine Pause.
-  // Wie mit Pedal klingt jeder Ton bis zum Ende seines Takts.
+  // Mehrere Töne zugleich stehen mit + zusammen ("G3+H3+D4:2"). Wie mit Pedal klingt jeder Ton bis
+  // zum Ende seines Takts; mit begleitung.pedal = false nur so lang wie notiert und etwas leiser.
   function linkeHand(lied, strophen, halbtonNr) {
     const takt = lied.begleitung.takt || 4, auftakt = lied.begleitung.auftakt || 0;
+    const pedal = lied.begleitung.pedal !== false;
     const ev = [];
     let s = 0;
     for (let n = 0; n < strophen; n++) {
@@ -107,7 +109,11 @@ const Begleitung = (function () {
       lied.linke.trim().split(/\s+/).forEach(function (teil) {
         const p = teil.split(':'), d = parseFloat(p[1]);
         const imTakt = (s - anfang - auftakt + takt) % takt;
-        if (p[0] !== 'P') ev.push({ s: s, art: 'akkord', nrs: [halbtonNr(p[0])], d: Math.max(d, takt - imTakt), l: imTakt === 0 ? 1.3 : 1.05 });
+        if (p[0] !== 'P') {
+          const nrs = p[0].split('+').map(halbtonNr);
+          const laut = (pedal ? (imTakt === 0 ? 1.3 : 1.05) : 0.9) / Math.sqrt(nrs.length);
+          ev.push({ s: s, art: 'akkord', nrs: nrs, d: pedal ? Math.max(d, takt - imTakt) : d, l: laut });
+        }
         s += d;
       });
     }

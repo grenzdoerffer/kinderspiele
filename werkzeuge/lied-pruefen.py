@@ -31,11 +31,11 @@ STROPHEN_KEY = 'kinderspiele.rhythmus.strophen'
 ERLAUBT = {'id', 'name', 'tempo', 'einzaehlen', 'zuordnung', 'begleitung', 'melodie', 'hintergrund', 'text', 'gruppe', 'linke'}
 OPTIONAL = {'hintergrund', 'text', 'gruppe', 'linke'}   # darf fehlen
 HINTERGRUENDE = {'sterne', 'winter'}   # müssen in spiele/rhythmus/hintergruende.js gezeichnet werden
-BEG_ERLAUBT = {'stil', 'akkorde', 'takt', 'auftakt'}
+BEG_ERLAUBT = {'stil', 'akkorde', 'takt', 'auftakt', 'pedal'}
 STILE = {'feierlich', 'flott', 'wiegend', 'linke-hand'}   # 'wiegend' = Wiegenlied im 3/4-Takt, verlangt takt 3
 TON = re.compile(r'^([CDEFGAHB]#?)(\d)$')
 NOTE = re.compile(r'^([CDEFGAHB]#?\d):(\d+(?:\.\d+)?)(?:@(\d=\d(?:,\d=\d)*))?$')
-LINKE = re.compile(r'^(P|[CDEFGAHB]#?\d):(\d+(?:\.\d+)?)$')   # linke Hand, P = Pause
+LINKE = re.compile(r'^(P|[CDEFGAHB]#?\d(?:\+[CDEFGAHB]#?\d)*):(\d+(?:\.\d+)?)$')   # linke Hand, P = Pause, + = zugleich
 AKKORD = re.compile(r'^([CDEFGAHB])(#|b)?(m)?(7)?:(\d+(?:\.\d+)?)$')
 BERICHT = re.compile(r'^(\d{4})-(\d{2})-(\d{2})_(\d{4})_[a-z0-9]+(-[a-z0-9]+)*\.md$')
 MAX_ANTEIL = 0.45          # eine Spur darf höchstens etwa so viele Noten tragen
@@ -377,13 +377,14 @@ def lied_pruefen(l, args, stufen):
                 au, tk = b['auftakt'], b.get('takt', 4)
                 if type(au) is int and type(tk) is int and 0 <= au < tk: ok('Auftakt %d Schläge (takt %d)' % (au, tk))
                 else: fehler('begleitung.auftakt muss eine ganze Zahl von 0 bis takt - 1 sein (hier: %r)' % (au,))
+            if 'pedal' in b and not (b['pedal'] is False and 'linke' in l): fehler('begleitung.pedal gibt es nur als false und nur zusammen mit "linke"')
             ak = b.get('akkorde')
             if (b.get('stil') == 'linke-hand') != ('linke' in l): fehler('Stil "linke-hand" und das Feld "linke" gehören zusammen')
             if 'linke' in l:
                 if 'akkorde' in b: fehler('begleitung.akkorde und "linke" schließen sich aus')
                 teile = l['linke'].split() if isinstance(l['linke'], str) else []
                 schlecht = [t for t in teile if not LINKE.match(t)]
-                tief = [t for t in teile if LINKE.match(t) and t[0] != 'P' and not 2 <= int(t.split(':')[0][-1]) <= 5]
+                tief = [t for t in teile if LINKE.match(t) and t[0] != 'P' and not all(2 <= int(x[-1]) <= 5 for x in t.split(':')[0].split('+'))]
                 for t in schlecht: fehler('linke: "%s" hat nicht die Form Ton:Länge oder P:Länge' % t)
                 for t in tief: fehler('linke: "%s" liegt außerhalb der Oktaven 2 bis 5' % t)
                 if not teile: fehler('linke ist leer')
