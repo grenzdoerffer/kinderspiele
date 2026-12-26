@@ -4,15 +4,16 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Blechkrawall</title>
-<link rel="manifest" href="../../manifest.json?v=9.0">
+<link rel="manifest" href="../../manifest.json?v=9.1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Blechkrawall">
-<link rel="apple-touch-icon" href="../../icon-180.png?v=9.0">
+<link rel="apple-touch-icon" href="../../icon-180.png?v=9.1">
 <meta name="theme-color" content="#0d2a33">
-<link rel="stylesheet" href="../../css/leiste.css?v=9.0">
-<link rel="stylesheet" href="../../css/zurueck.css?v=9.0">
-<link rel="stylesheet" href="stil.css?v=9.0">
+<link rel="stylesheet" href="../../css/leiste.css?v=9.1">
+<link rel="stylesheet" href="../../css/zurueck.css?v=9.1">
+<link rel="stylesheet" href="../../css/pause.css?v=9.1">
+<link rel="stylesheet" href="stil.css?v=9.1">
 </head>
 <body>
 <div class="ios-leiste" aria-hidden="true" style="background-color: #0d2a32"></div>
@@ -35,6 +36,7 @@
       <div class="knopf" data-knopf="links" aria-label="Links"><svg viewBox="0 0 48 48"><path d="M31 9 L13 24 L31 39 Z"/></svg></div>
       <div class="knopf" data-knopf="runter" aria-label="Ducken"><svg viewBox="0 0 48 48"><path d="M9 17 L24 35 L39 17 Z"/></svg></div>
       <div class="knopf" data-knopf="rechts" aria-label="Rechts"><svg viewBox="0 0 48 48"><path d="M17 9 L35 24 L17 39 Z"/></svg></div>
+      <i id="daumen" hidden></i>
     </div>
     <div id="hinweis" hidden>
       <p id="hinweis-text"></p>
@@ -48,6 +50,8 @@
   </div>
 </div>
 
+<p id="zz-pause" role="status" hidden></p>
+
 <div id="start-schirm" class="schirm">
   <button id="menue-knopf" type="button" class="zurueck-knopf">Zurück</button>
   <h1>Blechkrawall</h1>
@@ -59,7 +63,7 @@
   </div>
   <p id="start-schrauben" class="vorrat"></p>
   <p class="pc">Am PC: Pfeiltasten, A = Schlag, S = Tritt, D = Spezial, Esc = Zurück</p>
-  <div class="version">Version 9.0</div>
+  <div class="version">Version 9.1</div>
 </div>
 
 <div id="wahl-schirm" class="schirm" hidden>
@@ -149,6 +153,14 @@
   </div>
 </div>
 
+<div id="zz-verbunden" class="schirm zz" hidden>
+  <button id="zz-verbunden-zurueck" type="button" class="zurueck-knopf">Zurück</button>
+  <h1>Ihr seid noch verbunden</h1>
+  <p>„Zurück“ beendet die Verbindung.</p>
+  <p class="zz-meldung" role="alert"></p>
+  <button id="zz-weiter" type="button" class="start">Weiter zu zweit</button>
+</div>
+
 <div id="zz-code" class="schirm zz" hidden>
   <button id="zz-code-zurueck" type="button" class="zurueck-knopf">Zurück</button>
   <h1>Dein Code</h1>
@@ -194,23 +206,24 @@
 
 <div id="quer-hinweis" hidden>Bitte das Gerät quer halten.</div>
 
-<script src="daten.js?v=9.0"></script>
-<script src="posen.js?v=9.0"></script>
-<script src="teile.js?v=9.0"></script>
-<script src="gefahr.js?v=9.0"></script>
-<script src="meta.js?v=9.0"></script>
-<script src="farbe.js?v=9.0"></script>
-<script src="spezial.js?v=9.0"></script>
-<script src="logik.js?v=9.0"></script>
-<script src="ki.js?v=9.0"></script>
-<script src="kamera.js?v=9.0"></script>
-<script src="bild.js?v=9.0"></script>
-<script src="ton.js?v=9.0"></script>
-<script src="steuerung.js?v=9.0"></script>
-<script src="geschichte.js?v=9.0"></script>
-<script src="gleichlauf.js?v=9.0"></script>
-<script src="verbindung.js?v=9.0"></script>
-<script src="zuzweit.js?v=9.0"></script>
-<script src="spiel.js?v=9.0"></script>
+<script src="daten.js?v=9.1"></script>
+<script src="posen.js?v=9.1"></script>
+<script src="teile.js?v=9.1"></script>
+<script src="gefahr.js?v=9.1"></script>
+<script src="meta.js?v=9.1"></script>
+<script src="farbe.js?v=9.1"></script>
+<script src="spezial.js?v=9.1"></script>
+<script src="logik.js?v=9.1"></script>
+<script src="ki.js?v=9.1"></script>
+<script src="kamera.js?v=9.1"></script>
+<script src="bild.js?v=9.1"></script>
+<script src="ton.js?v=9.1"></script>
+<script src="steuerung.js?v=9.1"></script>
+<script src="geschichte.js?v=9.1"></script>
+<script src="gleichlauf.js?v=9.1"></script>
+<script src="verbindung.js?v=9.1"></script>
+<script src="zuzweit.js?v=9.1"></script>
+<script src="../../js/pause.js?v=9.1"></script>
+<script src="spiel.js?v=9.1"></script>
 </body>
 </html>

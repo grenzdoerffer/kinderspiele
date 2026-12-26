@@ -14,17 +14,21 @@
     gesperrt: 'Zu viele falsche Codes. Bitte 10 Minuten warten.',
     direkt: 'Die Geräte finden sich nicht. Sind beide im selben WLAN?',
     verloren: 'Die Verbindung ist weg.',
+    beendet: 'Das andere Gerät hat die Verbindung beendet.',
+    fehlt: 'Das andere Gerät ist kurz weg. Es wird gesucht.',
     version: 'Auf einem Gerät ist noch das alte Spiel. Bitte auf beiden ganz schließen und neu öffnen.',
     bilder: 'Die Bilder laden nicht. Bitte noch einmal versuchen.'
   };
   const hat = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
 
   // spiel: { zeige(schirm), offen() -> schirm, hole(k), merke(k, v), farbe(art), knoepfe(...), kopf(id), laden(arena, arten),
-  //          kampf({ spiel, gl, ich, farben }), schluss() räumt den Kampf ab, ergebnis() füllt das Ergebnis neu, start() }
+  //          kampf({ spiel, gl, ich, farben }), schluss() räumt den Kampf ab, ergebnis() füllt das Ergebnis neu, start(),
+  //          anhalten() Pause auf beiden Geräten }
   function neu(spiel) {
     const el = id => document.getElementById(id);
     let v = null, verbunden = false, nummer = 0, codeTakt = 0, pingTakt = 0;
     let eingabe = '', suche = false;
+    let fehlt = false, uebersicht = false;  // das andere Gerät antwortet gerade nicht; Bild "Ihr seid noch verbunden" ist offen
     let phase = 'aus';                   // aus, wahl (verbunden, kein Kampf), laden, kampf, ziel
     let runde = 0, gl = null, zeiten = [], mehr = 0, gesendet = 0, gefragt = 0;
     let anderer = null;                  // { roboter, farbe, fertig, da }
@@ -38,7 +42,7 @@
     // ---------- Verbindung ----------
     function trennen() {
       if (v) { const alt = v; v = null; alt.schliessen(); }
-      verbunden = false; suche = false;
+      verbunden = false; suche = false; fehlt = false; uebersicht = false;
       clearInterval(codeTakt); clearInterval(pingTakt);
     }
 
@@ -46,6 +50,9 @@
       trennen(); melde('');
       const meine = Verbindung.neu({
         hoechstens: GERAETE,
+        halten: true,
+        beiUnterbrochen() { if (v === meine && verbunden) { fehlt = true; stoerung(); } },
+        beiWieder() { if (v === meine && verbunden) { fehlt = false; stoerung(); } },
         beiCode(code, sekunden) {
           if (v !== meine) return;
           const bis = Date.now() + sekunden * 1000;
@@ -60,7 +67,7 @@
         beiLos() { if (v === meine) stehtBereit(meine.nummer()); },
         beiNachricht(m) { if (v === meine && verbunden && m && typeof m === 'object') nachricht(m); },
         beiFehlversuch(art) { if (v === meine) melde(TEXTE[art]); },
-        beiWeg() { if (v === meine && verbunden) ende('verloren'); },
+        beiWeg(n, grund) { if (v === meine && verbunden) ende(grund || 'verloren'); },
         beiCodeZu(grund) { if (v === meine && grund !== 'voll') ende('code'); },
         beiFehler(art) { if (v === meine) ende(art); }
       });
@@ -76,6 +83,14 @@
       if (n === 1) pingTakt = setInterval(() => { if (phase !== 'kampf') v.senden({ a: 'ping', s: performance.now() }); }, 200);
       sicher({ a: 'hallo', v: VERSION });
       zurWahl('');
+    }
+
+    // Das andere Gerät schweigt oder ist wieder da. Die Verbindung sucht es von selbst (verbindung.js, "halten"). Der Kampf steht
+    // ohnehin, weil die Knöpfe des anderen fehlen. Danach geht es nicht plötzlich los, sondern aus der Pause heraus.
+    function stoerung() {
+      if (phase === 'wahl' || phase === 'laden') fuelle();
+      else if (phase === 'kampf') { if (fehlt) spiel.anhalten(); }
+      else if (phase === 'ziel') spiel.ergebnis();
     }
 
     // Die Verbindung ist zu Ende. Das Ergebnis bleibt stehen, ein laufender Kampf ist vorbei.
@@ -130,7 +145,7 @@
     // ---------- Kampf ----------
     // Nur Gerät 1
     function starten() {
-      if (nummer !== 1 || !verbunden || (phase !== 'wahl' && phase !== 'ziel') || (phase === 'wahl' && !anderer.fertig)) return;
+      if (nummer !== 1 || !verbunden || fehlt || (phase !== 'wahl' && phase !== 'ziel') || (phase === 'wahl' && !anderer.fertig)) return;
       if (gl && gl.stockungen() > 15) mehr = Math.min(4, mehr + 2);          // hat es oft gehakt, etwas mehr Vorlauf
       const m = { a: 'start', k: runde + 1, saat: (Date.now() % 1000000) + 1, ar: arena, r: [roboter, anderer.roboter],
         f: [spiel.farbe(roboter), anderer.farbe], d: Math.min(16, BK.Gleichlauf.verzugFuer(zeiten) + mehr) };
@@ -140,7 +155,7 @@
 
     function beginne(m) {
       const war = phase;
-      runde = m.k; phase = 'laden'; ichFertig = false; gefragt = 0;
+      runde = m.k; phase = 'laden'; uebersicht = false; ichFertig = false; gefragt = 0;
       anderer.fertig = false; anderer.da = true;
       const s = BK.Logik.neuDuell(m.r[0], m.r[1], m.saat, m.ar);
       // Ab jetzt kommen schon Knöpfe des anderen Geräts an, auch wenn hier noch Bilder laden
@@ -151,6 +166,7 @@
         if (gl !== meins || phase !== 'laden') return;
         phase = 'kampf';
         spiel.kampf({ spiel: s, gl: gl, ich: nummer - 1, farben: m.f });
+        if (fehlt) spiel.anhalten();
       }, () => {
         if (gl !== meins || phase !== 'laden') return;
         sicher({ a: 'raus', k: runde });
@@ -168,14 +184,14 @@
     }
 
     function nochmal() {
-      if (phase !== 'ziel' || !verbunden || !anderer.da) return;
+      if (phase !== 'ziel' || !verbunden || fehlt || !anderer.da) return;
       if (nummer === 1) starten(); else sicher({ a: 'wunsch', k: runde });
     }
 
     // ---------- Bildschirme ----------
     // Verbunden, kein Kampf: jeder wählt seinen Roboter, Gerät 1 dazu die Arena
     function zurWahl(text) {
-      phase = 'wahl'; gl = null; ichFertig = false; hinweis = text;
+      phase = 'wahl'; gl = null; uebersicht = false; ichFertig = false; hinweis = text;
       sagWahl();
       spiel.zeige('zz-wahl');
     }
@@ -198,8 +214,9 @@
       el('zz-gegner').textContent = 'Du kämpfst ' + (erstes ? 'links' : 'rechts') + '. Gegenüber: ' + BK.ROBOTER[anderer.roboter].name;
       const b = el('zz-los');
       b.textContent = laedt ? 'Lädt ...' : erstes ? 'Start' : ichFertig ? 'Bereit ✓' : 'Bereit';
-      b.disabled = laedt || (erstes ? !anderer.fertig : ichFertig);
-      melde(hinweis || (laedt ? '' : erstes ? (anderer.fertig ? 'Das andere Gerät ist bereit.' : 'Das andere Gerät wählt noch.') : ichFertig ? 'Gleich geht es los. Das andere Gerät startet.' : ''));
+      b.disabled = laedt || fehlt || (erstes ? !anderer.fertig : ichFertig);
+      if (uebersicht) return melde(fehlt ? TEXTE.fehlt : '');
+      melde(fehlt ? TEXTE.fehlt : hinweis || (laedt ? '' : erstes ? (anderer.fertig ? 'Das andere Gerät ist bereit.' : 'Das andere Gerät wählt noch.') : ichFertig ? 'Gleich geht es los. Das andere Gerät startet.' : ''));
       if (phase === 'wahl') spiel.laden(arena, [roboter, anderer.roboter]).catch(() => {});
     }
 
@@ -210,8 +227,10 @@
       spiel.zeige('zz-start');
     }
 
-    // "Zurück" aus Kampf oder Ergebnis: eine Stufe, die Verbindung bleibt
+    // "Zurück" aus Kampf oder Ergebnis: eine Stufe, die Verbindung bleibt. Aus der Roboterwahl zum Bild
+    // "Ihr seid noch verbunden", erst dessen "Zurück" beendet die Verbindung.
     function zurueck() {
+      if (phase === 'wahl') { ichFertig = false; hinweis = ''; uebersicht = true; sagWahl(); fuelle(); spiel.zeige('zz-verbunden'); return; }
       if (phase === 'laden' || phase === 'kampf' || phase === 'ziel') sicher({ a: 'raus', k: runde });
       if (verbunden) return zurWahl('');
       phase = 'aus'; gl = null;
@@ -253,7 +272,9 @@
       ichFertig = true; hinweis = ''; sagWahl(); fuelle();
     });
     klick('zz-start-zurueck', spiel.start);
-    for (const id of ['zz-code-zurueck', 'zz-eingabe-zurueck', 'zz-wahl-zurueck']) klick(id, oeffnen);
+    for (const id of ['zz-code-zurueck', 'zz-eingabe-zurueck', 'zz-verbunden-zurueck']) klick(id, oeffnen);
+    klick('zz-wahl-zurueck', zurueck);
+    klick('zz-weiter', () => zurWahl(''));
     for (const t of ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'weg']) {
       const b = document.createElement(t ? 'button' : 'span');
       if (t) {
@@ -275,7 +296,8 @@
       fuelle: () => { if (anderer) fuelle(); },
       zuEnde: () => { phase = 'ziel'; },
       // Für das Ergebnisbild: warum es kein "Nochmal" gibt (leer = es gibt eins)
-      grund: () => !verbunden ? 'Die Verbindung ist weg.' : !anderer.da ? 'Das andere Gerät ist zurückgegangen.' : '',
+      grund: () => !verbunden ? 'Die Verbindung ist weg.' : fehlt ? TEXTE.fehlt : !anderer.da ? 'Das andere Gerät ist zurückgegangen.' : '',
+      fehlt: () => fehlt,
       zustand: () => ({ phase: phase, nummer: nummer, runde: runde, zeiten: zeiten.slice() })
     };
   }

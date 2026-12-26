@@ -37,7 +37,7 @@
   function neu(s, ich, verzug) {
     const dt = BK.WERTE.schritt;
     const meine = new Array(verzug).fill(0), fern = new Array(verzug).fill(0);
-    let tick = 0, rest = 0, bestaetigt = 0, vorrat = verzug, seinVorrat = verzug, wunsch = 0;
+    let tick = 0, rest = 0, bestaetigt = 0, vorrat = verzug, seinVorrat = verzug, wunsch = 0, wunschBei = -1;
     let steht = 0, stockungen = 0, allein = false, abweichung = false, summen = {}, letzte = null, fremde = null;
 
     function rechne() {
@@ -71,7 +71,7 @@
           if (ein.drueck.length > 1) ein.drueck.splice(0, ein.drueck.length - 1);
           return n;
         }
-        while (meine.length <= tick + verzug) { meine.push(maske(ein) | wunsch); ein.drueck.length = 0; wunsch = 0; }
+        while (meine.length <= tick + verzug) { if (wunsch) wunschBei = meine.length; meine.push(maske(ein) | wunsch); ein.drueck.length = 0; wunsch = 0; }
         rechne();
         rest -= dt; n++;
       }
@@ -112,7 +112,8 @@
     return {
       vorruecken: vorruecken, paket: paket, empfange: empfange, uebernimm: uebernimm,
       stand: () => ({ t: tick, s: alsText(s) }),
-      pause: an => { wunsch = an ? PAUSE : WEITER; },      // hält beide Geräte im selben Schritt an
+      pause: an => { wunsch = an ? PAUSE : WEITER; },      // hält beide Geräte im selben Schritt an, zu sehen an s.pause
+      pauseOffen: () => !!wunsch || tick <= wunschBei,     // der eigene Wunsch ist noch nicht ausgeführt
       allein: () => { allein = true; },                    // das andere Gerät ist weg (nur noch zu Ende jubeln)
       steht: () => steht, stockungen: () => stockungen, abweichung: () => abweichung, tick: () => tick
     };
