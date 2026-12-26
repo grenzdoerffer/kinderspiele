@@ -94,7 +94,8 @@ const e0=taste('keydown','Space',' '); taste('keyup','Space',' ');
 sag(B+': Leertaste startet (Startbild -> Spiel)', T().phase()==='spiel' && e0.defaultPrevented);
 sag(B+': am PC ohne Touch: keine Pfeilknöpfe', [...document.querySelectorAll('.pfeil')].every(b=>getComputedStyle(b).display==='none'));
 for(const k of ['ArrowUp','ArrowDown','ArrowLeft','ArrowRight']){ const e=taste('keydown',k,k); sag('Taste '+k+' scrollt die Seite nicht', e.defaultPrevented); taste('keyup',k,k); }
-const e4=taste('keydown','Space',' '); sag('Leertaste im Spiel scrollt nicht und startet nichts neu', e4.defaultPrevented && T().phase()==='spiel');
+const e4=taste('keydown','Space',' '); sag('Leertaste im Spiel scrollt nicht und startet nichts neu', e4.defaultPrevented && T().phase()==='spiel' && !document.getElementById('pause').hidden);
+taste('keyup','Space',' '); taste('keydown','Space',' '); taste('keyup','Space',' '); sag('Leertaste noch einmal: weiter', document.getElementById('pause').hidden);
 const s=T().zustand(), k0=s.kurs;
 tk('links',true); tk('hoch',true); bild(30);
 sag('zwei Pfeiltasten zugleich (Links+Hoch) werden gelesen', halten().links && halten().hoch && !halten().rechts && s.kurs>k0+0.3);

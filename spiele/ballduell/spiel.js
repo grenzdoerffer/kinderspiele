@@ -46,8 +46,16 @@
   }
 
   // ---------- Bildschirme ----------
+  const pause = window.Pause.neu({
+    nach: $('ende-knopf'),
+    anhalten: () => { finger.clear(); fuehrt.links = fuehrt.rechts = null; },
+    weiter: () => { letzte = 0; },
+    zurueck: () => zeige('start'),
+    vorzaehlen: 3                 // beide sollen die Hände wieder am Schläger haben
+  });
   function zeige(neu) {
     phase = neu;
+    pause.spielt(neu === 'spiel');
     schirme.start.hidden = neu !== 'start';
     schirme.ergebnis.hidden = neu !== 'ergebnis';
     $('ende-knopf').hidden = neu !== 'spiel';
@@ -233,7 +241,7 @@
     requestAnimationFrame(bild);
     const dt = letzte ? Math.min((jetzt - letzte) / 1000, 0.05) : 0;
     letzte = jetzt;
-    if (phase !== 'spiel' || !z || breitePx < hoehePx) return;
+    if (phase !== 'spiel' || !z || breitePx < hoehePx || pause.steht()) return;
     D.weiter(z, dt);
     SEITEN.forEach(s => { blitz[s] = Math.max(0, blitz[s] - dt); });
     ereignisse();

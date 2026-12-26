@@ -156,9 +156,9 @@ for(let i=0;i<6;i++) tipp(100,200); bild(2);
 sag('Leer: Knopf fällt auf', $('lade-knopf').classList.contains('leer')&&$('ball-tafel').classList.contains('leer'));
 tipp(100,200); sag('Leer: Wurf ändert nichts', s.baelle===0);
 const z0=s.zeit; window.dispatchEvent(new Event('blur')); bild(60);
-sag('Verdeckt: Pause, Zeit steht', T().phase()==='pause'&&!$('pause-schirm').hidden&&s.zeit===z0);
-tipp(800,450); sag('Pause: Tipp wirft nicht', s.baelle===0&&T().phase()==='pause'); $('pause-schirm').click(); bild(30);
-sag('Nach Tipp geht es weiter', T().phase()==='spiel'&&s.zeit>z0&&s.zeit<z0+700);
+sag('Verdeckt: Pause, Zeit steht', T().phase()==='pause'&&!$('pause').hidden&&s.zeit===z0);
+tipp(800,450); sag('Pause: Tipp wirft nicht', s.baelle===0&&T().phase()==='pause'); $('pause-weiter').click(); bild(30);
+sag('Nach Weiter geht es weiter', T().phase()==='spiel'&&s.zeit>z0&&s.zeit<z0+700);
 $('ende-knopf').click(); sag('Abbruch zählt nicht als Rekord', localStorage.getItem('kinderspiele.frechdachse.rekord.mittel')===null);
 
 // Je Stufe eine ganze Runde, nur mit Berührungen

@@ -67,7 +67,7 @@
     const an = was => { for (const v of finger.values()) if (v === was) return true; return false; };
     eingabe.links = !!tasten.ArrowLeft || an('links');
     eingabe.rechts = !!tasten.ArrowRight || an('rechts');
-    eingabe.sprung = !!tasten.Space || !!tasten.ArrowUp || an('sprung');
+    eingabe.sprung = !!tasten.ArrowUp || an('sprung');
     kLinks.classList.toggle('gedrueckt', eingabe.links);
     kRechts.classList.toggle('gedrueckt', eingabe.rechts);
     kSprung.classList.toggle('gedrueckt', eingabe.sprung);
@@ -101,7 +101,7 @@
   window.addEventListener('pointerup', loslassen);
   window.addEventListener('pointercancel', loslassen);
 
-  const SPIELTASTEN = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'];
+  const SPIELTASTEN = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];          // die Leertaste ist Pause (js/pause.js)
   window.addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.code === 'Escape') { e.preventDefault(); if (phase !== 'start') zeige('start'); else location.href = $('menue-knopf').href; return; }
@@ -114,7 +114,7 @@
     }
     if (!SPIELTASTEN.includes(e.code)) return;
     e.preventDefault();
-    if (!e.repeat && (e.code === 'Space' || e.code === 'ArrowUp')) eingabe.druck = true;
+    if (!e.repeat && e.code === 'ArrowUp') eingabe.druck = true;
     tasten[e.code] = true; lesen();
   });
   window.addEventListener('keyup', e => { if (tasten[e.code]) { delete tasten[e.code]; lesen(); } });
@@ -132,6 +132,12 @@
 
   // ---------- Bildschirme ----------
   const imSpiel = () => phase === 'spiel';
+  const pause = window.Pause.neu({
+    nach: $('ende-knopf'),
+    anhalten: () => { allesLos(); TON.pause(true); },
+    weiter: () => { letzte = null; TON.pause(false); },
+    zurueck: () => zeige('start')
+  });
   function zeige(neu) {
     phase = neu;
     if (neu === 'start') { wartet = 0; $('laedt').hidden = true; }
@@ -149,7 +155,9 @@
     if (neu !== 'karte' && neu !== 'fest') musikWelt = welche;
     const imLauf = neu === 'spiel' || neu === 'fest';
     if (!imLauf) TON.fuelle(0);
+    TON.pause(false);
     TON.musik(musikWelt, !imLauf);
+    pause.spielt(neu === 'spiel');
     messen();
   }
   // Eine Reihe je Strecke, aus den Streckendaten
@@ -405,7 +413,9 @@
   function bild(jetzt) {
     requestAnimationFrame(bild);
     const dt = letzte === null ? 0 : Math.min(0.25, Math.max(0, (jetzt - letzte) / 1000));
-    letzte = jetzt; uhr += dt;
+    letzte = jetzt;
+    if (pause.steht()) return;                    // das Bild bleibt stehen
+    uhr += dt;
     const laeuft = phase === 'spiel' && $('quer-hinweis').hidden;
     if (laeuft) {
       let rest = Math.min(z.rest + dt, 0.25);

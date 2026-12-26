@@ -27,7 +27,7 @@ button { border: none; font-family: inherit; font-size: inherit; font-weight: 70
   display: flex; align-items: center; gap: 1.5rem;
   padding: calc(var(--st) + 0.5rem) max(1rem, var(--sr)) 0.5rem max(1rem, var(--sl));
   min-height: calc(var(--st) + 66px);
-  padding-left: calc(var(--sl) + var(--zk-breite));   /* oben links steht "Zurück" */
+  padding-left: calc(var(--sl) + var(--ps-breite));   /* oben links stehen "Zurück" und die Pause-Taste */
 }
 #punkte { font-size: 1.6rem; font-weight: 700; }
 #serie { font-size: 1.2rem; opacity: 0.9; }

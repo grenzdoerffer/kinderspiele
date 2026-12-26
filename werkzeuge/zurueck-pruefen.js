@@ -24,7 +24,7 @@ const SEITEN = {
   orca: ['spiele/orca/', [['start', 'document.body.classList.add("touch")'], ['spiel', klick('.stufe-knopf'), 900],
     ['ergebnis', zeig(['ergebnis-schirm'], ['leiste', 'steuer'])]]],
   frechdachse: ['spiele/frechdachse/', [['start', '', 1500], ['spiel', klick('#stufe-mittel'), 900],
-    ['pause', 'window.dispatchEvent(new Event("blur"))', 400], ['ergebnis', zeig(['ergebnis-schirm'], ['pause-schirm', 'anzeige', 'lade-knopf'])],
+    ['pause', 'window.dispatchEvent(new Event("blur"))', 400], ['ergebnis', zeig(['ergebnis-schirm'], ['pause', 'anzeige', 'lade-knopf'])],
     ['laden', zeig(['lade-schirm'], ['ergebnis-schirm'])]]],
   pferdesport: ['spiele/pferdesport/', [['start', '', 1200], ['spiel', klick('#start-knopf'), 2500],
     ['ergebnis', zeig(['ergebnis-schirm'], ['leiste', 'gas-knopf', 'sprung-knopf'])],

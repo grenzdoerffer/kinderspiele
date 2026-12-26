@@ -4,20 +4,21 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Modenschau</title>
-<link rel="manifest" href="../../manifest.json?v=1.10">
+<link rel="manifest" href="../../manifest.json?v=1.11">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Modenschau">
-<link rel="apple-touch-icon" href="../../icon-180.png?v=1.10">
+<link rel="apple-touch-icon" href="../../icon-180.png?v=1.11">
 <meta name="theme-color" content="#2b1f2c">
-<link rel="stylesheet" href="../../css/leiste.css?v=1.10">
-<link rel="stylesheet" href="../../css/zurueck.css?v=1.10">
-<link rel="stylesheet" href="modenschau.css?v=1.10">
+<link rel="stylesheet" href="../../css/leiste.css?v=1.11">
+<link rel="stylesheet" href="../../css/zurueck.css?v=1.11">
+<link rel="stylesheet" href="../../css/pause.css?v=1.11">
+<link rel="stylesheet" href="modenschau.css?v=1.11">
 </head>
 <body>
 <div class="ios-leiste" aria-hidden="true" style="background-color: #f5eee6"></div>
   <section id="start" class="bild">
-    <header class="leiste"><a class="zurueck-knopf" href="../../index.html?v=1.10">Zurück</a></header>
+    <header class="leiste"><a class="zurueck-knopf" href="../../index.html?v=1.11">Zurück</a></header>
     <div class="start-mitte">
       <div class="start-figur"><canvas id="start-figur" width="1116" height="1650"></canvas></div>
       <div class="start-text">
@@ -29,7 +30,7 @@
         <button type="button" id="zu-lookbook" class="knopf gross" disabled>Lookbook</button>
       </div>
     </div>
-    <div class="version">Version 1.10</div>
+    <div class="version">Version 1.11</div>
   </section>
 
   <section id="gestalten" class="bild" hidden>
@@ -115,7 +116,6 @@
     <header class="leiste"><button type="button" class="zurueck-knopf zum-start">Zurück</button></header>
     <p id="lauf-wort" role="status"></p>
     <div id="knoepfe"></div>
-    <div id="pause" class="frage" hidden><div><p id="pause-text">Pause</p><button type="button" id="pause-weiter" class="knopf haupt gross">Weiter</button></div></div>
   </section>
 
   <section id="jury" class="bild" hidden>
@@ -145,12 +145,13 @@
     </div>
   </div>
 
-<script src="teile.js?v=1.10"></script>
-<script src="farben.js?v=1.10"></script>
-<script src="schminke.js?v=1.10"></script>
-<script src="logik.js?v=1.10"></script>
-<script src="musik.js?v=1.10"></script>
-<script src="gang.js?v=1.10"></script>
-<script src="spiel.js?v=1.10"></script>
+<script src="../../js/pause.js?v=1.11"></script>
+<script src="teile.js?v=1.11"></script>
+<script src="farben.js?v=1.11"></script>
+<script src="schminke.js?v=1.11"></script>
+<script src="logik.js?v=1.11"></script>
+<script src="musik.js?v=1.11"></script>
+<script src="gang.js?v=1.11"></script>
+<script src="spiel.js?v=1.11"></script>
 </body>
 </html>

@@ -509,6 +509,7 @@
     if (stufe.klaviatur) klaviaturAufbauen();
     groesse(); // Klavier nutzt die ganze Breite: Zeichenfläche neu ausmessen
     pausiert = false;
+    pause.spielt(true);
     anzeigePunkte = anzeigeSerie = -1; anzeigeZaehler = '';
     pauseAktualisieren();
     bild = requestAnimationFrame(zeichnen);
@@ -533,6 +534,7 @@
   function zumStartbild() {
     durchlauf++;
     wartenBeenden();
+    pause.spielt(false);
     $('klavier-hinweis').hidden = true;
     phase = 'start';
     cancelAnimationFrame(bild);
@@ -557,6 +559,7 @@
 
   function ende() {
     phase = 'ende';
+    pause.spielt(false);
     $('klavier-hinweis').hidden = true;
     allesLoslassen();
     dimmen(false);
@@ -655,11 +658,18 @@
   }
 
   // ---------- Pause bei Hochkant oder wenn die App im Hintergrund ist ----------
+  const pause = window.Pause.neu({
+    nach: $('ende-knopf'),
+    anhalten: function () { pauseAktualisieren(); },
+    weiter: function () { pauseAktualisieren(); },
+    zurueck: function () { zumStartbild(); },
+    vorzaehlen: 3                 // Zeit, die Finger wieder auf die Tasten zu legen
+  });
   function pauseAktualisieren() {
     // Die Fensterform entscheidet, nicht das Gerät: nur hochkant UND schmal (Handy) kommt der Hinweis.
     const hoch = window.innerHeight > window.innerWidth && window.innerWidth < 600;
     $('quer-hinweis').hidden = !hoch;
-    const soll = hoch || document.hidden;
+    const soll = hoch || document.hidden || pause.steht();
     if (phase === 'spiel' && audio) {
       if (soll && !pausiert) { allesLoslassen(); pausiert = true; audio.suspend(); }
       else if (!soll && pausiert) { pausiert = false; audio.resume(); }
