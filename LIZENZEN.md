@@ -195,3 +195,7 @@ Alle Stücke sind gemeinfrei. Übernommen sind nur Töne und Längen, die Melodi
 ## Tic-Tac-Toe (spiele/dreier/)
 
 - Alle Bilder samt Kachel (kachel.webp) sind selbst im Code gezeichnet, die Töne im Code erzeugt.
+
+## Lichter aus (spiele/lichteraus/)
+
+- Alle Bilder samt Kachel (kachel.webp) sind selbst im Code gezeichnet, die Töne im Code erzeugt.
