@@ -538,3 +538,7 @@ button.klein {
 @media (orientation: landscape) and (max-height: 500px) and (max-width: 799px) {
   #startschirm #start-titel p { display: none; }
 }
+
+/* Zeile im Pausenbild (js/pause.js): zu zweit und im Hochformat */
+#pause-hinweis { margin: 0 0 22px; font-size: 20px; font-weight: 700; }
+#pause-hinweis:empty { display: none; }

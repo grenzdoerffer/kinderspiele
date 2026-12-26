@@ -138,8 +138,8 @@
   }
   // Tropfen und Wellenringe (die Liste führt spiel.js)
   function spritzer(c, tropfen, ringe) {
-    c.fillStyle = '#d5e8ff';
     for (const t of tropfen) {
+      c.fillStyle = t.gold ? '#ffd45a' : '#d5e8ff';
       c.globalAlpha = Math.max(0, Math.min(1, t.rest * 2.5));
       c.beginPath(); c.arc(t.x, t.y, t.r, 0, TAU); c.fill();
     }

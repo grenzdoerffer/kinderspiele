@@ -106,7 +106,8 @@ const SPAET = [];
 for (const ab of [90, 45, 10, -15]) for (const halten of [0.09, 0.45]) for (const doppel of [0.62, 0.74]) SPAET.push({ ab, halten, doppel });
 const WARTEN_DAMPF = s => z => s.dampf.some(d => d.x > z.x - 100 && d.x < z.x + 700);
 const WARTEN = [0, 0.3, 0.6, 0.9, 1.2, 1.5, 1.8, 2.1, 2.4, 2.7, 3.0, 3.3];
-const bewegtNah = (s, x) => s.stege.some(m => m.achse && m.x > x - 400 && m.x < x + 800);
+const stossWind = (s, x, weit) => s.wind.some(f => f.periode && f.x > x - 100 && f.x < x + weit);
+const bewegtNah = (s, x) => s.stege.some(m => m.achse && m.x > x - 400 && m.x < x + 800) || stossWind(s, x, 800);
 
 function geuebt(s, start, breite) {
   breite = breite || 3;
@@ -152,7 +153,7 @@ function kommtAn(s, z, halten) {              // schafft es die Katze ohne weite
   e.rechts = true; e.sprung = halten; c.puffer = 0;
   for (let n = 0; n < 300; n++) {
     K.schritt(c, e, s); c.ereignisse.length = 0;
-    if (c.stuerze > stuerze || c.verloren) return false;
+    if (c.stuerze > stuerze || c.verloren || c.wasser) return false;        // ein Bad kostet ein Leben: auch davor rettet der Doppelsprung
     if (c.fertig) return true;
     if (c.boden && c.x > von + 20) return true;
   }
@@ -179,6 +180,7 @@ function kind(s, saat) {
       const vorher = z.stuerze;
       K.schritt(z, e, s);
       z.ereignisse.length = 0;
+      if (ort) { gelernt[ort] = (gelernt[ort] || 0) + 1; orte.push('Bad ' + ort); }
       ort = null; plan = null;
       if (z.stuerze > vorher) { orte.push('wasser'); nass = null; halten = 0; }
       continue;
@@ -201,7 +203,7 @@ function kind(s, saat) {
       const mauer = n && p && p.i && n.x - (p.f.x + p.f.b) < 1 && n.y < p.f.y - 10;
       // Vor einem Korb (oder auf ihm) bleibt das Kind stehen und wartet auf einen guten Augenblick
       const faehrt = m => m.achse && (!s.wasser || m.weg > 30);
-      const korbVoraus = s.wasser && ort[0] === 's' ? false : ort[0] === 's' ? s.stege[+ort.slice(1)].achse : s.stege.some(m => faehrt(m) && m.x > z.x && m.x < z.x + 420);
+      const korbVoraus = s.wasser && ort[0] === 's' ? false : ort[0] === 's' ? s.stege[+ort.slice(1)].achse : s.stege.some(m => faehrt(m) && m.x > z.x && m.x < z.x + 420) || stossWind(s, z.x, 300);
       if (korbVoraus && d < 70) {
         pruefIn -= DT;
         if (warte <= 0 && pruefIn <= 0) {
@@ -240,7 +242,7 @@ function kind(s, saat) {
 
 // ---------- Am Fluss: absichtlich überall ins Wasser und wieder heraus ----------
 function baden(s, hz, huepfen) {
-  const z = K.neuerZustand(s), e = eing(), spur = [];
+  const z = K.neuerZustand(s), e = eing(), spur = [];      // ohne Lebensgrenze
   let n = 0;
   while (!z.fertig && !z.verloren && n < hz * 400) {
     e.rechts = true;
@@ -298,15 +300,17 @@ for (const [kennung, daten] of Object.entries(STRECKEN).filter(e => !nur || e[0]
   sag('Reine Laufzeit 35 bis 45 Sekunden', !!ohne.ziel && ohne.ziel.zeit >= 35 && ohne.ziel.zeit <= 45, ohne.ziel ? ohne.ziel.zeit.toFixed(1) + ' s' : '-');
 
   const N = 300, orte = {};
-  let an = 0, stuerze = 0, zeit = 0, licht = 0, baeder = 0;
+  let an = 0, stuerze = 0, zeit = 0, licht = 0, baeder = 0, falterN = 0;
   for (let i = 1; i <= N; i++) {
     const k = kind(s, i);
     if (k.z.fertig) { an++; zeit += k.z.zeit; licht += k.z.anzahl; }
+    if (k.z.falterDa) falterN++;
     stuerze += k.z.stuerze; baeder += k.z.baeder;
     k.orte.forEach(o => orte[o] = (orte[o] || 0) + 1);
   }
   const quote = 100 * an / N, oft = Object.entries(orte).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([o, n]) => {
     if (o === 'wasser') return 'von der Strömung: ' + n + 'x';
+    if (o.startsWith('Bad ')) { const i = o.slice(5), f = o[4] === 'd' ? s.daecher[i] : s.stege[i]; return 'Bad nach ' + f.art + ' bei x=' + Math.round(f.x) + ': ' + n + 'x'; }
     const f = o[0] === 'd' ? s.daecher[+o.slice(1)] : s.stege[+o.slice(1)];
     return 'ab ' + (f.name || f.art) + ' bei ' + Math.round(100 * (f.x + f.b) / s.zielX) + ' % der Strecke: ' + n + 'x';
   });
@@ -322,9 +326,23 @@ for (const [kennung, daten] of Object.entries(STRECKEN).filter(e => !nur || e[0]
     sag('Von jeder Wasserstelle kommt man heraus' + (stufe === 'schwer' ? ', der nächste Halt ist in höchstens 2 s erschwommen' : ''),
       a.ohne === 0 && (stufe !== 'schwer' || a.hoechstens <= 2), a.stellen + ' Stellen, längstes Schwimmen ' + a.hoechstens.toFixed(2) + ' s bei x=' + a.wo + ', ohne Ausstieg ' + a.ohne);
     for (const huepfen of [false, true]) {
-      const h = baden(s, 60, huepfen), k = baden(s, 120, huepfen);
+      const frei = Object.assign({}, s, { leben: 0 }), h = baden(frei, 60, huepfen), k = baden(frei, 120, huepfen);
       sag('Absichtlich überall ins Wasser' + (huepfen ? ' (mit Hüpfern)' : '') + ': kommt ins Ziel, gleich bei 60 und 120 Bildern',
         h.z.fertig && (huepfen || h.z.stuerze === 0) && h.spur === k.spur, h.z.baeder + ' Bäder, ' + h.z.stuerze + ' x Strömung, ' + h.z.zeit.toFixed(0) + ' s' + (h.z.fertig ? '' : ', bleibt bei x=' + Math.round(h.z.x)));
+    }
+    // Der gemeldete Fehler: hineinfallen, mit Hüpfer und Doppelsprung heraus. Es kostet genau ein Leben (Leicht: keines)
+    {
+      const m = s.stege.find(q => q.art === 'stein'), e = eing(), z = K.neuerZustand(s);
+      z.x = m.x - 80; z.y = s.wasser - 40; z.boden = false; z.auf = -1; z.gnade = 0; z.luftsprung = false;
+      let bad = false, n = 0;
+      for (; n < 900 && !(bad && z.boden); n++) {
+        bad = bad || z.wasser; e.rechts = bad; e.druck = bad && (n % 50 === 0); e.sprung = e.druck;
+        K.schritt(z, e, s);
+      }
+      sag('Ins Wasser und mit Doppelsprung heraus: ' + (s.leben ? 'genau ein Leben weg' : 'in Leicht frei'), bad && z.boden && z.baeder === 1 && z.leben === (s.leben ? s.leben - 1 : 0) && !z.verloren, 'Leben ' + z.leben);
+      const letzt = K.neuerZustand(s); letzt.leben = 1; letzt.x = m.x - 80; letzt.y = s.wasser - 40; letzt.boden = false; letzt.gnade = 0;
+      for (let i = 0; i < 200; i++) K.schritt(letzt, eing(), s);
+      sag('Letztes Leben im Wasser verloren: ' + (s.leben ? 'Runde zu Ende' : 'in Leicht nie'), letzt.verloren === !!s.leben);
     }
     if (s.stroemung) {
       const z = K.neuerZustand(s), e = eing(), l = s.laternen[0], x = s.stege.find(m => m.x > l.x + 500).x - 60;
@@ -332,13 +350,13 @@ for (const [kennung, daten] of Object.entries(STRECKEN).filter(e => !nur || e[0]
       let t = 0; const ein = new Set();
       const stur = Object.assign({}, s, { stege: [], raum: Object.fromEntries(Object.entries(s.raum).map(([k, n]) => [k, Object.assign({}, n, { st: [] })])) });
       while (!z.stuerze && t < 10) { K.schritt(z, e, stur); t += DT; z.ereignisse.forEach(w => ein.add(w)); z.ereignisse.length = 0; }
-      sag('Strömung nach ' + s.stroemung + ' s: ein Leben weg, weiter an der letzten Lampe, vorher Warnung', Math.abs(t - s.stroemung) < 0.05 && Math.abs(z.x - l.x) < 1 && z.leben === s.leben - 1 && ein.has('strudel') && !z.wasser, t.toFixed(2) + ' s');
+      sag('Strömung nach ' + s.stroemung + ' s: weiter an der letzten Lampe, vorher Warnung, kein zweites Leben weg', Math.abs(t - s.stroemung) < 0.05 && Math.abs(z.x - l.x) < 1 && z.leben === s.leben && ein.has('strudel') && !z.wasser, t.toFixed(2) + ' s');
     }
   }
 
   // Dampf und Tauben: nie ein Treffer, dem man nicht ausweichen kann
   if (s.dampf.length || s.tauben.length) {
-    const soll3 = { leicht: 1, mittel: 2, schwer: 3 }[stufe];
+    const soll3 = kennung === 'strecke3' ? { leicht: 1, mittel: 2, schwer: 3 }[stufe] : { leicht: 0, mittel: 1, schwer: 2 }[stufe];
     sag(soll3 + ' Dampfrohr(e), 2 bis 3 Taubenschwärme mit 2 bis 3 Tauben', s.dampf.length === soll3 && s.tauben.length >= 2 && s.tauben.length <= 3 && s.tauben.every(f => f.n >= 2 && f.n <= 3), s.dampf.length + ' Rohre');
     const eng = s.dampf.filter(d => {
       const dach = s.daecher.find(h => h.y === d.y && d.x > h.x && d.x < h.x + h.b);
@@ -379,6 +397,32 @@ for (const [kennung, daten] of Object.entries(STRECKEN).filter(e => !nur || e[0]
       sturz += z.stuerze;
     }
     sag(stufe === 'leicht' ? 'Leicht: die Tauben fliegen immer rechtzeitig weg' : 'Tauben bremsen höchstens kurz, kein Sturz', sturz === 0 && (stufe === 'leicht' ? gebremst === 0 : gebremst > 0), gebremst + ' x gebremst');
+  }
+
+  // Aufwind, Schaukel, Goldfalter
+  {
+    let ok = s.wind.length >= 1, trocken = true;
+    for (const f of s.wind) {
+      const z = K.neuerZustand(s), e = eing();                 // mitten hineinfallen: er trägt nach oben, ohne Absturz
+      z.x = f.x + f.b / 2; z.y = f.y; z.boden = false; z.gnade = 0; z.zeit = f.periode ? 10 * f.periode - f.phase : 5;
+      let oben = 1e9;
+      for (let n = 0; n < 200; n++) { K.schritt(z, e, s); oben = Math.min(oben, z.y); }
+      if (oben > f.oben + 5 || oben < f.oben - 60) ok = false;
+      if (z.stuerze || z.baeder) trocken = false;
+    }
+    sag('Aufwind trägt bis zur Oberkante', ok && trocken, s.wind.length + ' Stellen');
+    sag('Eine Schaukel', s.stege.filter(m => m.hub).length === 1);
+    const z = K.neuerZustand(s), e = eing();
+    let flug = 0; z.leben = s.leben;
+    for (const p of s.falter) for (let n = 0; n < 2400 && !z.falterDa; n++) {
+      if (K.falterOrt(z, s).sitzt && s.falter[z.falter] !== p) break;
+      z.x = p.x - 60 * (z.falter < s.falter.length - 1); z.y = p.y + 10; z.vy = 0; z.wasser = false;
+      K.schritt(z, e, s); flug += z.ereignisse.filter(w => w === 'falterflug').length; z.ereignisse.length = 0;
+      if (s.falter[z.falter] !== p) break;
+      z.leben = s.leben + (z.falterDa && s.leben ? 1 : 0); z.nass = true;
+    }
+    sag('Goldfalter: fliegt voraus, am letzten Platz fangbar, schenkt ein Leben', s.falter.length === 3 && flug === 2 && z.falterDa && z.leben === (s.leben ? s.leben + 1 : 0), s.falter.length + ' Plätze, ' + flug + ' Flüge');
+    console.log('       Kind fängt den Falter in ' + Math.round(100 * falterN / N) + ' % der Läufe');
   }
 
   // Doppelsprung-Mauern
