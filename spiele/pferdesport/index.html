@@ -4,19 +4,19 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Pferdesport</title>
-<link rel="manifest" href="../../manifest.json?v=6.0">
+<link rel="manifest" href="../../manifest.json?v=7.0">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Pferdesport">
-<link rel="apple-touch-icon" href="../../icon-180.png?v=6.0">
+<link rel="apple-touch-icon" href="../../icon-180.png?v=7.0">
 <meta name="theme-color" content="#2e5d50">
-<link rel="stylesheet" href="../../css/leiste.css?v=6.0">
-<link rel="stylesheet" href="../../css/zurueck.css?v=6.0">
-<link rel="stylesheet" href="../../css/pause.css?v=6.0">
-<link rel="stylesheet" href="pferdesport.css?v=6.0">
-<link rel="stylesheet" href="renn.css?v=6.0">
-<style>#haupt, #start-schirm { --platz: url(bilder/hintergrund.webp?v=6.0); }
-  #renn-start { --platz: url(bilder/renn-landschaft-04.webp?v=6.0); }</style>
+<link rel="stylesheet" href="../../css/leiste.css?v=7.0">
+<link rel="stylesheet" href="../../css/zurueck.css?v=7.0">
+<link rel="stylesheet" href="../../css/pause.css?v=7.0">
+<link rel="stylesheet" href="pferdesport.css?v=7.0">
+<link rel="stylesheet" href="renn.css?v=7.0">
+<style>#haupt, #start-schirm { --platz: url(bilder/hintergrund.webp?v=7.0); }
+  #renn-start { --platz: url(bilder/renn-landschaft-04.webp?v=7.0); }</style>
 </head>
 <body>
 <div class="ios-leiste" aria-hidden="true" style="background-color: #ccd6de"></div>
@@ -26,13 +26,22 @@
 
   <div id="leiste" hidden>
     <button type="button" id="ende-knopf" class="zurueck-knopf">Zurück</button>
-    <div class="tafel" id="t-nr">Hindernis <b id="nr">1</b>/<span id="anzahl">12</span></div>
+    <div class="tafel"><span class="lang">Sprung </span><b id="nr">1</b>/<span id="anzahl">10</span></div>
     <div class="tafel">Fehler <b id="fehler">0</b></div>
-    <div class="tafel zeit" id="zeit">0:00,0</div>
+    <div class="tafel zeit"><b id="zeit">0</b>/<span id="soll">60</span> s</div>
+    <div class="tafel tempo" aria-label="Tempo"><u></u><i id="tempo-zeiger"></i><span id="tempo-name">steht</span></div>
   </div>
   <div id="meldung" aria-live="polite"></div>
-  <button id="gas-knopf" class="reitknopf" hidden>Schneller</button>
-  <button id="sprung-knopf" class="reitknopf" hidden>Sprung</button>
+  <div id="zaehler" aria-hidden="true"><i id="zaehler-ring"></i><b id="zaehler-zahl"></b></div>
+  <div id="wohin" aria-hidden="true" hidden></div>
+  <div id="zuegel" hidden>
+    <canvas id="plan" width="300" height="200" aria-hidden="true"></canvas>
+    <button type="button" id="links-knopf" aria-label="Links lenken">◀</button>
+    <button type="button" id="rechts-knopf" aria-label="Rechts lenken">▶</button>
+    <button type="button" id="gas-knopf">Schneller</button>
+    <button type="button" id="brems-knopf">Langsamer</button>
+    <button type="button" id="sprung-knopf">Sprung</button>
+  </div>
 
   <div id="haupt" class="schirm">
     <button type="button" id="menue-knopf" class="zurueck-knopf">Zurück</button>
@@ -40,17 +49,20 @@
       <h1>Pferdesport</h1>
       <img id="haupt-springen" alt="" draggable="false">
       <canvas id="haupt-galopp" width="516" height="326" hidden></canvas>
+      <div id="tipp" class="tipp"><span id="tipp-text">Folge den blauen Pfeilen am Boden. Reite im Galopp gerade an und drücke am goldenen Strich „Sprung“, sonst scheut das Pferd. </span><span class="pc">Springreiten: Pfeiltasten lenken und ändern das Tempo, Enter springt, Leertaste macht Pause.</span></div>
     </div>
     <div id="haupt-wahl">
-      <button type="button" id="start-springen" class="losreiten">Springreiten<small id="rekord"></small></button>
-      <div id="tipp" class="tipp">Ist die goldene Marke im Feld, „Sprung“ drücken und halten. Im Streifen in der Mitte wird es perfekt!<span class="pc"> (Pfeil hoch und rechts, Pause: Leertaste)</span></div>
-      <div id="galopp-kasten">
-        <button type="button" id="start-galopp" class="losreiten">Galopprennen<small id="galopp-rekord"></small></button>
-        <div id="galopp-stufen" role="group" aria-label="Stufe im Galopprennen"></div>
+      <div id="springen-kasten" class="sportkasten">
+        <button type="button" id="start-springen" class="losreiten">Springreiten<small id="rekord"></small></button>
+        <div id="springen-stufen" class="stufenreihe" role="group" aria-label="Stufe im Springreiten"></div>
       </div>
-      <button type="button" id="aussehen-knopf" class="gross leise">Pferd und Farbe</button>
+      <div id="galopp-kasten" class="sportkasten">
+        <button type="button" id="start-galopp" class="losreiten">Galopprennen<small id="galopp-rekord"></small></button>
+        <div id="galopp-stufen" class="stufenreihe" role="group" aria-label="Stufe im Galopprennen"></div>
+      </div>
+      <button type="button" id="aussehen-knopf" class="gross leise">Pferd, Farbe, Ort</button>
     </div>
-    <div class="version">Version 6.0</div>
+    <div class="version">Version 7.0</div>
   </div>
 
   <!-- "Pferd und Farbe" für das Springreiten -->
@@ -64,6 +76,7 @@
     <div id="wahl">
       <div class="reihe" id="wahl-pferd" role="group" aria-label="Pferd"></div>
       <div class="reihe" id="wahl-reiterin" role="group" aria-label="Reiterin"></div>
+      <div class="reihe" id="wahl-ort" role="group" aria-label="Ort"></div>
     </div>
   </div>
 
@@ -78,6 +91,7 @@
         <div><dt>Zeit</dt><dd id="e-zeit">0:00</dd></div>
         <div><dt>Perfekte Sprünge</dt><dd id="e-perfekt">0</dd></div>
       </dl>
+      <div id="e-woher"></div>
       <div id="e-rekord"></div>
       <div class="knoepfe">
         <button id="nochmal-knopf" class="gross">Nochmal</button>
@@ -186,24 +200,21 @@
   <div id="quer-hinweis" hidden>Bitte das Gerät quer halten.</div>
 </div>
 
-<script src="../../js/pause.js?v=6.0"></script>
-<script src="daten.js?v=6.0"></script>
-<script src="sport.js?v=6.0"></script>
-<script src="logik.js?v=6.0"></script>
-<script src="bildmasse.js?v=6.0"></script>
-<script src="geometrie.js?v=6.0"></script>
-<script src="bilder.js?v=6.0"></script>
-<script src="hindernisse.js?v=6.0"></script>
-<script src="bild.js?v=6.0"></script>
-<script src="ton.js?v=6.0"></script>
-<script src="spiel.js?v=6.0"></script>
-<script src="renn-daten.js?v=6.0"></script>
-<script src="renn-logik.js?v=6.0"></script>
-<script src="renn-bilder.js?v=6.0"></script>
-<script src="renn-bild.js?v=6.0"></script>
-<script src="renn-duell.js?v=6.0"></script>
-<script src="verbindung.js?v=6.0"></script>
-<script src="renn-zuzweit.js?v=6.0"></script>
-<script src="renn-spiel.js?v=6.0"></script>
+<script src="../../js/pause.js?v=7.0"></script>
+<script src="daten.js?v=7.0"></script>
+<script src="sport.js?v=7.0"></script>
+<script src="logik.js?v=7.0"></script>
+<script src="kurse.js?v=7.0"></script>
+<script src="bild.js?v=7.0"></script>
+<script src="ton.js?v=7.0"></script>
+<script src="spiel.js?v=7.0"></script>
+<script src="renn-daten.js?v=7.0"></script>
+<script src="renn-logik.js?v=7.0"></script>
+<script src="renn-bilder.js?v=7.0"></script>
+<script src="renn-bild.js?v=7.0"></script>
+<script src="renn-duell.js?v=7.0"></script>
+<script src="verbindung.js?v=7.0"></script>
+<script src="renn-zuzweit.js?v=7.0"></script>
+<script src="renn-spiel.js?v=7.0"></script>
 </body>
 </html>

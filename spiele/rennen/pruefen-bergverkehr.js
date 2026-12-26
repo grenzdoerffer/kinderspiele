@@ -62,7 +62,7 @@ function kurvenTempo(S, z, flieh) {
   let best = h * 1.3;
   for (let k = 0; k <= 70; k++) {
     const lim = Math.min(1.3, 1.05 / (Math.abs(S.teile[(n0 + k) % N].kurve) * flieh + 1e-6)) * h;
-    best = Math.min(best, Math.sqrt(lim * lim + 2 * h * Math.max(0, k - 3) * L * 0.7));
+    best = Math.min(best, Math.sqrt(lim * lim + 2 * h * Math.max(0, k - 9) * L * 0.5));
   }
   return best;
 }
@@ -75,13 +75,14 @@ function steuern(r, art, m, e) {
   const linksLangsam = weit => autos.some(v => v.richtung > 0 && (v.x < 0.15 || v.xZiel < 0) && rel(v) > -3 * L && rel(v) < weit * L);
   const rechts = v => v.x > -0.15 || v.xZiel > 0;
   const rechtsNeben = autos.some(v => v.richtung > 0 && rechts(v) && rel(v) > -2.5 * L && rel(v) < 3 * L);
-  const bremsen = (d, v) => Math.sqrt(v * v + 2 * 0.35 * h * Math.max(0, d));
+  const bremsen = (d, v) => Math.sqrt(v * v + 2 * 0.3 * h * Math.max(0, d - Math.max(0, z.tempo - v) * 0.3));   // die Bremse packt erst allmaehlich zu
   let vorn = null;
   autos.forEach(v => { if (v.richtung > 0 && rechts(v) && rel(v) > 0 && rel(v) < 100 * L && (!vorn || rel(v) < rel(vorn))) vorn = v; });
-  let sperre = null;
+  let sperre = null, weit = null;
   S.zonen.forEach(o => {
     if (o.art !== 'hindernis' || o.x < 0) return;
     const d = B.rel(S, B.zonenWeg(S, o.seg), z.weg);
+    if (d > 0 && d < 170 * L && (weit === null || d < weit)) weit = d;       // aus voller Fahrt (Turbo) frueh genug bremsen
     if (d > -5 * L && d < 80 * L && (sperre === null || d < sperre)) sperre = d;
   });
   if (m.spur > 0) {
@@ -91,6 +92,7 @@ function steuern(r, art, m, e) {
     } else if (art === 'ueberholt' && vorn && rel(vorn) < 80 * L && !entgegen(2.8) && !linksLangsam(80) && kurvenTempo(S, z, r.regeln.fliehkraft) > 0.9 * h) {
       m.spur = -0.5;
     }
+    if (sperre === null && weit !== null) lim = Math.min(lim, bremsen(weit - 22 * L, 0));
     if (m.spur > 0 && vorn) lim = Math.min(lim, rel(vorn) < 6 * L ? vorn.tempo * 0.85 : bremsen(rel(vorn) - 6 * L, vorn.tempo));
   } else {
     autos.forEach(v => { if (v.richtung > 0 && v.x < 0.15 && rel(v) > 0 && rel(v) < 40 * L) lim = Math.min(lim, bremsen(rel(v) - 7 * L, v.tempo)); });
@@ -224,7 +226,7 @@ nummern.filter((n, i) => i % 3 === 0).forEach(n => {
       let flog = false, t = 0;
       const e = { links: false, rechts: false, gas: true, bremse: false, lenkAnalog: 0 };
       while (t < 6) {
-        e.lenkAnalog = z.flug ? lenk : 0; e.gas = z.tempo < k * T.hoechstTempo;
+        e.lenkAnalog = z.flug ? lenk : 0; e.gas = z.tempo < 1.01 * k * T.hoechstTempo;
         R.Rennlauf.aktualisiere(r, e, 1 / 60); t += 1 / 60;
         maxX = Math.max(maxX, Math.abs(z.x));
         if (z.flug) flog = true; else if (flog) break;

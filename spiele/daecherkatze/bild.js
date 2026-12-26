@@ -334,30 +334,45 @@
     c.fillStyle = '#d6a468'; c.fillRect(p.x, p.y, p.b, 3);
     c.fillStyle = '#d4343c'; c.fillRect(p.x + 6, p.y - 1, 9, 20); c.fillRect(p.x + p.b - 15, p.y - 1, 9, 20);
   }
-  // Aufwind: helle Bahnen und wirbelnde Blätter steigen auf; vorher nur wenige Blätter
-  const BLATT = ['#e0a04a', '#c9683c', '#b9c05a', '#e8c86a'];
-  function aufwind(c, f, t, zeit, unten) {
-    const phase = window.Katze.windPhase(f, t);
-    const stark = phase === 'weht' ? 1 : phase === 'warnt' ? 0.45 : 0.1, fuss = Math.min(unten, f.y + 260), hoch = fuss - f.oben + 40;
-    if (stark > 0.2) {
-      c.lineWidth = 3; c.lineCap = 'round';
-      const n = Math.round(f.b / 38);
-      for (let i = 0; i < n; i++) {
-        const a = (zeit * (0.55 + wahl(i) * 0.3) + wahl(i + 3)) % 1, x = f.x + (i + 0.5) * f.b / n, y = fuss - a * hoch, l = 60 * stark;
-        c.strokeStyle = 'rgba(225,238,255,' + 0.5 * stark * Math.sin(Math.PI * a) + ')';
-        c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + 9 * Math.sin(zeit * 3 + i), y - l / 2, x, y - l); c.stroke();
+  // Aufwind: Trägt er, steht eine helle Säule mit einem Polster aus liegenden Blättern an der Oberkante. Kurz davor wächst sie von
+  // unten herauf und kommt genau dann oben an, wenn er trägt. In der Ruhe sinken nur wenige matte Blätter. haelt = trägt gerade die Katze
+  const BLATT = ['#ffc65c', '#ff9a5a', '#d3e06a', '#ffe08a'];
+  function blatt(c, x, y, gross, dreh, farbe) {
+    c.save(); c.translate(x, y); c.rotate(dreh); c.scale(gross, gross);
+    c.fillStyle = farbe; c.strokeStyle = 'rgba(40,20,20,.75)'; c.lineWidth = 1.5;
+    c.beginPath(); c.moveTo(-14, 0); c.quadraticCurveTo(0, -10, 14, 0); c.quadraticCurveTo(0, 10, -14, 0); c.fill(); c.stroke();
+    c.beginPath(); c.moveTo(-10, 0); c.lineTo(17, 0); c.stroke();
+    c.restore();
+  }
+  function aufwind(c, f, t, zeit, unten, haelt) {
+    const w = haelt ? { hoch: 1, kraft: 1 } : window.Katze.windSaeule(f, t), fuss = Math.min(unten, f.y + 260), ganz = fuss - f.oben;
+    c.save();
+    if (w.hoch <= 0) {
+      for (let i = 0; i < 4; i++) {
+        const a = (zeit * 0.12 + wahl(i + 17)) % 1;
+        c.globalAlpha = 0.4 * Math.sin(Math.PI * a);
+        blatt(c, f.x + (i + 0.5) * f.b / 4 + Math.sin(zeit * 1.5 + i * 2) * 14, f.y + 20 + a * (fuss - f.y - 20), 0.7, Math.sin(zeit + i) * 0.5, '#8a7f78');
       }
-      c.lineCap = 'butt';
+      c.restore(); return;
     }
-    const blaetter = Math.round(f.b / 34 * (stark > 0.2 ? stark : 0.25));
-    for (let i = 0; i < blaetter; i++) {
-      const a = (zeit * (0.3 + wahl(i + 11) * 0.25) * (0.3 + stark) + wahl(i + 17)) % 1;
-      c.save(); c.translate(f.x + wahl(i + 23) * f.b + Math.sin(zeit * 2.5 + i * 2) * 16, fuss - a * hoch); c.rotate(zeit * 3 + i);
-      c.globalAlpha = Math.min(1, 4 * a, 4 * (1 - a)) * (0.4 + 0.6 * stark); c.fillStyle = BLATT[i % 4];
-      c.beginPath(); c.moveTo(-8, 0); c.quadraticCurveTo(0, -7, 8, 0); c.quadraticCurveTo(0, 7, -8, 0); c.fill();
-      c.restore();
+    const oben = fuss - ganz * w.hoch, k = w.kraft;
+    const g = c.createLinearGradient(0, oben, 0, fuss);
+    g.addColorStop(0, 'rgba(255,250,225,' + 0.62 * k + ')'); g.addColorStop(0.35, 'rgba(225,240,255,' + 0.38 * k + ')'); g.addColorStop(1, 'rgba(225,240,255,0.04)');
+    c.fillStyle = g; c.fillRect(f.x, oben, f.b, fuss - oben);
+    // aufsteigende Blätter, liegend
+    const n = Math.round(f.b / 30);
+    for (let i = 0; i < n; i++) {
+      const a = (zeit * (0.5 + wahl(i + 11) * 0.25) + wahl(i + 17)) % 1, y = fuss - a * ganz;
+      if (y < oben) continue;
+      c.globalAlpha = Math.min(1, 5 * a) * k;
+      blatt(c, f.x + 14 + wahl(i + 23) * (f.b - 28), y, 0.8, Math.sin(zeit * 4 + i) * 0.22, BLATT[i % 4]);
     }
-    c.globalAlpha = 1;
+    // Polster an der Oberkante
+    c.globalAlpha = k;
+    c.fillStyle = 'rgba(255,253,240,.95)'; c.fillRect(f.x, oben - 2, f.b, 5);
+    const m = Math.max(3, Math.round(f.b / 34));
+    for (let i = 0; i < m; i++) blatt(c, f.x + (i + 0.5) * f.b / m, oben + 2 + Math.sin(zeit * 6 + i * 1.7) * 3, 1.05, Math.sin(zeit * 5 + i) * 0.1, BLATT[i % 4]);
+    c.restore();
   }
   // Goldfalter mit Leuchten
   function falterBild(c, x, y, zeit, sitzt) {
@@ -574,7 +589,7 @@
     }
     s.dampf.forEach(d => { if (d.x > links && d.x < rechts) dampfBild(c, d, z.zeit, o.zeit); });
     s.tauben.forEach((f, i) => { if (f.x > links - 200 && f.x < rechts + 200) taubenBild(c, f, i, z.aufgeflogen[i] === undefined ? -1 : z.zeit - z.aufgeflogen[i], o.zeit); });
-    s.wind.forEach(f => { if (f.x + f.b > links && f.x < rechts) aufwind(c, f, z.zeit, o.zeit, fluss ? s.wasser : unten); });
+    s.wind.forEach((f, i) => { if (f.x + f.b > links && f.x < rechts) aufwind(c, f, z.zeit, o.zeit, fluss ? s.wasser : unten, z.wind === i); });
     if (s.falter.length && !z.falterDa) { const p = K.falterOrt(z, s); if (p.x > links && p.x < rechts) falterBild(c, p.x, p.y, o.zeit, p.sitzt); }
     s.gluehwuerm.forEach((g, i) => { if (!z.gesammelt[i] && g.x > links && g.x < rechts) gluehwurm(c, g.x, g.y, o.zeit, i); });
     if (o.strahl > 0) strahlen(c, turmMitte(s), s.turmY - (w && B().MASSE[w.turm] ? B().MASSE[w.turm].lampe : 260), o.zeit, o.strahl);
