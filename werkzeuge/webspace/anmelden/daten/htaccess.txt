@@ -1,8 +1,0 @@
-# Dieser Ordner ist von außen nie abrufbar.
-<IfModule mod_authz_core.c>
-Require all denied
-</IfModule>
-<IfModule !mod_authz_core.c>
-Order deny,allow
-Deny from all
-</IfModule>
