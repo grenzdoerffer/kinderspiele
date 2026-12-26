@@ -16,19 +16,42 @@ button { border: none; font-family: inherit; font-weight: 700; cursor: pointer; 
 
 #pause-zeile { margin: -10px 0 22px; max-width: 34rem; font-size: 1.3rem; font-weight: 700; }
 #pause-zeile:empty { display: none; }
-#leiste { position: absolute; top: calc(var(--st) + 0.6rem); left: calc(var(--sl) + 0.7rem); right: calc(var(--sr) + 0.7rem); display: flex; align-items: center; justify-content: flex-end; gap: 0.6rem; min-height: 52px; pointer-events: none; }
+#leiste { position: absolute; top: calc(var(--st) + 0.6rem); left: calc(var(--sl) + 0.7rem); right: calc(var(--sr) + 0.7rem); display: flex; align-items: center; justify-content: flex-end; gap: 0.6rem; min-height: 52px; padding-left: calc(var(--ps-breite) - 0.7rem); pointer-events: none; }
 .tafel { background: var(--tafel); border: 2px solid var(--gold); box-shadow: 0 3px 8px rgba(40,30,15,0.25); border-radius: 0.9rem; padding: 0.45rem 0.9rem; font-size: 1.15rem; font-weight: 600; white-space: nowrap; }
 .tafel b { font-size: 1.4rem; }
-.zeit { min-width: 6.2em; text-align: center; font-variant-numeric: tabular-nums; font-size: 1.35rem; font-weight: 700; }
+.zeit { min-width: 5.6em; text-align: center; font-variant-numeric: tabular-nums; }
+/* Tempo: grün ist gutes Springtempo */
+.tempo { flex: 0 1 300px; min-width: 70px; align-self: stretch; position: relative; padding: 0; overflow: hidden; }
+.tempo u { position: absolute; top: 0; bottom: 0; left: 54%; width: 21%; background: #a9dca6; }
+.tempo i { position: absolute; top: 0; bottom: 0; left: 0; width: 6px; margin-left: -3px; background: var(--wein); }
+.tempo span { position: absolute; inset: 0; display: grid; place-items: center; font-weight: 700; }
 #meldung { position: absolute; top: 20%; left: 0; right: 0; text-align: center; pointer-events: none; font-size: clamp(2rem, 9vmin, 4.5rem); font-weight: 900; color: #fff; -webkit-text-stroke: 0.16em var(--gruen); paint-order: stroke fill; opacity: 0; }
 #meldung.an { animation: auftauchen 1.1s ease-out forwards; }
+#meldung.lang { font-size: clamp(1.5rem, 6vmin, 3rem); padding: 0 1rem; animation-duration: 1.9s; }
 #meldung.schlecht { -webkit-text-stroke-color: var(--wein); }
 #meldung.perfekt { -webkit-text-stroke-color: #a8730c; color: #fff6c9; }
 @keyframes auftauchen { 0% { opacity: 0; transform: scale(0.6); } 14% { opacity: 1; transform: scale(1.08); } 22% { transform: scale(1); } 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(-18px); } }
 
 .reitknopf { position: absolute; bottom: calc(var(--sb) + 14px); width: clamp(96px, 23vmin, 176px); height: clamp(96px, 23vmin, 176px); border-radius: 50%; font-size: clamp(1.1rem, 4vmin, 2rem); padding: 0; color: #fff; border: 4px solid #e3c67c; box-shadow: 0 0 0 3px rgba(251,246,234,0.9), 0 8px 14px rgba(40,25,10,0.45); text-shadow: 0 2px 3px rgba(0,0,0,0.45); opacity: 0.95; }
-#sprung-knopf { right: calc(var(--sr) + 18px); background: radial-gradient(circle at 35% 26%, #a83c52, var(--wein) 55%, #551524); }
-#gas-knopf { left: calc(var(--sl) + 18px); background: radial-gradient(circle at 35% 26%, #41684f, var(--gruen) 55%, #122318); }
+/* Zügel im Springreiten: links lenken, rechts Tempo und Sprung */
+#zuegel button { position: absolute; padding: 0; color: #fff; border: 3px solid #e3c67c; box-shadow: 0 5px 10px rgba(40,25,10,0.4); }
+#zuegel button.gedrueckt { filter: brightness(1.4); transform: translateY(2px); }
+#links-knopf, #rechts-knopf { bottom: calc(var(--sb) + 18px); width: 100px; height: 100px; border-radius: 22px; background: #1f3d5a; font-size: 36px; }
+#links-knopf { left: calc(var(--sl) + 18px); }
+#rechts-knopf { left: calc(var(--sl) + 130px); }
+#gas-knopf, #brems-knopf { right: calc(var(--sr) + 172px); width: 128px; height: 66px; border-radius: 18px; background: var(--gruen); font-size: 19px; }
+#gas-knopf { bottom: calc(var(--sb) + 96px); }
+#brems-knopf { bottom: calc(var(--sb) + 18px); }
+#zuegel #sprung-knopf { right: calc(var(--sr) + 18px); bottom: calc(var(--sb) + 18px); width: 142px; height: 142px; border-radius: 50%; background: var(--wein); font-size: 25px; }
+#zuegel #sprung-knopf.hoch { border: 8px solid #ffd65a; }
+#plan { position: absolute; right: calc(var(--sr) + 0.7rem); top: calc(var(--st) + 0.6rem + 62px); width: 150px; height: 100px; border-radius: 12px; pointer-events: none; }
+#wohin { position: absolute; top: 32%; font-size: 76px; line-height: 1; color: #ffd65a; text-shadow: 0 0 8px #000, 0 0 3px #000; pointer-events: none; }
+#wohin.links { left: calc(var(--sl) + 4%); }
+#wohin.rechts { right: calc(var(--sr) + 4%); }
+#zaehler { position: absolute; left: 50%; top: calc(var(--st) + 14%); width: 96px; height: 96px; margin-left: -48px; pointer-events: none; opacity: 0; }
+#zaehler i { position: absolute; inset: 0; border-radius: 50%; border: 5px solid #ffd65a; }
+#zaehler b { position: absolute; inset: 0; border-radius: 50%; background: rgba(20,36,58,0.8); border: 4px solid #fff; display: grid; place-items: center; font-size: 46px; color: #fff; }
+#zaehler b.hopp { font-size: 27px; }
 .reitknopf.gedrueckt { transform: translateY(5px) scale(0.96); box-shadow: 0 3px 0 rgba(40,20,20,0.3), 0 0 0 8px rgba(255,255,255,0.6); opacity: 1; }
 
 #haupt, #start-schirm, #renn-start { z-index: 5; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 1.2rem; align-items: stretch; background: linear-gradient(rgba(251,246,234,0.45), rgba(251,246,234,0.15) 60%, rgba(251,246,234,0.35)), var(--platz, none) 34% 0 / auto 100% #dcc49b; padding: calc(var(--st) + 0.6rem) calc(var(--sr) + 0.9rem) calc(var(--sb) + 1.2rem) calc(var(--sl) + 0.9rem); }
@@ -36,16 +59,16 @@ button { border: none; font-family: inherit; font-weight: 700; cursor: pointer; 
 h1 { margin: 0; font-size: min(3.2rem, 10vh); color: var(--gruen); font-family: ui-serif, "New York", Georgia, serif; letter-spacing: 0.01em; }
 #vorschau, #haupt-springen, #haupt-galopp { flex: 1 1 0; width: 100%; min-height: 0; display: block; object-fit: contain; object-position: center bottom; filter: drop-shadow(0 6px 6px rgba(40,30,10,0.4)); pointer-events: none; }
 #haupt-bild h1, #vorschau-kasten h1, #renn-kasten h1 { background: var(--tafel); border-radius: 1rem; padding: 0 1.2rem; }
-/* Startbild: zwei große Knöpfe starten sofort; die Stufe gehört nur zum Galopprennen und klebt deshalb an dessen Knopf */
+/* Startbild: zwei große Knöpfe starten sofort; die Stufe klebt am Knopf ihrer Sportart */
 #haupt-wahl { display: flex; flex-direction: column; justify-content: center; gap: min(1.1rem, 2.6vh); min-height: 0; width: 100%; max-width: 30rem; justify-self: center; }
 .losreiten { width: 100%; min-height: min(130px, 21vh); padding: 0.3rem 1rem; border-radius: 1.2rem; border: 2px solid var(--gold); background: var(--wein); color: #fff; font-size: min(2.1rem, 8vh); line-height: 1.15; box-shadow: 0 5px 0 rgba(0,0,0,0.22); }
 .losreiten small { display: block; font-size: min(1.05rem, 4vh); font-weight: 600; opacity: 0.9; }
 .losreiten:active { transform: translateY(3px); }
-#galopp-kasten { background: #55182a; border: 2px solid var(--gold); border-radius: 1.3rem; overflow: hidden; box-shadow: 0 5px 0 rgba(0,0,0,0.22); }
-#galopp-kasten .losreiten { border: 0; border-radius: 0; box-shadow: none; }
-#galopp-stufen { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 6px; }
-#galopp-stufen button { min-height: min(60px, 13vh); border-radius: 0.9rem; background: transparent; color: #fff; font-size: min(1.3rem, 5vh); }
-#galopp-stufen button.gewaehlt { background: #fff; color: var(--gruen); }
+.sportkasten { flex: none; background: #55182a; border: 2px solid var(--gold); border-radius: 1.3rem; overflow: hidden; box-shadow: 0 5px 0 rgba(0,0,0,0.22); }
+.sportkasten .losreiten { border: 0; border-radius: 0; box-shadow: none; }
+.stufenreihe { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 6px; }
+.stufenreihe button { min-height: min(60px, 13vh); border-radius: 0.9rem; background: transparent; color: #fff; font-size: min(1.3rem, 5vh); }
+.stufenreihe button.gewaehlt { background: #fff; color: var(--gruen); }
 #wahl { display: flex; flex-direction: column; justify-content: center; gap: min(0.9rem, 2.2vh); min-height: 0; }
 .reihe { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.7rem; }
 .figur { height: min(23vh, 170px); min-height: 76px; display: flex; flex-direction: column; align-items: center; padding: 0.2rem 0.2rem 0.35rem; background: var(--tafel); border: 5px solid transparent; border-radius: 1.1rem; box-shadow: 0 4px 8px rgba(50,35,15,0.3); font-size: min(1.05rem, 3.8vh); }
@@ -53,6 +76,8 @@ h1 { margin: 0; font-size: min(3.2rem, 10vh); color: var(--gruen); font-family: 
 .figur img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
 /* Reiterin: Ausschnitt aus demselben Bild (Kopf und Jacke) */
 .figur.reiterin img { inset: auto; width: auto; height: 245%; max-width: none; left: 50%; top: -2%; transform: translateX(-54%); }
+/* Ort: Ausschnitt aus der Landschaft */
+.figur.ort img { object-fit: cover; object-position: 30% 100%; border-radius: 0.6rem; }
 .figur span { white-space: nowrap; }
 .figur.gewaehlt { border-color: var(--wein); background: #fff; box-shadow: 0 0 0 4px var(--gold); }
 .tipp { background: var(--tafel); border-radius: 0.8rem; padding: 0.3rem 0.6rem; text-align: center; font-size: min(1.05rem, 3.6vh); font-weight: 600; line-height: 1.3; }
@@ -73,6 +98,8 @@ body.touch .pc { display: none; }
 dl { margin: 0; display: flex; gap: 1.6rem; }
 dt { font-size: min(1rem, 3.8vh); font-weight: 600; opacity: 0.75; }
 dd { margin: 0; font-size: min(2.4rem, 8.5vh); font-weight: 800; font-variant-numeric: tabular-nums; }
+#e-woher { font-size: min(1.05rem, 3.8vh); font-weight: 600; }
+#e-woher:empty { display: none; }
 #e-rekord { font-size: min(1.2rem, 4.5vh); font-weight: 700; color: var(--wein); }
 
 #lade-schirm { z-index: 8; display: flex; align-items: center; justify-content: center; background: rgba(30,45,30,0.35); }
@@ -83,14 +110,28 @@ dd { margin: 0; font-size: min(2.4rem, 8.5vh); font-weight: 800; font-variant-nu
 /* Handy quer (sehr niedrig) */
 @media (max-height: 560px) {
   #haupt, #start-schirm, #renn-start { gap: 0.7rem; }
-  #haupt-wahl { gap: 0.45rem; }
+  #haupt-wahl { gap: 0.35rem; }
+  .losreiten { min-height: 48px; font-size: 1.4rem; line-height: 1.05; padding: 0.1rem 0.6rem; }
+  .losreiten small { font-size: 0.85rem; }
   #haupt .tipp { font-size: 0.78rem; line-height: 1.2; padding: 0.15rem 0.5rem; }
-  #galopp-stufen { padding: 4px; gap: 4px; }
-  #galopp-stufen button { min-height: 44px; }
+  .stufenreihe { padding: 2px 4px; gap: 4px; }
+  .stufenreihe button { min-height: 44px; }
   .gross { min-height: 52px; min-width: 130px; font-size: 1.3rem; }
+  #haupt .gross { min-height: 46px; padding: 0.1rem 1rem; flex: none; }
+  #haupt .version { bottom: 0; line-height: 1.4; }
   .tafel { font-size: 0.95rem; padding: 0.35rem 0.6rem; }
-  .tafel b { font-size: 1.15rem; }
-  .zeit { font-size: 1.1rem; }
+  .tafel b { font-size: 1.1rem; }
+  .tafel .lang { display: none; }
+  #leiste { gap: 0.35rem; }
+  .zeit { min-width: 0; }
+  #links-knopf, #rechts-knopf { width: 84px; height: 84px; bottom: calc(var(--sb) + 12px); }
+  #rechts-knopf { left: calc(var(--sl) + 112px); }
+  #gas-knopf, #brems-knopf { right: calc(var(--sr) + 138px); width: 106px; height: 56px; font-size: 17px; }
+  #gas-knopf { bottom: calc(var(--sb) + 76px); }
+  #brems-knopf { bottom: calc(var(--sb) + 12px); }
+  #zuegel #sprung-knopf { width: 110px; height: 110px; font-size: 21px; bottom: calc(var(--sb) + 12px); }
+  #plan { width: 96px; height: 64px; }
+  #zaehler { transform: scale(0.75); transform-origin: 50% 0; }
   .figur { border-width: 4px; }
   #e-krone svg { width: min(80px, 14vh); }
 }
@@ -99,7 +140,8 @@ dd { margin: 0; font-size: min(2.4rem, 8.5vh); font-weight: 800; font-variant-nu
 @media (max-height: 340px) {
   .figur { height: 22vh; min-height: 64px; }
   #haupt .tipp { font-size: 0.68rem; line-height: 1.15; padding: 0.1rem 0.4rem; }
-  #haupt-wahl { gap: 0.3rem; }
+  #haupt-wahl { gap: 0.15rem; }
+  .sportkasten { border-width: 1px; }
   .losreiten { min-height: 48px; font-size: 1.2rem; padding: 0.1rem 0.6rem; }
   .losreiten small { font-size: 0.75rem; }
   #haupt .gross { min-height: 44px; font-size: 1.1rem; padding: 0.1rem; }
@@ -107,5 +149,5 @@ dd { margin: 0; font-size: min(2.4rem, 8.5vh); font-weight: 800; font-variant-nu
 }
 .zurueck-knopf { --zk-grund: var(--tafel); --zk-farbe: var(--gruen); --zk-rand: 2px solid var(--gold); --zk-schatten: 0 4px 10px rgba(40,30,15,0.3); }
 /* oben links steht "Zurück": Ist die linke Spalte schmal, rückt die Überschrift nach rechts */
-@media (max-width: 950px) { #haupt-bild h1, #vorschau-kasten h1, #renn-kasten h1, .sportwahl { align-self: flex-end; } }
+@media (max-width: 950px) { #haupt-bild h1, #vorschau-kasten h1, #renn-kasten h1, .sportwahl { align-self: flex-end; } #haupt-bild h1 { font-size: min(2rem, 10vh); } }
 @media (max-width: 700px) { #haupt-bild h1, #vorschau-kasten h1, #renn-kasten h1 { font-size: 1.45rem; padding: 0 0.4rem; } }

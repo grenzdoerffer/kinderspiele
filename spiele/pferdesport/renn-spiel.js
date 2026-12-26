@@ -4,7 +4,7 @@
   'use strict';
   const R = window.Renn, D = window.RennDaten, Bild = window.RennBild, B = window.RennBilder, Ton = window.Ton, Sport = window.Sport, Duell = window.RennDuell;
   const $ = function (id) { return document.getElementById(id); };
-  const MENUE = '../../index.html?v=6.0';
+  const MENUE = '../../index.html?v=7.0';
   const VOR = 'kinderspiele.pferdesport.galopp.';
 
   function lesen(k) { try { return localStorage.getItem(VOR + k); } catch (e) { return null; } }

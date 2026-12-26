@@ -45,12 +45,11 @@ sag('Voreinstellung Springreiten', !$('haupt').hidden&&$('start-schirm').hidden&
 $('aussehen-knopf').click();
 const sp=[...$('start-schirm').querySelectorAll('.sportwahl button')];
 sag('Sportartwahl auf der Auswahlseite, mindestens 64 px hoch', sp.length===2&&sp.every(b=>drin(b)&&b.getBoundingClientRect().height>=64));
-for(let i=0;i<200&&!Object.keys(Bilder.fest).length;i++)await pause();
-localStorage.setItem('kinderspiele.pferdesport.pferd','fuchs'); localStorage.setItem('kinderspiele.pferdesport.rekord3.springen.leicht','{"fehler":4,"zeit":40}');
+localStorage.setItem('kinderspiele.pferdesport.pferd','fuchs'); localStorage.setItem('kinderspiele.pferdesport.rekord4.springen.leicht','{"fehler":4,"perfekt":3,"zeit":40}');
 const vorher=JSON.stringify(Object.entries(localStorage).filter(e=>!e[0].includes('galopp')&&!e[0].includes('sportart')).sort());
 sport('galopp'); bild(2);
 sag('Galopprennen wird gemerkt', localStorage.getItem('kinderspiele.pferdesport.sportart')==='galopp'&&$('start-schirm').hidden&&!$('renn-start').hidden);
-sag('Springreiten-Bilder freigegeben', !Object.keys(Bilder.fest).length&&!Bilder.paar());
+sag('Springreiten-Bilder nicht geladen', !RittBild.geladen().length);
 const kk=[...document.querySelectorAll('.kachelwahl')].filter(b=>b.offsetParent);
 sag('6 Pferde, 6 Trikots, keine Stufen und kein Start (die stehen auf dem Startbild)', kk.length===12&&!$('renn-start-knopf').offsetParent&&!$('renn-stufen').offsetParent);
 sag('Stufen auf dem Startbild: Leicht, Mittel, Schwer', [...$('galopp-stufen').children].map(b=>b.dataset.id+' '+b.textContent).join()==='mittel Leicht,schwer Mittel,meister Schwer'&&$('galopp-stufen').querySelector('.gewaehlt').dataset.id==='mittel');

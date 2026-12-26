@@ -41,7 +41,8 @@
     // Aufwind: warme Luft trägt die Katze nach oben, bis zur Oberkante der Säule
     WIND_STEIGEN: 240,
     WIND_ZUG: 3600,
-    WIND_WARNT: 0.6,           // so lange vorher wirbeln die ersten Blätter
+    WIND_WARNT: 0.8,           // so lange vorher wächst die Säule sichtbar nach oben
+    WIND_ENDET: 0.8,           // so lange vorher verblasst sie, trägt aber noch
     // Goldfalter: fliegt vor der Katze her und bleibt erst an der letzten Stelle sitzen
     FALTER_NAH: 190,
     FALTER_TEMPO: 560,
@@ -156,7 +157,19 @@
     const u = ((t + f.phase) % f.periode + f.periode) % f.periode;
     return u < f.an ? 'weht' : u >= f.periode - WERTE.WIND_WARNT ? 'warnt' : 'ruhe';
   }
-  const imWind = (z, s) => s.wind.some(f => z.x > f.x && z.x < f.x + f.b && z.y > f.oben && windPhase(f, z.zeit) === 'weht');
+  // Fürs Bild: wie hoch die Säule steht (1 = trägt, dazwischen = wächst gerade, 0 = Ruhe) und wie kräftig sie ist
+  function windSaeule(f, t) {
+    const p = windPhase(f, t);
+    if (!f.periode) return { hoch: 1, kraft: 1 };
+    const u = ((t + f.phase) % f.periode + f.periode) % f.periode;
+    if (p === 'weht') return { hoch: 1, kraft: Math.min(1, 0.45 + 0.55 * (f.an - u) / WERTE.WIND_ENDET) };
+    return p === 'warnt' ? { hoch: 1 - (f.periode - u) / WERTE.WIND_WARNT, kraft: 1 } : { hoch: 0, kraft: 0 };
+  }
+  // In welchem Aufwind die Katze ist (-1 = keiner). Wen er einmal trägt (z.wind), den trägt er bis hinüber, auch wenn der Stoß endet.
+  function imWind(z, s) {
+    if (z.wind >= 0 && !(z.x > s.wind[z.wind].x && z.x < s.wind[z.wind].x + s.wind[z.wind].b)) z.wind = -1;
+    return s.wind.findIndex((f, i) => z.x > f.x && z.x < f.x + f.b && z.y > f.oben && (z.wind === i || windPhase(f, z.zeit) === 'weht'));
+  }
   // Wo der Goldfalter gerade ist
   function falterOrt(z, s) {
     const ziel = s.falter[z.falter], von = s.falter[Math.max(0, z.falter - 1)];
@@ -204,7 +217,7 @@
       gnade: WERTE.KANTEN_GNADE, puffer: 0, luftsprung: true, steigt: false, seitSprung: 0,
       zeit: 0, rest: 0, fertig: false, verloren: false, stuerze: 0, leben: s.leben, lauf: 0,
       wasser: false, wasserZeit: 0, nass: false, tauch: 0, griff: null, griffZeit: 0, griffSeite: 0, baeder: 0, schuettel: 0, nassBis: 0, pfWeg: 0, paddel: 0, warnt: 0, steh: {}, sink: {},
-      laterne: -1, auf: -1, bruch: {}, schub: 0, bremse: 0, dampfNr: {}, aufgeflogen: {}, angestossen: {}, gesammelt: s.gluehwuerm.map(() => false), anzahl: 0, falter: 0, falterSeit: -9, falterDa: false, getragen: false, ereignisse: []
+      laterne: -1, auf: -1, bruch: {}, schub: 0, bremse: 0, dampfNr: {}, aufgeflogen: {}, angestossen: {}, gesammelt: s.gluehwuerm.map(() => false), anzahl: 0, falter: 0, falterSeit: -9, falterDa: false, getragen: false, wind: -1, ereignisse: []
     };
   }
   function klon(z) {
@@ -316,7 +329,7 @@
   // ---------- Wasser ----------
   const unterWasser = y => y + WERTE.TIEF;
   function eintauchen(z, s) {
-    z.wasser = true; z.boden = false; z.steigt = false; z.auf = -1; z.gnade = 0; z.griff = null;
+    z.wasser = true; z.boden = false; z.steigt = false; z.auf = -1; z.wind = -1; z.gnade = 0; z.griff = null;
     z.y = unterWasser(s.wasser); z.vy = 0; z.vx *= 0.4; z.tauch = WERTE.TAUCHEN; z.paddel = 0; z.luftsprung = false; z.puffer = 0;
     z.ereignisse.push('platsch');
     if (z.nass) return;                       // ein Hüpfer zurück ins Wasser zählt nicht noch einmal
@@ -494,11 +507,13 @@
       if (t === -1) { z.boden = false; z.vy = 0; z.auf = -1; } else z.auf = t >= 0 ? t : -1;
     }
     if (z.boden) {
-      z.gnade = W.KANTEN_GNADE; z.luftsprung = true; z.getragen = false;
+      z.gnade = W.KANTEN_GNADE; z.luftsprung = true; z.getragen = false; z.wind = -1;
     } else {
       z.gnade = Math.max(0, z.gnade - dt);
       const alt = z.vy;
-      if (s.wind.length && imWind(z, s) && z.vy > -W.WIND_STEIGEN) {
+      const luft = s.wind.length ? imWind(z, s) : -1;
+      if (luft >= 0) z.wind = luft;
+      if (luft >= 0 && z.vy > -W.WIND_STEIGEN) {
         z.vy = Math.max(-W.WIND_STEIGEN, z.vy - W.WIND_ZUG * dt);
         z.steigt = false; z.luftsprung = true;
         if (!z.getragen) { z.getragen = true; z.ereignisse.push('wind'); }
@@ -572,6 +587,6 @@
     return n;
   }
 
-  const api = { WERTE: WERTE, STUFEN: STUFEN, bauen: bauen, neuerZustand: neuerZustand, klon: klon, schritt: schritt, vorlaufen: vorlaufen, lage: lage, ort: ort, gesunken: gesunken, da: da, traeger: traeger, dampfPhase: dampfPhase, taube: taube, windPhase: windPhase, falterOrt: falterOrt };
+  const api = { WERTE: WERTE, STUFEN: STUFEN, bauen: bauen, neuerZustand: neuerZustand, klon: klon, schritt: schritt, vorlaufen: vorlaufen, lage: lage, ort: ort, gesunken: gesunken, da: da, traeger: traeger, dampfPhase: dampfPhase, taube: taube, windPhase: windPhase, windSaeule: windSaeule, falterOrt: falterOrt };
   if (typeof module !== 'undefined') module.exports = api; else ziel.Katze = api;
 })(typeof window !== 'undefined' ? window : globalThis);
