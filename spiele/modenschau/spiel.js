@@ -1,6 +1,6 @@
 (function () {
   'use strict';
-  var ANHANG = '?v=2.0';
+  var ANHANG = '?v=2.1';
   var SPEICHER = 'kinderspiele.modenschau.looks';
   var HOECHSTENS = 30;
   var REITER = [['frisur', 'Frisur'], ['kopfschmuck', 'Kopf'], ['oberteil', 'Oberteil'], ['unterteil', 'Unterteil'], ['kleid', 'Kleid'],
@@ -537,6 +537,7 @@
   }
 
   // ---------- Bildschirme ----------
+  var woher = null; // führt aus dem Lookbook zurück zum Ergebnis, aus dem es geöffnet wurde (sonst zum Startbild)
   var offen = null; // Nummer des Looks, der gerade aus dem Lookbook gezeigt wird
   function bild(name) {
     alle('.bild').forEach(function (s) { s.hidden = s.id !== name; });
@@ -572,9 +573,26 @@
     figurMalen($('schau-figur'), z);
     gesichtMalen($('schau-gesicht'), z);
     $('speichern').hidden = nummer !== null;
-    $('speichern').disabled = false;
-    $('speichern').textContent = 'Ins Lookbook';
+    if (nummer === null) speicherKnopf($('speichern'), z);
     $('loeschen').hidden = nummer === null;
+  }
+  function imLookbook(z) {
+    var jetzt = JSON.stringify(pruefen(z));
+    return lesen().some(function (e) { return JSON.stringify(pruefen(e.look)) === jetzt; });
+  }
+  // "Ins Lookbook" speichert; danach (oder wenn es voll ist) öffnet derselbe Knopf das Lookbook.
+  var ZEIGEN = 'Lookbook anzeigen';
+  function speicherKnopf(k, z) { k.textContent = imLookbook(z) ? ZEIGEN : 'Ins Lookbook'; }
+  function speicherTipp(k, meldung, z, zurueck) {
+    if (k.textContent === ZEIGEN) { woher = zurueck; zumLookbook(); return; }
+    var r = lookSpeichern(z);
+    meldung.textContent = r.text;
+    if (r.zeigen) k.textContent = ZEIGEN;
+  }
+  function ausLookbook() {
+    var w = woher;
+    woher = null;
+    if (w) w(); else zumStart();
   }
   function zumLookbook() {
     var l = lesen(), box = $('kacheln');
@@ -596,17 +614,12 @@
   }
 
   function lookSpeichern(z) {
-    var l = lesen(), jetzt = JSON.stringify(pruefen(z));
-    if (l.some(function (e) { return JSON.stringify(pruefen(e.look)) === jetzt; })) return { ok: false, text: 'Dieser Look ist schon im Lookbook.' };
-    if (l.length >= HOECHSTENS) return { ok: false, text: 'Dein Lookbook ist voll. Lösche einen alten Look, dann passt der neue hinein.' };
+    var l = lesen();
+    if (imLookbook(z)) return { zeigen: true, text: 'Dieser Look ist schon im Lookbook.' };
+    if (l.length >= HOECHSTENS) return { zeigen: true, text: 'Dein Lookbook ist voll. Lösche einen alten Look, dann passt der neue hinein.' };
     var nr = l.reduce(function (m, e) { return Math.max(m, e.nr); }, 0) + 1;
     l.push({ nr: nr, look: kopie(z) });
-    return schreiben(l) ? { ok: true, text: 'Gespeichert!' } : { ok: false, text: 'Speichern geht gerade nicht.' };
-  }
-  function speichern() {
-    var r = lookSpeichern(look);
-    $('meldung').textContent = r.text;
-    if (r.ok) { $('speichern').textContent = 'Im Lookbook ✓'; $('speichern').disabled = true; }
+    return schreiben(l) ? { zeigen: true, text: 'Gespeichert!' } : { zeigen: false, text: 'Speichern geht gerade nicht.' };
   }
 
   function start() {
@@ -614,7 +627,8 @@
     $('zu-gestalten').disabled = $('zu-lookbook').disabled = $('zu-schau').disabled = false;
     $('zu-gestalten').onclick = zumGestalten;
     $('zu-lookbook').onclick = zumLookbook;
-    alle('#gestalten .zurueck, #lookbook .zurueck').forEach(function (k) { k.onclick = zumStart; });
+    alle('#gestalten .zurueck').forEach(function (k) { k.onclick = zumStart; });
+    alle('#lookbook .zurueck').forEach(function (k) { k.onclick = ausLookbook; });
     // Aus dem Ergebnis zum Startbild; ein Look aus dem Lookbook führt zurück ins Lookbook.
     alle('#schau .zurueck').forEach(function (k) { k.onclick = function () { if (offen === null) zumStart(); else zumLookbook(); }; });
     alle('[data-bereich]').forEach(function (k) {
@@ -632,9 +646,10 @@
     };
     $('zufall').onclick = zufall;
     $('fertig').onclick = function () { if (runde) SCHAU.laufen(); else zurSchau(look, null); };
-    $('speichern').onclick = speichern;
+    $('speichern').onclick = function () { speicherTipp($('speichern'), $('meldung'), look, function () { zurSchau(look, null); }); };
     $('weiter').onclick = function () {
       if (offen !== null) {
+        if (woher) { woher = null; freiesGestalten(); } // aus einer Runde heraus: weiter im freien Gestalten
         var e = lesen().filter(function (x) { return x.nr === offen; })[0];
         if (e) {
           var geladen = pruefen(e.look);
@@ -650,7 +665,7 @@
       zumLookbook();
     };
     window.ATELIER = {
-      L: L, $: $, neu: neu, ANHANG: ANHANG, bild: bild, figurMalen: figurMalen, lagen: lagen, zumStart: zumStart, lookSpeichern: lookSpeichern,
+      L: L, $: $, neu: neu, ANHANG: ANHANG, bild: bild, figurMalen: figurMalen, lagen: lagen, zumStart: zumStart, speicherKnopf: speicherKnopf, speicherTipp: speicherTipp,
       neueRunde: neueRunde, look: function () { return kopie(look); },
       gestaltenSpiel: function (r) { runde = r; zumGestalten(); }
     };
