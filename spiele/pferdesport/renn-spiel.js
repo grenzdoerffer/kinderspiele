@@ -4,7 +4,7 @@
   'use strict';
   const R = window.Renn, D = window.RennDaten, Seite = window.RennBild, Sattel = window.RennSattel, B = window.RennBilder, Ton = window.Ton, Sport = window.Sport, Duell = window.RennDuell;
   const $ = function (id) { return document.getElementById(id); };
-  const MENUE = '../../index.html?v=8.0';
+  const MENUE = '../../index.html?v=8.1';
   const VOR = 'kinderspiele.pferdesport.galopp.';
 
   function lesen(k) { try { return localStorage.getItem(VOR + k); } catch (e) { return null; } }
@@ -135,14 +135,14 @@
 
   // "Zurück" aus Rennen, Laden und Ergebnis
   function zurueck() { if (duo.an()) duo.zurueck(); else zumStart(); }
-  function vomStart() { if (duo.an()) duo.zurueck(); else if (Sport.seite() === 'wahl') Sport.zeigen('haupt'); else window.location.href = MENUE; }
+  function vomStart() { if (duo.an()) duo.zurueck(); else if (Sport.seite() === 'wahl') Sport.zeigen('ort'); else if (Sport.seite() === 'ort') Sport.zeigen('haupt'); else window.location.href = MENUE; }
   function zumStart() {
     st = null; duell = null; angehalten = false; phase = 'start'; ladeNr++; Sport.pause.spielt(false);
     Ton.jubelAus(); knoepfeZeigen(false);
     canvas.hidden = true;
     $('renn-lade').hidden = true; $('renn-ergebnis').hidden = true; $('renn-leiste').hidden = true;
     $('meldung').className = ''; $('meldung').textContent = '';
-    Sport.zeigen('haupt');
+    Sport.zeigen('ort');
     startZeigen();
   }
 
@@ -366,7 +366,10 @@
       if (e.repeat) return;
       if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
       Ton.wecken();
-      if (phase === 'ergebnis' || (phase === 'start' && (duo.an() || Sport.seite() === 'haupt'))) { if (taste === 'Enter' || taste === 'Space') los(); }
+      if (phase === 'ergebnis' || (phase === 'start' && (duo.an() || Sport.seite() === 'haupt' || Sport.seite() === 'ort'))) {
+        if (taste !== 'Enter' && taste !== 'Space') return;
+        if (phase === 'start' && !duo.an() && Sport.seite() === 'haupt') Sport.zeigen('ort'); else los();
+      }
       else if (taste === (imSattel() ? 'ArrowLeft' : 'ArrowUp')) bahn(-1);
       else if (taste === (imSattel() ? 'ArrowRight' : 'ArrowDown')) bahn(1);
       else if (taste === (imSattel() ? 'ArrowUp' : 'ArrowRight')) gasSetzen('k' + taste, true);
@@ -404,13 +407,8 @@
   }
   let duoText = '';
   function startZeigen() {
-    const eigen = rekord(wahl.stufe);
-    $('galopp-rekord').textContent = eigen ? 'Rekord: Platz ' + eigen.platz + ' in ' + zeitText(eigen.zeit) : 'noch kein Rekord';
-    Array.prototype.forEach.call($('galopp-stufen').children, function (b) {
-      const gew = b.dataset.id === wahl.stufe;
-      b.classList.toggle('gewaehlt', gew);
-      b.setAttribute('aria-pressed', gew ? 'true' : 'false');
-    });
+    B.vorschau($('haupt-galopp'), wahl.pferd.id, wahl.trikot).catch(function () {});
+    $('sport-galopp').style.backgroundImage = 'url(' + B.url(wahl.ort.bild) + ')';
     if (!Sport.galopp()) return;
     if (duo.an()) Sport.zeigen('wahl');              // zu zweit gibt es nur die gemeinsame Wahl
     Array.prototype.forEach.call(document.querySelectorAll('.kachelwahl'), function (b) {
@@ -422,9 +420,9 @@
       b.disabled = !gew && duo.belegt(art, nr);                      // hat schon das andere Gerät
       if (art === 'pferd') B.vorschau(b.querySelector('canvas'), b.dataset.id, wahl.trikot).catch(function () {});
     });
-    ['renn-vorschau', 'haupt-galopp'].forEach(function (id) { B.vorschau($(id), wahl.pferd.id, wahl.trikot).catch(function () {}); });
+    B.vorschau($('renn-vorschau'), wahl.pferd.id, wahl.trikot).catch(function () {});
     const an = duo.an(), wartet = an && !duo.erster();
-    document.querySelector('#renn-kasten .sportwahl').hidden = an;
+    $('renn-orte').hidden = !an;                     // allein wählt man den Ort vorher (sport.js)
     $('renn-stufen').hidden = $('renn-start-knopf').hidden = !an || wartet;
     $('renn-start-knopf').disabled = an && (duo.reitetNoch() || duo.fehlt());
     $('renn-duo-stufe').textContent = wartet && R.STUFEN[duo.stufe()] ? 'Stufe: ' + R.STUFEN[duo.stufe()].name : '';
@@ -434,20 +432,23 @@
   // Sportart wählen: nur deren Bilder bleiben geladen.
   function sportZeigen() {
     const galopp = Sport.galopp();
-    Array.prototype.forEach.call(document.querySelectorAll('.sportwahl button'), function (b) {
-      const gew = b.dataset.sport === Sport.art();
-      b.classList.toggle('gewaehlt', gew);
-      b.setAttribute('aria-pressed', gew ? 'true' : 'false');
-    });
     startZeigen();
     if (!galopp) { B.freigeben(); Sattel.freigeben(); }
   }
-  Array.prototype.forEach.call(document.querySelectorAll('.sportwahl button'), function (b) {
-    b.addEventListener('click', function () { Ton.wecken(); Sport.waehlen(b.dataset.sport); });
-  });
   Sport.beiWechsel(sportZeigen);
 
-  $('start-galopp').addEventListener('click', function () { if (window.PferdTest.phase() === 'laden') return; Sport.waehlen('galopp'); los(); });
+  Sport.menue('galopp', {
+    titel: 'Galopprennen',
+    stufen: R.ALLEIN.map(function (s) { return { id: s[0], name: s[1] }; }),
+    orte: D.ORTE.map(function (o) { return { id: o.id, name: o.name, url: B.url(o.bild) }; }),
+    ort: function () { return wahl.ort.id; }, stufe: function () { return wahl.stufe; },
+    waehleOrt: function (id) { wahl.ort = finde(D.ORTE, id); merken('ort', id); startZeigen(); },
+    waehleStufe: function (id) { wahl.stufe = id; merken('stufe', id); },
+    rekord: function () { const r = rekord(wahl.stufe); return r ? 'Rekord: Platz ' + r.platz + ' in ' + zeitText(r.zeit) : 'noch kein Rekord'; },
+    tipp: function () { return R.ALLEIN.some(function (s) { return !!rekord(s[0]); }) ? '' : 'Halte „Schneller“, aber teile dir die Kraft ein. Mit den Pfeilen wechselst du die Bahn. '; },
+    tasten: 'Pfeil hoch ist schneller, Pfeil links und rechts wechseln die Bahn, Leertaste macht Pause.',
+    los: los
+  });
   $('renn-start-knopf').addEventListener('click', los);
   $('renn-nochmal').addEventListener('click', los);
   $('renn-ende').addEventListener('click', zurueck);
@@ -494,12 +495,6 @@
   auswahlBauen($('renn-trikots'), D.TRIKOTS, 'trikot');
   auswahlBauen($('renn-orte'), D.ORTE, 'ort');
   auswahlBauen($('renn-stufen'), R.ZU_ZWEIT.map(function (s) { return { id: s[0], name: s[1] }; }), 'stufe');
-  R.ALLEIN.forEach(function (s) {
-    const b = document.createElement('button');
-    b.type = 'button'; b.dataset.id = s[0]; b.textContent = s[1];
-    b.addEventListener('click', function () { Ton.wecken(); wahl.stufe = s[0]; merken('stufe', s[0]); startZeigen(); });
-    $('galopp-stufen').appendChild(b);
-  });
   Sport.zeigen('haupt');
   sportZeigen();
   formPruefen();

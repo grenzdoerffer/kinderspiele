@@ -23,8 +23,9 @@ const zeiger=(typ,id,ziel)=>(ziel||window).dispatchEvent(new PointerEvent(typ,{p
 const taste=(typ,code)=>{const e=new KeyboardEvent(typ,{code:code,key:code==='Space'?' ':code,bubbles:true,cancelable:true});window.dispatchEvent(e);return e;};
 const tipp=c=>{taste('keydown',c);taste('keyup',c);};
 const Z=()=>T.zustand(), S='kinderspiele.pferdesport.';
-const start=async k=>{$(k||'start-springen').click();for(let i=0;i<1500&&T.phase()!=='spiel';i++)await new Promise(r=>setTimeout(r,20));__t+=1;};
-const figur=(art,id)=>document.querySelector('.figur[data-art="'+art+'"][data-id="'+id+'"]'), stufe=id=>$('springen-stufen').querySelector('[data-id='+id+']');
+const ort=id=>{if(Sport.art()!=='springen')Sport.waehlen('springen');if(Sport.seite()!=='ort')Sport.zeigen('ort');$('orte').querySelector('[data-id='+(id||T.wahl().ort)+']').click();};
+const start=async(k,wo)=>{if(k)$(k).click();else ort(wo);for(let i=0;i<1500&&T.phase()!=='spiel';i++)await new Promise(r=>setTimeout(r,20));__t+=1;};
+const figur=(art,id)=>document.querySelector('.figur[data-art="'+art+'"][data-id="'+id+'"]'), stufe=id=>$('stufen').querySelector('[data-id='+id+']');
 // Prüfreiter: folgt der Wegmarkierung und drückt die echten Knöpfe
 const FINGER=['links-knopf','rechts-knopf','gas-knopf','brems-knopf','sprung-knopf'], gedrueckt={}; const halte=(id,an)=>{if(!!gedrueckt[id]===!!an)return;gedrueckt[id]=an;zeiger(an?'pointerdown':'pointerup',20+FINGER.indexOf(id),an?$(id):null);};      // je Knopf ein eigener Finger
 let halt=0; const frei_=()=>FINGER.forEach(i=>halte(i,false));
@@ -38,24 +39,27 @@ bild(3);
 const drin=e=>{const k=e.getBoundingClientRect();return k.left>=-0.5&&k.top>=-0.5&&k.right<=innerWidth+0.5&&k.bottom<=innerHeight+0.5&&k.width>0;};
 const frei=(a,b)=>{const x=a.getBoundingClientRect(),y=b.getBoundingClientRect();return x.right<=y.left+1||y.right<=x.left+1||x.bottom<=y.top+1||y.bottom<=x.top+1;};
 const name=e=>e.id||e.textContent, paare=(l,aus)=>{const s=[];l.forEach((a,i)=>l.slice(i+1).forEach(b=>{if(!frei(a,b)&&!(aus||[]).includes(name(a)+'/'+name(b)))s.push(name(a)+'/'+name(b));}));return s;};
-const hauptTeile=[$('menue-knopf'),$('haupt-springen'),$('haupt').querySelector('h1'),$('tipp'),$('start-springen'),...$('springen-stufen').children,$('start-galopp'),...$('galopp-stufen').children,$('aussehen-knopf')];
-sag('Startbild passt ins Fenster '+innerWidth+'x'+innerHeight, hauptTeile.every(drin), hauptTeile.filter(e=>!drin(e)).map(name).join(','));
-// Die linke obere Ecke des Pferdebilds ist leer, dort darf "Zurück" liegen
-{ const s=paare(hauptTeile,['menue-knopf/haupt-springen']); sag('Startbild: nichts überlappt', !s.length&&frei($('aussehen-knopf'),$('haupt').querySelector('.version')), s.join(' ')); }
-{ const b=[$('start-springen'),...$('springen-stufen').children,$('start-galopp'),...$('galopp-stufen').children,$('aussehen-knopf')], s=b.filter(b=>b.scrollWidth>b.clientWidth+1||b.scrollHeight>b.clientHeight+1||b.getBoundingClientRect().height<43.5||b.getBoundingClientRect().bottom>b.parentNode.getBoundingClientRect().bottom+1); sag('Startbild: Text passt in die Knöpfe, alles mindestens 44 px hoch und nicht abgeschnitten', !s.length, s.map(name).join(',')); }
-sag('Erklärung steht vor dem ersten Ritt da, voreingestellt ist Leicht', !$('tipp').hidden&&!$('tipp-text').hidden&&$('rekord').textContent==='noch kein Rekord'&&stufe('leicht').classList.contains('gewaehlt'));
+const eng=l=>l.filter(b=>b.scrollWidth>b.clientWidth+1||b.scrollHeight>b.clientHeight+1||b.getBoundingClientRect().height<43.5).map(name).join(',');
+const sichtbarOk=(was,l)=>{sag(was+' passt ins Fenster '+innerWidth+'x'+innerHeight+', nichts überlappt',l.every(drin)&&!paare(l).length,l.filter(e=>!drin(e)).map(name).join(',')+' '+paare(l).join(' '));const k=eng(l.filter(e=>e.tagName==='BUTTON'));sag(was+': Text passt in die Knöpfe, alles mindestens 44 px hoch',!k,k);};
+sag('Zuerst nur die Sportarten', !$('haupt').hidden&&$('ort-schirm').hidden&&[...document.querySelectorAll('.sportkarte')].map(b=>b.textContent.trim()).join()==='Springreiten,Galopprennen');
+sichtbarOk('Sportarten',[$('menue-knopf'),$('haupt').querySelector('h1'),...document.querySelectorAll('.sportkarte'),$('haupt').querySelector('.version')]);
+$('sport-galopp').click(); sag('Galopprennen zeigt seine Orte', $('ort-titel').textContent==='Galopprennen'&&$('orte').children.length===5); $('ort-zurueck').click();
+sag('Zurück von den Orten führt zu den Sportarten', !$('haupt').hidden&&$('ort-schirm').hidden);
+$('sport-springen').click();
+sichtbarOk('Orte',[$('ort-zurueck'),$('ort-titel'),$('aussehen-knopf'),...$('stufen').children,...$('orte').children,$('tipp')]);
+sag('Erklärung steht vor dem ersten Ritt da, voreingestellt ist Leicht, drei Orte', !$('tipp').hidden&&!$('tipp-text').hidden&&$('rekord').textContent==='noch kein Rekord'&&stufe('leicht').classList.contains('gewaehlt')&&$('orte').children.length===3&&T.phase()==='start');
 $('aussehen-knopf').click();
-sag('"Pferd, Farbe, Ort" öffnet die Auswahl', $('haupt').hidden&&!$('start-schirm').hidden&&$('renn-start').hidden);
-const startTeile=[...document.querySelectorAll('.figur'),$('wahl-zurueck'),$('start-schirm').querySelector('h1'),...$('start-schirm').querySelectorAll('.sportwahl button')];
+sag('"Pferd und Farbe" öffnet die Auswahl', $('ort-schirm').hidden&&!$('start-schirm').hidden&&$('renn-start').hidden);
+const startTeile=[...document.querySelectorAll('.figur'),$('wahl-zurueck'),$('start-schirm').querySelector('h1')];
 sag('Auswahl passt ins Fenster, nichts überlappt', startTeile.every(drin)&&!paare(startTeile).length, startTeile.filter(e=>!drin(e)).map(name).join(',')+' '+paare(startTeile).join(' '));
-sag('Auswahlflächen groß genug', document.querySelectorAll('.figur').length===9&&[...document.querySelectorAll('.figur')].every(b=>{const k=b.getBoundingClientRect();return k.width>=64&&k.height>=60;}));
+sag('Auswahlflächen groß genug', document.querySelectorAll('.figur').length===6&&[...document.querySelectorAll('.figur')].every(b=>{const k=b.getBoundingClientRect();return k.width>=64&&k.height>=60;}));
 const wisch=ziel=>{const e=new Event('touchmove',{bubbles:true,cancelable:true});e.touches=[{}];ziel.dispatchEvent(e);return !e.defaultPrevented;};
 const fest=!wisch($('wahl-pferd')), hoch=document.createElement('div');hoch.style.cssText='min-height:2000px;grid-column:1';$('start-schirm').appendChild(hoch);
 sag('Menü wischbar nur, wenn es nicht passt; die Spielfläche nie', fest&&wisch($('wahl-pferd'))&&!wisch($('buehne')));hoch.remove();
-figur('pferd','rappe').click(); figur('reiterin','blau').click(); figur('ort','strand').click();
-sag('Wahl wird gemerkt', localStorage.getItem(S+'pferd')==='rappe'&&localStorage.getItem(S+'reiterin')==='blau'&&localStorage.getItem(S+'ort')==='strand'&&T.wahl().ort==='strand');
-$('wahl-zurueck').click(); sag('Zurück aus der Auswahl führt zum Startbild', !$('haupt').hidden&&$('start-schirm').hidden&&$('haupt-springen').src.includes('rappe-blau'));
-await start(); bild(5);
+figur('pferd','rappe').click(); figur('reiterin','blau').click(); $('wahl-zurueck').click();
+sag('Zurück aus der Auswahl führt zu den Orten', !$('ort-schirm').hidden&&$('start-schirm').hidden&&$('haupt-springen').src.includes('rappe-blau'));
+await start(null,'strand'); bild(5);
+sag('Tipp auf den Ort startet sofort, die Wahl wird gemerkt', localStorage.getItem(S+'pferd')==='rappe'&&localStorage.getItem(S+'reiterin')==='blau'&&localStorage.getItem(S+'ort')==='strand'&&T.wahl().ort==='strand');
 sag('Start', T.phase()==='spiel'&&!$('zuegel').hidden&&!$('leiste').hidden, T.phase()+' '+$('lade-text').textContent);
 sag('gezeichnet ohne Fehler, nur der gewählte Ort ist geladen', RittBild.fehler()===0&&RittBild.geladen().includes('fern_strand')&&!RittBild.geladen().includes('fern_turnier'), 'WebGL '+RittBild.fehler());
 { const g=$('buehne').getContext('webgl'),p=new Uint8Array(4*400),farben=new Set(); bild(1); for(let y=1;y<10;y++){g.readPixels(Math.floor($('buehne').width/2)-200,Math.floor($('buehne').height*y/10),400,1,g.RGBA,g.UNSIGNED_BYTE,p);for(let i=0;i<1600;i+=40)farben.add((p[i]>>3)+','+(p[i+1]>>3)+','+(p[i+2]>>3));} sag('das Bild ist nicht leer', farben.size>40, farben.size+' Farbtöne'); }
@@ -80,7 +84,7 @@ taste('keydown','ArrowUp'); bild(60); taste('keyup','ArrowUp');
 { tipp('Space'); const x=Z().x,y=Z().y,z=Z().t; bild(60); sag('Leertaste = Pause: Ritt und Zeit stehen, kein Sprung', !$('pause').hidden&&Z().x===x&&Z().y===y&&Z().t===z&&!Z().luft);
   taste('keydown','ArrowUp'); bild(2); taste('keyup','ArrowUp'); sag('in der Pause wirkt keine Taste', !Z().ein.gas&&Z().t===z);
   tipp('Space'); bild(30); sag('noch einmal: weiter ohne Sprung in der Zeit', $('pause').hidden&&Z().t-z>0.4&&Z().t-z<0.6, (Z().t-z).toFixed(2)+' s'); }
-$('ende-knopf').click(); sag('Zurück im Ritt führt zum Startbild, ein Abbruch zählt nicht', T.phase()==='start'&&!$('haupt').hidden&&$('zuegel').hidden&&$('rekord').textContent==='noch kein Rekord');
+$('ende-knopf').click(); sag('Zurück im Ritt führt zu den Orten, ein Abbruch zählt nicht', T.phase()==='start'&&!$('ort-schirm').hidden&&$('zuegel').hidden&&$('rekord').textContent==='noch kein Rekord');
 localStorage.setItem(S+'rekord3.springen.leicht','{"fehler":0,"zeit":1}'); await start(); $('ende-knopf').click();
 sag('Rekord aus dem alten Springreiten zählt nicht', $('rekord').textContent==='noch kein Rekord'&&!$('tipp-text').hidden);
 // Ganzer Ritt mit den Knöpfen
@@ -91,9 +95,9 @@ sag('Rekord unter neuem Schlüssel, je Stufe', (r=>r&&r.fehler===0)(JSON.parse(l
 tipp('Space'); for(let i=0;i<1500&&T.phase()!=='spiel';i++)await new Promise(r=>setTimeout(r,20)); sag('Leertaste im Ergebnis startet neu', T.phase()==='spiel'&&Z().nr===0);
 { RittBild.zeichne_=RittBild.zeichne;RittBild.zeichne=()=>{};let text='';for(let i=0;i<1500&&Z().scheuen<1;i++){reiten(true);bild(1);}text=$('meldung').textContent;frei_();RittBild.zeichne=RittBild.zeichne_; sag('ohne Sprung scheut das Pferd, das zählt', Z().scheuen===1&&Z().nr===0&&/scheut/.test(text)&&$('fehler').textContent==='4', text); }
 $('ende-knopf').click();
-sag('Startbild zeigt den Rekord, die Erklärung ist weg', $('rekord').textContent.startsWith('Rekord: 0')&&$('tipp-text').hidden);
+sag('Ortswahl zeigt den Rekord, die Erklärung ist weg', $('rekord').textContent.startsWith('Rekord: 0')&&$('tipp-text').hidden);
 stufe('schwer').click(); sag('Stufe wählen: eigener Rekord, gemerkt', $('rekord').textContent==='noch kein Rekord'&&localStorage.getItem(S+'springen.stufe')==='schwer');
-figur('pferd','schimmel').click(); figur('ort','winter').click(); await start(); bild(3);
+figur('pferd','schimmel').click(); await start(null,'winter'); bild(3);
 sag('anderer Ort: der alte ist freigegeben, die Stufe gilt', Z().stufe==='schwer'&&RittBild.geladen().includes('tanne')&&!RittBild.geladen().includes('fern_strand')&&RittBild.fehler()===0);
 $('ende-knopf').click(); Sport.waehlen('galopp'); sag('Galopprennen gibt die Bilder frei', !RittBild.geladen().includes('sicht')&&RittBild.fehler()===0);
 Sport.waehlen('springen'); await start(); bild(3); sag('und zurück geht es wieder', T.phase()==='spiel'&&RittBild.geladen().includes('sicht')&&RittBild.fehler()===0); $('ende-knopf').click();

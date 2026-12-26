@@ -1,4 +1,6 @@
-// Welche Sportart ist gewählt? Gemerkt auf dem Gerät, Springreiten ist voreingestellt.
+// Startbild und Ortswahl für alle Sportarten: erst die Sportart antippen, dann den Ort, der sofort startet. Die Stufe steht darüber.
+// Jede Sportart meldet sich mit Sport.menue an: { titel, orte: [{ id, name, url }], stufen: [{ id, name }], ort(), stufe(),
+// waehleOrt(id), waehleStufe(id), rekord(), tipp(), tasten, los() }. Gemerkt wird die letzte Sportart, voreingestellt ist Springreiten.
 // Dazu die eine Pause-Taste (js/pause.js) für beide Sportarten: Jede meldet mit pauseFuer an, was beim Anhalten geschieht.
 (function (wurzel) {
   'use strict';
@@ -6,7 +8,7 @@
   let art = 'springen';
   try { if (localStorage.getItem(KEY) === 'galopp') art = 'galopp'; } catch (e) { /* ignorieren */ }
   if (/[?&]zuzweit\b/.test(location.search)) art = 'galopp';     // über die Seite "Zu zweit", wird nicht gemerkt
-  const hoerer = [], el = function (id) { return document.getElementById(id); };
+  const hoerer = [], menues = {}, el = function (id) { return document.getElementById(id); };
   let seite = 'haupt';
   wurzel.Sport = {
     art: function () { return art; },
@@ -17,16 +19,18 @@
       wurzel.Sport.zeigen(seite);
       hoerer.forEach(function (f) { f(art); });
     },
-    // Welches Menü ist zu sehen: 'haupt' (Startbild), 'wahl' ("Pferd und Farbe" der gewählten Sportart) oder '' (keins)?
+    // Welches Menü ist zu sehen: 'haupt' (Sportarten), 'ort' (Ort und Stufe), 'wahl' ("Pferd und Farbe" der gewählten Sportart) oder '' (keins)?
     seite: function () { return seite; },
     zeigen: function (neu) {
       seite = neu;
       el('haupt').hidden = seite !== 'haupt';
       el('start-schirm').hidden = seite !== 'wahl' || art !== 'springen';
       el('renn-start').hidden = seite !== 'wahl' || art !== 'galopp';
-      el('haupt-springen').hidden = art !== 'springen';
-      el('haupt-galopp').hidden = art !== 'galopp';
+      el('ort-schirm').hidden = seite !== 'ort';
+      if (seite === 'ort') wurzel.Sport.zeichnen();
     },
+    menue: function (sportart, m) { menues[sportart] = m; },
+    zeichnen: ortZeichnen,
     beiWechsel: function (f) { hoerer.push(f); },
     // regeln: { anhalten, weiter, zurueck, darfWeiter } wie in js/pause.js
     pauseFuer: function (sportart, regeln) { fuer[sportart] = regeln; },
@@ -34,6 +38,43 @@
     pauseText: function (text) { zeile.textContent = text || ''; }          // Zeile unter "Pause", nur zu zweit
   };
   const fuer = {};
+
+  function ortZeichnen() {
+    const m = menues[art];
+    if (!m || seite !== 'ort') return;
+    el('ort-titel').textContent = m.titel;
+    el('rekord').textContent = m.rekord();
+    const reihe = function (feld, liste, gewaehlt, tipp, klasse) {
+      const marke = art + '/' + feld.id;
+      if (feld.dataset.marke !== marke) {
+        feld.dataset.marke = marke; feld.textContent = '';
+        feld.style.setProperty('--n', liste.length);
+        liste.forEach(function (e) {
+          const b = document.createElement('button'), s = document.createElement('span');
+          b.type = 'button'; b.className = klasse; b.dataset.id = e.id; s.textContent = e.name; b.appendChild(s);
+          b.style.setProperty('--bild', 'url(' + new URL(e.url, location.href).href + ')');
+          b.addEventListener('click', function () { wurzel.Ton.wecken(); tipp(e.id); });
+          feld.appendChild(b);
+        });
+      }
+      Array.prototype.forEach.call(feld.children, function (b) {
+        const an = b.dataset.id === gewaehlt;
+        b.classList.toggle('gewaehlt', an);
+        if (klasse === 'stufenknopf') b.setAttribute('aria-pressed', an ? 'true' : 'false');
+      });
+    };
+    reihe(el('stufen'), m.stufen, m.stufe(), function (id) { menues[art].waehleStufe(id); ortZeichnen(); }, 'stufenknopf');
+    reihe(el('orte'), m.orte, m.ort(), function (id) { menues[art].waehleOrt(id); menues[art].los(); }, 'ortkarte');
+    const tipp = m.tipp();                           // die Erklärung steht nur bis zum ersten Rekord da, die Tasten am PC bleiben
+    el('tipp-text').textContent = tipp; el('tipp-text').hidden = !tipp;
+    el('tipp-pc').textContent = m.tasten;
+    el('tipp').hidden = !tipp && document.body.classList.contains('touch');
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('.sportkarte'), function (b) {
+    b.addEventListener('click', function () { wurzel.Ton.wecken(); wurzel.Sport.waehlen(b.dataset.sport); wurzel.Sport.zeigen('ort'); });
+  });
+  el('ort-zurueck').addEventListener('click', function () { wurzel.Sport.zeigen('haupt'); });
+  el('aussehen-knopf').addEventListener('click', function () { wurzel.Ton.wecken(); wurzel.Sport.zeigen('wahl'); });
   const pause = wurzel.Pause.neu({
     nach: el('ende-knopf'),
     anhalten: function () { fuer[art].anhalten(); },
